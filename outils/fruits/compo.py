@@ -92,7 +92,7 @@ class Salle:
         img = cv2.GaussianBlur(cou, (0, 0), 0.9) + 0.5 * cv2.GaussianBlur(cou, (0, 0), 4.0) + cv2.GaussianBlur(cou_b, (0, 0), 5.0)
         return img[..., None] * (self.teinte * 0.55 + 0.45)[None, None, :] * 0.55
 
-    def fond(self, t=0.0, fruit=1.0, ciel=1.0, feux=1.0, signes=1.0, sceau=None, pied=None, onde=None, front=0.0, eclat=0.0, halo=True):
+    def fond(self, t=0.0, fruit=1.0, ciel=1.0, feux=1.0, signes=1.0, sceau=None, pied=None, onde=None, front=0.0, eclat=0.0, halo=True, flamme=None, souffle=None):
         """La salle seule. fruit : la force de sa lumière ; signes : l'écriture de la stèle (0 → 1) ; sceau : le grand
         cercle gravé ; pied : le sceau du piédestal ; onde : le rayon (sur la stèle, autour du cercle) jusqu'où
         l'écriture s'est allumée ; front : l'éclat de la vague qui passe ; eclat : un flash de tout (le coup)."""
@@ -100,8 +100,11 @@ class Salle:
         tein, rar = self.teinte, self.rar
         sceau = signes if sceau is None else sceau
         pied = signes if pied is None else pied
-        fl1 = 1 + 0.10 * math.sin(t * 7.3) + 0.06 * math.sin(t * 13.1 + 1.0) + 0.05 * math.sin(t * 23.7)
-        fl2 = 1 + 0.09 * math.sin(t * 6.1 + 2.0) + 0.07 * math.sin(t * 15.3) + 0.04 * math.sin(t * 27.9 + 0.4)
+        if flamme is None:
+            fl1 = 1 + 0.10 * math.sin(t * 7.3) + 0.06 * math.sin(t * 13.1 + 1.0) + 0.05 * math.sin(t * 23.7)
+            fl2 = 1 + 0.09 * math.sin(t * 6.1 + 2.0) + 0.07 * math.sin(t * 15.3) + 0.04 * math.sin(t * 27.9 + 0.4)
+        else:
+            fl1, fl2 = flamme
         braise = np.array([1.0, 0.50, 0.20], np.float32)
         mat = C["quoi"]
         if not hasattr(self, "poids_f"):
@@ -115,7 +118,7 @@ class Salle:
         # l'écriture qui s'allume : de la couleur du fruit, plus forte près du grand cercle ; elle respire
         rr = C["rr"]
         vague = 1.0 if onde is None else lisse(onde + 0.5, onde - 0.3, rr)
-        resp = 0.85 + 0.15 * np.sin(t * 2.1 + self.phase * 6.28)
+        resp = 0.85 + 0.15 * np.sin((t * 2.1 if souffle is None else souffle) + self.phase * 6.28)
         if signes > 0:
             sig = C["em_signes"] * (vague * resp * signes)
             if front > 0 and onde is not None:
