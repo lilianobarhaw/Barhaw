@@ -4976,7 +4976,6 @@ html.rt-cadenas-ouvert, html.rt-journal-ouvert { overflow: hidden; }
 .frt [hidden] { display: none !important; }
 @keyframes frt-flotte { 0%, 100% { transform: translateY(-3%); } 50% { transform: translateY(3%); } }
 @keyframes frt-pouls { 0%, 100% { opacity: 0.55; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.06); } }
-@keyframes frt-tourne { to { transform: rotate(360deg); } }
 
 /* l'alerte : un fruit dérive */
 .frt-alerte {
@@ -5011,19 +5010,24 @@ html.rt-cadenas-ouvert, html.rt-journal-ouvert { overflow: hidden; }
 .frt-haut { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(18px, 2.6vw, 34px); align-items: start; }
 .frt-scene {
   position: relative; aspect-ratio: 1; border-radius: var(--rayon); overflow: hidden; isolation: isolate; border: 1.5px solid rgba(var(--cr), 0.45);
-  background: radial-gradient(60% 55% at 50% 46%, rgba(var(--cr), 0.30), transparent 70%), radial-gradient(120% 90% at 50% 110%, rgba(var(--cr), 0.16), transparent 60%), linear-gradient(180deg, #150919, #07030a);
-  box-shadow: 6px 7px 0 var(--ombre); transition: border-color 0.5s, background 0.5s;
+  background: radial-gradient(55% 50% at 50% 38%, rgba(var(--cr), 0.18), transparent 70%), #07040a;
+  box-shadow: 6px 7px 0 var(--ombre), 0 0 42px rgba(var(--cr), 0.16); transition: border-color 0.5s, box-shadow 0.5s;
 }
+/* la salle des fruits : la pierre gravée et le piédestal (une image par fruit), ses signes qui respirent par-dessus */
+.frt-salle, .frt-lueur { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
+.frt-salle { opacity: 0; transition: opacity 0.45s; }
+.frt-scene.salle-prete .frt-salle { opacity: 1; }
+.frt-lueur { mix-blend-mode: screen; opacity: 0; animation: frt-respire 4.8s ease-in-out infinite; }
+.frt-scene:not(.salle-prete) .frt-lueur { visibility: hidden; }
+@keyframes frt-respire { 0%, 100% { opacity: 0.18; } 50% { opacity: 0.95; } }
 @media (min-width: 901px) { .frt-scene { position: sticky; top: calc(var(--entete) + 18px); } }
-.frt-rayons { position: absolute; inset: -40%; z-index: -1; background: repeating-conic-gradient(from 0deg, rgba(var(--cr), 0.17) 0deg 7deg, transparent 7deg 24deg); -webkit-mask-image: radial-gradient(closest-side, #000 18%, transparent 72%); mask-image: radial-gradient(closest-side, #000 18%, transparent 72%); animation: frt-tourne 46s linear infinite; }
-.frt-halo { position: absolute; left: 50%; top: 46%; width: 62%; aspect-ratio: 1; margin: -31% 0 0 -31%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(var(--cr), 0.55), rgba(var(--cr), 0.12) 60%, transparent 74%); animation: frt-pouls 4s ease-in-out infinite; }
-.frt-sol { position: absolute; left: 22%; right: 22%; bottom: 13%; height: 7%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.75), transparent); }
-.frt-toile { position: absolute; inset: -9%; width: 118%; height: 118%; cursor: grab; touch-action: pan-y; animation: frt-flotte 5s ease-in-out infinite; }
+.frt-toile { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .frt-scene.tire .frt-toile { cursor: grabbing; }
-.frt-mystere { position: absolute; inset: 14%; width: 72%; height: 72%; object-fit: contain; filter: drop-shadow(0 0 22px var(--c)); animation: frt-flotte 4s ease-in-out infinite; }
+.frt-mystere { position: absolute; left: 26.85%; top: 12.04%; width: 46.3%; height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 0 22px var(--c)); animation: frt-flotte 4s ease-in-out infinite; }
 .frt-indice { position: absolute; left: 50%; bottom: 4.5%; transform: translateX(-50%); padding: 5px 13px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.16); font-family: var(--fort); font-weight: 800; font-size: 11px; letter-spacing: 0.05em; color: var(--brume); white-space: nowrap; pointer-events: none; transition: opacity 0.6s; }
 .frt-indice.vu { opacity: 0; }
-.frt-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 3; background: #000; cursor: pointer; }
+.frt-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 3; background: #000; cursor: pointer; transition: opacity 0.6s; }
+.frt-film.fin { opacity: 0; pointer-events: none; }
 .frt-cote { display: grid; gap: clamp(14px, 2vw, 22px); }
 .frt-fiche, .frt-moi, .frt-journal, .frt-livre { padding: clamp(16px, 2.2vw, 24px); border-radius: var(--rayon); background: var(--panneau); border: 1.5px solid var(--ligne); }
 .frt-num { margin: 0; font-family: var(--fort); font-weight: 800; font-size: 11.5px; letter-spacing: 0.14em; color: var(--terne); }
@@ -5127,5 +5131,6 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
   .frt-regles { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .frt-rayons, .frt-halo, .frt-toile, .frt-mystere, .frt-alerte-fruit img, .frt-alerte-halo, .frt-alerte-point { animation: none; }
+  .frt-lueur, .frt-mystere, .frt-alerte-fruit img, .frt-alerte-halo, .frt-alerte-point { animation: none; }
+  .frt-lueur { opacity: 0.55; }
 }

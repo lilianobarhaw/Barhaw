@@ -1,28 +1,13 @@
-# tout ce que le site montre d'un fruit, à partir du tour rendu (images/<fruit>/) et de sa vidéo (sortie/<fruit>.mp4) :
-#   img/fruits/<id>.webp        l'affiche (fond transparent)          img/fruits/<id>-tour.webp   la planche du tour (48 vues)
-#   img/fruits/<id>.jpg         la carte (pour Discord)               videos/fruits/<id>.mp4      la révélation, en 720
-#   python3 site_fruits.py <dossier du site> <fruit> [<fruit>…]   |   python3 site_fruits.py <dossier du site> --mystere
-import sys, os, subprocess, math
+# la silhouette du fruit qui dérive (tant qu'on ne sait pas lequel) : img/fruits/mystere.webp (fond transparent) et
+# img/fruits/mystere.jpg (la carte pour Discord). Les images de chaque fruit, elles, viennent de site_salle.py.
+#   python3 site_fruits.py <dossier du site> --mystere
+import sys, os, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-import web
 
 SITE = sys.argv[1]
-IMG, VID = f"{SITE}/img/fruits", f"{SITE}/videos/fruits"
+IMG = f"{SITE}/img/fruits"
 os.makedirs(IMG, exist_ok=True)
-os.makedirs(VID, exist_ok=True)
-
-
-def fruit(f):
-    a, t = web.fabriquer(f, IMG)
-    src = f"sortie/{f}.mp4"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "4.3", "-i", src, "-frames:v", "1", "-vf", "scale=720:720:flags=lanczos", "-q:v", "3", f"{IMG}/{f}.jpg"], check=True)
-    tmp = f"{VID}/{f}.tmp.mp4"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vf", "scale=720:720:flags=lanczos", "-c:v", "libx264", "-crf", "25", "-preset", "slow", "-pix_fmt", "yuv420p",
-                    "-profile:v", "high", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", tmp], check=True)
-    os.replace(tmp, f"{VID}/{f}.mp4")
-    ko = lambda p: round(os.path.getsize(p) / 1024)
-    print(f, "affiche", ko(f"{IMG}/{f}.webp"), "ko ; tour", ko(f"{IMG}/{f}-tour.webp"), "ko ; carte", ko(f"{IMG}/{f}.jpg"), "ko ; vidéo", ko(f"{VID}/{f}.mp4"), "ko")
 
 
 def mystere():
@@ -78,5 +63,3 @@ def mystere():
 
 if "--mystere" in sys.argv:
     mystere()
-for f in [x for x in sys.argv[2:] if not x.startswith("--")]:
-    fruit(f)

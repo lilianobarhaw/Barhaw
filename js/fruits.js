@@ -2,8 +2,10 @@
 // Un seul exemplaire de chaque fruit sur toute la mer : ce que tout le monde voit vient de donnees.fruits (le bot :
 // lib/fruits.js), ce qui est au membre vient de l'action « fruits ». Ici, seulement l'affichage :
 //   • l'alerte quand un fruit dérive (sa silhouette, la couleur de son aura, le compte à rebours, « Tendre la main ») ;
-//   • la scène : le fruit choisi qui tourne (48 vues rendues dans Blender, sur une planche : /img/fruits/<id>-tour.webp),
-//     qu'on fait tourner au doigt ou à la souris, et sa révélation en vidéo (/videos/fruits/<id>.mp4) ;
+//   • la scène : la SALLE DES FRUITS (une pierre gravée d'une écriture ancienne, un piédestal : /img/fruits/<id>-salle.webp,
+//     dont les signes respirent : <id>-lueur.webp) et, au-dessus du piédestal, le fruit choisi qui flotte et tourne
+//     (48 vues rendues dans Blender, recadrées serré : <id>-tourne.webp ; où le poser : scene.json), qu'on fait tourner
+//     au doigt ou à la souris ; et sa révélation en vidéo (/videos/fruits/<id>.mp4) ;
 //   • le Grimoire : toutes les cases de la première vague (trouvé, à la mer, encore un mystère) ;
 //   • « Ton pouvoir » : le coffre (manger, rendre), la maîtrise (s'entraîner), ce que le fruit fait en Battle Royale ;
 //   • ce qui se passe sur la mer, et le Livre des arcs (à chaque fin d'arc, tout retourne à la mer).
@@ -21,8 +23,10 @@ export const RARETES = {
 const rvb = (hex) => { const n = Number.parseInt(hex.slice(1), 16); return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`; };
 const teinte = (Q) => `--c:${Q.couleur};--cr:${rvb(Q.couleur)}`;
 const teindre = (e, Q) => { e.style.setProperty("--c", Q.couleur); e.style.setProperty("--cr", rvb(Q.couleur)); };
-const VUES = 48, COLONNES = 8, COTE = 360; // la planche du tour
-const IPS = 12; // le fruit tourne tout seul : 48 vues en 4 secondes
+const IPS = 9; // le fruit tourne tout seul : 48 vues en un peu plus de 5 secondes
+// où poser chaque fruit dans la salle (en pixels d'une image de 1080), et la taille de ses vues (site_salle.py)
+let SCENE = null;
+const chargerScene = () => (SCENE ||= fetch("/img/fruits/scene.json").then((r) => (r.ok ? r.json() : null)).catch(() => null));
 const num = (n) => `N° ${String(n).padStart(3, "0")}`;
 const ms = (x) => (typeof x === "number" ? x : Date.parse(x));
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
@@ -62,11 +66,14 @@ export function creerFruits(zone, api) {
     ),
     (ui.alerteAction = el("div", { class: "frt-alerte-action" })),
   );
-  ui.toile = el("canvas", { class: "frt-toile", width: COTE * 2, height: COTE * 2, "aria-label": "Le fruit, qui tourne : fais-le tourner au doigt ou à la souris" });
+  ui.salle = el("img", { class: "frt-salle", alt: "", width: 1080, height: 1080, decoding: "async", "aria-hidden": "true" });
+  ui.lueur = el("img", { class: "frt-lueur", alt: "", width: 1080, height: 1080, decoding: "async", "aria-hidden": "true", hidden: true });
+  ui.salle.addEventListener("load", () => ui.scene.classList.add("salle-prete"));
+  ui.toile = el("canvas", { class: "frt-toile", width: 720, height: 720, "aria-label": "Le fruit, qui tourne : fais-le tourner au doigt ou à la souris" });
   ui.mystere = el("img", { class: "frt-mystere", src: "/img/fruits/mystere.webp", alt: "Un fruit que personne n'a encore trouvé", width: 400, height: 400, hidden: true });
   ui.film = el("video", { class: "frt-film", playsinline: true, preload: "none", hidden: true });
   ui.indice = el("span", { class: "frt-indice", "aria-hidden": "true", text: "↔ fais-le tourner" });
-  ui.scene = el("div", { class: "frt-scene" }, el("span", { class: "frt-rayons", "aria-hidden": "true" }), el("span", { class: "frt-halo", "aria-hidden": "true" }), el("span", { class: "frt-sol", "aria-hidden": "true" }), ui.toile, ui.mystere, ui.indice, ui.film);
+  ui.scene = el("div", { class: "frt-scene" }, ui.salle, ui.lueur, ui.toile, ui.mystere, ui.indice, ui.film);
   ui.fiche = el("div", { class: "frt-fiche" });
   ui.moi = el("div", { class: "frt-moi" });
   ui.grilleTitre = el("p", { class: "sous-titre frt-sous" });
@@ -84,9 +91,10 @@ export function creerFruits(zone, api) {
     ),
   );
 
-  // ---------- la scène : le fruit qui tourne ----------
+  // ---------- la scène : la salle des fruits, et le fruit qui flotte et tourne au-dessus du piédestal ----------
   const ctx = ui.toile.getContext("2d");
-  const vue = { id: "", planche: null, affiche: null, k: 0, tire: false, x0: 0, k0: 0, elan: IPS, dernier: 0, visible: false, anim: 0, bouge: false };
+  const calme = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const vue = { id: "", planche: null, affiche: null, place: null, k: 0, tire: false, x0: 0, k0: 0, elan: IPS, dernier: 0, visible: false, anim: 0, bouge: false, t: 0 };
   const images = new Map(); // (adresse → image, pour ne rien recharger en revenant sur un fruit)
   function charger(src) {
     if (images.has(src)) return images.get(src);
@@ -94,41 +102,98 @@ export function creerFruits(zone, api) {
     images.set(src, p);
     return p;
   }
+  // la poussière de la salle : des grains de lumière qui montent doucement (en pixels de l'image de 1080)
+  const grains = Array.from({ length: 22 }, (_, i) => ({ x: 120 + ((i * 397) % 840), y: (i * 173) % 1080, v: 9 + ((i * 7) % 13), r: 1.6 + ((i * 5) % 7) * 0.45, p: i * 1.7, a: 0.35 + ((i * 3) % 5) * 0.12 }));
   function dessiner() {
-    const W = ui.toile.width;
+    // la toile suit la taille de la scène (à la finesse de l'écran, sans dépasser 1080)
+    const cote = Math.min(1080, Math.round(ui.scene.clientWidth * Math.min(2, window.devicePixelRatio || 1))) || 720;
+    if (ui.toile.width !== cote) { ui.toile.width = cote; ui.toile.height = cote; }
+    const W = cote, e = W / 1080;
     ctx.clearRect(0, 0, W, W);
+    const P = vue.place;
+    if (!P) return;
+    const [x, y, w, h] = P.cadre;
+    const flotte = calme ? 0 : Math.sin(vue.t * 1.15) * 9;
+    const cx = (x + w / 2) * e, cy = (y + h / 2 + flotte) * e;
+    // l'aura : une lueur de la couleur de la rareté, qui bat doucement
+    const Q = ui.scene.style.getPropertyValue("--cr") || "176, 107, 255";
+    ctx.globalCompositeOperation = "lighter";
+    const rayon = Math.max(w, h) * 0.62 * e;
+    const g = ctx.createRadialGradient(cx, cy, rayon * 0.15, cx, cy, rayon);
+    const fort = 0.20 + 0.06 * Math.sin(vue.t * 2.1);
+    g.addColorStop(0, `rgba(${Q}, ${fort})`); g.addColorStop(0.55, `rgba(${Q}, ${fort * 0.35})`); g.addColorStop(1, `rgba(${Q}, 0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - rayon, cy - rayon, rayon * 2, rayon * 2);
+    ctx.globalCompositeOperation = "source-over";
+    // le fruit : la vue du moment, fondue avec la suivante (le tour est doux, même lentement)
     if (vue.planche) {
-      const k = ((Math.floor(vue.k) % VUES) + VUES) % VUES;
-      ctx.drawImage(vue.planche, (k % COLONNES) * COTE, Math.floor(k / COLONNES) * COTE, COTE, COTE, 0, 0, W, W);
-    } else if (vue.affiche) ctx.drawImage(vue.affiche, 0, 0, W, W);
+      const n = P.vues, col = P.colonnes, [cw, ch] = P.cellule;
+      const kk = ((vue.k % n) + n) % n, k = Math.floor(kk), f = kk - k, k2 = (k + 1) % n;
+      ctx.drawImage(vue.planche, (k % col) * cw, Math.floor(k / col) * ch, cw, ch, x * e, (y + flotte) * e, w * e, h * e);
+      if (f > 0.04) {
+        ctx.globalAlpha = f;
+        ctx.drawImage(vue.planche, (k2 % col) * cw, Math.floor(k2 / col) * ch, cw, ch, x * e, (y + flotte) * e, w * e, h * e);
+        ctx.globalAlpha = 1;
+      }
+    } else if (vue.affiche) {
+      const s = Math.min(w, h);
+      ctx.drawImage(vue.affiche, (x + (w - s) / 2) * e, (y + (h - s) / 2 + flotte) * e, s * e, s * e);
+    }
+    // la poussière
+    if (!calme) {
+      ctx.globalCompositeOperation = "lighter";
+      for (const q of grains) {
+        const yy = ((q.y - vue.t * q.v) % 1080 + 1080) % 1080;
+        const xx = q.x + Math.sin(vue.t * 0.5 + q.p) * 14;
+        const a = q.a * (0.55 + 0.45 * Math.sin(vue.t * 2.3 + q.p)) * Math.min(1, yy / 200);
+        const gg = ctx.createRadialGradient(xx * e, yy * e, 0, xx * e, yy * e, q.r * 3 * e);
+        gg.addColorStop(0, `rgba(255, 236, 205, ${a})`); gg.addColorStop(0.35, `rgba(${Q}, ${a * 0.45})`); gg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = gg;
+        ctx.fillRect((xx - q.r * 3) * e, (yy - q.r * 3) * e, q.r * 6 * e, q.r * 6 * e);
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
   }
   function tourner(t) {
     vue.anim = 0;
-    if (!vue.visible || document.hidden || !vue.id) return;
+    if (!vue.visible || document.hidden) return;
     const dt = Math.min(0.1, (t - (vue.dernier || t)) / 1000);
     vue.dernier = t;
-    if (!vue.tire) {
-      vue.elan += (IPS - vue.elan) * Math.min(1, dt * 2.2); // (après un coup de doigt, il retrouve doucement son allure)
+    vue.t += dt;
+    if (vue.id && !vue.tire) {
+      vue.elan += ((calme ? 0 : IPS) - vue.elan) * Math.min(1, dt * 2.2); // (après un coup de doigt, il retrouve doucement son allure)
       vue.k += vue.elan * dt;
     }
     dessiner();
     vue.anim = requestAnimationFrame(tourner);
   }
-  const relancer = () => { if (!vue.anim && vue.visible && !document.hidden && vue.id) { vue.dernier = 0; vue.anim = requestAnimationFrame(tourner); } };
+  const relancer = () => { if (!vue.anim && vue.visible && !document.hidden) { vue.dernier = 0; vue.anim = requestAnimationFrame(tourner); } };
   async function montrer(id) {
-    if (vue.id === id) return;
+    if (vue.id === id && ui.salle.getAttribute("src")) return;
     vue.id = id;
-    vue.planche = vue.affiche = null;
+    vue.planche = vue.affiche = vue.place = null;
     fermerFilm();
-    ui.toile.hidden = !id;
     ui.mystere.hidden = Boolean(id);
     ui.indice.hidden = !id;
-    if (!id) { dessiner(); return; }
+    ui.scene.classList.remove("salle-prete");
+    ui.salle.src = id ? `/img/fruits/${id}-salle.webp` : "/img/fruits/mystere-salle.webp";
+    ui.lueur.hidden = !id;
+    if (id) ui.lueur.src = `/img/fruits/${id}-lueur.webp`; else ui.lueur.removeAttribute("src");
+    const sc = await chargerScene();
+    if (vue.id !== id) return;
+    if (sc?.mystere) {
+      const [x, y, w] = sc.mystere;
+      Object.assign(ui.mystere.style, { left: `${(x / 10.8).toFixed(2)}%`, top: `${(y / 10.8).toFixed(2)}%`, width: `${(w / 10.8).toFixed(2)}%` });
+    }
+    const f = id && sc?.fruits?.[id];
+    if (!f) { dessiner(); relancer(); return; }
+    vue.place = { ...f, vues: sc.vues || 48, colonnes: sc.colonnes || 8 };
     charger(`/img/fruits/${id}.webp`).then((im) => { if (vue.id === id && !vue.planche) { vue.affiche = im; dessiner(); } });
-    charger(`/img/fruits/${id}-tour.webp`).then((im) => { if (vue.id === id && im) { vue.planche = im; dessiner(); } });
+    charger(`/img/fruits/${id}-tourne.webp`).then((im) => { if (vue.id === id && im) { vue.planche = im; dessiner(); } });
     relancer();
   }
   ui.toile.addEventListener("pointerdown", (e) => {
+    if (!vue.id) return;
     vue.tire = true; vue.bouge = false; vue.x0 = e.clientX; vue.k0 = vue.k; vue.xd = e.clientX; vue.td = performance.now();
     ui.toile.setPointerCapture?.(e.pointerId);
     ui.scene.classList.add("tire");
@@ -137,11 +202,11 @@ export function creerFruits(zone, api) {
     if (!vue.tire) return;
     const dx = e.clientX - vue.x0;
     if (Math.abs(dx) > 4) { vue.bouge = true; ui.indice.classList.add("vu"); }
-    vue.k = vue.k0 - dx / 7;
+    vue.k = vue.k0 - dx / 9;
     const t = performance.now();
-    if (t - vue.td > 30) { vue.elan = -((e.clientX - vue.xd) / 7) / ((t - vue.td) / 1000); vue.xd = e.clientX; vue.td = t; }
+    if (t - vue.td > 30) { vue.elan = -((e.clientX - vue.xd) / 9) / ((t - vue.td) / 1000); vue.xd = e.clientX; vue.td = t; }
   });
-  const lacher = () => { if (!vue.tire) return; vue.tire = false; vue.elan = Math.max(-90, Math.min(90, vue.elan)); if (!vue.bouge) vue.elan = IPS; ui.scene.classList.remove("tire"); };
+  const lacher = () => { if (!vue.tire) return; vue.tire = false; vue.elan = Math.max(-60, Math.min(60, vue.elan)); if (!vue.bouge) vue.elan = IPS; ui.scene.classList.remove("tire"); };
   ui.toile.addEventListener("pointerup", lacher);
   ui.toile.addEventListener("pointercancel", lacher);
   const veille = "IntersectionObserver" in window ? new IntersectionObserver((e) => { vue.visible = e.some((x) => x.isIntersecting); relancer(); }, { rootMargin: "200px 0px" }) : null;
@@ -154,6 +219,7 @@ export function creerFruits(zone, api) {
     if (ui.film.hidden) return;
     try { ui.film.pause(); } catch {}
     ui.film.hidden = true;
+    ui.film.classList.remove("fin");
     ui.scene.classList.remove("film");
     ui.film.removeAttribute("src");
     try { ui.film.load(); } catch {}
@@ -170,6 +236,13 @@ export function creerFruits(zone, api) {
     const p = ui.film.play();
     if (p?.catch) p.catch(() => { ui.film.muted = true; ui.film.play().catch(fermerFilm); });
   }
+  ui.film.addEventListener("timeupdate", () => {
+    // (la vidéo finit dans le noir : on la fond un peu avant, et la salle, où le fruit tourne déjà, apparaît dessous)
+    if (!ui.film.hidden && ui.film.duration && ui.film.currentTime > ui.film.duration - 0.95 && !ui.film.classList.contains("fin")) {
+      ui.film.classList.add("fin");
+      setTimeout(fermerFilm, 650);
+    }
+  });
   ui.film.addEventListener("ended", fermerFilm);
   ui.film.addEventListener("error", fermerFilm);
   ui.film.addEventListener("click", fermerFilm);
