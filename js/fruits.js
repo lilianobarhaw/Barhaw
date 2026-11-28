@@ -44,7 +44,7 @@ const chrono = (t) => { const s = Math.max(0, Math.ceil((ms(t) - Date.now()) / 1
 
 export function creerFruits(zone, api) {
   const { el } = api;
-  const etat = { infos: null, moi: null, connecte: false, choix: "", occupe: "", message: null, sur: false, sig: "", vuDernier: Date.now(), tendu: "" };
+  const etat = { infos: null, moi: null, connecte: false, choix: "", occupe: "", message: null, sur: false, sig: "", vuDernier: Date.now(), tendu: "", revelees: new Set() };
   const R = (id) => RARETES[id] || RARETES.commun;
   const fruit = (id) => etat.infos?.catalogue?.find((f) => f.id === id) || null;
   const etoiles = (n) => "★".repeat(n) + "☆".repeat(5 - n);
@@ -56,7 +56,7 @@ export function creerFruits(zone, api) {
     el("div", { class: "frt-alerte-fruit", "aria-hidden": "true" }, el("span", { class: "frt-alerte-halo" }), el("img", { src: "/img/fruits/mystere.webp", alt: "", width: 400, height: 400 }), el("span", { class: "frt-alerte-point", text: "?" })),
     el("div", { class: "frt-alerte-texte" },
       el("p", { class: "frt-alerte-sur", text: "En ce moment" }),
-      el("p", { class: "frt-alerte-titre", text: "Un fruit du démon dérive !" }),
+      (ui.alerteTitre = el("p", { class: "frt-alerte-titre", text: "Un fruit du démon dérive !" })),
       (ui.alerteAura = el("p", { class: "frt-alerte-aura" })),
       el("div", { class: "frt-alerte-compte" }, (ui.alerteChrono = el("span", { class: "frt-chrono", role: "timer" })), (ui.alerteMains = el("span", { class: "frt-mains" }))),
     ),
@@ -158,12 +158,15 @@ export function creerFruits(zone, api) {
     ui.film.removeAttribute("src");
     try { ui.film.load(); } catch {}
   }
-  function reveler(id, { geste = false } = {}) {
-    if (!id) return;
+  function reveler(id, { geste = false, unefois = false } = {}) {
+    if (!id || (unefois && etat.revelees.has(id))) return;
+    etat.revelees.add(id);
     ui.film.src = `/videos/fruits/${id}.mp4`;
-    ui.film.muted = !(geste && api.sonActif?.());
+    // (sans geste, le navigateur peut refuser le son : la vidéo repart alors sans lui, juste en dessous)
+    ui.film.muted = !api.sonActif?.();
     ui.film.hidden = false;
     ui.scene.classList.add("film");
+    if (geste) { const b = ui.scene.getBoundingClientRect(); if (b.top < 60 || b.bottom > window.innerHeight - 40) ui.scene.scrollIntoView({ block: "center", behavior: "smooth" }); }
     const p = ui.film.play();
     if (p?.catch) p.catch(() => { ui.film.muted = true; ui.film.play().catch(fermerFilm); });
   }
@@ -183,7 +186,7 @@ export function creerFruits(zone, api) {
     if (d?.texte) etat.message = { texte: d.texte, erreur: Boolean(d.erreur), pour: action };
     etat.sur = false;
     etat.sig = "";
-    if (d?.ok && action === "fruit-manger") { api.son?.("victoire", { volume: 0.8 }); if (d.fruit) { choisir(d.fruit); reveler(d.fruit, { geste: true }); } }
+    if (d?.ok && action === "fruit-manger") { api.son?.("victoire", { volume: 0.8 }); if (d.fruit) { choisir(d.fruit); reveler(d.fruit, { geste: true, unefois: true }); } }
     else if (d?.ok && action === "fruit-entrainer") api.son?.(d.monte ? "victoire" : "clic", { volume: 0.7 });
     else if (d?.ok && action === "fruit-main") { etat.tendu = extra.apparition || ""; api.son?.("clic", { volume: 0.8 }); }
     return d;
@@ -197,23 +200,28 @@ export function creerFruits(zone, api) {
 
   // ---------- l'alerte : un fruit dérive ----------
   function majAlerte() {
-    const s = etat.infos?.enVue && ms(etat.infos.enVue.fin) > Date.now() ? etat.infos.enVue : null;
+    const s = etat.infos?.enVue || null;
     ui.alerte.hidden = !s;
     if (!s) return;
     const Q = R(s.rarete);
     teindre(ui.alerte, Q);
-    vider(ui.alerteAura, "Personne ne sait lequel… mais son aura est ", el("strong", { text: Q.nom.toUpperCase() }), ".");
+    // le compte à rebours est fini : la mer choisit (le bandeau reste jusqu'à ce qu'on sache qui l'a eu)
+    const choisit = ms(s.fin) <= Date.now();
+    ui.alerte.classList.toggle("choisit", choisit);
+    ui.alerteTitre.textContent = choisit ? "La mer choisit…" : "Un fruit du démon dérive !";
+    vider(ui.alerteAura, choisit ? "Un seul pirate va l'avoir. Qui ?" : ["Personne ne sait lequel… mais son aura est ", el("strong", { text: Q.nom.toUpperCase() }), "."]);
     ui.alerteChrono.textContent = chrono(s.fin);
     ui.alerteMains.textContent = s.mains ? `🤚 ${pluriel(s.mains, "main")} tendue${s.mains > 1 ? "s" : ""}` : "🤚 personne n'a encore tendu la main";
     const m = etat.moi;
     const tendue = (m?.main && m.main === s.id) || etat.tendu === s.id;
     let action;
-    if (!etat.connecte) action = [el("a", { class: "btn btn-plein", href: api.connexion || "/api/auth/login", text: "Se connecter pour tendre la main" })];
+    if (choisit) action = tendue ? [el("p", { class: "frt-alerte-ok", text: "🤚 Ta main est tendue" })] : [];
+    else if (!etat.connecte) action = [el("a", { class: "btn btn-plein", href: api.connexion || "/api/auth/login", text: "Se connecter pour tendre la main" })];
     else if (tendue) action = [el("p", { class: "frt-alerte-ok", text: "🤚 Ta main est tendue" }), el("p", { class: "frt-alerte-note", text: "La mer choisit à la fin du compte à rebours : un seul l'aura." })];
     else if (m?.fruit) action = [el("p", { class: "frt-alerte-note", text: "Tu as déjà un fruit : un seul par pirate. Celui-ci est pour un autre." })];
     else action = [el("button", { class: "btn btn-plein frt-main", type: "button", disabled: etat.occupe === "fruit-main", onclick: () => agir("fruit-main", { apparition: s.id }) }, "🤚 Tendre la main"), el("p", { class: "frt-alerte-note", text: "Un seul d'entre vous l'aura, tiré au sort parmi les mains tendues." })];
     if (etat.message?.pour === "fruit-main" && etat.message.erreur) action.push(el("p", { class: "frt-alerte-note erreur", text: etat.message.texte }));
-    const sig = JSON.stringify([s.id, etat.connecte, tendue, Boolean(m?.fruit), etat.occupe, etat.message]);
+    const sig = JSON.stringify([s.id, choisit, etat.connecte, tendue, Boolean(m?.fruit), etat.occupe, etat.message]);
     if (sig !== ui.alerteAction.dataset.sig) { ui.alerteAction.dataset.sig = sig; vider(ui.alerteAction, ...action); }
   }
 
@@ -381,8 +389,13 @@ export function creerFruits(zone, api) {
     const s = etat.infos?.enVue;
     if (!s) return;
     if (ms(s.fin) <= Date.now()) {
-      ui.alerte.hidden = true;
-      if (finDemandee !== s.id) { finDemandee = s.id; setTimeout(() => api.rafraichir?.(), 2500); setTimeout(() => api.rafraichir?.(), 9000); }
+      if (finDemandee !== s.id) {
+        finDemandee = s.id;
+        majAlerte();
+        const revoir = () => { api.rafraichir?.(); if (etat.connecte) api.revoir?.(); };
+        setTimeout(revoir, 2500);
+        setTimeout(revoir, 9000);
+      }
       return;
     }
     if (!document.hidden) ui.alerteChrono.textContent = chrono(s.fin);

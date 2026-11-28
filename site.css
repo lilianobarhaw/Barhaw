@@ -5000,6 +5000,8 @@ html.rt-cadenas-ouvert, html.rt-journal-ouvert { overflow: hidden; }
 .frt-chrono { font-family: var(--titre); font-size: clamp(24px, 3.2vw, 36px); line-height: 1; color: #fff; font-variant-numeric: tabular-nums; padding: 7px 14px 5px; border-radius: 12px; background: rgba(0, 0, 0, 0.45); border: 1.5px solid rgba(var(--cr), 0.6); }
 .frt-mains { font-family: var(--fort); font-weight: 800; font-size: 13px; color: var(--brume); }
 .frt-alerte-action { display: grid; gap: 8px; justify-items: center; text-align: center; max-width: 250px; }
+.frt-alerte.choisit .frt-chrono { animation: battre 0.9s ease-in-out infinite; }
+.frt-alerte.choisit .frt-alerte-fruit img, .frt-alerte.choisit .frt-alerte-point { animation-duration: 0.9s; }
 .frt-alerte-note { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--terne); }
 .frt-alerte-note.erreur { color: #ff9db8; }
 .frt-alerte-ok { margin: 0; font-family: var(--titre); font-size: 18px; color: var(--c); }
