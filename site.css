@@ -4907,6 +4907,7 @@ html.rt-cadenas-ouvert, html.rt-journal-ouvert { overflow: hidden; }
 .btl-ligne { margin: 0; font-size: 14.5px; line-height: 1.5; }
 .btl-ligne b { color: #ffd23f; font-family: var(--fort); font-weight: 800; }
 .btl-ligne.maree { color: #9fe9e1; }
+.btl-ligne.fruit { color: #e9c9ff; } /* un fruit du démon s'en mêle */
 .btl-podium { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .btl-podium li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--verre); }
 .btl-podium li.rang-1 { border: 1.5px solid #ffd23f; }
@@ -4966,4 +4967,170 @@ html.rt-cadenas-ouvert, html.rt-journal-ouvert { overflow: hidden; }
   .btl-vs .btl-vs-affiche, .btl-vs .btl-vs-affiche::before, .btl-vs .wanted-affiche, .btl-vs-mot { animation: none; }
   .btl-vs-affiche.perdu .wanted-affiche { opacity: 0.35; }
   .btl-bandeau { animation: btl-bandeau-calme 1.5s both; }
+}
+
+/* ============================================================================================================
+   LES FRUITS DU DÉMON (VF 1.0) : js/fruits.js. --c : la couleur de la rareté ; --cr : ses trois nombres.
+   ============================================================================================================ */
+.frt { --c: #b06bff; --cr: 176, 107, 255; display: grid; gap: clamp(20px, 2.8vw, 32px); }
+.frt [hidden] { display: none !important; }
+@keyframes frt-flotte { 0%, 100% { transform: translateY(-3%); } 50% { transform: translateY(3%); } }
+@keyframes frt-pouls { 0%, 100% { opacity: 0.55; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.06); } }
+
+/* l'alerte : un fruit dérive */
+.frt-alerte {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(14px, 2.4vw, 32px);
+  padding: clamp(16px, 2.2vw, 26px) clamp(16px, 2.6vw, 34px); border-radius: var(--rayon); border: 2px solid var(--c); overflow: hidden;
+  background: radial-gradient(90% 150% at 9% 50%, rgba(var(--cr), 0.34), transparent 62%), linear-gradient(160deg, #1d0c25, #0c0511);
+  box-shadow: 6px 7px 0 rgba(var(--cr), 0.5), 0 0 70px rgba(var(--cr), 0.26);
+}
+.frt-alerte::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent 0 22px, rgba(var(--cr), 0.05) 22px 24px); pointer-events: none; }
+.frt-alerte > * { position: relative; }
+.frt-alerte-fruit { position: relative; width: clamp(88px, 12.5vw, 150px); aspect-ratio: 1; display: grid; place-items: center; }
+.frt-alerte-fruit img { position: relative; width: 100%; height: 100%; object-fit: contain; animation: frt-flotte 3.2s ease-in-out infinite; filter: drop-shadow(0 0 12px var(--c)); }
+.frt-alerte-halo { position: absolute; inset: -22%; border-radius: 50%; background: radial-gradient(closest-side, rgba(var(--cr), 0.75), transparent 72%); animation: frt-pouls 2.4s ease-in-out infinite; }
+.frt-alerte-point { position: absolute; left: 50%; top: 57%; margin: -0.62em 0 0 -0.3em; font-family: var(--titre); font-size: clamp(30px, 4.4vw, 52px); line-height: 1.2; color: #fff; text-shadow: 0 0 18px var(--c), 0 0 4px var(--c); animation: frt-flotte 3.2s ease-in-out infinite; }
+.frt-alerte-sur { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-family: var(--fort); font-weight: 800; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); }
+.frt-alerte-sur::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); animation: battre 1.4s ease-in-out infinite; }
+.frt-alerte-titre { margin: 4px 0 0; font-family: var(--titre); font-size: clamp(21px, 3.3vw, 38px); line-height: 1.08; color: var(--blanc); }
+.frt-alerte-aura { margin: 8px 0 0; color: var(--brume); font-size: 14.5px; }
+.frt-alerte-aura strong { color: var(--c); letter-spacing: 0.06em; }
+.frt-alerte-compte { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.frt-chrono { font-family: var(--titre); font-size: clamp(24px, 3.2vw, 36px); line-height: 1; color: #fff; font-variant-numeric: tabular-nums; padding: 7px 14px 5px; border-radius: 12px; background: rgba(0, 0, 0, 0.45); border: 1.5px solid rgba(var(--cr), 0.6); }
+.frt-mains { font-family: var(--fort); font-weight: 800; font-size: 13px; color: var(--brume); }
+.frt-alerte-action { display: grid; gap: 8px; justify-items: center; text-align: center; max-width: 250px; }
+.frt-alerte.choisit .frt-chrono { animation: battre 0.9s ease-in-out infinite; }
+.frt-alerte.choisit .frt-alerte-fruit img, .frt-alerte.choisit .frt-alerte-point { animation-duration: 0.9s; }
+.frt-alerte-note { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--terne); }
+.frt-alerte-note.erreur { color: #ff9db8; }
+.frt-alerte-ok { margin: 0; font-family: var(--titre); font-size: 18px; color: var(--c); }
+.frt .btn.frt-main { font-size: 16px; padding: 14px 24px; }
+
+/* la scène et la fiche */
+.frt-haut { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(18px, 2.6vw, 34px); align-items: start; }
+.frt-scene {
+  position: relative; aspect-ratio: 1; border-radius: var(--rayon); overflow: hidden; isolation: isolate; border: 1.5px solid rgba(var(--cr), 0.45);
+  background: radial-gradient(55% 50% at 50% 38%, rgba(var(--cr), 0.18), transparent 70%), #07040a;
+  box-shadow: 6px 7px 0 var(--ombre), 0 0 42px rgba(var(--cr), 0.16); transition: border-color 0.5s, box-shadow 0.5s;
+}
+/* la salle des fruits : la pierre gravée et le piédestal (une image par fruit), ses signes qui respirent par-dessus */
+.frt-salle, .frt-lueur { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
+.frt-salle { opacity: 0; transition: opacity 0.45s; }
+.frt-scene.salle-prete .frt-salle { opacity: 1; }
+.frt-lueur { mix-blend-mode: screen; opacity: 0; animation: frt-respire 4.8s ease-in-out infinite; }
+.frt-scene:not(.salle-prete) .frt-lueur { visibility: hidden; }
+@keyframes frt-respire { 0%, 100% { opacity: 0.18; } 50% { opacity: 0.95; } }
+@media (min-width: 901px) { .frt-scene { position: sticky; top: calc(var(--entete) + 18px); } }
+.frt-toile { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.frt-scene.tire .frt-toile { cursor: grabbing; }
+.frt-mystere { position: absolute; left: 26.85%; top: 12.04%; width: 46.3%; height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 0 22px var(--c)); animation: frt-flotte 4s ease-in-out infinite; }
+.frt-indice { position: absolute; left: 50%; bottom: 4.5%; transform: translateX(-50%); padding: 5px 13px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.16); font-family: var(--fort); font-weight: 800; font-size: 11px; letter-spacing: 0.05em; color: var(--brume); white-space: nowrap; pointer-events: none; transition: opacity 0.6s; }
+.frt-indice.vu { opacity: 0; }
+.frt-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 3; background: #000; cursor: pointer; transition: opacity 0.6s; }
+.frt-film.fin { opacity: 0; pointer-events: none; }
+.frt-cote { display: grid; gap: clamp(14px, 2vw, 22px); }
+.frt-fiche, .frt-moi, .frt-journal, .frt-livre { padding: clamp(16px, 2.2vw, 24px); border-radius: var(--rayon); background: var(--panneau); border: 1.5px solid var(--ligne); }
+.frt-num { margin: 0; font-family: var(--fort); font-weight: 800; font-size: 11.5px; letter-spacing: 0.14em; color: var(--terne); }
+.frt-nom { margin: 4px 0 0; font-family: var(--titre); font-size: clamp(25px, 3.4vw, 40px); line-height: 1.05; color: var(--blanc); }
+.frt-puces { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; min-height: 26px; }
+.frt-puce { padding: 4px 11px 3px; border-radius: 999px; border: 1.5px solid var(--ligne); font-family: var(--fort); font-weight: 800; font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brume); }
+.frt-puce.rarete { border-color: var(--c); color: var(--c); background: rgba(var(--cr), 0.12); }
+.frt-pouvoir { margin: 12px 0 0; font-family: var(--fort); font-weight: 800; font-size: 17px; color: var(--violet-clair); }
+.frt-note { margin: 8px 0 0; color: var(--terne); font-size: 13.5px; }
+.frt-porteur { margin-top: 14px; display: grid; gap: 1px; padding: 11px 14px; border-radius: 14px; background: var(--verre); border: 1.5px dashed var(--ligne); }
+.frt-porteur.pris { border-style: solid; border-color: rgba(var(--cr, 255, 110, 180), 0.6); background: rgba(var(--cr, 255, 110, 180), 0.08); }
+.frt-porteur-sur { font-family: var(--fort); font-weight: 800; font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--terne); }
+.frt-porteur strong { font-family: var(--titre); font-size: 20px; line-height: 1.15; color: var(--blanc); overflow-wrap: anywhere; }
+.frt-niveau { font-size: 12.5px; color: var(--brume); }
+.frt-effets { margin-top: 14px; display: grid; gap: 10px; }
+.frt-effets p { margin: 0; display: grid; grid-template-columns: 26px 1fr; gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--brume); }
+.frt-effets strong { display: block; font-family: var(--fort); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--blanc); }
+.frt-effet-picto { font-size: 17px; line-height: 1.2; }
+.frt .btn.frt-voir { margin-top: 16px; }
+
+/* « Ton pouvoir » */
+.frt-moi { display: grid; gap: 12px; }
+.frt-moi-titre, .frt-bloc-titre { margin: 0; font-family: var(--fort); font-weight: 800; font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--violet-clair); }
+.frt-moi-texte { margin: 0; font-size: 14px; line-height: 1.5; color: var(--brume); }
+.frt-moi-texte.petit { font-size: 12.5px; color: var(--terne); }
+.frt-moi-texte strong { color: var(--blanc); }
+.frt-moi-fruit { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 14px; border: 1.5px solid rgba(var(--cr), 0.6); background: rgba(var(--cr), 0.1); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.frt-moi-fruit .frt-case-fruit { width: 62px; height: 62px; }
+.frt-moi-fruit img { filter: drop-shadow(0 0 8px rgba(var(--cr), 0.8)); }
+.frt-moi-nom { display: grid; }
+.frt-moi-nom strong { font-family: var(--titre); font-size: 17px; line-height: 1.15; color: var(--blanc); }
+.frt-moi-nom span { font-size: 12.5px; color: var(--brume); }
+.frt-moi-boutons { display: flex; flex-wrap: wrap; gap: 10px; }
+.frt-moi-sur { margin: 0; font-size: 13.5px; font-weight: 800; color: #ffd479; }
+.frt-moi-note { margin: 0; padding: 9px 12px; border-radius: 12px; background: rgba(120, 255, 190, 0.08); border: 1px solid rgba(120, 255, 190, 0.3); font-size: 13.5px; color: #bff5d8; }
+.frt-moi-note.erreur { background: rgba(255, 110, 150, 0.08); border-color: rgba(255, 110, 150, 0.35); color: #ffb7c9; }
+.frt-maitrise { display: grid; gap: 7px; }
+.frt-maitrise-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.frt-maitrise-tete strong { font-family: var(--fort); font-weight: 800; font-size: 14px; color: var(--blanc); }
+.frt-maitrise-tete span { font-size: 12px; color: var(--terne); font-variant-numeric: tabular-nums; }
+.frt-barre { height: 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); border: 1px solid var(--ligne-douce); overflow: hidden; }
+.frt-barre span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, rgba(var(--cr), 0.55), var(--c)); box-shadow: 0 0 12px rgba(var(--cr), 0.8); transition: width 0.8s var(--doux); }
+.frt-paliers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.frt-paliers span { padding: 3px 0 2px; border-radius: 8px; border: 1px solid var(--ligne-douce); text-align: center; font-family: var(--fort); font-weight: 800; font-size: 10.5px; color: var(--terne); }
+.frt-paliers span.fait { border-color: var(--c); color: var(--c); background: rgba(var(--cr), 0.12); }
+
+/* le Grimoire */
+.frt .sous-titre.frt-sous { margin: clamp(10px, 2vw, 22px) 0 0; }
+.frt-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+.frt-case { position: relative; display: grid; grid-template-rows: auto 1fr auto auto; justify-items: center; gap: 3px; padding: 9px 8px 10px; min-height: 172px; border-radius: 16px; border: 1.5px solid var(--ligne-douce); background: linear-gradient(180deg, #1c0c21, #110713); color: var(--brume); font: inherit; text-align: center; }
+button.frt-case { cursor: pointer; transition: transform 0.25s var(--rebond), border-color 0.25s, box-shadow 0.25s; }
+button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3px); border-color: var(--c); }
+.frt-case.connu { border-color: rgba(var(--cr), 0.4); background: radial-gradient(80% 60% at 50% 42%, rgba(var(--cr), 0.22), transparent 72%), linear-gradient(180deg, #1c0c21, #110713); }
+.frt-case.ici { border-color: var(--c); box-shadow: 4px 5px 0 rgba(var(--cr), 0.55); }
+.frt-case-num { justify-self: start; font-family: var(--fort); font-weight: 800; font-size: 10px; letter-spacing: 0.08em; color: var(--terne); }
+.frt-case-fruit { display: grid; place-items: center; width: 96px; height: 96px; overflow: hidden; border-radius: 50%; -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent 100%); mask-image: radial-gradient(closest-side, #000 80%, transparent 100%); }
+.frt-case-fruit img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.42); }
+.frt-case.mystere .frt-case-fruit { -webkit-mask-image: none; mask-image: none; overflow: visible; }
+.frt-case.mystere .frt-case-fruit img { transform: none; }
+.frt-case.connu:not(.pris) img { filter: saturate(0.5) brightness(0.62); }
+.frt-case.mystere img { width: 74%; height: 74%; filter: drop-shadow(0 0 7px rgba(var(--cr), 0.9)); opacity: 0.92; }
+.frt-case strong { font-family: var(--fort); font-weight: 800; font-size: 12px; line-height: 1.2; color: var(--blanc); }
+.frt-case.mystere strong { letter-spacing: 0.2em; color: var(--terne); }
+.frt-case-etat { font-size: 10.5px; line-height: 1.25; color: var(--terne); overflow-wrap: anywhere; }
+.frt-case.pris .frt-case-etat { color: var(--c); font-weight: 800; }
+.frt-case.mystere .frt-case-etat { color: var(--c); }
+.frt-case.vide { border-style: dashed; grid-column: span 2; }
+.frt-case.vide strong { color: var(--brume); }
+.frt-case-cadenas { align-self: center; font-family: var(--titre); font-size: 44px; line-height: 1; color: rgba(255, 255, 255, 0.12); }
+
+/* la mer, le Livre des arcs, les règles */
+.frt-bas { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(14px, 2vw, 22px); align-items: start; }
+.frt-journal ul, .frt-livre ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 9px; }
+.frt-journal li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 13.5px; line-height: 1.4; color: var(--brume); }
+.frt-journal li strong { color: var(--blanc); }
+.frt-journal time { font-size: 11px; color: var(--terne); white-space: nowrap; }
+.frt-vide { margin: 12px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--terne); }
+.frt-arc { margin-top: 12px; }
+.frt-arc > strong { font-family: var(--titre); font-size: 16px; color: var(--blanc); }
+.frt-arc ul { margin-top: 8px; gap: 6px; }
+.frt-arc li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--brume); }
+.frt-arc li strong { color: var(--blanc); }
+.frt-arc li em { font-style: normal; font-size: 11px; color: var(--terne); }
+.frt-regles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.frt-regle { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--verre); border: 1px solid var(--ligne-douce); }
+.frt-regle-picto { min-width: 44px; height: 44px; padding: 0 6px; display: grid; place-items: center; border-radius: 12px; background: var(--degrade-doux); border: 1px solid var(--ligne); font-family: var(--titre); font-size: 15px; color: var(--blanc); }
+.frt-regle strong { display: block; font-family: var(--fort); font-weight: 800; font-size: 13px; color: var(--blanc); }
+.frt-regle div span { display: block; font-size: 12px; line-height: 1.35; color: var(--terne); }
+
+@media (max-width: 900px) {
+  .frt-haut, .frt-bas { grid-template-columns: minmax(0, 1fr); }
+  .frt-regles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .frt-scene { max-width: 520px; width: 100%; justify-self: center; }
+}
+@media (max-width: 620px) {
+  .frt-alerte { grid-template-columns: auto minmax(0, 1fr); }
+  .frt-alerte-action { grid-column: 1 / -1; max-width: none; justify-items: stretch; }
+  .frt-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .frt-case { min-height: 150px; padding: 8px 5px 9px; }
+  .frt-case-fruit { width: 78px; height: 78px; }
+  .frt-regles { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frt-lueur, .frt-mystere, .frt-alerte-fruit img, .frt-alerte-halo, .frt-alerte-point { animation: none; }
+  .frt-lueur { opacity: 0.55; }
 }

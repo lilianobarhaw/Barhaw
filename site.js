@@ -401,13 +401,13 @@
   // sur ordinateur, une barre en bas de l'écran sur téléphone. Si la VF 1.0 se referme (le bot la retient), tout revient.
   const RUBRIQUES_VF = [
     { id: "live", nom: "Le Live", court: "Live", icone: "camera", liens: ["chaine", "boss-live", "mer", "barhaw-show", "evenements"] },
-    { id: "aventure", nom: "L'Aventure", court: "Aventure", icone: "bouteille", liens: ["grandline", "guerre", "creatures", "chasse", "battle", "chopper"] },
+    { id: "aventure", nom: "L'Aventure", court: "Aventure", icone: "bouteille", liens: ["grandline", "guerre", "creatures", "fruits", "chasse", "battle", "chopper"] },
     { id: "jeux", nom: "Les Jeux", court: "Jeux", icone: "borne", liens: ["jeux", "cartes", "faille"] },
     { id: "commu", nom: "La Commu", court: "Commu", icone: "chopes", liens: ["bahriot", "potes", "youtube", "discord"] },
   ];
   const LIENS_VF = {
     chaine: ["camera", "Le live, le tchat, le planning"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en février"],
-    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], battle: ["epees", "L'Île sans retour, une fois par mois"],
+    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], battle: ["epees", "L'Île sans retour, une fois par mois"],
     chopper: ["gamelle", "La mascotte à faire vivre"], jeux: ["borne", "Les mini-jeux et leurs records"], cartes: ["coffre", "La collection de la commu"],
     faille: ["epees", "Les games de LoL entre potes"], bahriot: ["trophee", "Toute la flotte sur les jeux Riot"], potes: ["chopes", "Les streamers potes"], youtube: ["clap", "Les vidéos"], discord: ["cloche", "Rejoindre le serveur"],
   };
@@ -4864,7 +4864,7 @@
   // la photo d'un pirate (les faux pirates des battles d'essai et de la démo ont un portrait inventé)
   const brPortrait = (p) => (Number.isInteger(p?.portrait) ? `/img/battle/portraits/${String(p.portrait).padStart(2, "0")}.png` : "");
   const photoPirate = (p) => (p?.avatar ? photoAffiche(p.avatar) : brPortrait(p));
-  const EMOJIS_BR = { duel: "⚔️", trahison: "🗡️", alliance: "🤝", bete: "🦑", absurde: "🐟", piege: "🪤", maree: "🌊", coffre: "💰", esquive: "💨", rhum: "" };
+  const EMOJIS_BR = { fruit: "😈", duel: "⚔️", trahison: "🗡️", alliance: "🤝", bete: "🦑", absurde: "🐟", piege: "🪤", maree: "🌊", coffre: "💰", esquive: "💨", rhum: "" };
   const brPetit = () => Math.min(window.innerWidth, window.innerHeight) < 700;
   // les bruitages de la battle : ceux du site (rien si le son est coupé)
   const BR_SONS = {
@@ -9254,6 +9254,53 @@
     rendreCreatures();
   }
 
+  // ---------- LES FRUITS DU DÉMON (VF 1.0) ----------
+  // Un seul exemplaire de chaque fruit sur toute la mer (le bot : lib/fruits.js). Ce que tout le monde voit est dans
+  // donnees.fruits ; ce qui est au membre vient de l'action « fruits ». Toute la partie est dessinée par js/fruits.js,
+  // chargé à son approche. Actions : « fruits », « fruit-main » { apparition }, « fruit-manger », « fruit-entrainer »,
+  // « fruit-rendre ».
+  const frt = { vue: null, charge: false, moi: null, demande: 0 };
+  const frtInfos = () => (donnees?.fruits && typeof donnees.fruits === "object" && Array.isArray(donnees.fruits.catalogue) ? donnees.fruits : null);
+  async function agirFruits(action, extra = {}) {
+    let d = {};
+    try {
+      const r = await fetch("/api/chopper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
+      d = await r.json().catch(() => ({}));
+      if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
+    } catch { d = { erreur: "reseau", texte: "Impossible de joindre le bot. Vérifie ta connexion." }; }
+    if (d.fruits) frt.moi = d.fruits;
+    if (d.public && donnees) donnees.fruits = d.public; // ce qui a changé pour tout le monde (une main tendue, un fruit mangé)
+    rendreFruits();
+    return d;
+  }
+  function rendreFruits() {
+    const section = $("fruits"), z = $("fruits-zone");
+    const s = frtInfos();
+    if (!section || !z) return;
+    section.hidden = !s || !document.documentElement.classList.contains("v4");
+    const lien = document.querySelector('a[data-lien="fruits"]');
+    if (lien) lien.hidden = section.hidden;
+    if (!s || section.hidden) return;
+    if (!frt.charge) {
+      frt.charge = true;
+      const charger3 = async () => {
+        try {
+          const m = await import("/js/fruits.js");
+          frt.vue = m.creerFruits(z, { el, agir: agirFruits, son: jouerSon, sonActif, connexion: "/api/auth/login", rafraichir: () => charger(), revoir: () => agirFruits("fruits") });
+          rendreFruits();
+        } catch { frt.charge = false; }
+      };
+      if ("IntersectionObserver" in window) {
+        const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { o.disconnect(); charger3(); } }, { rootMargin: "700px 0px" });
+        o.observe(section);
+      } else charger3();
+    }
+    // ce qui est au membre : demandé au bot à l'arrivée, puis toutes les 5 minutes
+    if (moi?.connecte && (!frt.demande || Date.now() - frt.demande > 300_000)) { frt.demande = Date.now(); agirFruits("fruits"); }
+    if (!moi?.connecte) frt.moi = null;
+    frt.vue?.rendre({ infos: s, moi: frt.moi, connecte: Boolean(moi?.connecte) });
+  }
+
   // ---------- LE SITE SECRET (VF 1.0) : « La Rature » ----------
   // Une tache d'encre tout en bas du site cache un cadenas à 4 molettes. Les 4 marques qui donnent le code sont semées
   // dans GRAND LINE : le récit de Port Barhaw (I), le navire noir qui longe la carte la nuit (II), la case rayée du
@@ -9754,6 +9801,7 @@
     rendreBahriot();
     rendreGuerre();
     rendreCreatures();
+    rendreFruits();
     rendreRature();
     rendreMer();
     rendreShow();
