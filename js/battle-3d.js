@@ -1006,6 +1006,10 @@ void main(){
   function effet(duree, maj, fin = null) { effets.push({ t0: horloge, duree, maj, fin }); }
   // quelque chose qui arrive un peu plus tard (à l'horloge de l'île : la pause et la vitesse comptent)
   function plusTard(delai, f) { effets.push({ t0: horloge + delai, duree: 1e-4, maj: () => {}, fin: f }); }
+  // un événement dont la chute arrive un peu après (la charge d'un duel, un pouvoir de fruit) : tant qu'il n'a pas frappé,
+  // ceux qui doivent tomber attendent (sinon ils tomberaient avant le coup)
+  let enVol = 0;
+  function tenir(duree) { enVol++; plusTard(duree, () => { enVol = Math.max(0, enVol - 1); }); }
   // un petit recul : p est repoussé de d (en mètres) loin de « depuis », puis revient à sa place
   function repousse(p, depuis, d = 4) {
     if (!p || !depuis || p.etat !== "debout") return;
@@ -1219,6 +1223,7 @@ void main(){
   // un duel (ou une trahison) qui n'est pas celui du round : le gagnant charge, les étincelles, le perdant tombe ou tient bon
   function evtDuel(pa, pb, tag, trahison = false, fruit = null) {
     pa.elan = { x: pb.groupe.position.x, z: pb.groupe.position.z, t0: horloge };
+    tenir(0.35);
     let fait = false;
     effet(0.6, (u) => {
       if (u < 0.42 || fait) return;
@@ -1538,6 +1543,7 @@ void main(){
       // (un pouvoir de fruit, c'est rare : la caméra va le voir de près quelques secondes, sauf pendant un duel ou la fête)
       let attente = 0;
       if (!combat && !fete && !reduit && l.fruit !== "glace" && (pa || pb)) { focusCible = pa && pb ? viser(pa, pb) : viser(pa || pb); focusCible.distance *= 0.78; focusJusqua = horloge + 4; attente = 0.7; }
+      tenir(attente + 0.6);
       plusTard(attente, () => {
         if (l.fruit === "foudre" && pb) evtFoudre(pa, pb, l.tag);
         else if (l.fruit === "explosion" && (pa || pb)) evtExplosion(pa, pb);
@@ -1572,6 +1578,7 @@ void main(){
   // tout ce qui attendait est réglé tout de suite (un nouveau round arrive, on quitte la page)
   function solder() {
     file.length = 0;
+    enVol = 0;
     for (const p of pirates.values()) if (p.aTomber) { p.aTomber = null; p.etat = "tombe"; p.fige = true; p.anim = null; redessiner(p); poserTombe(p); }
   }
 
@@ -1972,7 +1979,7 @@ void main(){
     }
     // les événements du round, l'un après l'autre ; puis ceux qui devaient tomber sans événement à eux
     while (file.length && file[0].t0 <= horloge) jouer(file.shift().l);
-    if (!file.length && !(combat && combat.phase === "choc" && combat.etapes < 2)) {
+    if (!file.length && !enVol && !(combat && combat.phase === "choc" && combat.etapes < 2)) {
       for (const p of pirates.values()) if (p.aTomber && p.etat === "debout") tomber(p, p.aTomber);
     }
     for (let k = effets.length - 1; k >= 0; k--) {
