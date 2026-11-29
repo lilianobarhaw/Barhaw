@@ -12,15 +12,20 @@
 //     coffre sort du sol et s'ouvre, un lien de lumière relie les alliés, les tentacules de la créature, le sol qui
 //     s'ouvre (le piège), la vague de la marée, la charge d'un duel. Les tombés restent en petites tombes ; la marée
 //     emporte celles du bord
+//   • les fruits du démon : le fruit de chacun flotte à côté de son affiche (/img/fruits/<id>.webp) ; chaque pouvoir a son
+//     spectacle : la foudre qui tombe du ciel (JUGEMENT), la boule de feu de l'explosion (BOUM), l'affiche qui s'étire et
+//     renvoie le coup (REBOND), le trou noir qui aspire la lumière (TROU NOIR), le pirate qui devient lumière (ESQUIVE),
+//     la mer qui gèle (ÈRE GLACIAIRE) ; et un coup de duel au fruit : les flammes, la lave, l'onde du séisme et l'air
+//     qui se brise, les étincelles bleues… (avec leurs bruitages : fr-<fruit>)
 //   • la fin : les feux d'artifice, un faisceau de lumière sur l'affiche du survivant, la caméra tourne autour de lui
 //   • avant la battle : l'île tourne doucement, avec les affiches des têtes d'affiche et celle du dernier survivant
 // creerBattle3D(toile, { couche, petit, reduit, photo, surPirate, son, ile }) → { etat(d), focus(k), pause(oui), vitesse(v), redimensionner(), arreter() }
 //   ile : l'île faite dans Blender (ce que renvoie chargerIle()) ; sans elle, le site dessine l'île lui-même
-//   d : { mode: "attente" | "direct", maree, round, pirates: [{ k, nom, avatar, portrait, prime, x, y, vivant, top, vies, mort }],
+//   d : { mode: "attente" | "direct", maree, round, pirates: [{ k, nom, avatar, portrait, prime, x, y, vivant, top, vies, mort, fruit }],
 //         suspense: { a, b } | null, dernier: { round, fil, duel } | null, fete: k du survivant | null,
 //         rythme: le temps (s) pour jouer les événements d'un round (7 par défaut) }
 //   son(nom) : la page joue le bruitage si elle veut (suspense, choc, tombe, plouf, envol, bete, piege, epee, coffre,
-//   rhum, alliance, maree, feu, victoire)
+//   rhum, alliance, maree, feu, victoire, et fr-<fruit> pour les pouvoirs des fruits)
 //   couche : un calque (div) au-dessus de la toile, pour les étiquettes (noms, gains qui s'envolent)
 import * as THREE from "./three-r170.module.min.js";
 
@@ -897,6 +902,16 @@ void main(){
     couronne.scale.set(2.4, 1.8, 1);
     couronne.visible = false;
     tete.add(couronne);
+    // son fruit du démon : il flotte en haut à droite de l'affiche, dans une petite lueur de sa couleur
+    const fruitLueur = new THREE.Sprite(new THREE.SpriteMaterial({ map: texEclat, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    fruitLueur.position.set(2.15, 4.75, 0.08);
+    fruitLueur.scale.set(3.6, 3.6, 1);
+    tete.add(fruitLueur);
+    const fruit = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+    fruit.position.set(2.15, 4.75, 0.12);
+    fruit.scale.set(2.3, 2.3, 1);
+    fruit.visible = false;
+    tete.add(fruit);
     groupe.add(tete);
     const tombe = new THREE.Sprite(new THREE.SpriteMaterial({ map: texTombe, transparent: true, depthWrite: false }));
     tombe.scale.set(2.2, 2.2, 1);
@@ -905,7 +920,7 @@ void main(){
     groupe.add(tombe);
     scene.add(groupe);
     const p = {
-      k: d.k, d, c, tex, groupe, tete, affiche, aura, couronne, tombe, image: null, photo: null, pos: { x: 0, z: 0 }, cible: { x: 0, z: 0 },
+      k: d.k, d, c, tex, groupe, tete, affiche, aura, couronne, tombe, fruit, fruitLueur, fruitId: "", image: null, photo: null, pos: { x: 0, z: 0 }, cible: { x: 0, z: 0 },
       etat: "debout", anim: null, phase: Math.random() * 9, echelle: 1,
       // aTomber : il est éliminé, mais il reste debout jusqu'à ce que son événement soit joué ; fige : il ne bouge plus (tombé)
       // saut, elan, trajet : un petit saut, une charge vers quelqu'un, le bond quand il change de place ; arene : sa place de duel
@@ -915,7 +930,29 @@ void main(){
     p.pos = { ...m }; p.cible = { ...m };
     redessiner(p);
     chargerPhoto(p);
+    poserFruit(p);
     return p;
+  }
+  // le fruit du démon d'un pirate (son image arrive une fois pour toutes les affiches)
+  const texFruits = new Map();
+  function texFruit(id) {
+    if (!texFruits.has(id)) {
+      const t = new THREE.TextureLoader().load(`/img/fruits/${id}.webp`, () => { for (const p of pirates.values()) if (p.fruitId === id) p.fruit.visible = true; });
+      t.colorSpace = THREE.SRGBColorSpace;
+      texFruits.set(id, t);
+    }
+    return texFruits.get(id);
+  }
+  function poserFruit(p) {
+    const id = FRUIT_COULEURS[p.d.fruit] ? p.d.fruit : "";
+    if (id === p.fruitId) return;
+    p.fruitId = id;
+    if (!id) { p.fruit.visible = false; p.fruitLueur.material.opacity = 0; return; }
+    const t = texFruit(id);
+    p.fruit.material.map = t;
+    p.fruit.material.needsUpdate = true;
+    p.fruit.visible = Boolean(t.image);
+    p.fruitLueur.material.color.copy(couleurFruit(id));
   }
   // la photo du pirate (rechargée si ce numéro devient quelqu'un d'autre : une autre battle, la rediff)
   function chargerPhoto(p) {
@@ -967,6 +1004,14 @@ void main(){
   // les effets : des choses qui ne vivent qu'un moment (maj(u) de 0 à 1, puis fin())
   const effets = [];
   function effet(duree, maj, fin = null) { effets.push({ t0: horloge, duree, maj, fin }); }
+  // quelque chose qui arrive un peu plus tard (à l'horloge de l'île : la pause et la vitesse comptent)
+  function plusTard(delai, f) { effets.push({ t0: horloge + delai, duree: 1e-4, maj: () => {}, fin: f }); }
+  // un petit recul : p est repoussé de d (en mètres) loin de « depuis », puis revient à sa place
+  function repousse(p, depuis, d = 4) {
+    if (!p || !depuis || p.etat !== "debout") return;
+    const dx = p.pos.x - depuis.pos.x, dz = p.pos.z - depuis.pos.z, l = Math.hypot(dx, dz) || 1;
+    p.elan = { x: p.pos.x + (dx / l) * d / 0.6, z: p.pos.z + (dz / l) * d / 0.6, t0: horloge };
+  }
   const geoAnneau = new THREE.RingGeometry(0.8, 1, 48);
   const hautZ = new THREE.Vector3(0, 0, 1), nrmSol = new THREE.Vector3();
   const geoArene = new THREE.CylinderGeometry(1, 1, 1, 56, 1, true).translate(0, 0.5, 0);
@@ -1002,6 +1047,11 @@ void main(){
     effet(1.1, (u) => { m.scale.set(1 + u * 1.5, 38 * Math.min(1, u * 5), 1 + u * 1.5); m.material.opacity = 0.75 * Math.min(1, u * 8) * (1 - u); }, () => { scene.remove(m); m.material.dispose(); });
   }
   const BLANC = new THREE.Color(1, 0.96, 0.84), OR = new THREE.Color(1, 0.8, 0.28), BLEU = new THREE.Color(0.5, 0.75, 1), ROUGE = new THREE.Color(1, 0.3, 0.22), TERRE = new THREE.Color(0.85, 0.7, 0.5);
+  // la couleur de chaque fruit du démon (celle de sa salle et de sa vidéo)
+  const FRUIT_COULEURS = Object.fromEntries(Object.entries({
+    feu: [1, 0.36, 0.06], foudre: [0.35, 0.7, 1], explosion: [1, 0.3, 0.05], caoutchouc: [1, 0.3, 0.16], tenebres: [0.62, 0.3, 1],
+    seisme: [0.4, 0.85, 1], glace: [0.55, 0.85, 1], magma: [1, 0.33, 0.05], lumiere: [1, 0.85, 0.35],
+  }).map(([k, [r, g, b]]) => [k, new THREE.Color(r, g, b)]));
   // un point au-dessus de l'affiche d'un pirate (marge : de combien au-dessus de son bord), ou devant son milieu
   const auDessus = (p, marge = 1.5) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + 8.4 * p.echelle + marge, p.groupe.position.z);
   const auMilieu = (p) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + 6 * p.echelle, p.groupe.position.z);
@@ -1167,14 +1217,15 @@ void main(){
     effet(1.5, () => {}, () => { flotter("✨", ou, "or"); gerbe(ou, BLANC, 10, 4, 2); });
   }
   // un duel (ou une trahison) qui n'est pas celui du round : le gagnant charge, les étincelles, le perdant tombe ou tient bon
-  function evtDuel(pa, pb, tag, trahison = false) {
+  function evtDuel(pa, pb, tag, trahison = false, fruit = null) {
     pa.elan = { x: pb.groupe.position.x, z: pb.groupe.position.z, t0: horloge };
     let fait = false;
     effet(0.6, (u) => {
       if (u < 0.42 || fait) return;
       fait = true;
       gerbe(auMilieu(pb), trahison ? ROUGE : BLANC, 26, 10);
-      son("epee");
+      if (FRUIT_COULEURS[fruit]) coupDeFruit(fruit, auMilieu(pb), pb.groupe.position.x, pb.groupe.position.z);
+      else son("epee");
       if (pb.aTomber) {
         tomber(pb, trahison ? "trahison" : "duel");
         if (tag) flotter(/฿/.test(tag) ? tag : `🗡️ ${tag}`, auDessus(pa, 2), /฿/.test(tag) ? "or" : "rouge");
@@ -1190,12 +1241,314 @@ void main(){
     p.saut = horloge;
     flotter("💨", auDessus(p, 1.5), "bleu");
   }
+  // ---------- les pouvoirs des fruits du démon ----------
+  // un ruban de lumière tourné vers la caméra le long de points (pour la foudre, l'air qui se brise)
+  const vue3 = new THREE.Vector3(), cote3 = new THREE.Vector3(), tan3 = new THREE.Vector3();
+  function ruban(points, largeur, couleur, opacite = 1) {
+    const n = points.length;
+    const pos = new Float32Array(n * 6), idx = [];
+    for (let i = 0; i < n; i++) {
+      const a = points[Math.max(0, i - 1)], b = points[Math.min(n - 1, i + 1)];
+      tan3.subVectors(b, a).normalize();
+      vue3.subVectors(camera.position, points[i]).normalize();
+      cote3.crossVectors(tan3, vue3).normalize().multiplyScalar(largeur * (i === n - 1 ? 0.3 : 1) / 2);
+      pos.set([points[i].x - cote3.x, points[i].y - cote3.y, points[i].z - cote3.z, points[i].x + cote3.x, points[i].y + cote3.y, points[i].z + cote3.z], i * 6);
+      if (i < n - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: opacite, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    m.frustumCulled = false;
+    scene.add(m);
+    return m;
+  }
+  const jeter = (m) => { scene.remove(m); m.geometry?.dispose?.(); m.material.dispose(); };
+  // un éclair en zigzag de a à b (déplacement du milieu, de plus en plus fin), et quelques branches
+  function zigzag(a, b, ecart, niveaux = 6) {
+    let pts = [a.clone(), b.clone()];
+    let e = ecart;
+    for (let n = 0; n < niveaux; n++) {
+      const nv = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const m = pts[i].clone().lerp(pts[i + 1], 0.5);
+        m.x += (Math.random() - 0.5) * e; m.y += (Math.random() - 0.5) * e * 0.35; m.z += (Math.random() - 0.5) * e;
+        nv.push(m, pts[i + 1]);
+      }
+      pts = nv;
+      e *= 0.55;
+    }
+    return pts;
+  }
+  // une lueur ronde qui grossit et s'éteint (un éclat, la boule de feu, un flash)
+  function flash(pos, couleur, depart, fin, duree, opacite = 1, additif = true, montee = 0) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texEclat, color: couleur, transparent: true, depthWrite: false, blending: additif ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false }));
+    s.position.copy(pos);
+    scene.add(s);
+    effet(duree, (u) => { s.scale.setScalar(depart + (fin - depart) * (1 - (1 - u) ** 2)); s.material.opacity = opacite * (1 - u) ** 1.3; s.position.y = pos.y + montee * u; }, () => jeter(s));
+    return s;
+  }
+  const texFumee = lueur("rgba(40,34,32,0.9)", 64);
+  function fumee(pos, n = 6, taille = 5) {
+    if (reduit) n = 2;
+    for (let k = 0; k < n; k++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFumee, transparent: true, opacity: 0, depthWrite: false, fog: true }));
+      const o = new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3);
+      s.position.copy(pos).add(o);
+      scene.add(s);
+      const t = 1.6 + Math.random() * 1.2, d = Math.random() * 0.25;
+      effet(t + d, (u) => {
+        const v = Math.max(0, (u * (t + d) - d) / t);
+        s.scale.setScalar(taille * (0.4 + v * 1.4));
+        s.position.y = pos.y + o.y + v * 6;
+        s.material.opacity = 0.75 * Math.min(1, v * 6) * (1 - v);
+      }, () => jeter(s));
+    }
+  }
+  const couleurFruit = (id) => FRUIT_COULEURS[id] || BLANC;
+  // le coup d'un duel gagné grâce à un fruit : à l'endroit du choc
+  function coupDeFruit(id, M, x, z) {
+    const c = couleurFruit(id);
+    son(`fr-${id}`);
+    if (id === "feu") {
+      gerbe(M, c, 52, 12, -6, 1.4, 2.5); // (elles montent : des flammes)
+      gerbe(M, new THREE.Color(1, 0.85, 0.3), 24, 9, -4, 1.1, 1.6);
+      flash(M, c, 5, 22, 0.7, 0.95, true, 4);
+      anneau(x, z, c, 15, 0.8);
+    } else if (id === "magma") {
+      gerbe(M, c, 48, 15, 28, 1.5, 2.7); // (lourdes : de la lave)
+      gerbe(M, new THREE.Color(1, 0.7, 0.2), 20, 10, 22, 1.1, 1.6);
+      flash(M, c, 5, 20, 0.8, 0.9, true, 2);
+      fumee(M, 6, 8);
+      anneau(x, z, c, 14, 1);
+    } else if (id === "seisme") {
+      for (let k = 0; k < 3; k++) plusTard(k * 0.12, () => anneau(x, z, BLANC.clone().lerp(c, 0.4), 14 + k * 9, 0.9));
+      verre(M, c);
+      flash(M, BLANC, 6, 22, 0.35, 0.9);
+      if (!reduit) tremblement = Math.max(tremblement, 1.1);
+    } else if (id === "foudre") {
+      const haut = M.clone().add(new THREE.Vector3((Math.random() - 0.5) * 4, 18, (Math.random() - 0.5) * 4));
+      eclair(haut, M, c, 0.8);
+      gerbe(M, c, 34, 12, 16, 0.8);
+    } else if (id === "explosion") {
+      bouleDeFeu(M, 0.7);
+    } else if (id === "tenebres") {
+      flash(M, c, 3, 12, 0.6, 0.8);
+      gerbe(M, c, 30, 9, 6, 1.1);
+      const noir = flash(M, new THREE.Color(0, 0, 0), 4, 8, 0.6, 0.85, false);
+      noir.renderOrder = 2;
+    } else if (id === "lumiere") {
+      flash(M, BLANC, 6, 26, 0.4, 1);
+      gerbe(M, c, 36, 14, 4, 1, 1.2);
+    } else if (id === "glace") {
+      gerbe(M, c, 34, 10, 20, 1.2, 1.4);
+      flash(M, c, 4, 14, 0.5, 0.8);
+      anneau(x, z, c, 12, 1);
+    } else if (id === "caoutchouc") {
+      anneau(x, z, c, 10, 0.6);
+      gerbe(M, c, 20, 8, 12, 0.8);
+    }
+  }
+  // la foudre : un zigzag du ciel, ses branches, le ciel qui s'éclaire
+  function eclair(haut, bas, couleur, duree = 0.55) {
+    const pts = zigzag(haut, bas, haut.distanceTo(bas) * 0.28);
+    const coeur = ruban(pts, 0.42, new THREE.Color(1, 1, 1), 1);
+    const halo = ruban(pts, 2.6, couleur, 0.45);
+    const branches = [];
+    if (!reduit) for (let k = 0; k < 3; k++) {
+      const i = 6 + Math.floor(Math.random() * (pts.length * 0.6));
+      const a = pts[i], b = a.clone().add(new THREE.Vector3((Math.random() - 0.5) * 12, -6 - Math.random() * 8, (Math.random() - 0.5) * 12));
+      branches.push(ruban(zigzag(a, b, 4, 4), 0.22, couleur.clone().lerp(BLANC, 0.5), 0.8));
+    }
+    uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 1.6);
+    const tout = [coeur, halo, ...branches];
+    // (il clignote : allumé, presque éteint, rallumé, puis il s'efface)
+    effet(duree, (u) => {
+      const f = u < 0.12 ? 1 : u < 0.2 ? 0.15 : u < 0.34 ? 1 : 1 - (u - 0.34) / 0.66;
+      coeur.material.opacity = f; halo.material.opacity = 0.45 * f;
+      for (const b of branches) b.material.opacity = 0.8 * f * (u < 0.5 ? 1 : 0);
+    }, () => tout.forEach(jeter));
+  }
+  // l'explosion : la boule de feu, son cœur blanc, la fumée, les éclats
+  function bouleDeFeu(M, force = 1) {
+    flash(M, BLANC, 3, 14 * force, 0.3, 1);
+    flash(M, new THREE.Color(1, 0.62, 0.18), 4, 26 * force, 0.85, 1, true, 4);
+    flash(M, new THREE.Color(1, 0.28, 0.05), 6, 34 * force, 1.2, 0.85, true, 7);
+    plusTard(0.12, () => flash(M, new THREE.Color(1, 0.45, 0.1), 8, 30 * force, 0.9, 0.6, true, 9));
+    gerbe(M, new THREE.Color(1, 0.55, 0.15), Math.round(64 * force), 21 * force, 14, 1.3, 2.1);
+    gerbe(M, new THREE.Color(1, 0.9, 0.5), 22, 12 * force, 10, 0.9, 1.4);
+    fumee(M.clone().add(new THREE.Vector3(0, 3, 0)), 8, 10 * force);
+    anneau(M.x, M.z, new THREE.Color(1, 0.6, 0.25), 26 * force, 0.9);
+    if (!reduit) tremblement = Math.max(tremblement, 0.9 * force);
+  }
+  // l'air qui se brise comme une vitre : des fêlures blanches qui partent du choc, face à la caméra
+  function verre(M, couleur) {
+    if (reduit) return;
+    const traits = [];
+    vue3.subVectors(camera.position, M).normalize();
+    const droite = new THREE.Vector3().crossVectors(vue3, new THREE.Vector3(0, 1, 0)).normalize();
+    const hautV = new THREE.Vector3().crossVectors(droite, vue3).normalize();
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2 + Math.random() * 0.3, l = 7 + Math.random() * 6;
+      const b = M.clone().addScaledVector(droite, Math.cos(a) * l).addScaledVector(hautV, Math.sin(a) * l);
+      traits.push(ruban(zigzag(M, b, 2.2, 3), 0.16, BLANC.clone().lerp(couleur, 0.3), 0.9));
+    }
+    effet(0.7, (u) => { for (const t of traits) t.material.opacity = 0.9 * (u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85); }, () => traits.forEach(jeter));
+  }
+  // JUGEMENT : la foudre tombe du ciel sur un pirate (lancée par celui qui a le Goro Goro)
+  function evtFoudre(pa, pb, tag) {
+    const c = couleurFruit("foudre");
+    if (pa && pa.etat === "debout") { gerbe(auDessus(pa, 0), c, 14, 5, -2, 0.6); flash(auMilieu(pa), c, 3, 9, 0.4, 0.7); }
+    effet(0.3, () => {}, () => {
+      const bas = auMilieu(pb), haut = bas.clone().add(new THREE.Vector3((Math.random() - 0.5) * 10, 55, (Math.random() - 0.5) * 10));
+      eclair(haut, bas, c, 0.6);
+      flash(bas, new THREE.Color(0.8, 0.9, 1), 6, 24, 0.45, 1);
+      gerbe(bas, c, 46, 15, 16, 0.9);
+      anneau(pb.groupe.position.x, pb.groupe.position.z, c, 14, 0.8);
+      fumee(new THREE.Vector3(pb.groupe.position.x, sol(pb.pos.x, pb.pos.z) + 1, pb.groupe.position.z), 4, 4);
+      son("fr-foudre");
+      if (!reduit) tremblement = Math.max(tremblement, 0.7);
+      if (pb.aTomber) tomber(pb, "duel");
+      else if (pb.etat === "debout") flotter("TIENT BON", auDessus(pb, 2), "bleu");
+      if (tag) flotter(/฿/.test(tag) ? tag : `⚡ ${tag}`, auDessus(pa || pb, 2.5), /฿/.test(tag) ? "or" : "bleu");
+    });
+  }
+  // BOUM : celui qui perd explose ; son vainqueur prend le souffle
+  function evtExplosion(pa, pb) {
+    const M = pa ? auMilieu(pa) : auMilieu(pb);
+    bouleDeFeu(M, 1);
+    son("fr-explosion");
+    flotter("💥 BOUM", M.clone().add(new THREE.Vector3(0, 4, 0)), "rouge");
+    if (pb) {
+      repousse(pb, pa, 4); // (le souffle le repousse)
+      effet(0.35, () => {}, () => {
+        if (pb.aTomber) tomber(pb, "duel");
+        else if (pb.etat === "debout") { flotter("TIENT BON", auDessus(pb, 2), "bleu"); anneau(pb.groupe.position.x, pb.groupe.position.z, BLEU, 6, 0.7); }
+      });
+    }
+  }
+  // REBOND : le coup qui devait l'éliminer rebondit sur l'affiche en caoutchouc (elle s'étire, puis claque)
+  function evtRebond(pa, pb) {
+    const c = couleurFruit("caoutchouc");
+    if (pa && pa.etat === "debout") pa.elan = { x: pb.pos.x, z: pb.pos.z, t0: horloge };
+    son("fr-caoutchouc");
+    effet(1.1, (u) => {
+      if (pb.etat !== "debout") return;
+      // (un ressort amorti : tout en hauteur, tout écrasé, puis il se calme)
+      const k = Math.exp(-u * 4.2) * Math.sin(u * 22);
+      pb.tete.scale.set(1 - k * 0.4, 1 + k * 0.8, 1);
+    }, () => pb.tete.scale.set(1, 1, 1));
+    effet(0.25, () => {}, () => {
+      anneau(pb.groupe.position.x, pb.groupe.position.z, c, 9, 0.6);
+      gerbe(auMilieu(pb), c, 18, 9, 14, 0.7);
+      if (pa && pa.etat === "debout") { repousse(pa, pb, 5); pa.saut = horloge; }
+      flotter("🎈 REBOND", auDessus(pb, 2), "rose");
+    });
+  }
+  // TROU NOIR : entre les deux, un trou noir aspire la lumière (et le fruit d'en face s'éteint)
+  const texAnneauNoir = texture((() => {
+    const c = toile(128, 128), g = c.getContext("2d");
+    const d = g.createRadialGradient(64, 64, 20, 64, 64, 62);
+    d.addColorStop(0, "rgba(0,0,0,0)"); d.addColorStop(0.42, "rgba(150,80,255,0.0)"); d.addColorStop(0.55, "rgba(190,120,255,1)"); d.addColorStop(0.68, "rgba(120,50,230,0.5)"); d.addColorStop(1, "rgba(60,0,140,0)");
+    g.fillStyle = d; g.fillRect(0, 0, 128, 128);
+    return c;
+  })());
+  const texRond = lueur("rgba(0,0,0,1)", 64);
+  function evtTrouNoir(pa, pb) {
+    const c = couleurFruit("tenebres");
+    const A = pa ? auMilieu(pa) : null, B = auMilieu(pb);
+    const M = A ? A.clone().lerp(B, 0.5) : B.clone().add(new THREE.Vector3(0, 2, 0));
+    son("fr-tenebres");
+    const coeur = new THREE.Sprite(new THREE.SpriteMaterial({ map: texRond, color: 0x000000, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    const bord = new THREE.Sprite(new THREE.SpriteMaterial({ map: texAnneauNoir, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    coeur.position.copy(M); bord.position.copy(M);
+    coeur.renderOrder = 3; bord.renderOrder = 4;
+    scene.add(coeur, bord);
+    // des grains de lumière tournent et tombent dedans
+    const grains = [];
+    for (let k = 0; k < (reduit ? 10 : 46); k++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texEclat, color: Math.random() < 0.3 ? BLANC : c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      s.userData = { a: Math.random() * Math.PI * 2, r: 7 + Math.random() * 7, h: (Math.random() - 0.5) * 8, d: Math.random() * 0.45, s: 0.4 + Math.random() * 0.7 };
+      scene.add(s);
+      grains.push(s);
+    }
+    // le fruit de celui d'en face s'éteint (sa lueur file vers le trou)
+    if (pb.fruitId) { const f0 = pb.fruit.position.clone(); pb.fruit.getWorldPosition(f0); gerbe(f0, couleurFruit(pb.fruitId), 12, 3, 0, 0.6); }
+    effet(1.8, (u) => {
+      const g = u < 0.25 ? u / 0.25 : u < 0.8 ? 1 : 1 - (u - 0.8) / 0.2;
+      const r = 3.2 + 3.4 * g * (1 + 0.06 * Math.sin(u * 40));
+      coeur.scale.setScalar(r * 1.25); coeur.material.opacity = 0.95 * g;
+      bord.scale.setScalar(r * 2.3); bord.material.opacity = g; bord.material.rotation = u * 8;
+      for (const s of grains) {
+        const q = s.userData, v = Math.max(0, Math.min(1, (u - q.d) / 0.9));
+        const rr = q.r * (1 - v) ** 1.4, a = q.a + v * 7;
+        s.position.set(M.x + Math.cos(a) * rr, M.y + q.h * (1 - v), M.z + Math.sin(a) * rr);
+        s.scale.setScalar(q.s * (1 - v * 0.6));
+        s.material.opacity = v > 0 && v < 1 ? Math.min(1, v * 5) * (1 - v) : 0;
+      }
+    }, () => {
+      jeter(coeur); jeter(bord); grains.forEach(jeter);
+      flash(M, c, 3, 16, 0.4, 0.9);
+      anneau(M.x, M.z, c, 10, 0.6);
+    });
+    flotter("🕳️ TROU NOIR", M.clone().add(new THREE.Vector3(0, 6, 0)), "violet");
+  }
+  // ESQUIVE (lumière) : le pirate devient un trait de lumière, disparaît et revient à côté
+  function evtLumiere(pb) {
+    const c = couleurFruit("lumiere");
+    const x = pb.groupe.position.x, z = pb.groupe.position.z;
+    son("fr-lumiere");
+    const colonne = new THREE.Mesh(geoTrait, new THREE.MeshBasicMaterial({ map: texArene, color: new THREE.Color(2, 1.8, 1), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    colonne.position.set(x, sol(x, z) - 1, z);
+    scene.add(colonne);
+    flash(auMilieu(pb), BLANC, 5, 20, 0.5, 1);
+    gerbe(auMilieu(pb), c, 40, 12, -2, 1, 1.1);
+    effet(0.9, (u) => {
+      colonne.scale.set(1.2 + u * 1.5, 60, 1.2 + u * 1.5);
+      colonne.material.opacity = 0.9 * Math.min(1, u * 10) * (1 - u);
+      pb.groupe.visible = !(u > 0.08 && u < 0.32); // (il n'est plus là… puis il revient)
+    }, () => { jeter(colonne); pb.groupe.visible = true; pb.saut = horloge; });
+    flotter("✨ ESQUIVE", auDessus(pb, 2), "or");
+  }
+  // ÈRE GLACIAIRE : la mer gèle autour de l'île (la marée ne l'emporte pas)
+  const geoDisque = new THREE.CircleGeometry(1, 64);
+  function evtGlace(pa) {
+    const c = couleurFruit("glace");
+    son("fr-glace");
+    const glace = new THREE.Mesh(geoDisque, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.92, 1), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    glace.rotation.x = -Math.PI / 2;
+    glace.position.set(0, niveau + 0.35, 0);
+    scene.add(glace);
+    effet(3, (u) => {
+      glace.scale.setScalar(R * (1.05 + 1.1 * (1 - (1 - Math.min(1, u * 2.5)) ** 3)));
+      glace.material.opacity = 0.28 * Math.min(1, u * 4) * (1 - lisse(0.6, 1, u));
+    }, () => jeter(glace));
+    anneau(0, 0, c, R * 2.2, 2.2, niveau + 0.5);
+    if (pa) {
+      gerbe(auMilieu(pa), c, 40, 11, 14, 1.2, 1.3);
+      flash(auMilieu(pa), BLANC, 4, 16, 0.5, 0.8);
+      flotter("❄️ ÈRE GLACIAIRE", auDessus(pa, 2), "bleu");
+    }
+  }
   function jouer(l) {
     const pa = l.a != null ? pirates.get(l.a) : null, pb = l.b != null ? pirates.get(l.b) : null;
     const ou = (l.type === "rhum" || l.type === "coffre" || l.type === "esquive" || l.type === "alliance" ? pa : pb) || pa || pb;
-    if (ou) signal(ou.groupe.position.x, ou.groupe.position.z, { rhum: new THREE.Color(0.5, 1, 0.6), coffre: OR, alliance: BLEU, esquive: BLEU, bete: new THREE.Color(0.75, 0.5, 1), maree: BLEU, trahison: ROUGE }[l.type] || BLANC);
-    if (l.type === "rhum" && pa) evtRhum(pa);
-    else if (l.type === "duel" && pa && pb) evtDuel(pa, pb, l.tag);
+    if (ou) signal(ou.groupe.position.x, ou.groupe.position.z, l.type === "fruit" ? couleurFruit(l.fruit) : { rhum: new THREE.Color(0.5, 1, 0.6), coffre: OR, alliance: BLEU, esquive: BLEU, bete: new THREE.Color(0.75, 0.5, 1), maree: BLEU, trahison: ROUGE }[l.type] || BLANC);
+    if (l.type === "fruit") {
+      // (un pouvoir de fruit, c'est rare : la caméra va le voir de près quelques secondes, sauf pendant un duel ou la fête)
+      let attente = 0;
+      if (!combat && !fete && !reduit && l.fruit !== "glace" && (pa || pb)) { focusCible = pa && pb ? viser(pa, pb) : viser(pa || pb); focusCible.distance *= 0.78; focusJusqua = horloge + 4; attente = 0.7; }
+      plusTard(attente, () => {
+        if (l.fruit === "foudre" && pb) evtFoudre(pa, pb, l.tag);
+        else if (l.fruit === "explosion" && (pa || pb)) evtExplosion(pa, pb);
+        else if (l.fruit === "caoutchouc" && pb) evtRebond(pa, pb);
+        else if (l.fruit === "tenebres" && pb) evtTrouNoir(pa, pb);
+        else if (l.fruit === "lumiere" && pb) evtLumiere(pb);
+        else if (l.fruit === "glace") evtGlace(pa || pb);
+        else if (pb) { gerbe(auMilieu(pb), couleurFruit(l.fruit), 26, 9); son(`fr-${l.fruit}`); }
+      });
+    } else if (l.type === "rhum" && pa) evtRhum(pa);
+    else if (l.type === "duel" && pa && pb) evtDuel(pa, pb, l.tag, false, l.fruit);
     else if (l.type === "trahison" && pa && pb) evtDuel(pa, pb, l.tag || "TRAHISON", true);
     else if (l.type === "maree" && pb) evtMaree(pb);
     else if (l.type === "bete" && pb) evtBete(pb, l.tag);
@@ -1309,6 +1662,7 @@ void main(){
       effet(0.3, (v) => { eclair.scale.setScalar(12 + v * 26); eclair.material.opacity = 1 - v; }, () => { scene.remove(eclair); eclair.material.dispose(); });
       if (!reduit) tremblement = 0.55;
       son("choc");
+      if (FRUIT_COULEURS[c.fruit]) coupDeFruit(c.fruit, M, c.mx, c.mz);
     }
     if (u >= 0.34 && c.etapes < 2) {
       c.etapes = 2;
@@ -1397,6 +1751,7 @@ void main(){
         else { p.etat = "tombe"; p.fige = true; poserTombe(p); }
       }
       if (avant.avatar !== x.avatar || avant.portrait !== x.portrait) chargerPhoto(p);
+      if (avant.fruit !== x.fruit) poserFruit(p);
       if (avant.top !== x.top || avant.prime !== x.prime || avant.vivant !== x.vivant || avant.nom !== x.nom || avant.vies !== x.vies) redessiner(p);
       p.couronne.visible = Boolean(x.top && x.vivant);
     }
@@ -1423,7 +1778,9 @@ void main(){
         combat.phase = "choc";
         combat.t0 = horloge;
         combat.res = du;
-        combat.tag = (dr.fil || []).find((l) => l.type === "duel" && l.a === du.gagnant && l.b === du.perdant)?.tag || "";
+        const ligneDuel = (dr.fil || []).find((l) => l.type === "duel" && l.a === du.gagnant && l.b === du.perdant);
+        combat.tag = ligneDuel?.tag || "";
+        combat.fruit = ligneDuel?.fruit || null;
       } else finirCombat();
       focusJusqua = horloge + 5.5; // on garde le résultat à l'écran quelques secondes
     }
@@ -1709,6 +2066,12 @@ void main(){
         p.tete.rotation.z = reduit ? 0 : Math.sin(t * 1.8 + p.phase) * 0.04 * (enDuel ? 2.2 : 1) + penche + Math.sin(t * 37 + p.phase) * 0.03 * tension;
         p.aura.material.map = enDuel ? (combat.a === p ? texHaloBleu : texHaloRouge) : texHaloOr;
         p.aura.material.opacity += ((enDuel || enFete ? 0.95 : p.d.top ? 0.6 : 0) - p.aura.material.opacity) * Math.min(1, dt * 4);
+        if (p.fruitId) {
+          const f = reduit ? 0 : Math.sin(t * 2.2 + p.phase);
+          p.fruit.position.y = 4.75 + f * 0.16;
+          p.fruitLueur.position.y = p.fruit.position.y;
+          p.fruitLueur.material.opacity = p.fruit.visible ? 0.5 + 0.2 * f : 0;
+        }
       }
       // la chute
       if (p.anim) {

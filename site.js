@@ -4871,6 +4871,9 @@
     suspense: [["taiko", 0.8]], roulement: [["br-roulement", 0.9]], choc: [["br-boum", 0.9], ["br-cymbale", 0.5]], tombe: [["impact", 0.55, 1.3]], plouf: [["cr-plouf", 0.8]],
     envol: [["cr-envol", 0.8]], bete: [["cr-baleine", 0.6, 2.6]], piege: [["impact", 0.45, 1]], epee: [["br-tic", 0.9]], coffre: [["cr-pieces", 0.8]], rhum: [["tonneau", 0.8]],
     alliance: [["paire", 0.7]], maree: [["br-onde", 0.8]], feu: [["br-feux", 0.45]], victoire: [["br-fanfare", 0.9], ["br-acclame", 0.7, 0, 0.8]], bandeau: [["souffle", 0.5]],
+    // les pouvoirs des fruits du démon (l'île 3D)
+    "fr-feu": [["br-fr-feu", 0.8]], "fr-foudre": [["br-fr-foudre", 0.8]], "fr-explosion": [["br-fr-explosion", 0.85]], "fr-caoutchouc": [["br-fr-caoutchouc", 1]],
+    "fr-tenebres": [["br-fr-tenebres", 0.85]], "fr-seisme": [["br-fr-seisme", 0.85]], "fr-glace": [["br-fr-glace", 0.8]], "fr-magma": [["br-fr-magma", 0.8]], "fr-lumiere": [["br-fr-lumiere", 0.75]],
   };
   function brSon(nom) {
     if (nom === "feu") { if (performance.now() - BR.sonFeu < 1700) return; BR.sonFeu = performance.now(); }
@@ -5440,6 +5443,7 @@
       pirates: R.pirates.map((p, k) => ({
         k, nom: p.nom, avatar: p.avatar || "", portrait: p.portrait ?? null, prime: p.prime, x: e.p[k][0], y: e.p[k][1],
         vivant: Boolean(e.p[k][2]), vies: e.p[k][3] || 1, top: k === tete, kills: 0, mort: e.p[k][2] ? null : R.morts.get(k) || { round: e.r, cause: "duel" },
+        fruit: R.film[0]?.fruits?.[k] || null,
       })),
       dernier: dernierDe(e),
       suspense: suspense ? { a: img.duel.a, b: img.duel.b, enJeu: img.duel.enJeu, finale: Boolean(img.f), round: img.r, revele: t + BR.decal + (BR_DUREES.suspense * 1000) / R.vitesse } : null,
