@@ -276,7 +276,7 @@ function dessinerAffichette(c, { nom, prime, image, top, mort, vies = 0 }) {
   }
 }
 
-export function creerBattle3D(canvas, { couche = null, petit = false, reduit = false, photo = (u) => u, surPirate = () => {}, son = () => {}, ile = null } = {}) {
+export function creerBattle3D(canvas, { couche = null, petit = false, reduit = false, photo = (u) => u, surPirate = () => {}, son = () => {}, ile = null, cinema: surCinema = () => {} } = {}) {
   let graine = 987654;
   const alea = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: !petit, alpha: false, powerPreference: "high-performance" });
@@ -1535,8 +1535,915 @@ void main(){
       flotter("❄️ ÈRE GLACIAIRE", auDessus(pa, 2), "bleu");
     }
   }
+  // ---------- LES ATTAQUES DES FRUITS DU DÉMON : chacune son petit film ----------
+  // Trois attaques par fruit, chacune avec son cri (son nom claque à l'écran) et sa mise en scène : 0 la base (un duel
+  // gagné), 1 la spéciale (le pouvoir qui se déclenche), 2 l'ultime (le grand duel du round, à partir du niveau Maître).
+  // Pendant une attaque, la caméra quitte le tour de l'île pour ses plans à elle (gros plan, contre-plongée, travelling,
+  // coup de zoom, plan penché), le temps ralentit au moment du coup, des traits de vitesse et des bandes de cinéma
+  // s'affichent ; puis elle rend la main en douceur. En « mouvements réduits » : ni caméra ni ralenti, seulement le coup.
+  const ATTAQUES = {
+    feu: ["POING ARDENT", "MUR DE FLAMMES", "DRAGON DE FEU"],
+    foudre: ["DÉCHARGE", "JUGEMENT", "COLÈRE DU CIEL"],
+    explosion: ["DÉTONATION", "BOUM", "BOMBARDEMENT"],
+    caoutchouc: ["CATAPULTE", "REBOND", "PLUIE DE POINGS"],
+    tenebres: ["ABÎME", "TROU NOIR", "NUIT ÉTERNELLE"],
+    seisme: ["FISSURE", "ONDE DE CHOC", "CATACLYSME"],
+    glace: ["SOUFFLE GLACÉ", "ÈRE GLACIAIRE", "ZÉRO ABSOLU"],
+    magma: ["POING DE MAGMA", "COULÉE DE LAVE", "ÉRUPTION"],
+    lumiere: ["VITESSE DE LA LUMIÈRE", "MIRAGE", "SUPERNOVA"],
+  };
+  // combien de temps une attaque occupe l'écran (horloge de l'île) : de quoi espacer les événements du round
+  const DUREE_ATT = [2.1, 2.7, 4.2];
+  // (le nom d'une attaque s'écrit dans les polices du site : on les fait venir tout de suite)
+  try { document.fonts?.load?.('110px "Dela Gothic One"', "ABCÉÎÈÀ"); document.fonts?.load?.('700 36px "M PLUS Rounded 1c"', "Aé★·"); } catch {}
+
+  // ---------- le cinéma : la caméra des attaques ----------
+  let cine = null; // { plans: [{ d, cam(u), vise(u), fov(u), roulis(u), tempo(u), lignes(u), voile(u), nuit(u), secousse(u) }], t0, duree }
+  let poidsCine = 0, tempo = 1, nuitCine = 0, lignesOp = 0, voileOp = 0, bandes = 0, bandesAff = 0;
+  let cineFov = 34, cineRoulis = 0, cineSecousse = 0;
+  const cineCam = new THREE.Vector3(0, 60, 100), cineVise = new THREE.Vector3(), orbite = new THREE.Vector3(), regard = new THREE.Vector3();
+  const voileCouleur = new THREE.Color(1, 1, 1);
+  // l'écran, devant la caméra : un voile (l'éclair blanc), les traits de vitesse, les bandes de cinéma, le nom de l'attaque
+  const geoEcran = new THREE.PlaneGeometry(1, 1);
+  const matEcran = (o) => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false, ...o });
+  const voileEcran = new THREE.Mesh(geoEcran, matEcran({ color: 0xffffff }));
+  const texLignes = texture((() => {
+    const c = toile(1024, 1024), g = c.getContext("2d");
+    g.translate(512, 512);
+    for (let k = 0; k < 170; k++) {
+      const a = Math.random() * Math.PI * 2, l0 = 300 + Math.random() * 170, ep = 1.5 + Math.random() * 8;
+      g.rotate(a);
+      g.beginPath(); g.moveTo(l0, 0); g.lineTo(760, -ep); g.lineTo(760, ep); g.closePath();
+      g.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.7})`; g.fill();
+      g.rotate(-a);
+    }
+    return c;
+  })());
+  texLignes.center.set(0.5, 0.5);
+  const traitsVitesse = new THREE.Mesh(geoEcran, matEcran({ map: texLignes, blending: THREE.AdditiveBlending }));
+  const matBande = matEcran({ color: 0x000000, opacity: 1 });
+  const bandeHaut = new THREE.Mesh(geoEcran, matBande), bandeBas = new THREE.Mesh(geoEcran, matBande);
+  const cvCarton = toile(1024, 300), texCarton = texture(cvCarton);
+  const carton = new THREE.Mesh(geoEcran, matEcran({ map: texCarton }));
+  voileEcran.renderOrder = 990; traitsVitesse.renderOrder = 991; bandeHaut.renderOrder = bandeBas.renderOrder = 992; carton.renderOrder = 995;
+  for (const m of [voileEcran, traitsVitesse, bandeHaut, bandeBas, carton]) { m.position.z = -1; m.visible = false; m.frustumCulled = false; camera.add(m); }
+  let cartonVie = null; // { t0, duree }
+  // le nom de l'attaque : une bande noire penchée, le nom en grand (dégradé de la couleur du fruit), qui frappe au-dessus
+  function dessinerCarton(nom, couleur, qui, rang) {
+    const g = cvCarton.getContext("2d"), W = 1024, H = 300;
+    g.clearRect(0, 0, W, H);
+    const hexa = `#${couleur.getHexString()}`, clair = `#${couleur.clone().lerp(new THREE.Color(1, 1, 1), 0.6).getHexString()}`;
+    g.save(); g.translate(W / 2, H / 2 + 16); g.transform(1, 0, -0.22, 1, 0, 0);
+    g.fillStyle = "rgba(14,5,12,0.86)"; g.fillRect(-475, -80, 950, 160);
+    g.fillStyle = hexa; g.fillRect(-475, -80, 950, 8); g.fillRect(-475, 72, 950, 8);
+    g.restore();
+    const police = (x) => `${x}px "Dela Gothic One", "Arial Black", sans-serif`;
+    let t = 116;
+    g.font = police(t);
+    while (g.measureText(nom).width > 870 && t > 40) { t -= 4; g.font = police(t); }
+    g.save(); g.translate(W / 2, H / 2 + 22); g.transform(1, 0, -0.16, 1, 0, 0);
+    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+    g.lineWidth = 17; g.strokeStyle = "#12050d"; g.strokeText(nom, 0, 0);
+    const d = g.createLinearGradient(0, -t / 2, 0, t / 2);
+    d.addColorStop(0, "#ffffff"); d.addColorStop(0.5, clair); d.addColorStop(1, hexa);
+    g.fillStyle = d; g.fillText(nom, 0, 0);
+    g.restore();
+    const haut = [qui, rang === 2 ? "★ ULTIME" : rang === 1 ? "SPÉCIALE" : ""].filter(Boolean).join("   ·   ");
+    if (haut) {
+      g.font = `700 36px "M PLUS Rounded 1c", "Arial", sans-serif`; g.textAlign = "left"; g.textBaseline = "middle"; g.lineJoin = "round";
+      g.lineWidth = 8; g.strokeStyle = "#12050d"; g.strokeText(haut, 130, 46);
+      g.fillStyle = rang === 2 ? "#ffd23a" : "#ffffff"; g.fillText(haut, 130, 46);
+    }
+    texCarton.needsUpdate = true;
+  }
+  // un film : ses plans à la suite (horloge de l'île : le ralenti ralentit aussi la caméra)
+  function cinema(plans, opts = {}) {
+    if (reduit || !plans?.length) return;
+    let t = 0;
+    for (const p of plans) { p.debut = t; t += p.d; }
+    cine = { plans, t0: horloge, duree: t };
+    bandes = opts.bandes ?? 0;
+    surCinema(true);
+  }
+  function animerCinema(dtVrai) {
+    if (cine) {
+      const tc = horloge - cine.t0;
+      if (tc >= cine.duree) {
+        cine = null; tempo = 1; nuitCine = 0; lignesOp = 0; voileOp = 0; bandes = 0; cineSecousse = 0;
+        surCinema(false);
+      } else {
+        let p = cine.plans[cine.plans.length - 1];
+        for (const q of cine.plans) if (tc < q.debut + q.d) { p = q; break; }
+        const u = Math.max(0, Math.min(1, (tc - p.debut) / p.d));
+        cineCam.copy(p.cam(u));
+        cineVise.copy(p.vise(u));
+        cineFov = p.fov ? p.fov(u) : 34;
+        cineRoulis = p.roulis ? p.roulis(u) : 0;
+        tempo = p.tempo ? Math.max(0.06, p.tempo(u)) : 1;
+        cineSecousse = p.secousse ? p.secousse(u) : 0;
+        lignesOp = p.lignes ? p.lignes(u) : 0;
+        nuitCine = p.nuit ? p.nuit(u) : 0;
+        // en portrait (téléphone), on recule un peu pour que les deux restent dans le cadre
+        // (les affiches sont grandes : au début de chaque plan, on recule assez pour voir ~11 m de haut autour de la cible,
+        // 14 m pour le plan du coup au ralenti ; le coup de zoom du plan reste un coup de zoom ; en portrait, on recule aussi)
+        if (p.k === undefined) {
+          const f0 = THREE.MathUtils.degToRad(p.fov ? p.fov(0) : 34), vu = 2 * p.cam(0).distanceTo(p.vise(0)) * Math.tan(f0 / 2);
+          p.k = Math.max(1, Math.min(2.4, (p.tempo ? 14 : 11) / Math.max(0.5, vu)));
+        }
+        const rec = p.k * (l / h < 1.2 ? Math.min(1.6, 1.2 / Math.max(0.5, l / h)) : 1);
+        if (rec > 1) cineCam.sub(cineVise).multiplyScalar(rec).add(cineVise);
+        const v = p.voile ? p.voile(u) : null;
+        voileOp = v ? v[1] : 0;
+        if (v) voileCouleur.copy(v[0]);
+      }
+    }
+    poidsCine += ((cine ? 1 : 0) - poidsCine) * Math.min(1, dtVrai * (cine ? 7 : 2.4));
+  }
+  // la caméra : celle du tour de l'île, ou celle du film (on passe de l'une à l'autre en douceur)
+  function placerCamera(dtVrai) {
+    if (poidsCine > 0.002 && !reduit) {
+      const w = poidsCine * poidsCine * (3 - 2 * poidsCine);
+      orbite.copy(camera.position);
+      camera.position.lerpVectors(orbite, cineCam, w);
+      camera.position.y = Math.max(camera.position.y, hauteur(camera.position.x, camera.position.z) + 2.2, niveau + 1.6);
+      if (cineSecousse > 0) { camera.position.x += (Math.random() - 0.5) * cineSecousse; camera.position.y += (Math.random() - 0.5) * cineSecousse; camera.position.z += (Math.random() - 0.5) * cineSecousse; }
+      regard.lerpVectors(visee, cineVise, w);
+      const fov = 34 + (cineFov - 34) * w;
+      if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      camera.lookAt(regard);
+      if (cineRoulis) camera.rotateZ(cineRoulis * w);
+    } else {
+      if (camera.fov !== 34) { camera.fov = 34; camera.updateProjectionMatrix(); }
+      camera.lookAt(visee);
+    }
+    // l'écran (il suit l'angle de la caméra)
+    const hh = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), ww = hh * camera.aspect;
+    voileEcran.visible = voileOp > 0.004;
+    voileEcran.scale.set(ww * 1.04, hh * 1.04, 1);
+    voileEcran.material.color.copy(voileCouleur);
+    voileEcran.material.opacity = Math.min(1, voileOp);
+    traitsVitesse.visible = lignesOp > 0.004;
+    const tl = Math.max(ww, hh) * 1.3;
+    traitsVitesse.scale.set(tl, tl, 1);
+    traitsVitesse.material.opacity = Math.min(1, lignesOp);
+    texLignes.rotation = Math.random() * Math.PI * 2;
+    bandesAff += (bandes - bandesAff) * Math.min(1, dtVrai * 6);
+    const bh = hh * 0.115 * bandesAff;
+    bandeHaut.visible = bandeBas.visible = bh > 0.002;
+    bandeHaut.scale.set(ww * 1.05, bh, 1); bandeHaut.position.set(0, hh / 2 - bh / 2, -1);
+    bandeBas.scale.set(ww * 1.05, bh, 1); bandeBas.position.set(0, -hh / 2 + bh / 2, -1);
+    if (cartonVie) {
+      const u = (horloge - cartonVie.t0) / cartonVie.duree;
+      if (u >= 1) { cartonVie = null; carton.visible = false; }
+      else if (u >= 0) {
+        const entree = Math.min(1, u / 0.07), sortie = u > 0.84 ? (u - 0.84) / 0.16 : 0;
+        const k = 1 + (1 - (1 - (1 - entree) ** 3)) * 0.7;
+        const tr = !reduit && u < 0.22 ? (Math.random() - 0.5) * 0.02 * ww : 0;
+        const cw = Math.min(ww * 0.64, hh * 1.9) * k;
+        carton.visible = true;
+        carton.material.opacity = entree * (1 - sortie);
+        carton.scale.set(cw, cw * 300 / 1024, 1);
+        carton.position.set(sortie * ww * 0.7 + tr, -hh * 0.31 + tr * 0.5, -1);
+      }
+    }
+    rendu.toneMappingExposure = 1 - 0.72 * Math.min(1, nuitCine);
+    camera.updateMatrixWorld(); // (les noms et ce qui s'envole se placent avec la caméra de cette image-ci)
+  }
+
+  // ---------- les points et les plans ----------
+  const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+  const lisse3 = (u) => u * u * (3 - 2 * u), sort3 = (u) => 1 - (1 - u) ** 3, entre3 = (u) => u * u * u;
+  const fixe = (v) => () => v;
+  const travelling = (a, b, e = lisse3) => (u) => a.clone().lerp(b, e(u));
+  const piedDe = (p) => V3(p.groupe.position.x, p.groupe.position.y, p.groupe.position.z);
+  const versLaMer = (M) => { const o = V3(M.x - VOLCAN.x, 0, M.z - VOLCAN.z), lo = o.length(); return lo > 1.5 ? o.multiplyScalar(1 / lo) : V3(Math.cos(azimut), 0, Math.sin(azimut)); }; // (au sommet : du côté où l'on regarde)
+  // un point vu depuis la mer : à d de M, h plus haut, décalé de s sur le côté (le volcan derrière)
+  function deLaMer(M, d, h, s = 0) {
+    const o = versLaMer(M), c = V3(-o.z, 0, o.x);
+    return V3(M.x + o.x * d + c.x * s, M.y + h, M.z + o.z * d + c.z * s);
+  }
+  // derrière l'épaule de A (dos à B), h plus haut, décalé de s
+  function derriere(A, B, d, h, s = 0) {
+    const o = V3(A.x - B.x, 0, A.z - B.z); o.multiplyScalar(1 / (o.length() || 1));
+    const c = V3(-o.z, 0, o.x);
+    return V3(A.x + o.x * d + c.x * s, A.y + h, A.z + o.z * d + c.z * s);
+  }
+  // de côté (les deux dans le cadre), du côté de la mer ; g glisse le long de A→B
+  function deCote(A, B, d, h, g = 0) {
+    const M = A.clone().lerp(B, 0.5);
+    const ab = V3(B.x - A.x, 0, B.z - A.z); ab.multiplyScalar(1 / (ab.length() || 1));
+    const n = V3(-ab.z, 0, ab.x);
+    if (n.dot(versLaMer(M)) < 0) n.multiplyScalar(-1);
+    return M.addScaledVector(n, d).addScaledVector(ab, g).add(V3(0, h, 0));
+  }
+  // un tour autour de M : de l'angle a0 à a1 (autour de la direction de la mer), à d, h
+  function autour(M, d, h, a0, a1, e = lisse3) {
+    const o = versLaMer(M), base = Math.atan2(o.z, o.x);
+    return (u) => { const a = base + a0 + (a1 - a0) * e(u); return V3(M.x + Math.cos(a) * d, M.y + h, M.z + Math.sin(a) * d); };
+  }
+  // un coup de zoom (le champ se resserre d'un coup puis se relâche)
+  const zoom = (f0, f1, f2 = f1, pic = 0.18) => (u) => (u < pic ? f0 + (f1 - f0) * sort3(u / pic) : f1 + (f2 - f1) * lisse3((u - pic) / (1 - pic)));
+  // le ralenti : tout ralentit au début du plan (r), puis revient
+  const ralenti = (r, garde = 0.45) => (u) => (u < garde ? r : r + (1 - r) * lisse3((u - garde) / (1 - garde)));
+  const eclairBlanc = (c = BLANC, o = 0.5, d = 0.12) => (u) => [c, u < d ? o * (1 - u / d) : 0];
+  const decroit = (a, d = 1) => (u) => a * Math.max(0, 1 - u / d);
+
+  // ---------- les briques des attaques ----------
+  const oter = (m) => { scene.remove(m); m.material.dispose(); }; // (sa forme est partagée : on la garde)
+  const spriteAdd = (couleur, taille, tex = texEclat) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: couleur, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    s.scale.setScalar(taille);
+    scene.add(s);
+    return s;
+  };
+  // un projectile : une boule lumineuse de de à a (une courbe en cloche de hauteur arc), avec sa traînée
+  function projectile({ de, a, duree, couleur, taille = 3, arc = 0, coeur = BLANC, trainee = 1, gravite = -4, auBout = null }) {
+    const s = spriteAdd(couleur, taille), c = spriteAdd(coeur, taille * 0.45);
+    let dernier = -1;
+    const pos = V3();
+    effet(duree, (u) => {
+      pos.copy(de).lerp(a, u); pos.y += arc * 4 * u * (1 - u);
+      s.position.copy(pos); c.position.copy(pos);
+      const k = 1 + 0.15 * Math.sin(u * 40);
+      s.scale.setScalar(taille * k); c.scale.setScalar(taille * 0.45 * k);
+      if (trainee && u - dernier > 0.04) { dernier = u; gerbe(pos.clone(), couleur, Math.round(5 * trainee), 2.5, gravite, 0.45, taille * 0.45); }
+    }, () => { oter(s); oter(c); auBout?.(); });
+  }
+  // des colonnes de flammes (ou de lumière) en cercle autour de M : le cercle se referme de r0 à r1
+  function colonnes(M, n, r0, r1, duree, couleur, haut = 12, large = 1.6) {
+    const ms = [];
+    for (let k = 0; k < n; k++) {
+      const m = new THREE.Mesh(geoTrait, new THREE.MeshBasicMaterial({ map: texArene, color: couleur, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+      m.rotation.y = Math.random() * 6;
+      scene.add(m);
+      ms.push({ m, a: (k / n) * Math.PI * 2, ph: Math.random() * 6 });
+    }
+    effet(duree, (u) => {
+      const r = r0 + (r1 - r0) * lisse3(Math.min(1, u * 1.15));
+      for (const c of ms) {
+        const x = M.x + Math.cos(c.a + u * 1.2) * r, z = M.z + Math.sin(c.a + u * 1.2) * r;
+        c.m.position.set(x, sol(x, z) - 0.5, z);
+        const f = 0.8 + 0.3 * Math.sin(horloge * 20 + c.ph);
+        c.m.scale.set(large * f, haut * Math.min(1, u * 6) * f, large * f);
+        c.m.material.opacity = 0.95 * Math.min(1, u * 8) * (u > 0.85 ? (1 - u) / 0.15 : 1);
+      }
+    }, () => ms.forEach((c) => oter(c.m)));
+  }
+  // une chaîne de lumières qui suit un chemin (un dragon de flammes) : chemin(u) → point ; la tête devant
+  // un ruban dont la largeur change le long des points (le corps d'un dragon : épais près de la tête, fin à la queue)
+  function rubanVar(points, largeur, couleur, opacite, additif) {
+    const m = ruban(points, 1, couleur, opacite);
+    const pos = m.geometry.attributes.position.array, n = points.length;
+    for (let i = 0; i < n; i++) {
+      const k = largeur(i / Math.max(1, n - 1));
+      for (let c = 0; c < 3; c++) {
+        const milieu = points[i].getComponent(c);
+        pos[i * 6 + c] = milieu + (pos[i * 6 + c] - milieu) * k * 2;
+        pos[i * 6 + 3 + c] = milieu + (pos[i * 6 + 3 + c] - milieu) * k * 2;
+      }
+    }
+    if (!additif) m.material.blending = THREE.NormalBlending;
+    return m;
+  }
+  // un corps de flammes qui suit un chemin (le dragon) : chemin(u) → point, la tête devant ; il se voit même sur le ciel
+  // du couchant (un bord sombre, un corps orange, un cœur clair)
+  function chaine(chemin, n, duree, couleur, taille = 3.4, ecart = 0.022) {
+    const tete = spriteAdd(new THREE.Color(1, 0.92, 0.6), taille * 2.4);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: texEclat, color: couleur.clone().multiplyScalar(0.8), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    halo.scale.setScalar(taille * 3.4);
+    scene.add(halo);
+    let corps = [], dernier = -1;
+    const ROUGE_SOMBRE = new THREE.Color(0.5, 0.06, 0.02), JAUNE = new THREE.Color(1, 0.85, 0.45);
+    effet(duree, (u) => {
+      for (const m of corps) jeter(m);
+      corps = [];
+      const pts = [];
+      for (let k = 0; k < n; k++) { const v = u - k * ecart; if (v > 0) { const p = chemin(Math.min(1, v)); p.y += Math.sin(horloge * 9 + k * 0.7) * 0.5 * (k / n); pts.push(p); } }
+      const fondu = u > 0.92 ? (1 - u) / 0.08 : 1;
+      if (pts.length > 2) {
+        corps.push(rubanVar(pts, (f) => taille * (0.8 - f * 0.68), ROUGE_SOMBRE, 0.9 * fondu, false));
+        corps.push(rubanVar(pts, (f) => taille * (0.6 - f * 0.5), couleur, 0.95 * fondu, false));
+        corps.push(rubanVar(pts, (f) => taille * (0.26 - f * 0.22), JAUNE, 0.9 * fondu, true));
+      }
+      const t0 = chemin(Math.min(1, u));
+      tete.position.copy(t0); halo.position.copy(t0);
+      tete.material.opacity = fondu; halo.material.opacity = 0.85 * fondu;
+      if (u - dernier > 0.025) { dernier = u; gerbe(t0, couleur, 8, 4, -6, 0.6, taille * 0.5); gerbe(t0, JAUNE, 3, 2, -4, 0.4, taille * 0.3); }
+    }, () => { for (const m of corps) jeter(m); oter(tete); oter(halo); });
+    return (u) => chemin(Math.max(0, Math.min(1, u)));
+  }
+  // un disque posé au sol (une ombre qui s'ouvre, une flaque de lave, la glace)
+  function disque(x, z, rayon, couleur, duree, additif = true, opacite = 0.9, y = null) {
+    const m = new THREE.Mesh(geoDisque, new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0, depthWrite: false, blending: additif ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false, toneMapped: false }));
+    if (y === null) { coucherAuSol(m, x, z); m.position.set(x, sol(x, z) + 0.35, z); } else { m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); }
+    m.renderOrder = 2;
+    scene.add(m);
+    effet(duree, (u) => { m.scale.setScalar(rayon * sort3(Math.min(1, u * 2.2))); m.material.opacity = opacite * Math.min(1, u * 6) * (u > 0.7 ? (1 - u) / 0.3 : 1); }, () => oter(m));
+    return m;
+  }
+  // des pics de cristal (la glace) autour de M
+  const geoPic = new THREE.ConeGeometry(0.55, 1, 5).translate(0, 0.5, 0);
+  function pics(M, n, rayon, couleur, duree, haut = 5) {
+    const ms = [];
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, r = rayon * Math.sqrt(Math.random());
+      const m = new THREE.Mesh(geoPic, new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
+      const x = M.x + Math.cos(a) * r, z = M.z + Math.sin(a) * r;
+      m.position.set(x, sol(x, z) - 0.3, z);
+      m.rotation.set((Math.random() - 0.5) * 0.7, Math.random() * 6, (Math.random() - 0.5) * 0.7);
+      scene.add(m);
+      ms.push({ m, h: haut * (0.5 + Math.random()), d: Math.random() * 0.25 });
+    }
+    effet(duree, (u) => { for (const c of ms) { const v = Math.max(0, Math.min(1, (u - c.d) / 0.25)); c.m.scale.set(1 + v * 0.5, c.h * sort3(v), 1 + v * 0.5); c.m.material.opacity = 0.85 * (u > 0.8 ? (1 - u) / 0.2 : 1); } }, () => ms.forEach((c) => oter(c.m)));
+  }
+  // des rayons qui partent de M (vers l'extérieur, à plat ou dans tous les sens)
+  function rayons(M, n, longueur, couleur, duree, plat = false) {
+    const rs = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + Math.random() * 0.3, b = plat ? (Math.random() - 0.5) * 0.25 : (Math.random() - 0.3) * 1.4;
+      const dir = V3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b));
+      rs.push({ dir, l: longueur * (0.6 + Math.random() * 0.6), m: null });
+    }
+    effet(duree, (u) => {
+      for (const r of rs) {
+        if (r.m) jeter(r.m);
+        const l = r.l * sort3(Math.min(1, u * 1.6));
+        r.m = ruban([M.clone().addScaledVector(r.dir, l * 0.25), M.clone().addScaledVector(r.dir, l)], 0.9 * (1 - u * 0.6), couleur, 0.95 * (1 - u));
+      }
+    }, () => rs.forEach((r) => r.m && jeter(r.m)));
+  }
+  // l'affiche prend la couleur du coup (elle brûle, gèle, s'éteint), puis redevient elle-même
+  function teinter(p, couleur, duree, force = 1.2) {
+    if (!p) return;
+    const m = p.affiche.material, c0 = m.color.clone(), e0 = m.emissive.clone(), i0 = m.emissiveIntensity;
+    effet(duree, (u) => {
+      const k = u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85;
+      m.emissive.copy(e0).lerp(couleur, k); m.emissiveIntensity = i0 + (force - i0) * k;
+    }, () => { m.color.copy(c0); m.emissive.copy(e0); m.emissiveIntensity = i0; });
+  }
+  // l'affiche est secouée (la foudre, les coups)
+  function secouer(p, duree, force = 0.5) {
+    if (!p || reduit) return;
+    effet(duree, (u) => { p.tete.position.x = (Math.random() - 0.5) * force * (1 - u); p.tete.position.z = (Math.random() - 0.5) * force * (1 - u); }, () => { p.tete.position.x = 0; p.tete.position.z = 0; });
+  }
+  // le coup arrive : celui qui devait tomber tombe ; sinon il tient bon (s'il était visé) ; le butin s'envole
+  function toucher(x, cause = "duel") {
+    const { pa, pb, tag } = x;
+    if (x.combat) return;
+    if (pb && pb.aTomber) { tomber(pb, cause); if (pa && pa.etat === "debout") pa.saut = horloge + 0.2; }
+    else if (pb && pb.etat === "debout" && x.vise !== false) { flotter("TIENT BON", auDessus(pb, 2), "bleu"); anneau(pb.groupe.position.x, pb.groupe.position.z, BLEU, 5, 0.6); }
+    if (tag && /฿/.test(tag)) flotter(tag, auDessus(pa && pa.etat === "debout" ? pa : pb || pa, 2.5), "or");
+  }
+
+  // ---------- les 27 films ----------
+  // chaque film reçoit x = { pa (celui qui frappe), pb (celui qui est visé), A, B (leurs milieux), c (la couleur),
+  // combat (le grand duel du round : le choc est réglé par le duel) } et rend { impact (s), plans, bandes }
+  const FILMS = {
+    feu: [
+      // POING ARDENT : gros plan, le poing de feu part, travelling, il frappe au ralenti
+      (x) => {
+        const { A, B, c } = x;
+        plusTard(0.42, () => projectile({ de: A.clone().add(V3(0, 0.5, 0)), a: B, duree: 0.42, couleur: c, taille: 4.2, coeur: new THREE.Color(1, 0.9, 0.5), trainee: 1.4, gravite: -9 }));
+        plusTard(0.84, () => { flash(B, c, 5, 24, 0.7, 1, true, 4); gerbe(B, c, 50, 12, -6, 1.3, 2.4); gerbe(B, new THREE.Color(1, 0.85, 0.3), 24, 9, -4, 1, 1.6); anneau(B.x, B.z, c, 14, 0.8); teinter(x.pb, c, 1.4); son("fr-feu"); tremblement = Math.max(tremblement, 0.5); toucher(x); });
+        return { impact: 0.84, plans: [
+          { d: 0.42, cam: travelling(deLaMer(A, 15, 3, -4), deLaMer(A, 11, 2.5, -3)), vise: fixe(A), fov: zoom(32, 24), lignes: (u) => 0.5 * u, roulis: fixe(-0.06) },
+          { d: 0.42, cam: travelling(deCote(A, B, 17, 4, -6), deCote(A, B, 17, 4, 6)), vise: travelling(A, B), fov: fixe(36), lignes: fixe(0.7) },
+          { d: 0.6, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 16, 4, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.6, 0.2), 0.33, 0.12), secousse: decroit(0.9), roulis: fixe(0.05) },
+          { d: 0.4, cam: fixe(deLaMer(B, 26, 9, 6)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // MUR DE FLAMMES : vue d'en haut, un cercle de colonnes de feu se referme sur lui, la caméra tourne et descend
+      (x) => {
+        const { B, c } = x;
+        const P = x.P;
+        plusTard(0.2, () => colonnes(P, 10, 13, 2.5, 1.25, c, 13, 1.8));
+        plusTard(1.35, () => { flash(B, c, 6, 30, 0.8, 1, true, 5); gerbe(B, c, 70, 15, -7, 1.4, 2.6); anneau(P.x, P.z, c, 22, 0.9); teinter(x.pb, c, 1.5); fumee(B, 6, 8); son("fr-feu"); tremblement = Math.max(tremblement, 0.8); toucher(x); });
+        return { impact: 1.35, bandes: 1, plans: [
+          { d: 0.5, cam: fixe(V3(P.x + 4, P.y + 34, P.z + 4).add(versLaMer(P).multiplyScalar(10))), vise: fixe(P), fov: fixe(40) },
+          { d: 0.85, cam: autour(P, 20, 12, -0.6, 0.9), vise: fixe(P.clone().add(V3(0, 4, 0))), fov: zoom(38, 30), lignes: (u) => 0.4 * u, roulis: (u) => 0.12 * u },
+          { d: 0.65, cam: travelling(deLaMer(P, 13, 4, -2), deLaMer(P, 18, 6, -2)), vise: fixe(B), fov: zoom(24, 32), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.55, 0.15), 0.36, 0.12), secousse: decroit(1.1) },
+          { d: 0.5, cam: fixe(deLaMer(P, 30, 12, 6)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // DRAGON DE FEU : contre-plongée, un dragon de flammes sort de lui, fait le tour du ciel, plonge ; tout s'embrase
+      (x) => {
+        const { A, B, c } = x;
+        const haut = V3(A.x, A.y + 30, A.z), tourne = V3((A.x + B.x) / 2, A.y + 42, (A.z + B.z) / 2);
+        const chemin = (u) => {
+          if (u < 0.45) { const v = u / 0.45; const p = A.clone().lerp(haut, sort3(v)); p.x += Math.sin(v * 7) * 3; p.z += Math.cos(v * 7) * 3; return p; }
+          if (u < 0.75) { const v = (u - 0.45) / 0.3, a = v * Math.PI * 1.6; return V3(tourne.x + Math.cos(a) * 22, tourne.y + Math.sin(v * Math.PI) * 6, tourne.z + Math.sin(a) * 22); }
+          const v = (u - 0.75) / 0.25, d0 = V3(tourne.x + Math.cos(Math.PI * 1.6) * 22, tourne.y, tourne.z + Math.sin(Math.PI * 1.6) * 22);
+          return d0.lerp(B, entre3(v));
+        };
+        const tChaine = horloge + 0.55;
+        plusTard(0.55, () => { chaine(chemin, 34, 1.5, c, 4.2, 0.02); gerbe(A, c, 40, 10, -8, 1.2, 2); son("fr-feu"); });
+        // (la caméra suit la tête du dragon là où elle est vraiment, un peu en avance)
+        const tete = (avance = 0) => chemin(Math.max(0, Math.min(1, (horloge - tChaine) / 1.5 + avance)));
+        const suit = (recul, h) => () => { const p = tete(0.02); return p.clone().add(versLaMer(p).multiplyScalar(recul)).add(V3(0, h, 0)); };
+        plusTard(2.05, () => {
+          bouleDeFeu(B, 1.25); colonnes(x.P, 12, 4, 16, 1.2, c, 16, 2); anneau(B.x, B.z, c, 34, 1.1);
+          gerbe(B, c, 90, 18, -6, 1.6, 2.8); teinter(x.pb, c, 1.8); son("fr-feu"); son("choc"); tremblement = Math.max(tremblement, 1.3); toucher(x);
+        });
+        return { impact: 2.05, bandes: 1, plans: [
+          { d: 0.55, cam: travelling(deLaMer(A, 15, 1.5, -3), deLaMer(A, 13, 1, -2)), vise: fixe(A.clone().add(V3(0, 5, 0))), fov: zoom(40, 32), lignes: (u) => 0.6 * u, roulis: fixe(-0.12) },
+          { d: 0.7, cam: suit(22, -3), vise: () => tete(0.03), fov: fixe(48), lignes: fixe(0.35) },
+          { d: 0.8, cam: (u) => deLaMer(tourne, 58, -14, 0).lerp(deLaMer(B, 30, 10, 8), lisse3(u)), vise: (u) => tete(0.02).lerp(tourne, 0.3 * (1 - u)), fov: fixe(50) },
+          { d: 0.75, cam: travelling(deLaMer(B, 14, 3, 4), deLaMer(B, 24, 7, 6)), vise: fixe(B), fov: zoom(24, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.55, 0.15), 0.51, 0.14), secousse: decroit(1.6), lignes: decroit(0.8, 0.5), roulis: (u) => 0.08 * (1 - u) },
+          { d: 0.8, cam: travelling(deLaMer(B, 34, 14, 10), deLaMer(B, 46, 20, 14)), vise: fixe(B), fov: fixe(36) },
+        ] };
+      },
+    ],
+    foudre: [
+      // DÉCHARGE : la main crépite, un arc saute d'une affiche à l'autre, il reste cloué, parcouru d'étincelles
+      (x) => {
+        const { A, B, c } = x;
+        plusTard(0.1, () => { gerbe(A, c, 18, 4, 0, 0.5, 0.9); flash(A, c, 2, 7, 0.4, 0.8); });
+        plusTard(0.55, () => {
+          for (let k = 0; k < 3; k++) plusTard(k * 0.07, () => eclair(A.clone().add(V3(0, 1, 0)), B, c, 0.35));
+          flash(B, BLANC, 6, 22, 0.35, 1); gerbe(B, c, 44, 13, 14, 0.8); secouer(x.pb, 1, 0.8); teinter(x.pb, c, 1.1, 1.6);
+          uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 1.2); son("fr-foudre"); tremblement = Math.max(tremblement, 0.6); toucher(x);
+        });
+        return { impact: 0.55, plans: [
+          { d: 0.5, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: zoom(30, 24), lignes: (u) => 0.3 * u },
+          { d: 0.55, cam: fixe(deCote(A, B, 19, 4)), vise: fixe(A.clone().lerp(B, 0.55)), fov: zoom(28, 36, 36, 0.3), tempo: ralenti(0.35, 0.35), voile: eclairBlanc(new THREE.Color(0.7, 0.85, 1), 0.36, 0.14), secousse: decroit(0.6) },
+          { d: 0.55, cam: travelling(deLaMer(B, 12, 3, 2), deLaMer(B, 16, 4, 3)), vise: fixe(B), fov: fixe(28), roulis: fixe(0.06) },
+        ] };
+      },
+      // JUGEMENT : contre-plongée sur lui, le doigt vers le ciel qui s'assombrit ; la foudre tombe sur l'autre
+      (x) => {
+        const { A, B, c } = x;
+        if (x.pa) plusTard(0.2, () => { gerbe(auDessus(x.pa, 0), c, 20, 5, -2, 0.7); flash(auDessus(x.pa, 0), c, 2, 8, 0.5, 0.8); });
+        plusTard(0.3, () => { uCiel.uEclair.value = 1.2; });
+        plusTard(0.8, () => {
+          const haut = B.clone().add(V3((Math.random() - 0.5) * 8, 60, (Math.random() - 0.5) * 8));
+          eclair(haut, B, c, 0.7); plusTard(0.08, () => eclair(haut.clone().add(V3(3, 0, -2)), B, c, 0.5));
+          flash(B, new THREE.Color(0.8, 0.9, 1), 8, 30, 0.5, 1); gerbe(B, c, 60, 16, 16, 0.9); anneau(B.x, B.z, c, 18, 0.8);
+          fumee(V3(B.x, B.y - 3, B.z), 5, 5); secouer(x.pb, 1.1, 0.9); teinter(x.pb, c, 1.2, 1.6);
+          son("fr-foudre"); tremblement = Math.max(tremblement, 0.9); toucher(x, "duel");
+        });
+        const S = x.pa ? A : B;
+        return { impact: 0.8, bandes: 1, plans: [
+          { d: 0.75, cam: travelling(deLaMer(S, 11, -2, -2), deLaMer(S, 10, -2.5, -1)), vise: travelling(S.clone().add(V3(0, 3, 0)), S.clone().add(V3(0, 11, 0))), fov: fixe(50), nuit: (u) => 0.35 * u, roulis: fixe(-0.1) },
+          { d: 0.6, cam: fixe(deLaMer(B, 30, 8, 6)), vise: fixe(B.clone().add(V3(0, 8, 0))), fov: zoom(30, 40, 40, 0.15), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(0.85, 0.92, 1), 0.54, 0.14), secousse: decroit(1.0), nuit: decroit(0.35, 0.4) },
+          { d: 0.6, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 15, 5, 4)), vise: fixe(B), fov: fixe(28) },
+        ] };
+      },
+      // COLÈRE DU CIEL : le ciel se ferme, des dizaines d'éclairs tombent tout autour, le dernier sur lui
+      (x) => {
+        const { A, B, c } = x;
+        const M = A.clone().lerp(B, 0.5);
+        plusTard(0.3, () => { uCiel.uEclair.value = 1.4; });
+        for (let k = 0; k < 16; k++) plusTard(0.7 + k * 0.075, () => {
+          const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 22, P = V3(M.x + Math.cos(a) * r, 0, M.z + Math.sin(a) * r);
+          P.y = sol(P.x, P.z) + 0.5;
+          eclair(P.clone().add(V3((Math.random() - 0.5) * 6, 55, (Math.random() - 0.5) * 6)), P, c, 0.4);
+          if (k % 3 === 0) { anneau(P.x, P.z, c, 6, 0.5); gerbe(P, c, 12, 8, 14, 0.6); son("fr-foudre"); }
+          uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 1.3);
+        });
+        plusTard(2.05, () => {
+          const haut = B.clone().add(V3(0, 70, 0));
+          for (let k = 0; k < 3; k++) eclair(haut.clone().add(V3((k - 1) * 4, 0, 0)), B, c, 0.9);
+          flash(B, BLANC, 10, 40, 0.6, 1); gerbe(B, c, 90, 20, 16, 1); anneau(B.x, B.z, c, 30, 1); anneau(B.x, B.z, BLANC, 18, 0.7);
+          fumee(V3(B.x, B.y - 3, B.z), 8, 8); secouer(x.pb, 1.4, 1.2); teinter(x.pb, c, 1.6, 1.8);
+          son("fr-foudre"); son("choc"); tremblement = Math.max(tremblement, 1.4); toucher(x);
+        });
+        return { impact: 2.05, bandes: 1, plans: [
+          { d: 0.7, cam: travelling(deLaMer(M, 70, 26, 0), deLaMer(M, 56, 22, 8)), vise: fixe(M.clone().add(V3(0, 10, 0))), fov: fixe(42), nuit: (u) => 0.6 * u },
+          { d: 1.3, cam: autour(M, 38, 12, -0.5, 0.5), vise: fixe(M.clone().add(V3(0, 4, 0))), fov: fixe(40), nuit: fixe(0.6), secousse: fixe(0.35), lignes: fixe(0.25), roulis: (u) => -0.06 + 0.12 * u },
+          { d: 0.85, cam: travelling(deLaMer(B, 13, 2, 3), deLaMer(B, 20, 5, 4)), vise: fixe(B.clone().add(V3(0, 3, 0))), fov: zoom(24, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(1.6), nuit: (u) => 0.6 * (1 - u), lignes: decroit(0.9, 0.5) },
+          { d: 0.7, cam: fixe(deLaMer(B, 34, 12, 8)), vise: fixe(B), fov: fixe(36) },
+        ] };
+      },
+    ],
+    explosion: [
+      // DÉTONATION : il fonce, son poing touche, tout explose au ralenti
+      (x) => {
+        const { A, B } = x;
+        if (x.pa && x.pb && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: x.pb.groupe.position.x, z: x.pb.groupe.position.z, t0: horloge + 0.05 };
+        plusTard(0.45, () => { bouleDeFeu(B, 0.8); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.2); son("fr-explosion"); toucher(x); });
+        return { impact: 0.45, plans: [
+          { d: 0.45, cam: travelling(deCote(A, B, 16, 3, -8), deCote(A, B, 14, 3, 2)), vise: travelling(A, B), fov: fixe(34), lignes: (u) => 0.6 * u },
+          { d: 0.7, cam: travelling(deLaMer(B, 13, 3, -3), deLaMer(B, 19, 5, -4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.7, 0.3), 0.45, 0.12), secousse: decroit(1.2), roulis: fixe(-0.07) },
+          { d: 0.5, cam: fixe(deLaMer(B, 28, 10, -6)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // BOUM : celui qui tombe gonfle, rougeoie… et explose sur son vainqueur
+      (x) => {
+        const { A, B, c } = x;
+        const C0 = x.pa ? auMilieu(x.pa).add(V3(0, -1.5, 0)) : A;
+        // (une boule rouge qui gonfle par-dessus son affiche, même derrière les palmiers)
+        const boule = spriteAdd(new THREE.Color(1, 0.3, 0.08), 3);
+        boule.material.depthTest = false; boule.renderOrder = 5;
+        effet(0.85, (u) => { boule.position.copy(C0); boule.scale.setScalar(3 + u * u * 13 + Math.sin(u * 60) * 0.8 * u); boule.material.opacity = 0.65 + 0.35 * Math.sin(u * 50); }, () => oter(boule));
+        plusTard(0.85, () => { bouleDeFeu(C0, 1.6); if (x.pb) teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.3); son("fr-explosion"); son("choc"); tremblement = Math.max(tremblement, 1.4); if (x.pb && x.pa) repousse(x.pb, x.pa, 5); toucher(x); });
+        return { impact: 0.85, bandes: 1, plans: [
+          { d: 0.85, cam: travelling(deLaMer(C0, 14, 3, -3), deLaMer(C0, 9, 2, -2), entre3), vise: fixe(C0), fov: zoom(32, 26, 22, 0.6), lignes: (u) => 0.7 * u, voile: (u) => [new THREE.Color(1, 0.2, 0.05), 0.25 * u * (0.6 + 0.4 * Math.sin(u * 40))] },
+          { d: 0.8, cam: travelling(deLaMer(C0, 20, 5, 0), deLaMer(C0, 30, 10, 4), sort3), vise: fixe(C0.clone().lerp(B, 0.4)), fov: fixe(42), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(1.8) },
+          { d: 0.5, cam: fixe(deLaMer(C0, 32, 11, 4)), vise: fixe(C0), fov: fixe(38) },
+        ] };
+      },
+      // BOMBARDEMENT : une rangée d'explosions remonte la plage jusqu'à lui ; la caméra court à côté
+      (x) => {
+        const { A, B, c } = x;
+        const n = 8;
+        for (let k = 0; k < n; k++) plusTard(0.55 + k * 0.16, () => {
+          const P = A.clone().lerp(B, (k + 1) / (n + 1)); P.y = sol(P.x, P.z) + 2;
+          bouleDeFeu(P, 0.5 + k * 0.04); son("fr-explosion");
+        });
+        plusTard(2.0, () => { bouleDeFeu(B, 1.5); anneau(B.x, B.z, c, 36, 1.1); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.5); son("choc"); tremblement = Math.max(tremblement, 1.5); toucher(x); });
+        const front = (u) => { const P = A.clone().lerp(B, Math.min(1, u)); return P; };
+        return { impact: 2.0, bandes: 1, plans: [
+          { d: 0.55, cam: travelling(deLaMer(A, 10, 2, -2), deLaMer(A, 12, 3, -3)), vise: fixe(A.clone().add(V3(0, 3, 0))), fov: zoom(34, 26), roulis: fixe(0.08) },
+          { d: 1.45, cam: (u) => { const P = front(0.1 + u * 0.85); return deCote(P, B, 18, 5, -4); }, vise: (u) => front(0.15 + u * 0.85), fov: fixe(40), secousse: fixe(0.5), lignes: fixe(0.4) },
+          { d: 0.8, cam: travelling(deLaMer(B, 16, 4, 4), deLaMer(B, 28, 9, 6)), vise: fixe(B), fov: zoom(26, 36), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.75, 0.4), 0.54, 0.14), secousse: decroit(1.8) },
+          { d: 0.6, cam: fixe(deLaMer(B, 38, 14, 8)), vise: fixe(B), fov: fixe(36) },
+        ] };
+      },
+    ],
+    caoutchouc: [
+      // CATAPULTE : il s'étire en arrière, son bras part jusqu'au bout de la plage et revient en plein dessus
+      (x) => {
+        const { A, B, c } = x;
+        const pa = x.pa;
+        if (pa) effet(0.45, (u) => { pa.tete.scale.set(1 - 0.3 * u, 1 + 0.35 * u, 1); }, () => effet(0.25, (u) => pa.tete.scale.set(0.7 + 0.3 * u, 1.35 - 0.35 * u, 1), () => pa.tete.scale.set(1, 1, 1)));
+        let bras = null;
+        const poing = spriteAdd(c, 0);
+        effet(0.9, (u) => {
+          if (u < 0.5) return;
+          const v = u < 0.72 ? (u - 0.5) / 0.22 : 1 - (u - 0.72) / 0.28;
+          const bout = A.clone().lerp(B, sort3(Math.max(0, v)));
+          if (bras) jeter(bras);
+          bras = ruban([A.clone(), A.clone().lerp(bout, 0.5).add(V3(0, 1.2 * Math.sin(v * 3), 0)), bout], 1.1, c, 0.95);
+          poing.position.copy(bout); poing.scale.setScalar(3.4);
+        }, () => { if (bras) jeter(bras); oter(poing); });
+        plusTard(0.65, () => { anneau(B.x, B.z, c, 12, 0.6); gerbe(B, c, 30, 11, 12, 0.8); flash(B, BLANC, 4, 16, 0.35, 0.9); secouer(x.pb, 0.6, 0.7); son("fr-caoutchouc"); tremblement = Math.max(tremblement, 0.6); toucher(x); });
+        return { impact: 0.65, plans: [
+          { d: 0.45, cam: travelling(deLaMer(A, 12, 2, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: zoom(32, 26), roulis: fixe(-0.08) },
+          { d: 0.3, cam: travelling(deCote(A, B, 14, 3, -7), deCote(A, B, 14, 3, 7), entre3), vise: travelling(A, B, entre3), fov: fixe(38), lignes: fixe(0.8) },
+          { d: 0.6, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 17, 4, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.35, 0.35), voile: eclairBlanc(BLANC, 0.3, 0.14), secousse: decroit(0.8) },
+          { d: 0.4, cam: fixe(deLaMer(B, 24, 8, 6)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // REBOND : le coup arrive sur lui… son affiche s'étire comme un élastique, et renvoie tout à l'envoyeur
+      (x) => {
+        const { A, B, c } = x;
+        const pa = x.pa, pb = x.pb;
+        if (!pb) return null;
+        if (pa && pa.etat === "debout") pa.elan = { x: pb.pos.x, z: pb.pos.z, t0: horloge + 0.1 };
+        const coup = spriteAdd(BLANC, 0);
+        effet(1.3, (u) => {
+          let p;
+          if (u < 0.35) p = A.clone().lerp(B, u / 0.35);
+          else if (u < 0.55) p = B.clone();
+          else p = B.clone().lerp(A, (u - 0.55) / 0.45).add(V3(0, Math.sin(((u - 0.55) / 0.45) * Math.PI) * 4, 0));
+          coup.position.copy(p); coup.scale.setScalar(u < 0.35 || u > 0.55 ? 3 : 1.5);
+        }, () => oter(coup));
+        plusTard(0.45, () => effet(1.1, (u) => { if (pb.etat !== "debout") return; const k = Math.exp(-u * 4) * Math.sin(u * 22); pb.tete.scale.set(1 - k * 0.45, 1 + k * 0.9, 1); }, () => pb.tete.scale.set(1, 1, 1)));
+        plusTard(0.5, () => { anneau(B.x, B.z, c, 10, 0.6); son("fr-caoutchouc"); });
+        plusTard(1.3, () => { if (pa && pa.etat === "debout") { gerbe(A, BLANC, 24, 10, 12, 0.7); repousse(pa, pb, 6); pa.saut = horloge; } flotter("🎈 REBOND", auDessus(pb, 2), "rose"); });
+        return { impact: 1.3, plans: [
+          { d: 0.45, cam: travelling(deLaMer(B, 14, 3, 3), deLaMer(B, 11, 2.5, 2)), vise: fixe(B), fov: fixe(30) },
+          { d: 0.65, cam: autour(B, 12, 3, 0.3, -0.4), vise: fixe(B.clone().add(V3(0, 1, 0))), fov: zoom(24, 30, 32, 0.3), tempo: ralenti(0.3, 0.35), lignes: (u) => 0.4 * (1 - u) },
+          { d: 0.4, cam: travelling(deCote(B, A, 16, 4, 4), deCote(B, A, 16, 4, -4)), vise: travelling(B, A), fov: fixe(36), lignes: fixe(0.6) },
+          { d: 0.5, cam: fixe(deLaMer(A, 20, 6, -4)), vise: fixe(A), fov: zoom(26, 32), secousse: decroit(0.6) },
+        ] };
+      },
+      // PLUIE DE POINGS : des dizaines de poings en rafale, la caméra tout près, puis le dernier, énorme
+      (x) => {
+        const { A, B, c } = x;
+        const n = 22;
+        for (let k = 0; k < n; k++) plusTard(0.5 + k * 0.06, () => {
+          const cible = B.clone().add(V3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3));
+          projectile({ de: A.clone().add(V3((Math.random() - 0.5) * 2, (Math.random() - 0.3) * 2, 0)), a: cible, duree: 0.16, couleur: c, taille: 2.2, trainee: 0.4, coeur: new THREE.Color(1, 0.8, 0.7), auBout: () => { flash(cible, BLANC, 1, 5, 0.18, 0.8); if (k % 4 === 0) son("fr-caoutchouc"); } });
+        });
+        plusTard(0.55, () => secouer(x.pb, 1.4, 0.9));
+        plusTard(2.05, () => {
+          projectile({ de: A.clone().add(V3(0, 1, 0)), a: B, duree: 0.12, couleur: c, taille: 7, trainee: 1.2 });
+          plusTard(0.12, () => { flash(B, BLANC, 8, 30, 0.45, 1); anneau(B.x, B.z, c, 26, 0.8); gerbe(B, c, 60, 16, 12, 1); son("choc"); tremblement = Math.max(tremblement, 1.2); toucher(x); });
+        });
+        return { impact: 2.17, bandes: 1, plans: [
+          { d: 0.5, cam: travelling(deLaMer(A, 10, 2, -2), deLaMer(A, 9, 1.5, -1.5)), vise: fixe(A), fov: zoom(32, 26), lignes: (u) => 0.6 * u, roulis: fixe(-0.1) },
+          { d: 1.55, cam: (u) => deCote(A, B, 11, 3, 4 + Math.sin(u * 30) * 0.4), vise: fixe(B), fov: fixe(30), secousse: fixe(0.45), lignes: fixe(0.75), roulis: (u) => 0.08 * Math.sin(u * 9) },
+          { d: 0.8, cam: travelling(deLaMer(B, 11, 2.5, 2), deLaMer(B, 22, 6, 4)), vise: fixe(B), fov: zoom(22, 32), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.51, 0.14), secousse: decroit(1.5) },
+          { d: 0.55, cam: fixe(deLaMer(B, 30, 10, 6)), vise: fixe(B), fov: fixe(36) },
+        ] };
+      },
+    ],
+    tenebres: [
+      // ABÎME : l'ombre sous lui s'ouvre, noire, bordée de violet ; il s'y enfonce dans une fumée sombre
+      (x) => {
+        const { A, B, c } = x;
+        const P = x.P;
+        plusTard(0.15, () => { disque(A.x, A.z, 5, new THREE.Color(0, 0, 0), 1.6, false, 0.85); });
+        plusTard(0.45, () => {
+          disque(P.x, P.z, 8.5, new THREE.Color(0, 0, 0), 1.6, false, 0.95);
+          anneau(P.x, P.z, c, 10, 1.2);
+          for (let k = 0; k < 5; k++) plusTard(k * 0.12, () => gerbe(P.clone().add(V3(0, 1, 0)), c, 12, 4, -6, 0.9, 1.3));
+          fumee(P.clone().add(V3(0, 1, 0)), 8, 7);
+          teinter(x.pb, new THREE.Color(0.25, 0.05, 0.45), 1.4, 0.05);
+        });
+        plusTard(0.95, () => { flash(B, c, 3, 16, 0.5, 0.9); son("fr-tenebres"); toucher(x); });
+        return { impact: 0.95, plans: [
+          { d: 0.45, cam: travelling(deLaMer(A, 11, 3, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: fixe(30), nuit: (u) => 0.25 * u },
+          { d: 0.8, cam: travelling(V3(P.x, P.y + 22, P.z).add(versLaMer(P).multiplyScalar(9)), V3(P.x, P.y + 15, P.z).add(versLaMer(P).multiplyScalar(11))), vise: fixe(P), fov: zoom(34, 28, 26, 0.3), tempo: ralenti(0.45, 0.35), nuit: fixe(0.3), roulis: (u) => 0.15 * u },
+          { d: 0.5, cam: fixe(deLaMer(P, 18, 6, 4)), vise: fixe(B), fov: fixe(32), nuit: decroit(0.3) },
+        ] };
+      },
+      // TROU NOIR : un trou noir s'ouvre entre eux ; la caméra recule pendant que le cadre se resserre (le vertige)
+      (x) => {
+        const { A, B } = x;
+        if (x.pb) evtTrouNoir(x.pa, x.pb);
+        const M = A.clone().lerp(B, 0.5);
+        const o = versLaMer(M);
+        return { impact: 1.8, bandes: 1, plans: [
+          { d: 1.7, cam: (u) => M.clone().addScaledVector(o, 12 + 30 * lisse3(u)).add(V3(0, 3 + 5 * u, 0)), vise: fixe(M), fov: (u) => 62 - 40 * lisse3(u), roulis: (u) => 0.18 * u, nuit: (u) => 0.4 * Math.min(1, u * 3), lignes: (u) => 0.35 * Math.sin(u * Math.PI) },
+          { d: 0.5, cam: fixe(M.clone().addScaledVector(o, 42).add(V3(0, 9, 0))), vise: fixe(M), fov: fixe(28), voile: eclairBlanc(new THREE.Color(0.6, 0.3, 1), 0.3, 0.14), nuit: decroit(0.4) },
+        ] };
+      },
+      // NUIT ÉTERNELLE : la nuit tombe sur l'île, tout ce qui brille est aspiré vers lui, puis tout implose
+      (x) => {
+        const { A, B, c } = x;
+        const H = A.clone().add(V3(0, 9, 0));
+        const coeur = new THREE.Sprite(new THREE.SpriteMaterial({ map: texRond, color: 0x000000, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+        const bord = new THREE.Sprite(new THREE.SpriteMaterial({ map: texAnneauNoir, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
+        coeur.position.copy(H); bord.position.copy(H); coeur.renderOrder = 3; bord.renderOrder = 4;
+        scene.add(coeur, bord);
+        const grains = [];
+        for (let k = 0; k < (reduit ? 10 : 70); k++) {
+          const s = spriteAdd(Math.random() < 0.4 ? BLANC : c, 0.6 + Math.random() * 0.8);
+          const a = Math.random() * Math.PI * 2, r = 15 + Math.random() * 40;
+          s.userData = { d: V3(Math.cos(a) * r, (Math.random() - 0.2) * 20, Math.sin(a) * r), t: Math.random() * 0.5 };
+          s.material.opacity = 0;
+          grains.push(s);
+        }
+        effet(2.6, (u) => {
+          const g = u < 0.3 ? u / 0.3 : u < 0.85 ? 1 : 1 - (u - 0.85) / 0.15;
+          const r = 2 + 6 * g * (1 + 0.05 * Math.sin(u * 50));
+          coeur.scale.setScalar(r * 1.3); coeur.material.opacity = 0.97 * g;
+          bord.scale.setScalar(r * 2.5); bord.material.opacity = g; bord.material.rotation = u * 10;
+          for (const s of grains) {
+            const v = Math.max(0, Math.min(1, (u - 0.15 - s.userData.t) / 0.6));
+            s.position.copy(H).addScaledVector(s.userData.d, (1 - v) ** 1.6);
+            s.material.opacity = v > 0 && v < 1 ? Math.min(1, v * 4) * (1 - v) : 0;
+          }
+          if (x.pb && x.pb.etat === "debout" && u > 0.55 && u < 0.8 && !x.combat) x.pb.elan = { x: H.x, z: H.z, t0: horloge };
+        }, () => { oter(coeur); oter(bord); grains.forEach(oter); });
+        plusTard(2.35, () => { flash(H, c, 4, 40, 0.7, 1); anneau(H.x, H.z, c, 34, 1); gerbe(H, c, 80, 18, 4, 1.2, 1.4); teinter(x.pb, new THREE.Color(0.3, 0.05, 0.5), 1.4, 0.05); son("fr-tenebres"); son("choc"); tremblement = Math.max(tremblement, 1.2); toucher(x); });
+        plusTard(0.1, () => son("fr-tenebres"));
+        const M = A.clone().lerp(B, 0.5);
+        return { impact: 2.35, bandes: 1, plans: [
+          { d: 0.8, cam: travelling(deLaMer(M, 44, 16, -6), deLaMer(M, 36, 12, -2)), vise: fixe(H), fov: fixe(40), nuit: (u) => 0.85 * lisse3(u) },
+          { d: 1.4, cam: autour(H, 30, 3, -0.4, 0.6), vise: fixe(H), fov: zoom(40, 30, 26, 0.6), nuit: fixe(0.85), lignes: (u) => 0.3 * u, roulis: (u) => 0.12 * Math.sin(u * 3) },
+          { d: 0.75, cam: travelling(deLaMer(H, 16, 1, 3), deLaMer(H, 30, 6, 5)), vise: fixe(H), fov: zoom(24, 36), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(0.7, 0.4, 1), 0.48, 0.14), secousse: decroit(1.4), nuit: (u) => 0.85 * (1 - u) },
+          { d: 0.6, cam: fixe(deLaMer(M, 40, 14, 4)), vise: fixe(M), fov: fixe(36) },
+        ] };
+      },
+    ],
+    seisme: [
+      // FISSURE : il frappe l'air ; une fêlure court dans l'air et dans le sol jusqu'à l'autre
+      (x) => {
+        const { A, B, c } = x;
+        if (x.pa && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: A.x + (B.x - A.x) * 0.15, z: A.z + (B.z - A.z) * 0.15, t0: horloge + 0.2 };
+        plusTard(0.4, () => { verre(A.clone().lerp(B, 0.2), c); son("fr-seisme"); });
+        let trait = null;
+        effet(0.5, (u) => { if (trait) jeter(trait); const bout = A.clone().lerp(B, u); bout.y = sol(bout.x, bout.z) + 0.6; const d0 = A.clone(); d0.y = sol(d0.x, d0.z) + 0.6; trait = ruban(zigzag(d0, bout, 2.5, 4), 0.5, BLANC.clone().lerp(c, 0.4), 0.95); }, () => plusTard(0.6, () => trait && jeter(trait)));
+        plusTard(0.85, () => { verre(B, c); flash(B, BLANC, 6, 20, 0.35, 0.95); anneau(B.x, B.z, BLANC.clone().lerp(c, 0.4), 14, 0.8); secouer(x.pb, 0.8, 1); tremblement = Math.max(tremblement, 1); toucher(x); });
+        return { impact: 0.85, plans: [
+          { d: 0.4, cam: travelling(deLaMer(A, 12, 3, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: zoom(32, 26) },
+          { d: 0.45, cam: fixe(deCote(A, B, 20, 3)), vise: travelling(A, B), fov: fixe(36), secousse: fixe(0.4), lignes: fixe(0.4) },
+          { d: 0.6, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 18, 5, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.36, 0.14), secousse: decroit(1.1), roulis: fixe(0.07) },
+          { d: 0.4, cam: fixe(deLaMer(B, 26, 9, 5)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // ONDE DE CHOC : l'air se brise comme une vitre devant lui ; l'onde balaie l'île, la caméra est soufflée en arrière
+      (x) => {
+        const { A, B, c } = x;
+        plusTard(0.5, () => {
+          verre(A.clone().lerp(B, 0.3), c); verre(A.clone().lerp(B, 0.55), c);
+          for (let k = 0; k < 4; k++) plusTard(k * 0.1, () => anneau(A.x, A.z, BLANC.clone().lerp(c, 0.4), 20 + k * 14, 1));
+          anneau(0, 0, c, R * 2.3, 1.6, niveau + 0.5);
+          flash(A.clone().lerp(B, 0.3), BLANC, 8, 30, 0.4, 1); son("fr-seisme"); son("choc"); tremblement = Math.max(tremblement, 1.5);
+        });
+        plusTard(0.65, () => { secouer(x.pb, 0.8, 1); toucher(x); });
+        return { impact: 0.65, bandes: 1, plans: [
+          { d: 0.5, cam: travelling(deLaMer(A, 10, 2, -2), deLaMer(A, 8, 1.5, -1.5)), vise: fixe(A), fov: zoom(30, 24), lignes: (u) => 0.5 * u },
+          { d: 0.9, cam: travelling(deLaMer(A, 9, 2, -1), deLaMer(A, 52, 18, -6), sort3), vise: fixe(A.clone().lerp(B, 0.4)), fov: (u) => 24 + 18 * sort3(u), tempo: ralenti(0.3, 0.3), voile: eclairBlanc(BLANC, 0.48, 0.14), secousse: decroit(2), lignes: decroit(0.8), roulis: (u) => -0.15 * (1 - u) },
+          { d: 0.5, cam: fixe(deLaMer(A, 54, 19, -6)), vise: fixe(A.clone().lerp(B, 0.5)), fov: fixe(36) },
+        ] };
+      },
+      // CATACLYSME : il saisit l'air et le tord ; l'horizon penche, la mer se soulève, la terre éclate
+      (x) => {
+        const { A, B, c } = x;
+        const M = A.clone().lerp(B, 0.5);
+        plusTard(0.5, () => { verre(A.clone().add(V3(-3, 2, 0)), c); verre(A.clone().add(V3(3, 2, 0)), c); son("fr-seisme"); });
+        for (let k = 0; k < 7; k++) plusTard(0.8 + k * 0.17, () => {
+          anneau(0, 0, BLANC.clone().lerp(c, 0.5), R * (1.4 + k * 0.25), 1.2, niveau + 0.6);
+          const a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 25, P = V3(M.x + Math.cos(a) * r, 0, M.z + Math.sin(a) * r); P.y = sol(P.x, P.z) + 1;
+          gerbe(P, TERRE, 16, 12, 18, 1.2, 1.5); verre(P.clone().add(V3(0, 4, 0)), c);
+          if (k % 2 === 0) son("fr-seisme");
+        });
+        plusTard(2.1, () => { verre(B, c); verre(B.clone().add(V3(0, 3, 0)), c); flash(B, BLANC, 8, 34, 0.5, 1); anneau(B.x, B.z, c, 30, 1); gerbe(B, TERRE, 40, 14, 16, 1.2, 1.6); secouer(x.pb, 1.2, 1.3); son("choc"); tremblement = Math.max(tremblement, 1.8); toucher(x); });
+        return { impact: 2.1, bandes: 1, plans: [
+          { d: 0.6, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 1.5, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(32, 26), lignes: (u) => 0.4 * u },
+          { d: 1.45, cam: travelling(deLaMer(M, 48, 20, 0), deLaMer(M, 40, 15, 10)), vise: fixe(M), fov: fixe(40), roulis: (u) => 0.32 * Math.sin(u * Math.PI * 0.5), secousse: fixe(0.9), lignes: fixe(0.3) },
+          { d: 0.8, cam: travelling(deLaMer(B, 12, 2, 3), deLaMer(B, 22, 6, 4)), vise: fixe(B), fov: zoom(22, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.54, 0.14), secousse: decroit(2), roulis: (u) => 0.32 * (1 - lisse3(u)) },
+          { d: 0.6, cam: fixe(deLaMer(B, 34, 12, 6)), vise: fixe(B), fov: fixe(36) },
+        ] };
+      },
+    ],
+    glace: [
+      // SOUFFLE GLACÉ : un souffle blanc file vers lui ; il gèle sur place, couvert d'aiguilles de glace
+      (x) => {
+        const { A, B, c } = x;
+        for (let k = 0; k < 14; k++) plusTard(0.35 + k * 0.03, () => projectile({ de: A.clone().add(V3((Math.random() - 0.5), (Math.random() - 0.5), 0)), a: B.clone().add(V3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3)), duree: 0.4, couleur: c, taille: 1.8, trainee: 0.6, gravite: 2, coeur: BLANC }));
+        plusTard(0.85, () => { pics(x.P, 14, 4.5, c, 1.6, 6); flash(B, BLANC, 5, 18, 0.4, 0.8); gerbe(B, c, 40, 10, 18, 1.1, 1.3); teinter(x.pb, new THREE.Color(0.6, 0.85, 1), 1.6, 1.3); son("fr-glace"); toucher(x); });
+        return { impact: 0.85, plans: [
+          { d: 0.35, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: fixe(28) },
+          { d: 0.5, cam: travelling(deCote(A, B, 15, 3, -5), deCote(A, B, 15, 3, 4)), vise: travelling(A, B), fov: fixe(36), lignes: fixe(0.3) },
+          { d: 0.75, cam: autour(B, 13, 3, 0.3, -0.3), vise: fixe(B), fov: zoom(24, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(0.8, 0.95, 1), 0.27, 0.14), secousse: decroit(0.5) },
+          { d: 0.4, cam: fixe(deLaMer(B, 24, 8, 4)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // ÈRE GLACIAIRE : vue du ciel, la mer gèle d'un coup tout autour de l'île
+      (x) => {
+        const S = x.pa ? x.A : V3(0, 6, 0);
+        evtGlace(x.pa);
+        plusTard(0.3, () => { for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; const P = V3(Math.cos(a) * R * 1.15, niveau, Math.sin(a) * R * 1.15); pics(P, 3, 4, couleurFruit("glace"), 2.2, 9); } });
+        return { impact: 0.6, plans: [
+          { d: 0.5, cam: travelling(deLaMer(S, 10, 2, -2), deLaMer(S, 12, 3, -3)), vise: fixe(S), fov: fixe(30) },
+          { d: 1.7, cam: travelling(V3(S.x * 0.3, 60, S.z * 0.3).add(versLaMer(S).multiplyScalar(60)), V3(0, 120, 0).add(versLaMer(S).multiplyScalar(80))), vise: fixe(V3(0, 0, 0)), fov: fixe(44), voile: eclairBlanc(new THREE.Color(0.85, 0.95, 1), 0.21, 0.14) },
+        ] };
+      },
+      // ZÉRO ABSOLU : le temps s'arrête dans le froid ; il devient une statue de glace… qui vole en éclats
+      (x) => {
+        const { A, B, c } = x;
+        const P = x.P;
+        plusTard(0.4, () => { gerbe(A, c, 30, 6, 2, 1.2, 1.2); son("fr-glace"); });
+        plusTard(0.8, () => { disque(P.x, P.z, 16, new THREE.Color(0.7, 0.9, 1), 2.2, true, 0.45); pics(P, 30, 12, c, 2.2, 5); });
+        plusTard(1.6, () => { pics(P, 10, 2, BLANC.clone().lerp(c, 0.3), 1.2, 11); teinter(x.pb, new THREE.Color(0.65, 0.9, 1), 1.8, 1.5); });
+        plusTard(2.4, () => { flash(B, BLANC, 5, 22, 0.45, 0.75); gerbe(B, BLANC.clone().lerp(c, 0.4), 70, 18, 20, 1.3, 1.5); anneau(P.x, P.z, c, 26, 1); son("fr-glace"); son("choc"); tremblement = Math.max(tremblement, 1.1); toucher(x); });
+        return { impact: 2.4, bandes: 1, plans: [
+          { d: 0.8, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 1.5, -2)), vise: fixe(A), fov: zoom(32, 27), voile: (u) => [new THREE.Color(0.8, 0.95, 1), 0.15 * u] },
+          { d: 1.3, cam: autour(P, 18, 6, -0.5, 0.6), vise: fixe(B), fov: zoom(36, 28, 26, 0.5), tempo: (u) => 1 - 0.55 * lisse3(u), voile: (u) => [new THREE.Color(0.8, 0.95, 1), 0.1 + 0.12 * u], lignes: (u) => 0.2 * u },
+          { d: 0.45, cam: travelling(deLaMer(B, 11, 2, 2), deLaMer(B, 9, 2, 1)), vise: fixe(B), fov: fixe(26), tempo: fixe(0.4), voile: fixe([new THREE.Color(0.8, 0.95, 1), 0.22]) },
+          { d: 0.7, cam: travelling(deLaMer(B, 10, 2, 1), deLaMer(B, 24, 7, 4)), vise: fixe(B), fov: zoom(22, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.54, 0.14), secousse: decroit(1.2) },
+          { d: 0.5, cam: fixe(deLaMer(B, 30, 10, 5)), vise: fixe(B), fov: fixe(36) },
+        ] };
+      },
+    ],
+    magma: [
+      // POING DE MAGMA : un poing de roche en fusion part en cloche et s'écrase ; la plage fond sous lui
+      (x) => {
+        const { A, B, c } = x;
+        plusTard(0.4, () => projectile({ de: A.clone().add(V3(0, 1, 0)), a: B, duree: 0.55, couleur: c, taille: 4.6, arc: 7, coeur: new THREE.Color(0.35, 0.08, 0.02), trainee: 1.2, gravite: 10 }));
+        plusTard(0.95, () => { const P = x.P; disque(P.x, P.z, 5.5, c, 1.8, false, 0.8); gerbe(B, c, 50, 15, 28, 1.4, 2.4); flash(B, c, 6, 22, 0.7, 0.9, true, 2); fumee(B, 5, 7); teinter(x.pb, c, 1.5); son("fr-magma"); tremblement = Math.max(tremblement, 0.8); toucher(x); });
+        return { impact: 0.95, plans: [
+          { d: 0.4, cam: travelling(deLaMer(A, 11, 1.5, -3), deLaMer(A, 9, 1, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(32, 26), roulis: fixe(-0.07) },
+          { d: 0.55, cam: fixe(deCote(A, B, 22, 6)), vise: (u) => A.clone().lerp(B, u).add(V3(0, 7 * 4 * u * (1 - u), 0)), fov: fixe(38) },
+          { d: 0.65, cam: travelling(deLaMer(B, 12, 2, 3), deLaMer(B, 17, 4, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.5, 0.15), 0.36, 0.12), secousse: decroit(1) },
+          { d: 0.4, cam: fixe(deLaMer(B, 26, 9, 5)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // COULÉE DE LAVE : une coulée descend la pente et engloutit tout son côté de l'île ; la caméra la suit
+      (x) => {
+        const { A, B, c } = x;
+        const S = V3(VOLCAN.x, sommet - 2, VOLCAN.z);
+        const chemin = (u) => { const p = S.clone().lerp(B, u); p.y = Math.max(sol(p.x, p.z) + 0.6, p.y * (1 - u) + (sol(p.x, p.z) + 0.6) * u); return p; };
+        let coulee = null;
+        effet(1.2, (u) => {
+          if (coulee) jeter(coulee);
+          const pts = []; for (let k = 0; k <= 16; k++) pts.push(chemin((k / 16) * u));
+          coulee = ruban(pts, 5 + 3 * u, c, 0.85);
+        }, () => plusTard(0.8, () => coulee && jeter(coulee)));
+        for (let k = 0; k < 6; k++) plusTard(0.1 + k * 0.18, () => gerbe(chemin(k / 6), c, 10, 6, 20, 0.8, 1.6));
+        plusTard(1.25, () => { const P = x.P; disque(P.x, P.z, 7.5, c, 2, false, 0.8); gerbe(B, c, 60, 14, 26, 1.4, 2.4); flash(B, c, 6, 26, 0.8, 0.9, true, 3); fumee(B, 8, 9); teinter(x.pb, c, 1.6); son("fr-magma"); tremblement = Math.max(tremblement, 1); toucher(x); });
+        plusTard(0.1, () => son("fr-magma"));
+        return { impact: 1.25, bandes: 1, plans: [
+          { d: 0.4, cam: fixe(deLaMer(S, 40, 10, 8)), vise: fixe(S), fov: fixe(36) },
+          { d: 0.9, cam: (u) => { const p = chemin(Math.min(1, u * 1.05)); return deCote(p, B, 16, 8, -6); }, vise: (u) => chemin(Math.min(1, u * 1.05)), fov: fixe(40), lignes: fixe(0.3), secousse: fixe(0.3) },
+          { d: 0.75, cam: travelling(deLaMer(B, 13, 3, 3), deLaMer(B, 20, 6, 4)), vise: fixe(B), fov: zoom(24, 32), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.5, 0.15), 0.39, 0.12), secousse: decroit(1.1) },
+          { d: 0.45, cam: fixe(deLaMer(B, 30, 11, 5)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // ÉRUPTION : il lève le poing, le volcan lui répond ; une pluie de bombes de lave tombe sur l'autre
+      (x) => {
+        const { A, B, c } = x;
+        const S = V3(VOLCAN.x, sommet, VOLCAN.z);
+        plusTard(0.5, () => { gerbe(A, c, 30, 8, -6, 1, 1.6); });
+        plusTard(0.8, () => { flash(S, c, 10, 50, 1.2, 1, true, 10); for (let k = 0; k < 6; k++) plusTard(k * 0.08, () => gerbe(S, k % 2 ? c : new THREE.Color(1, 0.75, 0.3), 40, 30, 22, 2, 2.8)); fumee(S.clone().add(V3(0, 6, 0)), 10, 18); son("fr-magma"); son("choc"); tremblement = Math.max(tremblement, 1.1); });
+        for (let k = 0; k < 6; k++) plusTard(1.7 + k * 0.12, () => {
+          const cible = k === 5 ? B : B.clone().add(V3((Math.random() - 0.5) * 16, 0, (Math.random() - 0.5) * 16));
+          cible.y = k === 5 ? B.y : sol(cible.x, cible.z) + 1;
+          projectile({ de: S.clone().add(V3(0, 10, 0)), a: cible, duree: 0.5, couleur: c, taille: 3.6, arc: 26, coeur: new THREE.Color(0.4, 0.1, 0.02), trainee: 1, gravite: 8,
+            auBout: () => { gerbe(cible, c, 24, 10, 24, 1, 2); disque(cible.x, cible.z, 3, c, 1.4, false, 0.8); if (k % 2) son("fr-magma"); } });
+        });
+        plusTard(2.32, () => { bouleDeFeu(B, 1.1); const P = x.P; disque(P.x, P.z, 8.5, c, 2.2, false, 0.8); teinter(x.pb, c, 1.8); tremblement = Math.max(tremblement, 1.5); toucher(x); });
+        return { impact: 2.32, bandes: 1, plans: [
+          { d: 0.65, cam: travelling(deLaMer(A, 10, 1, -2), deLaMer(A, 9, 0.8, -1.5)), vise: fixe(A.clone().add(V3(0, 5, 0))), fov: zoom(36, 30), roulis: fixe(-0.1), lignes: (u) => 0.4 * u },
+          { d: 1.05, cam: travelling(deLaMer(S, 80, 8, 0), deLaMer(S, 70, 12, 12)), vise: fixe(S.clone().add(V3(0, 12, 0))), fov: fixe(40), secousse: (u) => (u > 0.2 ? 0.7 * (1 - u) : 0), nuit: fixe(0.2) },
+          { d: 0.62, cam: travelling(deLaMer(B, 16, 1.5, 4), deLaMer(B, 14, 1.2, 3)), vise: fixe(B.clone().add(V3(0, 10, 0))), fov: fixe(44), nuit: decroit(0.2) },
+          { d: 0.8, cam: travelling(deLaMer(B, 13, 3, 3), deLaMer(B, 26, 9, 5)), vise: fixe(B), fov: zoom(24, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.6, 0.25), 0.51, 0.14), secousse: decroit(1.8) },
+          { d: 0.55, cam: fixe(deLaMer(B, 36, 13, 6)), vise: fixe(B), fov: fixe(36) },
+        ] };
+      },
+    ],
+    lumiere: [
+      // VITESSE DE LA LUMIÈRE : il devient un trait de lumière qui zigzague jusqu'à l'autre, et frappe avant qu'on le voie
+      (x) => {
+        const { A, B, c } = x;
+        const pa = x.pa;
+        plusTard(0.3, () => {
+          flash(A, BLANC, 4, 14, 0.3, 1);
+          if (pa) { pa.groupe.visible = false; plusTard(0.55, () => { pa.groupe.visible = true; pa.saut = horloge; }); }
+          const pts = zigzag(A, B, A.distanceTo(B) * 0.5, 3);
+          const r1 = ruban(pts, 1.4, new THREE.Color(1.4, 1.3, 1), 1), r2 = ruban(pts, 4, c, 0.5);
+          effet(0.5, (u) => { r1.material.opacity = 1 - u; r2.material.opacity = 0.5 * (1 - u); }, () => { jeter(r1); jeter(r2); });
+          son("fr-lumiere");
+        });
+        plusTard(0.42, () => { flash(B, BLANC, 6, 24, 0.4, 1); gerbe(B, c, 46, 14, 4, 1, 1.2); secouer(x.pb, 0.6, 0.7); teinter(x.pb, c, 1, 1.6); tremblement = Math.max(tremblement, 0.6); toucher(x); });
+        return { impact: 0.42, plans: [
+          { d: 0.3, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: zoom(30, 24), voile: (u) => [BLANC, 0.2 * u] },
+          { d: 0.7, cam: travelling(deCote(A, B, 18, 4, -4), deLaMer(B, 14, 3, 3), entre3), vise: travelling(A, B, entre3), fov: zoom(40, 26, 30, 0.2), tempo: ralenti(0.35, 0.35), lignes: decroit(0.9, 0.8), voile: eclairBlanc(BLANC, 0.36, 0.14), secousse: decroit(0.6) },
+          { d: 0.5, cam: fixe(deLaMer(B, 22, 7, 4)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // MIRAGE : le coup arrive… il devient lumière ; le danger le traverse sans le toucher, il réapparaît à côté
+      (x) => {
+        const { A, B } = x;
+        if (!x.pb) return null;
+        if (x.pa && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: x.pb.pos.x, z: x.pb.pos.z, t0: horloge + 0.1 };
+        plusTard(0.4, () => { if (x.pb.etat === "debout") evtLumiere(x.pb); });
+        const S = x.pa ? A : B.clone().add(V3(-6, 0, 0));
+        plusTard(0.5, () => { const pts = [S.clone(), B.clone().lerp(S, -0.6)]; const r = ruban(pts, 0.6, BLANC, 0.9); effet(0.3, (u) => { r.material.opacity = 0.9 * (1 - u); }, () => jeter(r)); });
+        return { impact: 0.6, plans: [
+          { d: 0.4, cam: travelling(deLaMer(B, 14, 3, 3), deLaMer(B, 11, 2.5, 2)), vise: fixe(B), fov: fixe(30) },
+          { d: 0.7, cam: autour(B, 11, 3, 0.4, -0.5), vise: fixe(B), fov: zoom(24, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.95, 0.7), 0.3, 0.14), lignes: (u) => 0.5 * (1 - u) },
+          { d: 0.45, cam: fixe(deLaMer(B, 22, 7, 4)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      },
+      // SUPERNOVA : une étoile naît au-dessus de lui, grossit, grossit… puis explose en rayons sur toute la plage
+      (x) => {
+        const { A, B, c } = x;
+        const H = A.clone().add(V3(0, 16, 0));
+        const etoile = spriteAdd(new THREE.Color(1, 0.95, 0.75), 0), halo = spriteAdd(c, 0);
+        effet(1.9, (u) => { const k = 1.5 + 12 * u * u; etoile.position.copy(H); halo.position.copy(H); etoile.scale.setScalar(k * (1 + 0.06 * Math.sin(u * 60))); halo.scale.setScalar(k * 2.6); halo.material.opacity = 0.7; }, () => { oter(etoile); oter(halo); });
+        plusTard(0.3, () => son("fr-lumiere"));
+        for (let k = 0; k < 8; k++) plusTard(0.4 + k * 0.17, () => gerbe(H, k % 2 ? BLANC : c, 10, 4, 0, 0.6, 1));
+        plusTard(1.9, () => {
+          rayons(H, 22, 70, new THREE.Color(1.3, 1.2, 0.9), 0.9);
+          flash(H, BLANC, 16, 70, 0.6, 0.8); gerbe(H, c, 90, 24, 6, 1.4, 1.6); anneau(B.x, B.z, c, 40, 1.2);
+          for (const p of [x.pb]) if (p) { teinter(p, c, 1.4, 2); secouer(p, 0.8, 1); }
+          son("fr-lumiere"); son("choc"); tremblement = Math.max(tremblement, 1.4);
+        });
+        plusTard(2.05, () => toucher(x));
+        return { impact: 2.05, bandes: 1, plans: [
+          { d: 0.8, cam: travelling(deLaMer(A, 11, 0.8, -2), deLaMer(A, 10, 0.6, -1.5)), vise: travelling(A.clone().add(V3(0, 5, 0)), H), fov: fixe(46), nuit: (u) => 0.4 * u, roulis: fixe(-0.08) },
+          { d: 1.1, cam: travelling(deLaMer(H, 30, 0, -4), deLaMer(H, 48, 4, 4)), vise: fixe(H), fov: zoom(30, 38, 40, 0.5), nuit: fixe(0.45), lignes: (u) => 0.6 * u, secousse: (u) => 0.4 * u },
+          { d: 0.75, cam: travelling(deLaMer(B, 30, 10, 6), deLaMer(B, 44, 16, 8)), vise: fixe(H.clone().lerp(B, 0.6)), fov: fixe(40), tempo: ralenti(0.3, 0.35), voile: (u) => [BLANC, u < 0.06 ? 0.85 : 0.85 * Math.max(0, 1 - (u - 0.06) / 0.25)], secousse: decroit(1.6), nuit: decroit(0.45, 0.3) },
+          { d: 0.6, cam: fixe(deLaMer(B, 44, 16, 8)), vise: fixe(B), fov: fixe(36) },
+        ] };
+      },
+    ],
+  };
+  // une attaque : son film (s'il existe), son nom qui claque à l'écran, son cri (quand il sera enregistré).
+  // Rend { impact (le moment du coup), duree (tout le film) } en secondes, ou null (pas de film : l'ancien effet joue)
+  function attaque(fruit, rang, x) {
+    const film = FILMS[fruit]?.[rang];
+    if (!film || !(x.pa || x.pb)) return null;
+    x.c = couleurFruit(fruit);
+    x.A = x.pa ? auMilieu(x.pa) : auMilieu(x.pb).addScaledVector(versLaMer(auMilieu(x.pb)), 9).add(V3(0, 1, 0));
+    x.B = x.pb ? auMilieu(x.pb) : x.A.clone();
+    x.P = x.pb ? piedDe(x.pb) : V3(x.B.x, sol(x.B.x, x.B.z), x.B.z);
+    const r = film(x);
+    if (!r) return null;
+    // (le nom sur le carton : celui qui lance l'attaque ; pour le caoutchouc et la lumière qui esquivent, celui qui la subit)
+    const qui = rang === 1 && (fruit === "caoutchouc" || fruit === "lumiere") ? x.pb || x.pa : x.pa || x.pb;
+    dessinerCarton(ATTAQUES[fruit][rang], x.c, qui?.d?.nom || "", rang);
+    cartonVie = { t0: horloge + 0.02, duree: [1.15, 1.35, 1.6][rang] };
+    son("bandeau");
+    son(`cri-${fruit}-${rang}`);
+    let duree = 0;
+    for (const p of r.plans || []) duree += p.d;
+    if (r.plans?.length) cinema(r.plans, { bandes: r.bandes ?? (rang === 2 ? 1 : 0) });
+    return { impact: r.impact, duree: Math.max(duree, r.impact + 0.4) };
+  }
+  // quelle attaque une ligne du fil raconte : 0 la base, 1 la spéciale, 2 l'ultime ; null : aucune (la marée, un fruit sans film)
+  const rangFilm = (l) => (l?.fruit && FILMS[l.fruit] && l.type !== "maree" ? (l.att != null ? Math.max(0, Math.min(2, Math.round(Number(l.att)) || 0)) : l.type === "fruit" ? 1 : 0) : null);
+  // (pour la rediff : l'île joue encore une attaque, ou en a encore à jouer)
+  let avecFilms = false;
   function jouer(l) {
     const pa = l.a != null ? pirates.get(l.a) : null, pb = l.b != null ? pirates.get(l.b) : null;
+    // une attaque d'un fruit du démon : son petit film (celui qui doit tomber attend le coup)
+    const rang = rangFilm(l);
+    if (rang !== null && !reduit) {
+      const r = attaque(l.fruit, rang, { pa, pb, tag: l.tag });
+      if (r) {
+        tenir(r.impact + 0.15);
+        // (après le film, la caméra du tour de l'île repart de là, sans grand saut)
+        if (!combat && !fete && (pa || pb)) { focusCible = pa && pb ? viser(pa, pb) : viser(pa || pb); focusCible.distance *= 0.78; focusJusqua = horloge + r.duree + 2; }
+        return;
+      }
+    }
     const ou = (l.type === "rhum" || l.type === "coffre" || l.type === "esquive" || l.type === "alliance" ? pa : pb) || pa || pb;
     if (ou) signal(ou.groupe.position.x, ou.groupe.position.z, l.type === "fruit" ? couleurFruit(l.fruit) : { rhum: new THREE.Color(0.5, 1, 0.6), coffre: OR, alliance: BLEU, esquive: BLEU, bete: new THREE.Color(0.75, 0.5, 1), maree: BLEU, trahison: ROUGE }[l.type] || BLANC);
     if (l.type === "fruit") {
@@ -1570,15 +2477,19 @@ void main(){
     const lignes = (dr.fil || []).filter((l) => !(vedette && l.type === "duel" && l.a === dr.duel.gagnant && l.b === dr.duel.perdant));
     const rhums = lignes.filter((l) => l.type === "rhum"), autres = lignes.filter((l) => l.type !== "rhum");
     rhums.forEach((l, i) => file.push({ t0: horloge + 0.2 + i * 0.45, l }));
-    const debut = vedette ? 3 : 0.5;
-    const pas = Math.min(1.3, Math.max(0.45, (rythme - debut) / Math.max(1, autres.length)));
+    // (le duel du round a son film : la suite attend qu'il soit fini ; pendant un film, toute la file attend aussi)
+    const finVedette = vedette && combat?.finFilm ? combat.finFilm - horloge + 0.4 : 0;
+    const debut = vedette ? Math.max(3, finVedette) : 0.5;
+    const pas = Math.min(1.3, Math.max(0.45, (rythme - Math.min(3, debut)) / Math.max(1, autres.length)));
     autres.forEach((l, i) => file.push({ t0: horloge + debut + i * pas, l }));
     file.sort((a, b) => a.t0 - b.t0);
+    avecFilms = finVedette > 0 || lignes.some((l) => rangFilm(l) !== null);
   }
   // tout ce qui attendait est réglé tout de suite (un nouveau round arrive, on quitte la page)
   function solder() {
     file.length = 0;
     enVol = 0;
+    avecFilms = false;
     for (const p of pirates.values()) if (p.aTomber) { p.aTomber = null; p.etat = "tombe"; p.fige = true; p.anim = null; redessiner(p); poserTombe(p); }
   }
 
@@ -1630,8 +2541,10 @@ void main(){
     const c = combat;
     if (c.phase !== "choc" || p.etat !== "debout") return decal;
     const u = horloge - c.t0, moi = p === c.a ? -1 : 1;
-    const ax = c.axe.x * moi, az = c.axe.z * moi, course = c.sep - 1.7;
-    if (u < 0.28) { const k = (u / 0.28) ** 2; decal.x = -ax * course * k; decal.z = -az * course * k; return decal; }
+    if (u < 0) return decal; // (le film de l'attaque n'a pas encore frappé)
+    // (avec le film d'une attaque, personne ne charge : le coup part de loin ; le perdant recule seulement)
+    const ax = c.axe.x * moi, az = c.axe.z * moi, course = c.film ? 0 : c.sep - 1.7;
+    if (u < 0.28) { if (c.film) return decal; const k = (u / 0.28) ** 2; decal.x = -ax * course * k; decal.z = -az * course * k; return decal; }
     const v = Math.min(1, (u - 0.28) / 0.55), e = 1 - (1 - v) ** 3;
     const perdant = p.k === c.res.perdant;
     const recul = perdant ? 2.4 * (1 - lisse(1.5, 2.4, u)) : 0;
@@ -1653,6 +2566,7 @@ void main(){
       }
       return;
     }
+    if (u < 0) { c.cercle.material.opacity = 0.8 * (0.62 + 0.38 * Math.sin(horloge * 5)); c.cercle.rotation.y = horloge * 0.4; return; } // (le film va frapper)
     c.cercle.material.opacity = Math.max(0, 0.8 * (1 - u / 0.6));
     c.cercle.scale.set(10.5 + u * 9, 4.6 * Math.max(0.1, 1 - u), 10.5 + u * 9);
     const G = pirates.get(c.res.gagnant), P = pirates.get(c.res.perdant);
@@ -1660,6 +2574,8 @@ void main(){
       // le choc
       c.etapes = 1;
       const M = new THREE.Vector3(c.mx, sol(c.mx, c.mz) + 6, c.mz);
+      if (c.film) { anneau(c.mx, c.mz, OR, 17, 0.7); if (!reduit) tremblement = Math.max(tremblement, 0.55); } // (le film a son propre coup)
+      else {
       gerbe(M, BLANC, 54, 17, 16);
       gerbe(M, OR, 20, 9, 10);
       anneau(c.mx, c.mz, OR, 17, 0.7);
@@ -1670,6 +2586,7 @@ void main(){
       if (!reduit) tremblement = 0.55;
       son("choc");
       if (FRUIT_COULEURS[c.fruit]) coupDeFruit(c.fruit, M, c.mx, c.mz);
+      }
     }
     if (u >= 0.34 && c.etapes < 2) {
       c.etapes = 2;
@@ -1788,6 +2705,10 @@ void main(){
         const ligneDuel = (dr.fil || []).find((l) => l.type === "duel" && l.a === du.gagnant && l.b === du.perdant);
         combat.tag = ligneDuel?.tag || "";
         combat.fruit = ligneDuel?.fruit || null;
+        // le coup du vainqueur, s'il a un fruit : son film (l'ultime à partir du niveau Maître) ; le choc tombe sur son coup
+        const rangDuel = rangFilm(ligneDuel);
+        const r = rangDuel !== null ? attaque(combat.fruit, rangDuel, { pa: pirates.get(du.gagnant), pb: pirates.get(du.perdant), tag: combat.tag, combat: true }) : null;
+        if (r) { combat.film = true; combat.t0 = horloge + r.impact - 0.28; combat.finFilm = horloge + r.duree; }
       } else finirCombat();
       focusJusqua = horloge + 5.5; // on garde le résultat à l'écran quelques secondes
     }
@@ -1911,7 +2832,7 @@ void main(){
     }
   }
   placerMouettes(0);
-  function animer(dt) {
+  function animer(dt, dtVrai = dt) {
     const t = horloge;
     uCiel.uT.value = t;
     // les éclairs au loin, de temps en temps
@@ -1978,8 +2899,14 @@ void main(){
       lucioles.material.opacity = 0.7 + 0.3 * Math.sin(t * 3.1);
     }
     // les événements du round, l'un après l'autre ; puis ceux qui devaient tomber sans événement à eux
-    while (file.length && file[0].t0 <= horloge) jouer(file.shift().l);
-    if (!file.length && !enVol && !(combat && combat.phase === "choc" && combat.etapes < 2)) {
+    // (pendant le film d'une attaque, la file attend ; ce qui suit garde son rythme)
+    while (file.length && file[0].t0 <= horloge && !cine) {
+      const e = file.shift();
+      const retard = horloge - e.t0;
+      if (retard > 0.1) for (const f of file) f.t0 += retard;
+      jouer(e.l);
+    }
+    if (!file.length && !enVol && !cine && !(combat && combat.phase === "choc" && combat.etapes < 2)) {
       for (const p of pirates.values()) if (p.aTomber && p.etat === "debout") tomber(p, p.aTomber);
     }
     for (let k = effets.length - 1; k >= 0; k--) {
@@ -1990,6 +2917,7 @@ void main(){
       if (u >= 1) { e.fin?.(); effets.splice(k, 1); }
     }
     if (combat) animerCombat();
+    animerCinema(dtVrai);
     // la fête
     if (fete) {
       const p = fete.p;
@@ -2031,7 +2959,7 @@ void main(){
       camera.position.y += (Math.random() - 0.5) * tremblement * 2.2;
       tremblement = Math.max(0, tremblement - dt * 1.3);
     }
-    camera.lookAt(visee);
+    placerCamera(dtVrai); // (le tour de l'île, ou le film d'une attaque)
     ciel.position.copy(camera.position);
     uMer.uCam.value.copy(camera.position);
     // les pirates : ils vont vers leur place (en sautant), l'affiche regarde la caméra, ceux du duel grandissent
@@ -2132,9 +3060,10 @@ void main(){
   }
   let facteur = 1; // la vitesse du temps sur l'île (la rediff peut passer en ×2)
   function dessiner(dt) {
-    dt *= facteur;
+    const vrai = dt;
+    dt *= facteur * tempo; // (tempo : le ralenti d'une attaque)
     horloge += dt;
-    animer(Math.min(dt, 0.05 * facteur));
+    animer(Math.min(dt, 0.05 * facteur), Math.min(vrai, 0.1));
     rendreJuste(rendu, scene, camera);
   }
   let avant = performance.now();
@@ -2165,7 +3094,9 @@ void main(){
   return {
     etat, focus, pause, redimensionner,
     vitesse(v) { facteur = Math.max(0.25, Math.min(4, Number(v) || 1)); },
-    avancer(dt, rendre = true) { horloge += dt; animer(Math.min(dt, 0.05)); if (rendre) rendreJuste(rendu, scene, camera); },
+    avancer(dt, rendre = true) { const dj = dt * tempo; horloge += dj; animer(Math.min(dj, 0.05), Math.min(dt, 0.1)); if (rendre) rendreJuste(rendu, scene, camera); },
+    // (la rediff attend la fin des attaques avant de passer au round suivant)
+    occupe() { return Boolean(cine) || (avecFilms && file.length > 0); },
     arreter() {
       arrete = true;
       pause(true);
@@ -2174,6 +3105,7 @@ void main(){
       for (const f of flottants) f.e.remove();
       file.length = 0;
       effets.length = 0;
+      if (cine) { cine = null; surCinema(false); }
       rendu.dispose();
     },
   };

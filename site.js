@@ -5051,6 +5051,11 @@
       const ile = await chargerIle({ petit: brPetit() });
       BR.rendu = creerBattle3D($("btl-toile"), {
         couche: $("btl-couche"), petit: brPetit(), reduit: reduit.matches, photo: photoAffiche, son: brSon, ile,
+        // le film d'une attaque de fruit du démon : le face-à-face s'efface le temps du film, puis le verdict revient un moment
+        cinema: (oui) => {
+          $("btl-scene")?.classList.toggle("cinema", oui);
+          if (!oui && BR.duel?.phase === "verdict" && !brDirect()?.fini) { clearTimeout(BR.duelFin); BR.duelFin = setTimeout(() => { BR.duel = null; brRendreVs(); }, 2600 / (BR.rediff?.vitesse || 1)); }
+        },
         surPirate: (k) => { const x = BR.d?.direct; if (x && !x.fini && !BR.rediff) { BR.choix = k; brRendreCote(); $("btl-cote")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); } },
       });
       $("btl-toile").addEventListener("battle-perdu", () => { BR.echec = true; BR.rendu = null; $("btl-scene")?.classList.remove("btl-3d"); }, { once: true });
@@ -5470,6 +5475,9 @@
   function brRediffSuite() {
     const R = BR.rediff;
     if (!R || R.pause) return;
+    // (l'île joue encore l'attaque d'un fruit du démon : on la laisse finir, 40 secondes au plus)
+    if (R.phase === "resultat" && BR.rendu?.occupe?.() && (R.prolonge || 0) < 40000) { R.prolonge = (R.prolonge || 0) + 250; brRediffAttendre(250); return; }
+    R.prolonge = 0;
     if (R.phase === "fete") { brRediffQuitter({ fin: true }); return; }
     if (R.phase === "suspense") R.phase = "resultat";
     else if (R.i >= R.film.length - 1) R.phase = "fete";

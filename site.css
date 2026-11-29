@@ -4849,7 +4849,8 @@ html.rt-cadenas-ouvert, html.rt-journal-ouvert { overflow: hidden; }
 .btl-survivant small { color: var(--brume); font-size: 12px; }
 /* le face-à-face du duel du round : les deux avis de recherche de chaque côté de l'île (en 3D sur ordinateur, par
    js/wanted-3d.js : la toile se pose par-dessus), le VS qui tombe d'en haut, puis le verdict */
-.btl-vs { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.btl-vs { position: absolute; inset: 0; pointer-events: none; z-index: 2; transition: opacity 0.35s; }
+.btl-scene.cinema .btl-vs { opacity: 0; transition-duration: 0.15s; } /* (le film d'une attaque de fruit : l'île prend tout l'écran) */
 .btl-vs[hidden] { display: none; }
 .btl-vs > .w3d-toile { left: 0; top: 0; width: 100%; height: 100%; }
 .w3d-pret .btl-vs .wanted-affiche { opacity: 0; animation: none !important; }
