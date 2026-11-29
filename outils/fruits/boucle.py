@@ -9,6 +9,7 @@ import cv2
 from PIL import Image
 import salle as SA
 from compo import Salle, placer, image_tour, tonemap, lisse, L
+from ambiance import Ambiance
 
 IPS = 24
 DUREE = 8.0
@@ -35,6 +36,7 @@ class Boucle:
         self.G = np.stack([rng.uniform(-4.2, 4.2, n), rng.uniform(-4.5, 2.4, n), rng.uniform(-3.0, 3.6, n),
                            rng.uniform(0.6, 1.4, n), rng.uniform(0.25, 0.9, n), rng.random(n), rng.uniform(0, DEUX_PI, n)], 1)
         self.grain = np.random.default_rng(8).random((8, L // 2, L // 2)).astype(np.float32)
+        self.A = Ambiance(fruit, self.S.teinte)
 
     def poussiere(self, t, devant):
         G, S = self.G, self.S
@@ -75,9 +77,12 @@ class Boucle:
         respire = 0.5 + 0.5 * periodique(t, 2)
         fl1 = 1 + 0.10 * periodique(t, 7) + 0.06 * periodique(t + 0.3, 13) + 0.05 * periodique(t, 23)
         fl2 = 1 + 0.09 * periodique(t + 0.7, 6) + 0.07 * periodique(t, 15) + 0.04 * periodique(t + 0.2, 27)
-        img = S.fond(t, fruit=1.0 + 0.08 * respire, ciel=1.0, feux=1.0, signes=0.85 + 0.35 * (0.5 + 0.5 * periodique(t, 1)), sceau=1.0 + 0.25 * respire,
-                     pied=0.95 + 0.25 * respire, flamme=(fl1, fl2), souffle=DEUX_PI * 2 * t / DUREE)
-        img = img + self.poussiere(t, devant=False)
+        reg = {"fruit": 1.0, "feux": 1.0, "signes": 1.0}
+        reg.update(self.A.reglages(t))
+        img = S.fond(t, fruit=reg["fruit"] + 0.08 * respire, ciel=1.0, feux=reg["feux"], signes=(0.85 + 0.35 * (0.5 + 0.5 * periodique(t, 1))) * reg["signes"], sceau=1.0 + 0.25 * respire,
+                     pied=0.95 + 0.25 * respire, flamme=(fl1, fl2), souffle=DEUX_PI * 2 * t / DUREE, anneau_lumiere=reg.get("anneau_lumiere"))
+        img = self.A.deformer(img, t)
+        img = self.A.derriere(img + self.poussiere(t, devant=False), t)
         fr = placer(self.ims[f % TOUR], self.fruit, bob=9.0 * periodique(t, 2))
         a = fr[..., 3]
         aura = cv2.GaussianBlur(a, (0, 0), 18.0) * (1 - a * 0.7) + 0.5 * cv2.GaussianBlur(a, (0, 0), 55.0)
@@ -86,7 +91,10 @@ class Boucle:
         lum = fr[..., 0] * 0.2126 + fr[..., 1] * 0.7152 + fr[..., 2] * 0.0722
         clair = fr[..., :3] * lisse(0.6, 0.92, lum)[..., None]
         img = img + 0.30 * cv2.GaussianBlur(clair, (0, 0), 7.0) + 0.22 * cv2.GaussianBlur(clair, (0, 0), 28.0)
-        img = img + self.poussiere(t, devant=True)
+        img = self.A.devant(img + self.poussiere(t, devant=True), t)
+        sx, sy = self.A.secousse(t)
+        if sx or sy:
+            img = cv2.warpAffine(img, np.array([[1.006, 0, -3.24 + sx], [0, 1.006, -2.35 + sy]], np.float32), (L, L), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
         g = cv2.resize(self.grain[f % 8], (L, L), interpolation=cv2.INTER_LINEAR)
         img = tonemap(img) + (g[..., None] - 0.5) * 0.022
         return np.clip(img, 0, 1)

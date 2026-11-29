@@ -92,7 +92,7 @@ class Salle:
         img = cv2.GaussianBlur(cou, (0, 0), 0.9) + 0.5 * cv2.GaussianBlur(cou, (0, 0), 4.0) + cv2.GaussianBlur(cou_b, (0, 0), 5.0)
         return img[..., None] * (self.teinte * 0.55 + 0.45)[None, None, :] * 0.55
 
-    def fond(self, t=0.0, fruit=1.0, ciel=1.0, feux=1.0, signes=1.0, sceau=None, pied=None, onde=None, front=0.0, eclat=0.0, halo=True, flamme=None, souffle=None):
+    def fond(self, t=0.0, fruit=1.0, ciel=1.0, feux=1.0, signes=1.0, sceau=None, pied=None, onde=None, front=0.0, eclat=0.0, halo=True, flamme=None, souffle=None, anneau_lumiere=None):
         """La salle seule. fruit : la force de sa lumière ; signes : l'écriture de la stèle (0 → 1) ; sceau : le grand
         cercle gravé ; pied : le sceau du piédestal ; onde : le rayon (sur la stèle, autour du cercle) jusqu'où
         l'écriture s'est allumée ; front : l'éclat de la vague qui passe ; eclat : un flash de tout (le coup)."""
@@ -123,6 +123,9 @@ class Salle:
             sig = C["em_signes"] * (vague * resp * signes)
             if front > 0 and onde is not None:
                 sig = sig + C["em_signes"] * (np.exp(-((rr - onde) / 0.55) ** 2) * front)
+            if anneau_lumiere is not None:
+                ra, fa = anneau_lumiere
+                sig = sig + C["em_signes"] * (np.exp(-((rr - ra) / 0.6) ** 2) * fa)
             glo = sig * (0.10 + 0.75 * np.exp(-np.maximum(rr - 2.6, 0) / 1.5))
             img = img + glo[..., None] * (tein * 0.85 + 0.15)[None, None, :] * 0.9
         if sceau > 0:
