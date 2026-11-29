@@ -10,6 +10,7 @@ import numpy as np
 import cv2
 from PIL import Image
 from compo import Salle, placer, image_tour, tonemap, lisse, CX, CY, L
+from ambiance import Ambiance
 
 IPS = 24
 COUP = 36            # l'image du coup (1,5 s)
@@ -28,6 +29,7 @@ class Revelation:
         self.bas = lisse(700, 1060, y)[..., None]        # le bas de l'image, assombri sous les titres
         self.rng = np.random.default_rng(7 + self.S.F["numero"])
         self.grain = self.rng.random((8, L // 2, L // 2)).astype(np.float32)
+        self.A = Ambiance(fruit, self.S.teinte)   # (l'ambiance du fruit s'installe après le coup)
 
     def titre(self, k, alpha, dy=0.0, echelle=1.0):
         t = self.titres[k]
@@ -73,9 +75,15 @@ class Revelation:
             long_ = math.exp(-tc / 0.9)
             respire = 0.5 + 0.5 * math.sin(tc * 2.2)
             onde = 2.0 + 10.0 * (1 - math.exp(-tc / 0.42))
-            img = S.fond(t, fruit=1.0 + 1.6 * long_ + 0.08 * respire, ciel=1.0 + 0.5 * long_, feux=1.0 + 0.7 * long_,
-                         signes=1.0 + 0.9 * long_, sceau=1.0 + 1.4 * long_, pied=1.0 + 1.2 * long_, onde=onde, front=3.0 * math.exp(-tc / 0.5),
-                         eclat=choc * 1.1)
+            amb = float(lisse(0.3, 1.2, tc))   # (l'ambiance du fruit arrive après le choc)
+            reg = self.A.reglages(tc) if amb > 0 else {}
+            fr_l = 1.0 + (reg.get("fruit", 1.0) - 1.0) * amb
+            img = S.fond(t, fruit=fr_l + 1.6 * long_ + 0.08 * respire, ciel=1.0 + 0.5 * long_, feux=(1.0 + (reg.get("feux", 1.0) - 1.0) * amb) + 0.7 * long_,
+                         signes=(1.0 + (reg.get("signes", 1.0) - 1.0) * amb) + 0.9 * long_, sceau=1.0 + 1.4 * long_, pied=1.0 + 1.2 * long_, onde=onde, front=3.0 * math.exp(-tc / 0.5),
+                         eclat=choc * 1.1, anneau_lumiere=reg.get("anneau_lumiere") if tc > 1.6 else None)
+            if amb > 0:
+                img = self.A.deformer(img, tc) * amb + img * (1 - amb) if amb < 1 else self.A.deformer(img, tc)
+                img = img + (self.A.derriere(np.zeros_like(img) + img, tc) - img) * amb
             vers = -0.35 * (1 - math.exp(-tc / 0.25)) * math.exp(-tc / 1.5)
             img = img + S.poussiere(t, devant=False, eclat=0.8 + 0.8 * long_, vers=vers)
             # le fruit : il arrive trop gros et se remet en place ; ensuite il flotte
@@ -90,6 +98,8 @@ class Revelation:
             clair = fr[..., :3] * lisse(0.6, 0.92, lum)[..., None]
             img = img + 0.30 * cv2.GaussianBlur(clair, (0, 0), 7.0) + 0.22 * cv2.GaussianBlur(clair, (0, 0), 28.0) + (0.8 * long_) * cv2.GaussianBlur(clair, (0, 0), 16.0)
             img = img + S.poussiere(t, devant=True, eclat=0.8 + 0.8 * long_, vers=vers)
+            if amb > 0:
+                img = img + (self.A.devant(np.zeros_like(img) + img, tc) - img) * amb
             # l'onde du coup, autour du fruit
             if tc < 0.9:
                 ray_o = 70 + 1150 * (1 - math.exp(-tc / 0.30))
