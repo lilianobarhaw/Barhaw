@@ -4875,8 +4875,40 @@
     "fr-feu": [["br-fr-feu", 0.8]], "fr-foudre": [["br-fr-foudre", 0.8]], "fr-explosion": [["br-fr-explosion", 0.85]], "fr-caoutchouc": [["br-fr-caoutchouc", 1]],
     "fr-tenebres": [["br-fr-tenebres", 0.85]], "fr-seisme": [["br-fr-seisme", 0.85]], "fr-glace": [["br-fr-glace", 0.8]], "fr-magma": [["br-fr-magma", 0.8]], "fr-lumiere": [["br-fr-lumiere", 0.75]],
   };
+  // les cris des attaques des fruits (la voix de Liliano) : son/cri-<fruit>-<rang>.m4a (0 la base, 1 la spéciale, 2 l'ultime).
+  // Ceux des fruits qui sont sur l'île se chargent d'avance ; pendant un cri, la musique du combat se pousse un peu.
+  const BR_CRI = { volume: 0.95, duree: [1.4, 1.9, 3.1] };
+  const brCrisCharges = new Set();
+  function brPrechargerCris(pirates) {
+    if (!sonActif()) return;
+    for (const p of pirates || []) {
+      const f = p?.fruit;
+      if (typeof f !== "string" || !/^[a-z]{2,20}$/.test(f) || brCrisCharges.has(f)) continue;
+      brCrisCharges.add(f);
+      prechargerSons([0, 1, 2].map((r) => `cri-${f}-${r}`));
+    }
+  }
+  function brMusiqueEcarter(duree) {
+    const g = BRM.gain, ctx = SON.ctx;
+    if (!g || !BRM.src || !ctx) return;
+    try {
+      const t = ctx.currentTime, bas = BRM_VOLUME * 0.45;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+      g.gain.linearRampToValueAtTime(bas, t + 0.08);
+      g.gain.setValueAtTime(bas, t + duree);
+      g.gain.linearRampToValueAtTime(BRM_VOLUME, t + duree + 0.6);
+    } catch {}
+  }
   function brSon(nom) {
     if (nom === "feu") { if (performance.now() - BR.sonFeu < 1700) return; BR.sonFeu = performance.now(); }
+    const cri = /^cri-[a-z]{2,20}-([0-2])$/.exec(nom);
+    if (cri) {
+      if (!sonActif() || document.hidden) return;
+      jouerSon(nom, { volume: BR_CRI.volume });
+      brMusiqueEcarter(BR_CRI.duree[Number(cri[1])]);
+      return;
+    }
     for (const [fichier, volume, duree = 0, retard = 0] of BR_SONS[nom] || []) jouerSon(fichier, { volume, duree, retard });
   }
   // ---------- la musique des combats ----------
@@ -5030,6 +5062,7 @@
     const x = brDirect();
     if (x) {
       const survivant = x.fini ? x.pirates.find((p) => p.vivant) : null;
+      brPrechargerCris(x.pirates);
       return { mode: "direct", maree: x.maree, round: x.round, pirates: x.pirates, suspense: x.suspense, dernier: x.dernier, fete: survivant ? survivant.k : null, rythme: x.rediff ? 5 : 7 };
     }
     // en attendant : les têtes d'affiche du mur des primes sur l'île, et le dernier survivant couronné

@@ -2411,7 +2411,7 @@ void main(){
       },
     ],
   };
-  // une attaque : son film (s'il existe), son nom qui claque à l'écran, son cri (quand il sera enregistré).
+  // une attaque : son film (s'il existe), son nom qui claque à l'écran, son cri (la voix de Liliano, son/cri-<fruit>-<rang>.m4a).
   // Rend { impact (le moment du coup), duree (tout le film) } en secondes, ou null (pas de film : l'ancien effet joue)
   function attaque(fruit, rang, x) {
     const film = FILMS[fruit]?.[rang];
