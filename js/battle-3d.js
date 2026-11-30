@@ -2405,7 +2405,7 @@ void main(){
         return { impact: 2.05, bandes: 1, plans: [
           { d: 0.8, cam: travelling(deLaMer(A, 11, 0.8, -2), deLaMer(A, 10, 0.6, -1.5)), vise: travelling(A.clone().add(V3(0, 5, 0)), H), fov: fixe(46), nuit: (u) => 0.4 * u, roulis: fixe(-0.08) },
           { d: 1.1, cam: travelling(deLaMer(H, 30, 0, -4), deLaMer(H, 48, 4, 4)), vise: fixe(H), fov: zoom(30, 38, 40, 0.5), nuit: fixe(0.45), lignes: (u) => 0.6 * u, secousse: (u) => 0.4 * u },
-          { d: 0.75, cam: travelling(deLaMer(B, 30, 10, 6), deLaMer(B, 44, 16, 8)), vise: fixe(H.clone().lerp(B, 0.6)), fov: fixe(40), tempo: ralenti(0.3, 0.35), voile: (u) => [BLANC, u < 0.06 ? 0.85 : 0.85 * Math.max(0, 1 - (u - 0.06) / 0.25)], secousse: decroit(1.6), nuit: decroit(0.45, 0.3) },
+          { d: 0.75, cam: travelling(deLaMer(B, 30, 10, 6), deLaMer(B, 44, 16, 8)), vise: fixe(H.clone().lerp(B, 0.6)), fov: fixe(40), tempo: ralenti(0.3, 0.35), voile: (u) => [BLANC, u < 0.06 ? 0.6 : 0.6 * Math.max(0, 1 - (u - 0.06) / 0.22)], secousse: decroit(1.6), nuit: decroit(0.45, 0.3) },
           { d: 0.6, cam: fixe(deLaMer(B, 44, 16, 8)), vise: fixe(B), fov: fixe(36) },
         ] };
       },
@@ -3133,6 +3133,7 @@ void main(){
   function passer(mat, vers) { quad.material = mat; rendu.setRenderTarget(vers); rendu.render(quadScene, quadCam); }
   function rendre() {
     const e = impactActuel();
+    if (e) voileEcran.visible = false; // (l'impact frame reste pure : pas d'éclair coloré par-dessus)
     if (!post) {
       negatif.visible = Boolean(e && e[1]);
       if (negatif.visible) { negatif.material.color.copy(e[2]); const hh = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); negatif.scale.set(hh * camera.aspect * 1.05, hh * 1.05, 1); }
