@@ -1997,7 +1997,7 @@ void main(){
   // pas là, le film fait sans.
   const MODELES = new Map(), MATS_MOD = {};
   (async () => {
-    for (const nom of ["poing", "statue"]) {
+    for (const nom of ["poing", "statue", "dragon"]) {
       try {
         const r = await fetch(`/modeles/battle/attaques/${nom}.glb`);
         if (!r.ok) continue;
@@ -2025,10 +2025,16 @@ void main(){
           geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
           const nor = at.NORMAL !== undefined ? lire(at.NORMAL) : null;
           if (nor instanceof Float32Array) geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+          // (les couleurs des sommets : le charbon, l'os, ce qui brûle)
+          if (at.COLOR_0 !== undefined) {
+            const a = g.accessors[at.COLOR_0], col = lire(at.COLOR_0);
+            if (col) geo.setAttribute("color", new THREE.BufferAttribute(col, COMPOSANTS[a.type], Boolean(a.normalized)));
+          }
           if (p.indices !== undefined) { const idx = lire(p.indices); if (idx) geo.setIndex(new THREE.BufferAttribute(idx, 1)); }
           if (!geo.attributes.normal) geo.computeVertexNormals();
           geo.computeBoundingBox();
-          pieces.push({ nom: n.name || "", geo });
+          // (t : là où la pièce est posée dans le modèle, par exemple la charnière de la mâchoire)
+          pieces.push({ nom: n.name || "", geo, t: Array.isArray(n.translation) ? new THREE.Vector3(...n.translation) : null });
         }
         if (arrete) { pieces.forEach((q) => q.geo.dispose()); return; }
         if (pieces.length) MODELES.set(nom, pieces);
@@ -2167,6 +2173,154 @@ void main(){
     for (let k = 0; k < 6; k++) plusTard(duree * (0.15 + k * 0.12), () => planche("fumee", suite(0.15 + k * 0.12 - 0.1), { taille: taille * 4, teinte: TEINTES.sombre, axe: "ecran", force: 0.55 }));
     return suite;
   }
+  // le vrai dragon de feu (le modèle de Blender, modeles/battle/attaques/dragon.glb) : sa tête dont la mâchoire s'ouvre,
+  // des anneaux posés à pas réguliers le long du chemin (il sort du poing anneau par anneau, ondule, et à la fin son
+  // corps s'engouffre dans le choc), quatre pattes qui rament, la queue à nageoire de flamme. Les fentes de braise de ses
+  // écailles brillent (calculées au pixel) ; ce qui brûle (yeux, crinière, barbillons, crête, langue) est en lumière.
+  // Rend suite(u) (avec suite.bouche() et suite.regard() pour cracher le feu), ou null sans le modèle.
+  const uBraise = { value: 2.2 };
+  function matsDragon() {
+    if (MATS_MOD.dragon) return;
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide, emissive: new THREE.Color(0.05, 0.012, 0.005) });
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uBraise = uBraise;
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPosObjet;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPosObjet = position;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vPosObjet;
+uniform float uBraise;
+float brH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float brBruit(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(brH(i), brH(i + vec3(1.0, 0.0, 0.0)), f.x), mix(brH(i + vec3(0.0, 1.0, 0.0)), brH(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(brH(i + vec3(0.0, 0.0, 1.0)), brH(i + vec3(1.0, 0.0, 1.0)), f.x), mix(brH(i + vec3(0.0, 1.0, 1.0)), brH(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+#ifdef USE_COLOR
+  {
+    float lumV = max(vColor.r, max(vColor.g, vColor.b));
+    float charbon = 1.0 - smoothstep(0.1, 0.17, lumV);
+    float n = brBruit(vPosObjet * 3.4) * 0.62 + brBruit(vPosObjet * 7.3 + 4.1) * 0.38;
+    float fente = 1.0 - smoothstep(0.0, 0.045, abs(n - 0.5));
+    totalEmissiveRadiance += vec3(1.0, 0.34, 0.05) * fente * charbon * uBraise;
+    totalEmissiveRadiance += vColor.rgb * smoothstep(0.18, 0.6, vColor.r - vColor.b) * uBraise * 0.7;
+  }
+#endif`);
+    };
+    m.customProgramCacheKey = () => "br-dragon-braise";
+    MATS_MOD.dragon = m;
+    MATS_MOD.dragonFeu = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.1, 2.1, 2.1), side: THREE.DoubleSide, toneMapped: false, fog: false });
+  }
+  function dragonVrai(chemin, duree, c, taille = 3.4, fin = 0.45) {
+    const pieces = MODELES.get("dragon");
+    if (!pieces) return null;
+    const P = {};
+    for (const q of pieces) P[q.nom.replace("br_att_dragon_", "")] = q;
+    if (!P.tete || !P.anneau || !P.machoire) return null;
+    matsDragon();
+    const piece = (nom) => {
+      const q = P[nom];
+      if (!q) return null;
+      const m = new THREE.Mesh(q.geo, /^feu_/.test(nom) ? MATS_MOD.dragonFeu : MATS_MOD.dragon);
+      m.frustumCulled = false;
+      return m;
+    };
+    const ajouter = (g, ...noms) => { for (const n of noms) { const m = piece(n); if (m) g.add(m); } return g; };
+    // le chemin mesuré en longueur (les anneaux gardent leur écart, quelle que soit la vitesse)
+    const N = 600, pts = [], cum = [0];
+    for (let k = 0; k <= N; k++) pts.push(chemin(k / N));
+    for (let k = 1; k <= N; k++) cum.push(cum[k - 1] + pts[k].distanceTo(pts[k - 1]));
+    const L = cum[N];
+    const enS = (u) => { const f = Math.max(0, Math.min(1, u)) * N, i = Math.min(N - 1, Math.floor(f)); return cum[i] + (cum[i + 1] - cum[i]) * (f - i); };
+    const auS = (s, v) => {
+      s = Math.max(0, Math.min(L, s));
+      let a = 0, b = N;
+      while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= s) a = m; else b = m; }
+      return v.copy(pts[a]).lerp(pts[b], cum[b] > cum[a] ? (s - cum[a]) / (cum[b] - cum[a]) : 0);
+    };
+    const racine = new THREE.Group();
+    scene.add(racine);
+    const tete = ajouter(new THREE.Group(), "tete", "feu_tete");
+    const mach = ajouter(new THREE.Group(), "machoire", "feu_gueule");
+    mach.position.copy(P.machoire.t || V3(0, -0.2, -0.4));
+    tete.add(mach);
+    tete.visible = false;
+    racine.add(tete);
+    const NS = petit ? 24 : 36;
+    const anneaux = [];
+    for (let k = 0; k < NS; k++) {
+      const g = ajouter(new THREE.Group(), "anneau", "feu_crete");
+      g.visible = false;
+      racine.add(g);
+      anneaux.push({ g, e: 1 - 0.62 * Math.pow(k / (NS - 1), 1.15), p: V3() });
+    }
+    // les pattes (accrochées sous deux anneaux ; la gauche est la droite retournée) et la queue (au bout du dernier)
+    const pattes = [];
+    for (const i of [Math.round(NS * 0.09), Math.round(NS * 0.38)]) {
+      for (const cote of [-1, 1]) {
+        const g = ajouter(new THREE.Group(), "patte", "griffes");
+        g.position.set(cote * 0.38, -0.22, 0);
+        g.scale.set(cote, 1, 1);
+        anneaux[i].g.add(g);
+        pattes.push({ g, d: i * 0.4 + (cote > 0 ? 0 : Math.PI) });
+      }
+    }
+    const queue = ajouter(new THREE.Group(), "queue", "feu_queue");
+    queue.position.set(0, 0, 0.5);
+    anneaux[NS - 1].g.add(queue);
+    // la crinière de flammes de Blender sur la nuque, et deux grandes flammes au-dessus de la tête
+    const crin = (off, h) => (u) => auS(enS(u) - off * taille, V3()).add(V3(0, h * taille, 0));
+    for (let k = 0; k < (reduit ? 4 : 9); k++) quiSuit("flamme", crin(0.6 + k * 0.85, 0.55 + 0.1 * Math.sin(k)), duree, taille * (3.2 - k * 0.2), { entree: 0.05 + k * 0.01, sortie: 0.08 });
+    const T = duree + fin, vitesse = L / duree;
+    const dir = V3(), av = V3(), ar = V3(), cible = V3(), lat = V3(), HAUT = V3(0, 1, 0), avant = V3();
+    effet(T, (uu) => {
+      const t = uu * T, u = Math.min(1, t / duree);
+      const sTete = enS(u) + Math.max(0, t - duree) * vitesse;
+      const ph = horloge * 6.5;
+      uBraise.value = 2.1 + 0.7 * Math.sin(horloge * 5.3) * Math.sin(horloge * 2.1 + 1);
+      // la tête : elle regarde où elle va ; la gueule s'entrouvre en volant et s'ouvre grand quand il plonge
+      tete.visible = t < duree;
+      if (tete.visible) {
+        auS(sTete, tete.position);
+        dir.subVectors(auS(sTete + 1.5, av), auS(sTete - 1.5, ar)).normalize();
+        tete.lookAt(cible.copy(tete.position).sub(dir)); // (+Z vers l'arrière : le museau, en -Z, devant)
+        tete.scale.setScalar(taille);
+        mach.rotation.x = -(u > 0.72 ? 0.78 : 0.16 + 0.18 * (0.5 + 0.5 * Math.sin(horloge * 4.2)));
+      }
+      // les anneaux : posés le long du chemin derrière la tête, ondulant de plus en plus vers la queue ; ils
+      // sortent du poing un par un (s < 0) et disparaissent dans le choc (s > L)
+      let o = taille * 0.55 * anneaux[0].e, prec = tete.position;
+      for (let k = 0; k < NS; k++) {
+        const a = anneaux[k], s = sTete - o;
+        a.g.visible = s > 0 && s < L;
+        if (a.g.visible) {
+          auS(s, a.p);
+          dir.subVectors(auS(s + 1.5, av), auS(s - 1.5, ar)).normalize();
+          lat.crossVectors(dir, HAUT);
+          if (lat.lengthSq() < 1e-4) lat.set(1, 0, 0);
+          lat.normalize();
+          const amp = taille * 0.4 * (0.25 + 0.75 * k / NS);
+          a.p.addScaledVector(lat, amp * Math.sin(ph - k * 0.5)).addScaledVector(HAUT, amp * 0.45 * Math.cos(ph * 0.8 - k * 0.42));
+          a.g.position.copy(a.p);
+          // (il regarde l'anneau de devant : l'ondulation se voit dans le corps)
+          avant.subVectors(k === 0 || !anneaux[k - 1].g.visible ? (tete.visible ? prec : a.p.clone().add(dir)) : anneaux[k - 1].p, a.p);
+          if (avant.lengthSq() < 1e-6) avant.copy(dir);
+          a.g.lookAt(cible.copy(a.p).sub(avant));
+          const sortie = Math.min(1, s / (taille * 1.2));
+          a.g.scale.setScalar(taille * a.e * (0.35 + 0.65 * sortie));
+        }
+        o += taille * 0.7 * (a.e + (anneaux[k + 1] ? anneaux[k + 1].e : a.e)) / 2;
+      }
+      for (const p of pattes) p.g.rotation.x = 0.55 * Math.sin(ph * 0.9 + p.d);
+      queue.rotation.y = 0.35 * Math.sin(ph * 1.1);
+      // des braises qui tombent de son corps
+      if (!reduit && Math.random() < 0.25) { const a = anneaux[Math.floor(Math.random() * NS)]; if (a.g.visible) gerbe(a.p, c, 5, 3, -5, 0.8, taille * 0.35); }
+    }, () => scene.remove(racine));
+    const suite = (u) => chemin(Math.max(0, Math.min(1, u)));
+    suite.regard = () => { const u = Math.min(1, Math.max(0, uDe())); const s = enS(u); return V3().subVectors(auS(s + 1.5, V3()), auS(s - 1.5, V3())).normalize(); };
+    suite.bouche = () => { const d = suite.regard(); return tete.position.clone().addScaledVector(d, taille * 2.25).add(V3(0, -taille * 0.25, 0)); };
+    const t0 = horloge;
+    const uDe = () => (horloge - t0) / duree;
+    return suite;
+  }
 
   const FILMS = {
     feu: [
@@ -2232,7 +2386,16 @@ void main(){
         // 2. le dragon
         let suite = null;
         const tD = horloge + D0;
-        plusTard(D0, () => { suite = dragon(chemin, DD, c, 4.6); gerbe(A, c, 50, 12, -8, 1.3, 2.2); explosion(A, 12, { sansFumee: true }); son("fr-feu"); });
+        // (le vrai dragon de Blender s'il est là ; sinon le serpent de flammes)
+        plusTard(D0, () => { suite = dragonVrai(chemin, DD, c, 3.4) || dragon(chemin, DD, c, 4.6); gerbe(A, c, 50, 12, -8, 1.3, 2.2); explosion(A, 12, { sansFumee: true }); son("fr-feu"); });
+        // (il crache le feu en plongeant)
+        for (let k = 0; k < 14; k++) plusTard(D0 + DD * 0.74 + k * 0.075, () => {
+          if (!suite || !suite.bouche) return;
+          const b = suite.bouche(), d = suite.regard();
+          const vers = b.clone().addScaledVector(d, 28).add(V3((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 7));
+          projectile({ de: b, a: vers, duree: 0.32, couleur: c, taille: 4.2, trainee: 1.3, coeur: new THREE.Color(1, 0.9, 0.55), gravite: -2 });
+          if (k % 2 === 0) quiSuit("flamme", (u) => b.clone().lerp(vers, u), 0.32, 9, { entree: 0.05, sortie: 0.3 });
+        });
         const tete = (avance = 0) => chemin(Math.max(0, Math.min(1, (horloge - tD) / DD + avance)));
         const nuque = (recul, h) => () => { const p = tete(0), q = tete(0.03), dir = q.clone().sub(p); if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0); dir.normalize(); return p.clone().addScaledVector(dir, -recul).add(V3(0, h, 0)); };
         // (des braises qui tombent du ciel pendant qu'il tourne)
