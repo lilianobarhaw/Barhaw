@@ -3174,7 +3174,10 @@ void main(){
     rendreJuste(rendu, quadScene, quadCam);
     camera.layers.set(1);
     rendu.autoClear = false;
+    const majAuto = scene.matrixWorldAutoUpdate;
+    scene.matrixWorldAutoUpdate = false; // (les positions viennent d'être calculées : on ne refait pas le tour de l'île)
     rendreJuste(rendu, scene, camera);
+    scene.matrixWorldAutoUpdate = majAuto;
     rendu.autoClear = true;
     camera.layers.set(0); camera.layers.enable(1);
   }
