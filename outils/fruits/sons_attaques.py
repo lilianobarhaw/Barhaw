@@ -94,6 +94,12 @@ RECETTES = {
         c("fruits/tonnerre.wav", j(coupe(0.5, 3.9), "lowpass=f=420", fondus(0.1, 1.2, 3.4)), 0.15, 0.55),
         c("trailer-show/impact-kick.wav", j(coupe(0, 1.0), "lowpass=f=900"), 0.08, 0.55),
     ]),
+    # le cri de l'oiseau de tonnerre : un cri d'aigle plus grave, qui résonne dans l'orage, avec l'éclair et le grondement
+    "foudre-oiseau": (2.8, [
+        c("tiktok/fx-aigle.wav", j(coupe(0.05, 2.4), ton(0.8), "aecho=0.8:0.6:170|360:0.35|0.18", fondus(0.03, 0.8, 2.9)), 0.0, 1.0),
+        c("fruits/zap.wav", j("highpass=f=600", "aecho=0.8:0.4:70:0.3"), 0.06, 0.45),
+        c("fruits/tonnerre.wav", j(coupe(0.5, 3.3), "lowpass=f=380", fondus(0.15, 1.0, 2.8)), 0.1, 0.5),
+    ]),
     # l'électricité qui crépite (la main qui se charge, l'air qui grésille)
     "foudre-crepite": (1.6, [
         c("fruits/zap.wav", "highpass=f=500", 0.0, 0.55),
