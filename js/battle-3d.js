@@ -341,6 +341,51 @@ void main(){
   // sont semées ici (une InstancedMesh par type) ; le vent les fait frémir, et quand la mer couvre son pied chaque
   // plante s'enfonce dans l'eau (aPied : la hauteur de son pied).
   const uPlantes = { uT: { value: 0 }, uNiveau: { value: 0 } };
+  // ---------- la lumière des attaques ----------
+  // Trois lumières qui flashent là où une attaque frappe (une explosion, la foudre, la lave, le dragon qui passe). L'île
+  // de Blender a sa lumière cuite dans son image : ses matières reçoivent ces trois lumières par leur propre calcul
+  // (brLumieres) ; les affiches, le dragon, les modèles les reçoivent par de vraies lumières de three.js. Elles sont
+  // créées une fois pour toutes (éteintes) : rien ne se recompile quand elles s'allument.
+  const LUM_N = 3;
+  const uLum = {
+    uLumPos: { value: Array.from({ length: LUM_N }, () => new THREE.Vector3(0, -999, 0)) },
+    uLumCoul: { value: Array.from({ length: LUM_N }, () => new THREE.Vector3()) },
+    uLumPortee: { value: new Array(LUM_N).fill(1) },
+  };
+  const GLSL_LUM = `
+uniform vec3 uLumPos[${LUM_N}];
+uniform vec3 uLumCoul[${LUM_N}];
+uniform float uLumPortee[${LUM_N}];
+varying vec3 vPosMonde;
+vec3 brLumieres() {
+  vec3 l = vec3(0.0);
+  for (int i = 0; i < ${LUM_N}; i++) {
+    float d = distance(vPosMonde, uLumPos[i]) / max(uLumPortee[i], 0.001);
+    l += uLumCoul[i] * (1.0 - smoothstep(0.35, 1.0, d)) / (1.0 + 5.0 * d * d);
+  }
+  return l;
+}`;
+  // (le calcul, glissé dans une matière de base : la couleur de l'image, plus ces lumières)
+  function recevoirLumieres(sh, apresProjection = true) {
+    Object.assign(sh.uniforms, uLum);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPosMonde;");
+    if (apresProjection) sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+      {
+        vec4 brP = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          brP = instanceMatrix * brP;
+        #endif
+        vPosMonde = (modelMatrix * brP).xyz;
+      }`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${GLSL_LUM}`)
+      .replace("#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * brLumieres();\n#include <opaque_fragment>");
+  }
+  const lumieresAttaque = Array.from({ length: LUM_N }, () => {
+    // (sur un petit écran, seule l'île les reçoit : les vraies lumières coûtent sur chaque affiche)
+    const l = petit ? null : new THREE.PointLight(0xffffff, 0, 40, 2);
+    if (l) { l.position.set(0, -999, 0); scene.add(l); }
+    return { l, actif: false, valeur: 0, pos: new THREE.Vector3(), coul: new THREE.Color(), force: 0, portee: 1, t0: 0, duree: 1, attaque: 0.05, tenue: 0, suivre: null };
+  });
   function poserIle({ g, bin, image }) {
     const poses = [];
     try {
@@ -351,8 +396,10 @@ void main(){
       atlas.anisotropy = 8;
       atlas.needsUpdate = true;
       const matCorps = new THREE.MeshBasicMaterial({ map: atlas, toneMapped: false });
+      matCorps.onBeforeCompile = (sh) => recevoirLumieres(sh);
       const matPlantes = new THREE.MeshBasicMaterial({ map: atlas, toneMapped: false });
       matPlantes.onBeforeCompile = (sh) => {
+        recevoirLumieres(sh, false);
         sh.uniforms.uT = uPlantes.uT;
         sh.uniforms.uNiveau = uPlantes.uNiveau;
         sh.vertexShader = sh.vertexShader
@@ -369,6 +416,7 @@ void main(){
               float noye = smoothstep(aPied + 0.6, aPied + 2.0, uNiveau); // (pas avant que l'eau, vagues comprises, ne couvre son pied : son ombre au sol est cuite)
               mvPosition.y -= noye * noye * 15.0;
             #endif
+            vPosMonde = (modelMatrix * mvPosition).xyz;
             mvPosition = modelViewMatrix * mvPosition;
             gl_Position = projectionMatrix * mvPosition;`);
       };
@@ -1008,6 +1056,42 @@ void main(){
   function effet(duree, maj, fin = null) { effets.push({ t0: horloge, duree, maj, fin }); }
   // quelque chose qui arrive un peu plus tard (à l'horloge de l'île : la pause et la vitesse comptent)
   function plusTard(delai, f) { effets.push({ t0: horloge + delai, duree: 1e-4, maj: () => {}, fin: f }); }
+  // une lumière d'attaque : elle monte (attaque), tient (tenue), puis s'éteint en duree ; force ~1 à 3 ; portee en mètres ;
+  // suivre() → position : elle accompagne quelque chose (le dragon). Elle prend la plus faible des trois.
+  function lumiere(pos, couleur, force = 2, portee = 40, duree = 0.8, o = {}) {
+    if (reduit && !o.suivre) return;
+    // (sa place : la moins forte ; une lumière qui monte ou qui tient compte à pleine force, et celle qui suit
+    // quelque chose — le dragon — ne cède sa place qu'à une autre qui suit)
+    const poids = (x) => (!x.actif ? -1 : (x.suivre ? 100 : 0) + x.force * (horloge - x.t0 < x.attaque + x.tenue ? 1 : x.valeur));
+    let s = lumieresAttaque[0];
+    for (const x of lumieresAttaque) if (poids(x) < poids(s)) s = x;
+    if (s.suivre && !o.suivre) return;
+    s.actif = true;
+    s.pos.copy(pos);
+    s.coul.copy(couleur);
+    s.force = force; s.portee = portee; s.t0 = horloge; s.duree = Math.max(0.05, duree); s.attaque = o.attaque ?? 0.04; s.tenue = o.tenue ?? 0; s.suivre = o.suivre || null; s.valeur = 0;
+  }
+  function majLumieres() {
+    for (let i = 0; i < LUM_N; i++) {
+      const s = lumieresAttaque[i];
+      if (s.actif) {
+        const t = horloge - s.t0;
+        s.valeur = t < s.attaque ? t / s.attaque : t < s.attaque + s.tenue ? 1 : Math.exp(-((t - s.attaque - s.tenue) * 4.2) / s.duree);
+        if (t > s.attaque + s.tenue + s.duree * 1.3) { s.actif = false; s.valeur = 0; }
+        if (s.suivre) s.pos.copy(s.suivre());
+      }
+      const v = s.actif ? s.valeur * s.force : 0;
+      if (v > 0) uLum.uLumPos.value[i].copy(s.pos); else uLum.uLumPos.value[i].set(0, -999, 0);
+      if (s.l) {
+        s.l.intensity = v * 90;
+        s.l.distance = s.portee;
+        s.l.color.copy(s.coul);
+        s.l.position.copy(uLum.uLumPos.value[i]);
+      }
+      uLum.uLumCoul.value[i].set(s.coul.r, s.coul.g, s.coul.b).multiplyScalar(v * 1.1);
+      uLum.uLumPortee.value[i] = s.portee;
+    }
+  }
   // un événement dont la chute arrive un peu après (la charge d'un duel, un pouvoir de fruit) : tant qu'il n'a pas frappé,
   // ceux qui doivent tomber attendent (sinon ils tomberaient avant le coup)
   let enVol = 0;
@@ -1293,6 +1377,8 @@ void main(){
     s.position.copy(pos);
     scene.add(s);
     effet(duree, (u) => { s.scale.setScalar(depart + (fin - depart) * (1 - (1 - u) ** 2)); s.material.opacity = opacite * (1 - u) ** 1.3; s.position.y = pos.y + montee * u; }, () => jeter(s));
+    // (un grand éclair de lumière éclaire aussi l'île autour)
+    if (additif && fin >= 14) lumiere(pos, couleur, Math.min(3, fin / 13) * opacite, fin * 1.9, duree * 1.6);
     return s;
   }
   const texFumee = lueur("rgba(40,34,32,0.9)", 64);
@@ -2144,18 +2230,25 @@ void main(){
     roche: new THREE.Color(0.5, 0.46, 0.42), or: new THREE.Color(1, 0.86, 0.5), violet: new THREE.Color(0.75, 0.35, 1.2),
   };
   // un brasier au sol autour de P (des flammes de Blender, chacune à un moment différent de sa boucle)
-  const brasier = (P, n, rayon, duree, taille = 9, o = {}) => planches("flamme", P, n, rayon, { taille, duree, auSol: true, etale: 0.3, hasard: true, ...o });
+  const brasier = (P, n, rayon, duree, taille = 9, o = {}) => {
+    if (n >= 4) lumiere(V3(P.x, sol(P.x, P.z) + taille * 0.4, P.z), new THREE.Color(1, 0.45, 0.12), 1.5, rayon * 3 + taille * 2, duree * 0.6, { attaque: 0.25, tenue: duree * 0.4 });
+    return planches("flamme", P, n, rayon, { taille, duree, auSol: true, etale: 0.3, hasard: true, ...o });
+  };
   // des fumées qui montent de M (face à la caméra)
   const nuages = (M, n, rayon, teinte, taille = 16, o = {}) => planches("fumee", M, n, rayon, { taille, teinte, axe: "ecran", etale: 0.45, force: 0.85, ...o });
   // une flamme (ou une autre planche en boucle) qui accompagne quelque chose qui bouge
   const quiSuit = (nom, suivre, duree, taille, o = {}) => planche(nom, null, { suivre, duree, taille, axe: "ecran", boucle: true, image0: Math.floor(Math.random() * 40), entree: 0.08, sortie: 0.2, ...o });
   // un éclair de Blender tombé du ciel en P (planté au sol), qui crépite le temps de duree
-  const foudreEn = (P, taille = 34, duree = 0.45, o = {}) => planche("eclair", P, { taille, duree, image0: Math.floor(Math.random() * 16), vitesse: 1.6, ...o });
+  const foudreEn = (P, taille = 34, duree = 0.45, o = {}) => {
+    lumiere(P.clone().add(V3(0, taille * 0.15, 0)), new THREE.Color(0.6, 0.75, 1), 2.2, taille * 1.8, duree + 0.25, { attaque: 0.02 });
+    return planche("eclair", P, { taille, duree, image0: Math.floor(Math.random() * 16), vitesse: 1.6, ...o });
+  };
   // la lumière d'un coup (un éclat de Blender)
   const eclat = (M, taille = 14, o = {}) => planche("lumiere", M, { taille, axe: "ecran", vitesse: 1.3, ...o });
   // une boule de feu de Blender (plus la fumée qui suit)
   function explosion(M, taille = 20, o = {}) {
     planche("explosion", M, { taille, vitesse: 1.1, ...o });
+    lumiere(M, o.teinte ? o.teinte.clone().lerp(new THREE.Color(1, 0.55, 0.2), 0.5) : new THREE.Color(1, 0.55, 0.2), Math.min(3.2, taille / 10), taille * 2.6, 1.3);
     if (!o.sansFumee) plusTard(0.55, () => planche("fumee", M.clone().add(V3(0, taille * 0.18, 0)), { taille: taille * 1.1, teinte: TEINTES.grise, axe: "ecran", force: 0.8 }));
   }
   // le dragon : son corps de rubans, et des flammes de Blender tout le long (elles le suivent avec un retard)
@@ -2271,6 +2364,7 @@ float brBruit(vec3 p) {
     for (let k = 0; k < (reduit ? 4 : 9); k++) quiSuit("flamme", crin(0.6 + k * 0.85, 0.55 + 0.1 * Math.sin(k)), duree, taille * (3.2 - k * 0.2), { entree: 0.05 + k * 0.01, sortie: 0.08 });
     const T = duree + fin, vitesse = L / duree;
     const dir = V3(), av = V3(), ar = V3(), cible = V3(), lat = V3(), HAUT = V3(0, 1, 0), avant = V3();
+    lumiere(chemin(0), new THREE.Color(1, 0.5, 0.15), 2.6, taille * 40, 0.4, { attaque: 0.3, tenue: duree - 0.3, suivre: () => tete.position });
     effet(T, (uu) => {
       const t = uu * T, u = Math.min(1, t / duree);
       const sTete = enS(u) + Math.max(0, t - duree) * vitesse;
@@ -3497,6 +3591,7 @@ float brBruit(vec3 p) {
   function animer(dt, dtVrai = dt) {
     const t = horloge;
     uCiel.uT.value = t;
+    majLumieres();
     // les éclairs au loin, de temps en temps
     uCiel.uEclair.value = Math.max(0, uCiel.uEclair.value - dt * 3);
     if (!reduit && Math.random() < dt * 0.08) uCiel.uEclair.value = 0.6 + Math.random() * 0.4;
