@@ -4877,7 +4877,7 @@
   };
   // les cris des attaques des fruits (la voix de Liliano) : son/cri-<fruit>-<rang>.m4a (0 la base, 1 la spéciale, 2 l'ultime).
   // Ceux des fruits qui sont sur l'île se chargent d'avance ; pendant un cri, la musique du combat se pousse un peu.
-  const BR_CRI = { volume: 0.95, duree: [1.4, 1.9, 3.1] };
+  const BR_CRI = { volume: 0.95, duree: [1.9, 2.4, 3.2] };
   const brCrisCharges = new Set();
   function brPrechargerCris(pirates) {
     if (!sonActif()) return;
