@@ -4871,9 +4871,44 @@
     suspense: [["taiko", 0.8]], roulement: [["br-roulement", 0.9]], choc: [["br-boum", 0.9], ["br-cymbale", 0.5]], tombe: [["impact", 0.55, 1.3]], plouf: [["cr-plouf", 0.8]],
     envol: [["cr-envol", 0.8]], bete: [["cr-baleine", 0.6, 2.6]], piege: [["impact", 0.45, 1]], epee: [["br-tic", 0.9]], coffre: [["cr-pieces", 0.8]], rhum: [["tonneau", 0.8]],
     alliance: [["paire", 0.7]], maree: [["br-onde", 0.8]], feu: [["br-feux", 0.45]], victoire: [["br-fanfare", 0.9], ["br-acclame", 0.7, 0, 0.8]], bandeau: [["souffle", 0.5]],
+    // les pouvoirs des fruits du démon (l'île 3D)
+    "fr-feu": [["br-fr-feu", 0.8]], "fr-foudre": [["br-fr-foudre", 0.8]], "fr-explosion": [["br-fr-explosion", 0.85]], "fr-caoutchouc": [["br-fr-caoutchouc", 1]],
+    "fr-tenebres": [["br-fr-tenebres", 0.85]], "fr-seisme": [["br-fr-seisme", 0.85]], "fr-glace": [["br-fr-glace", 0.8]], "fr-magma": [["br-fr-magma", 0.8]], "fr-lumiere": [["br-fr-lumiere", 0.75]],
   };
+  // les cris des attaques des fruits (la voix de Liliano) : son/cri-<fruit>-<rang>.m4a (0 la base, 1 la spéciale, 2 l'ultime).
+  // Ceux des fruits qui sont sur l'île se chargent d'avance ; pendant un cri, la musique du combat se pousse un peu.
+  const BR_CRI = { volume: 0.95, duree: [2.4, 2.9, 3.8] };
+  const brCrisCharges = new Set();
+  function brPrechargerCris(pirates) {
+    if (!sonActif()) return;
+    for (const p of pirates || []) {
+      const f = p?.fruit;
+      if (typeof f !== "string" || !/^[a-z]{2,20}$/.test(f) || brCrisCharges.has(f)) continue;
+      brCrisCharges.add(f);
+      prechargerSons([0, 1, 2].map((r) => `cri-${f}-${r}`));
+    }
+  }
+  function brMusiqueEcarter(duree) {
+    const g = BRM.gain, ctx = SON.ctx;
+    if (!g || !BRM.src || !ctx) return;
+    try {
+      const t = ctx.currentTime, bas = BRM_VOLUME * 0.45;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+      g.gain.linearRampToValueAtTime(bas, t + 0.08);
+      g.gain.setValueAtTime(bas, t + duree);
+      g.gain.linearRampToValueAtTime(BRM_VOLUME, t + duree + 0.6);
+    } catch {}
+  }
   function brSon(nom) {
     if (nom === "feu") { if (performance.now() - BR.sonFeu < 1700) return; BR.sonFeu = performance.now(); }
+    const cri = /^cri-[a-z]{2,20}-([0-2])$/.exec(nom);
+    if (cri) {
+      if (!sonActif() || document.hidden) return;
+      jouerSon(nom, { volume: BR_CRI.volume });
+      brMusiqueEcarter(BR_CRI.duree[Number(cri[1])]);
+      return;
+    }
     for (const [fichier, volume, duree = 0, retard = 0] of BR_SONS[nom] || []) jouerSon(fichier, { volume, duree, retard });
   }
   // ---------- la musique des combats ----------
@@ -5027,6 +5062,7 @@
     const x = brDirect();
     if (x) {
       const survivant = x.fini ? x.pirates.find((p) => p.vivant) : null;
+      brPrechargerCris(x.pirates);
       return { mode: "direct", maree: x.maree, round: x.round, pirates: x.pirates, suspense: x.suspense, dernier: x.dernier, fete: survivant ? survivant.k : null, rythme: x.rediff ? 5 : 7 };
     }
     // en attendant : les têtes d'affiche du mur des primes sur l'île, et le dernier survivant couronné
@@ -5048,6 +5084,11 @@
       const ile = await chargerIle({ petit: brPetit() });
       BR.rendu = creerBattle3D($("btl-toile"), {
         couche: $("btl-couche"), petit: brPetit(), reduit: reduit.matches, photo: photoAffiche, son: brSon, ile,
+        // le film d'une attaque de fruit du démon : le face-à-face s'efface le temps du film, puis le verdict revient un moment
+        cinema: (oui) => {
+          $("btl-scene")?.classList.toggle("cinema", oui);
+          if (!oui && BR.duel?.phase === "verdict" && !brDirect()?.fini) { clearTimeout(BR.duelFin); BR.duelFin = setTimeout(() => { BR.duel = null; brRendreVs(); }, 2600 / (BR.rediff?.vitesse || 1)); }
+        },
         surPirate: (k) => { const x = BR.d?.direct; if (x && !x.fini && !BR.rediff) { BR.choix = k; brRendreCote(); $("btl-cote")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); } },
       });
       $("btl-toile").addEventListener("battle-perdu", () => { BR.echec = true; BR.rendu = null; $("btl-scene")?.classList.remove("btl-3d"); }, { once: true });
@@ -5440,6 +5481,7 @@
       pirates: R.pirates.map((p, k) => ({
         k, nom: p.nom, avatar: p.avatar || "", portrait: p.portrait ?? null, prime: p.prime, x: e.p[k][0], y: e.p[k][1],
         vivant: Boolean(e.p[k][2]), vies: e.p[k][3] || 1, top: k === tete, kills: 0, mort: e.p[k][2] ? null : R.morts.get(k) || { round: e.r, cause: "duel" },
+        fruit: R.film[0]?.fruits?.[k] || null,
       })),
       dernier: dernierDe(e),
       suspense: suspense ? { a: img.duel.a, b: img.duel.b, enJeu: img.duel.enJeu, finale: Boolean(img.f), round: img.r, revele: t + BR.decal + (BR_DUREES.suspense * 1000) / R.vitesse } : null,
@@ -5466,6 +5508,9 @@
   function brRediffSuite() {
     const R = BR.rediff;
     if (!R || R.pause) return;
+    // (l'île joue encore l'attaque d'un fruit du démon : on la laisse finir, 40 secondes au plus)
+    if (R.phase === "resultat" && BR.rendu?.occupe?.() && (R.prolonge || 0) < 40000) { R.prolonge = (R.prolonge || 0) + 250; brRediffAttendre(250); return; }
+    R.prolonge = 0;
     if (R.phase === "fete") { brRediffQuitter({ fin: true }); return; }
     if (R.phase === "suspense") R.phase = "resultat";
     else if (R.i >= R.film.length - 1) R.phase = "fete";
