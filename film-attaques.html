@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Les attaques des fruits du démon · Barhaw</title>
+<link rel="stylesheet" href="/polices/polices.css">
+<link rel="stylesheet" href="/site.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #12050d; overflow: hidden; }
+  .btl-scene { margin: 0; aspect-ratio: auto; height: 100vh; border-radius: 0; border: 0; }
+  #titre { position: fixed; left: 22px; top: 16px; z-index: 9; font: 400 22px/1.25 "Dela Gothic One", sans-serif; color: #fff;
+    text-shadow: 0 2px 0 #000, 0 0 16px rgba(0, 0, 0, .85); transition: opacity .3s; pointer-events: none; }
+  #titre small { display: block; font: 700 15px/1.3 "M PLUS Rounded 1c", sans-serif; color: #ffd23a; }
+  #menu { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10, 3, 8, .72);
+    font: 500 17px/1.45 "M PLUS Rounded 1c", sans-serif; color: #f4e9dc; }
+  #menu[hidden] { display: none; }
+  #menu .boite { max-width: 640px; padding: 30px 34px; border-radius: 18px; background: rgba(28, 10, 20, .94);
+    box-shadow: 0 10px 50px rgba(0, 0, 0, .6); text-align: center; }
+  #menu h1 { margin: 0 0 6px; font: 400 30px/1.2 "Dela Gothic One", sans-serif; color: #ffd23a; }
+  #menu p { margin: 8px 0; }
+  #menu .choix { display: flex; gap: 14px; justify-content: center; margin: 22px 0 14px; flex-wrap: wrap; }
+  #menu button { font: 400 19px/1 "Dela Gothic One", sans-serif; padding: 16px 22px; border: 0; border-radius: 12px; cursor: pointer;
+    background: #ff7a2a; color: #1a0610; }
+  #menu button.second { background: #ffd23a; }
+  #menu button:disabled { opacity: .45; cursor: wait; }
+  #menu label { display: inline-flex; gap: 10px; align-items: center; cursor: pointer; font-weight: 700; }
+  #menu input { width: 20px; height: 20px; }
+  #menu .petit { font-size: 14px; opacity: .8; }
+  #menu .etat { min-height: 1.4em; color: #ffd23a; font-weight: 700; }
+  #menu a { color: #ffd23a; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="btl-scene btl-3d" id="btl-scene"><canvas class="btl-toile" id="btl-toile"></canvas><div class="btl-couche" id="btl-couche"></div></div>
+<div id="titre"></div>
+<div id="menu">
+  <div class="boite">
+    <h1>Les attaques des fruits du démon</h1>
+    <p>Sur l'île de la Battle Royale, avec les cris de Liliano, les bruitages et la musique. Les pirates sont inventés.</p>
+    <div class="choix">
+      <button id="ultimes" disabled>▶ Les 9 ultimes</button>
+      <button id="toutes" class="second" disabled>▶ Les 27 attaques</button>
+    </div>
+    <p><label><input type="checkbox" id="filmer"> ⏺ Filmer en même temps</label></p>
+    <p class="petit">Chrome te demandera de partager cet onglet : accepte. La vidéo se télécharge toute seule à la fin.<br>
+      Astuce : mets Chrome en plein écran (F11) avant de lancer, pour une vidéo bien nette.</p>
+    <p class="etat" id="etat">Chargement de l'île…</p>
+  </div>
+</div>
+<script type="module" src="/js/film-attaques.js"></script>
+</body>
+</html>

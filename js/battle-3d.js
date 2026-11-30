@@ -1816,7 +1816,8 @@ void main(){
   }
   // un corps de flammes qui suit un chemin (le dragon) : chemin(u) → point, la tête devant ; il se voit même sur le ciel
   // du couchant (un bord sombre, un corps orange, un cœur clair)
-  function chaine(chemin, n, duree, couleur, taille = 3.4, ecart = 0.022) {
+  // (lueur : un corps qui brille, en lumière, au lieu de bandes pleines : sous les flammes, il ne fait pas « planche »)
+  function chaine(chemin, n, duree, couleur, taille = 3.4, ecart = 0.022, lueur = false) {
     const tete = spriteAdd(new THREE.Color(1, 0.92, 0.6), taille * 2.4);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: texEclat, color: couleur.clone().multiplyScalar(0.8), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     halo.scale.setScalar(taille * 3.4);
@@ -1829,7 +1830,11 @@ void main(){
       const pts = [];
       for (let k = 0; k < n; k++) { const v = u - k * ecart; if (v > 0) { const p = chemin(Math.min(1, v)); p.y += Math.sin(horloge * 9 + k * 0.7) * 0.5 * (k / n); pts.push(p); } }
       const fondu = u > 0.92 ? (1 - u) / 0.08 : 1;
-      if (pts.length > 2) {
+      if (pts.length > 2 && lueur) {
+        corps.push(rubanVar(pts, (f) => taille * (0.85 - f * 0.7), ROUGE_SOMBRE, 0.35 * fondu, false));
+        corps.push(rubanVar(pts, (f) => taille * (0.62 - f * 0.5), couleur, 0.75 * fondu, true));
+        corps.push(rubanVar(pts, (f) => taille * (0.3 - f * 0.25), JAUNE, 0.95 * fondu, true));
+      } else if (pts.length > 2) {
         corps.push(rubanVar(pts, (f) => taille * (0.8 - f * 0.68), ROUGE_SOMBRE, 0.9 * fondu, false));
         corps.push(rubanVar(pts, (f) => taille * (0.6 - f * 0.5), couleur, 0.95 * fondu, false));
         corps.push(rubanVar(pts, (f) => taille * (0.26 - f * 0.22), JAUNE, 0.9 * fondu, true));
@@ -2149,10 +2154,12 @@ void main(){
   }
   // le dragon : son corps de rubans, et des flammes de Blender tout le long (elles le suivent avec un retard)
   function dragon(chemin, duree, c, taille = 4.2) {
-    const suite = chaine(chemin, 34, duree, c, taille, 0.02);
-    for (let k = 0; k < 18; k++) {
-      const retard = k * 0.036, t = taille * (3.6 - k * 0.15);
-      quiSuit("flamme", (u) => suite(u - retard), duree, t, { entree: 0.04 + k * 0.008, sortie: 0.12 });
+    // (un corps fait de petits pas le long du chemin : il ondule sans angles ; des flammes serrées le couvrent tout du long)
+    const suite = chaine(chemin, 48, duree, c, taille, 0.007, true);
+    const nf = reduit ? 14 : 32;
+    for (let k = 0; k < nf; k++) {
+      const f = k / nf, retard = f * 0.336, t = taille * (3.6 - f * 2.5);
+      quiSuit("flamme", (u) => suite(u - retard), duree, t, { entree: 0.04 + f * 0.13, sortie: 0.12 });
     }
     // (la tête : deux grandes flammes et un cœur blanc, et la fumée qu'il laisse en volant)
     quiSuit("flamme", (u) => suite(u + 0.004).add(V3(0, taille * 0.4, 0)), duree, taille * 5, { entree: 0.03, sortie: 0.1 });
