@@ -894,8 +894,10 @@ void main(){
     affiche.position.y = 2.38;
     tete.add(affiche);
     const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: texHaloOr, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-    aura.position.set(0, 2.38, -0.5); // derrière l'affiche : on ne voit que la lueur autour
-    aura.scale.set(9, 11, 1);
+    // derrière l'affiche : on ne voit que la lueur autour. (Assez loin derrière : la lueur fait toujours face à la caméra,
+    // et tout près, quand l'affiche se penche ou que la caméra la frôle, elle la coupait d'un trait net.)
+    aura.position.set(0, 2.38, -2.6);
+    aura.scale.set(9.8, 12, 1);
     tete.add(aura);
     const couronne = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCouronne, transparent: true, depthWrite: false }));
     couronne.position.y = 5.5;
@@ -1553,7 +1555,7 @@ void main(){
     lumiere: ["VITESSE DE LA LUMIÈRE", "MIRAGE", "SUPERNOVA"],
   };
   // combien de temps une attaque occupe l'écran (horloge de l'île) : de quoi espacer les événements du round
-  const DUREE_ATT = [2.1, 2.7, 4.2];
+  const DUREE_ATT = [2.6, 3.2, 9.5];
   // (le nom d'une attaque s'écrit dans les polices du site : on les fait venir tout de suite)
   try { document.fonts?.load?.('110px "Dela Gothic One"', "ABCÉÎÈÀ"); document.fonts?.load?.('700 36px "M PLUS Rounded 1c"', "Aé★·"); } catch {}
 
@@ -1712,7 +1714,8 @@ void main(){
         carton.position.set(sortie * ww * 0.7 + tr, -hh * 0.31 + tr * 0.5, -1);
       }
     }
-    rendu.toneMappingExposure = 1 - 0.72 * Math.min(1, nuitCine);
+    // (au-delà de 1 : la nuit noire des ténèbres ; ce qui brille de soi-même reste allumé)
+    rendu.toneMappingExposure = Math.max(0.1, 1 - 0.72 * Math.min(1.25, nuitCine));
     camera.updateMatrixWorld(); // (les noms et ce qui s'envole se placent avec la caméra de cette image-ci)
   }
 
@@ -1901,61 +1904,349 @@ void main(){
     if (tag && /฿/.test(tag)) flotter(tag, auDessus(pa && pa.etat === "debout" ? pa : pb || pa, 2.5), "or");
   }
 
+  // ---------- les effets faits dans Blender (des planches d'images animées) ----------
+  // flamme (en boucle), explosion, fumée, éclair (16 formes), glace, lave, lumière : rendus image par image dans Blender
+  // (outils/blender/barhaw_attaques_v1.py), rangés en atlas (img/battle/effets/, la moitié sur un téléphone). Tant qu'un
+  // atlas n'est pas là, l'effet ne se joue pas (les briques ci-dessus suffisent au film).
+  const PL = { info: null, tex: new Map(), geo: new Map() };
+  (async () => {
+    try {
+      const r = await fetch("/img/battle/effets/effets.json");
+      if (!r.ok) return;
+      PL.info = (await r.json()).planches || null;
+      const chargeur = new THREE.TextureLoader();
+      for (const [nom, p] of Object.entries(PL.info || {})) {
+        chargeur.load(petit ? p.petit : p.fichier, (t) => {
+          if (arrete) { t.dispose(); return; }
+          t.colorSpace = THREE.SRGBColorSpace;
+          t.generateMipmaps = false;
+          t.minFilter = t.magFilter = THREE.LinearFilter;
+          t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+          try { rendu.initTexture(t); } catch {} // (envoyée tout de suite à la carte graphique, et gardée : pas d'à-coup au premier coup)
+          PL.tex.set(nom, t);
+        }, undefined, () => {});
+      }
+    } catch {}
+  })();
+  // la forme d'une planche : un carré de côté 1 dont l'origine est le point d'ancrage (là où l'effet touche)
+  function geoPlanche(nom) {
+    if (!PL.geo.has(nom)) { const a = PL.info[nom].ancre; PL.geo.set(nom, new THREE.PlaneGeometry(1, 1).translate(0.5 - a[0], 0.5 - a[1], 0)); }
+    return PL.geo.get(nom);
+  }
+  // une planche qui se joue en M : taille (la hauteur de l'image, en mètres), duree (sinon le temps de la planche),
+  // vitesse, boucle, teinte (une couleur, au-delà de 1 : plus lumineuse), force (0 → 1 : plus ou moins visible),
+  // axe : "y" (debout, elle tourne seulement autour de la verticale : ce qui part du sol) ou "ecran" (face à la caméra),
+  // rot (tournée dans son plan), suivre(u) → position (elle accompagne quelque chose), entree/sortie (fondus, en
+  // fraction), devant (par-dessus tout), image0 (commence plus loin dans la planche). Rend le maillage, ou null.
+  function planche(nom, M, o = {}) {
+    const p = PL.info?.[nom], base = PL.tex.get(nom);
+    if (!p || !base) return null;
+    const tex = base.clone(); // (la même image sur la carte graphique : seul le cadrage change)
+    const W = base.image?.width || 1, Hh = base.image?.height || 1;
+    tex.repeat.set(1 / p.colonnes - 1 / W, 1 / p.lignes - 1 / Hh); // (un demi-pixel de marge : pas de bavure de l'image voisine)
+    const additif = p.fond === "noir";
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: BLANC, transparent: true, depthWrite: false, depthTest: !o.devant, side: THREE.DoubleSide,
+      blending: additif ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, fog: false });
+    const teinte = (o.teinte || new THREE.Color(1, 1, 1)).clone();
+    const m = new THREE.Mesh(geoPlanche(nom), mat);
+    m.scale.setScalar(o.taille || 10);
+    m.renderOrder = o.ordre ?? (additif ? 6 : 5);
+    m.frustumCulled = false;
+    scene.add(m);
+    const n = p.images, ips = p.ips * (o.vitesse || 1);
+    const boucle = o.boucle ?? p.boucle;
+    const duree = o.duree || (n - (o.image0 || 0)) / ips;
+    const pos = V3();
+    const maj = (u) => {
+      let f = Math.floor((o.image0 || 0) + u * duree * ips);
+      f = boucle ? f % n : Math.min(n - 1, f);
+      tex.offset.set((f % p.colonnes) / p.colonnes + 0.5 / W, 1 - (Math.floor(f / p.colonnes) + 1) / p.lignes + 0.5 / Hh);
+      pos.copy(o.suivre ? o.suivre(u) : M);
+      m.position.copy(pos);
+      if (o.axe === "ecran") m.quaternion.copy(camera.quaternion);
+      else m.rotation.set(0, Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z), 0);
+      if (o.rot) m.rotateZ(typeof o.rot === "function" ? o.rot(u) : o.rot);
+      if (o.grandit) m.scale.setScalar((o.taille || 10) * o.grandit(u));
+      const fi = o.entree ?? 0.03, fo = o.sortie ?? (boucle ? 0.2 : 0);
+      const k = (fi > 0 ? Math.min(1, u / fi) : 1) * (fo > 0 && u > 1 - fo ? (1 - u) / fo : 1);
+      const force = (typeof o.force === "function" ? o.force(u) : o.force ?? 1) * k;
+      mat.opacity = Math.min(1, force);
+      mat.color.copy(teinte).multiplyScalar(Math.max(1, force));
+    };
+    maj(0);
+    effet(duree, maj, () => { scene.remove(m); mat.dispose(); tex.dispose(); });
+    return m;
+  }
+  // quelques planches autour de M, un peu au hasard (un brasier, des éclats, des fumées qui s'étalent)
+  function planches(nom, M, n, rayon, o = {}) {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, r = rayon * Math.sqrt(Math.random());
+      const P = V3(M.x + Math.cos(a) * r, M.y, M.z + Math.sin(a) * r);
+      if (o.auSol) P.y = sol(P.x, P.z) + (o.dessus || 0);
+      plusTard((o.etale || 0) * Math.random(), () => planche(nom, P, { ...o, taille: (o.taille || 10) * (0.75 + Math.random() * 0.5), image0: o.hasard ? Math.floor(Math.random() * 30) : o.image0, rot: o.tourne ? (Math.random() - 0.5) * o.tourne : o.rot }));
+    }
+  }
+
+  // ---------- les modèles faits dans Blender pour les attaques (modeles/battle/attaques/) ----------
+  // le poing (la pluie de poings) et la statue de glace (26 cristaux sur un socle de neige). Tant qu'un modèle n'est
+  // pas là, le film fait sans.
+  const MODELES = new Map(), MATS_MOD = {};
+  (async () => {
+    for (const nom of ["poing", "statue"]) {
+      try {
+        const r = await fetch(`/modeles/battle/attaques/${nom}.glb`);
+        if (!r.ok) continue;
+        const buf = await r.arrayBuffer();
+        const dv = new DataView(buf);
+        if (dv.getUint32(0, true) !== 0x46546c67) continue;
+        const lj = dv.getUint32(12, true);
+        const g = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, lj)));
+        const lb = dv.getUint32(20 + lj, true);
+        const bin = buf.slice(28 + lj, 28 + lj + lb);
+        // (des flottants tels quels, et les indices)
+        const lire = (i) => {
+          const a = g.accessors[i], v = g.bufferViews[a.bufferView], T = TYPES_GLB[a.componentType], k = COMPOSANTS[a.type];
+          const debut = (v.byteOffset || 0) + (a.byteOffset || 0);
+          if (v.byteStride && v.byteStride !== T.BYTES_PER_ELEMENT * k) return null;
+          return new T(bin.slice(debut, debut + a.count * k * T.BYTES_PER_ELEMENT));
+        };
+        const pieces = [];
+        for (const n of g.nodes || []) {
+          if (n.mesh === undefined) continue;
+          const p = g.meshes[n.mesh].primitives[0], at = p.attributes;
+          const pos = lire(at.POSITION);
+          if (!(pos instanceof Float32Array)) continue;
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+          const nor = at.NORMAL !== undefined ? lire(at.NORMAL) : null;
+          if (nor instanceof Float32Array) geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+          if (p.indices !== undefined) { const idx = lire(p.indices); if (idx) geo.setIndex(new THREE.BufferAttribute(idx, 1)); }
+          if (!geo.attributes.normal) geo.computeVertexNormals();
+          geo.computeBoundingBox();
+          pieces.push({ nom: n.name || "", geo });
+        }
+        if (arrete) { pieces.forEach((q) => q.geo.dispose()); return; }
+        if (pieces.length) MODELES.set(nom, pieces);
+      } catch {}
+    }
+  })();
+  // un poing de Blender qui part de « de » et frappe « a » (étiré par la vitesse, comme dans un dessin animé), puis
+  // rebondit en arrière et disparaît. Rend false s'il n'est pas là (le film garde alors ses traits de couleur).
+  // (le poing lui-même : la peau, et un liseré de la couleur du fruit ; null s'il n'est pas là)
+  function poingMesh(c) {
+    const pieces = MODELES.get("poing");
+    if (!pieces) return null;
+    if (!MATS_MOD.peau) {
+      MATS_MOD.peau = new THREE.MeshStandardMaterial({ color: new THREE.Color(1, 0.72, 0.6), roughness: 0.5, metalness: 0, emissive: new THREE.Color(0.22, 0.05, 0.03) });
+      MATS_MOD.halo = new THREE.MeshBasicMaterial({ color: c.clone().lerp(BLANC, 0.15), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false });
+    }
+    const g = new THREE.Group();
+    for (const q of pieces) {
+      g.add(new THREE.Mesh(q.geo, MATS_MOD.peau));
+      const h = new THREE.Mesh(q.geo, MATS_MOD.halo); h.scale.setScalar(1.14); g.add(h);
+    }
+    g.renderOrder = 4;
+    return g;
+  }
+  function poingVolant(de, a, duree, taille, c, auBout = null) {
+    const g = poingMesh(c);
+    if (!g) return false;
+    scene.add(g);
+    const dir = a.clone().sub(de).normalize(), arriere = V3(), T = duree + 0.18;
+    effet(T, (u) => {
+      const t = u * T;
+      let s = taille, etire = 1;
+      if (t < duree) { const v = t / duree; g.position.copy(de).lerp(a, v); etire = 2.3 - 1.3 * v; }
+      else { const v = Math.min(1, (t - duree) / 0.18); g.position.copy(a).addScaledVector(dir, -taille * 0.9 * v); s = taille * (1 - v) ** 1.4; }
+      g.lookAt(arriere.copy(g.position).sub(dir)); // (le dos du poing en +z : les phalanges devant)
+      g.scale.set(Math.max(0.001, s), Math.max(0.001, s), Math.max(0.001, s * etire));
+    }, () => scene.remove(g));
+    if (auBout) plusTard(duree, auBout);
+    return true;
+  }
+  // la statue de glace : ses cristaux poussent du sol autour de P (chacun depuis son pied, l'un après l'autre),
+  // puis, au moment voulu, elle vole en éclats. Rend { casser(), finir() }, ou null si le modèle n'est pas là.
+  function statueDeGlace(P, taille, pousse = 0.9) {
+    const pieces = MODELES.get("statue");
+    if (!pieces) return null;
+    if (!MATS_MOD.cristal) {
+      MATS_MOD.cristal = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.7, 0.88, 1), emissive: new THREE.Color(0.16, 0.34, 0.55), roughness: 0.1, metalness: 0.05, transparent: true, opacity: 0.84, flatShading: true });
+      MATS_MOD.neige = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.9, 0.96, 1), emissive: new THREE.Color(0.1, 0.16, 0.24), roughness: 0.75, metalness: 0, flatShading: true });
+      MATS_MOD.lueur = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 0.75, 1), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false });
+    }
+    const racine = new THREE.Group();
+    racine.position.copy(P);
+    racine.scale.setScalar(taille);
+    const face = versLaMer(P); // (l'ouverture de la statue du côté de la mer, d'où la caméra regarde : on le voit, figé dedans)
+    racine.rotation.y = Math.atan2(face.x, face.z) + (Math.random() - 0.5) * 0.8;
+    const bouts = [];
+    for (const q of pieces) {
+      const b = q.geo.boundingBox, socle = /socle/.test(q.nom);
+      // (chaque cristal pivote sur son pied : il pousse du sol, et vole tout seul quand la statue casse)
+      const pied = V3((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2);
+      const pivot = new THREE.Group();
+      pivot.position.copy(pied);
+      const m = new THREE.Mesh(q.geo, socle ? MATS_MOD.neige : MATS_MOD.cristal);
+      m.position.copy(pied).multiplyScalar(-1);
+      pivot.add(m);
+      if (!socle) { const l = new THREE.Mesh(q.geo, MATS_MOD.lueur); l.position.copy(m.position); l.scale.setScalar(1.06); pivot.add(l); }
+      pivot.scale.setScalar(0.001);
+      racine.add(pivot);
+      const dehors = V3(pied.x, 0, pied.z);
+      if (dehors.lengthSq() < 1e-4) dehors.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+      dehors.normalize();
+      bouts.push({ pivot, socle, d: socle ? 0 : 0.1 + Math.random() * 0.75, v: dehors.multiplyScalar(2 + Math.random() * 2.5).add(V3(0, 2.5 + Math.random() * 3, 0)),
+        tourne: V3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(14), pos0: pied.clone() });
+    }
+    scene.add(racine);
+    let casse = false, fini = false;
+    effet(pousse, (u) => {
+      if (casse) return;
+      for (const o of bouts) { const v = Math.max(0, Math.min(1, (u - o.d * 0.8) / 0.25)); o.pivot.scale.setScalar(Math.max(0.001, sort3(v) * (1 + 0.12 * Math.sin(v * Math.PI)))); }
+    }, () => { if (!casse) for (const o of bouts) o.pivot.scale.setScalar(1); });
+    const finir = () => { if (fini) return; fini = true; scene.remove(racine); };
+    return {
+      casser() {
+        if (casse || fini) return;
+        casse = true;
+        effet(1.5, (u) => {
+          const t = u * 1.5;
+          for (const o of bouts) {
+            if (o.socle) { o.pivot.scale.set(1, Math.max(0.001, 1 - u), 1); continue; }
+            o.pivot.position.copy(o.pos0).addScaledVector(o.v, t).add(V3(0, -3 * t * t, 0));
+            o.pivot.rotation.set(o.tourne.x * t, o.tourne.y * t, o.tourne.z * t);
+            o.pivot.scale.setScalar(Math.max(0.001, 1 - u * u));
+          }
+        }, finir);
+      },
+      finir,
+    };
+  }
+
   // ---------- les 27 films ----------
   // chaque film reçoit x = { pa (celui qui frappe), pb (celui qui est visé), A, B (leurs milieux), c (la couleur),
-  // combat (le grand duel du round : le choc est réglé par le duel) } et rend { impact (s), plans, bandes }
+  // combat (le grand duel du round : le choc est réglé par le duel) } et rend { impact (s), plans, bandes }.
+  // Les ultimes sont de vrais petits films (8 à 11 s) : la montée, le pouvoir qui se déchaîne, le coup au ralenti, l'après.
+  const TEINTES = {
+    sombre: new THREE.Color(0.56, 0.51, 0.48), grise: new THREE.Color(0.78, 0.75, 0.72), poussiere: new THREE.Color(1.05, 0.88, 0.64),
+    givre: new THREE.Color(0.9, 1.0, 1.2), nuit: new THREE.Color(0.2, 0.07, 0.32), braise: new THREE.Color(1, 0.62, 0.3),
+    roche: new THREE.Color(0.5, 0.46, 0.42), or: new THREE.Color(1, 0.86, 0.5), violet: new THREE.Color(0.75, 0.35, 1.2),
+  };
+  // un brasier au sol autour de P (des flammes de Blender, chacune à un moment différent de sa boucle)
+  const brasier = (P, n, rayon, duree, taille = 9, o = {}) => planches("flamme", P, n, rayon, { taille, duree, auSol: true, etale: 0.3, hasard: true, ...o });
+  // des fumées qui montent de M (face à la caméra)
+  const nuages = (M, n, rayon, teinte, taille = 16, o = {}) => planches("fumee", M, n, rayon, { taille, teinte, axe: "ecran", etale: 0.45, force: 0.85, ...o });
+  // une flamme (ou une autre planche en boucle) qui accompagne quelque chose qui bouge
+  const quiSuit = (nom, suivre, duree, taille, o = {}) => planche(nom, null, { suivre, duree, taille, axe: "ecran", boucle: true, image0: Math.floor(Math.random() * 40), entree: 0.08, sortie: 0.2, ...o });
+  // un éclair de Blender tombé du ciel en P (planté au sol), qui crépite le temps de duree
+  const foudreEn = (P, taille = 34, duree = 0.45, o = {}) => planche("eclair", P, { taille, duree, image0: Math.floor(Math.random() * 16), vitesse: 1.6, ...o });
+  // la lumière d'un coup (un éclat de Blender)
+  const eclat = (M, taille = 14, o = {}) => planche("lumiere", M, { taille, axe: "ecran", vitesse: 1.3, ...o });
+  // une boule de feu de Blender (plus la fumée qui suit)
+  function explosion(M, taille = 20, o = {}) {
+    planche("explosion", M, { taille, vitesse: 1.1, ...o });
+    if (!o.sansFumee) plusTard(0.55, () => planche("fumee", M.clone().add(V3(0, taille * 0.18, 0)), { taille: taille * 1.1, teinte: TEINTES.grise, axe: "ecran", force: 0.8 }));
+  }
+  // le dragon : son corps de rubans, et des flammes de Blender tout le long (elles le suivent avec un retard)
+  function dragon(chemin, duree, c, taille = 4.2) {
+    const suite = chaine(chemin, 34, duree, c, taille, 0.02);
+    for (let k = 0; k < 18; k++) {
+      const retard = k * 0.036, t = taille * (3.6 - k * 0.15);
+      quiSuit("flamme", (u) => suite(u - retard), duree, t, { entree: 0.04 + k * 0.008, sortie: 0.12 });
+    }
+    // (la tête : deux grandes flammes et un cœur blanc, et la fumée qu'il laisse en volant)
+    quiSuit("flamme", (u) => suite(u + 0.004).add(V3(0, taille * 0.4, 0)), duree, taille * 5, { entree: 0.03, sortie: 0.1 });
+    quiSuit("flamme", (u) => suite(u - 0.01).add(V3(0, -taille * 0.3, 0)), duree, taille * 4.2, { entree: 0.03, sortie: 0.1, rot: Math.PI });
+    for (let k = 0; k < 6; k++) plusTard(duree * (0.15 + k * 0.12), () => planche("fumee", suite(0.15 + k * 0.12 - 0.1), { taille: taille * 4, teinte: TEINTES.sombre, axe: "ecran", force: 0.55 }));
+    return suite;
+  }
+
   const FILMS = {
     feu: [
-      // POING ARDENT : gros plan, le poing de feu part, travelling, il frappe au ralenti
+      // POING ARDENT : gros plan, ses poings prennent feu ; le poing part en traînée de flammes et frappe au ralenti
       (x) => {
         const { A, B, c } = x;
-        plusTard(0.42, () => projectile({ de: A.clone().add(V3(0, 0.5, 0)), a: B, duree: 0.42, couleur: c, taille: 4.2, coeur: new THREE.Color(1, 0.9, 0.5), trainee: 1.4, gravite: -9 }));
-        plusTard(0.84, () => { flash(B, c, 5, 24, 0.7, 1, true, 4); gerbe(B, c, 50, 12, -6, 1.3, 2.4); gerbe(B, new THREE.Color(1, 0.85, 0.3), 24, 9, -4, 1, 1.6); anneau(B.x, B.z, c, 14, 0.8); teinter(x.pb, c, 1.4); son("fr-feu"); tremblement = Math.max(tremblement, 0.5); toucher(x); });
-        return { impact: 0.84, plans: [
-          { d: 0.42, cam: travelling(deLaMer(A, 15, 3, -4), deLaMer(A, 11, 2.5, -3)), vise: fixe(A), fov: zoom(32, 24), lignes: (u) => 0.5 * u, roulis: fixe(-0.06) },
+        plusTard(0.05, () => { brasier(piedDe(x.pa || x.pb), 3, 2.5, 1.0, 7); flash(A, c, 2, 8, 0.4, 0.8); });
+        plusTard(0.5, () => {
+          projectile({ de: A.clone().add(V3(0, 0.5, 0)), a: B, duree: 0.42, couleur: c, taille: 4.2, coeur: new THREE.Color(1, 0.9, 0.5), trainee: 1.4, gravite: -9 });
+          quiSuit("flamme", (u) => A.clone().add(V3(0, 0.5, 0)).lerp(B, u), 0.42, 8, { entree: 0.01, sortie: 0.05 });
+        });
+        plusTard(0.92, () => {
+          flash(B, c, 5, 24, 0.7, 1, true, 4); gerbe(B, c, 50, 12, -6, 1.3, 2.4); gerbe(B, new THREE.Color(1, 0.85, 0.3), 24, 9, -4, 1, 1.6); anneau(B.x, B.z, c, 14, 0.8);
+          teinter(x.pb, c, 1.4); son("fr-feu"); tremblement = Math.max(tremblement, 0.5); toucher(x);
+          explosion(B, 17); brasier(x.P, 4, 3.2, 2.2, 11);
+        });
+        return { impact: 0.92, plans: [
+          { d: 0.5, cam: travelling(deLaMer(A, 15, 3, -4), deLaMer(A, 11, 2.5, -3)), vise: fixe(A), fov: zoom(32, 24), lignes: (u) => 0.5 * u, roulis: fixe(-0.06) },
           { d: 0.42, cam: travelling(deCote(A, B, 17, 4, -6), deCote(A, B, 17, 4, 6)), vise: travelling(A, B), fov: fixe(36), lignes: fixe(0.7) },
-          { d: 0.6, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 16, 4, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.6, 0.2), 0.33, 0.12), secousse: decroit(0.9), roulis: fixe(0.05) },
-          { d: 0.4, cam: fixe(deLaMer(B, 26, 9, 6)), vise: fixe(B), fov: fixe(34) },
+          { d: 0.75, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 17, 4, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.6, 0.2), 0.33, 0.12), secousse: decroit(0.9), roulis: fixe(0.05) },
+          { d: 0.9, cam: travelling(deLaMer(B, 24, 8, 6), deLaMer(B, 28, 10, 7)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
-      // MUR DE FLAMMES : vue d'en haut, un cercle de colonnes de feu se referme sur lui, la caméra tourne et descend
+      // MUR DE FLAMMES : vue d'en haut, un cercle de feu se referme sur lui, la caméra tourne et descend ; tout s'embrase
       (x) => {
         const { B, c } = x;
         const P = x.P;
-        plusTard(0.2, () => colonnes(P, 10, 13, 2.5, 1.25, c, 13, 1.8));
-        plusTard(1.35, () => { flash(B, c, 6, 30, 0.8, 1, true, 5); gerbe(B, c, 70, 15, -7, 1.4, 2.6); anneau(P.x, P.z, c, 22, 0.9); teinter(x.pb, c, 1.5); fumee(B, 6, 8); son("fr-feu"); tremblement = Math.max(tremblement, 0.8); toucher(x); });
-        return { impact: 1.35, bandes: 1, plans: [
-          { d: 0.5, cam: fixe(V3(P.x + 4, P.y + 34, P.z + 4).add(versLaMer(P).multiplyScalar(10))), vise: fixe(P), fov: fixe(40) },
-          { d: 0.85, cam: autour(P, 20, 12, -0.6, 0.9), vise: fixe(P.clone().add(V3(0, 4, 0))), fov: zoom(38, 30), lignes: (u) => 0.4 * u, roulis: (u) => 0.12 * u },
-          { d: 0.65, cam: travelling(deLaMer(P, 13, 4, -2), deLaMer(P, 18, 6, -2)), vise: fixe(B), fov: zoom(24, 32), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.55, 0.15), 0.36, 0.12), secousse: decroit(1.1) },
-          { d: 0.5, cam: fixe(deLaMer(P, 30, 12, 6)), vise: fixe(B), fov: fixe(34) },
+        plusTard(0.2, () => {
+          colonnes(P, 10, 13, 2.5, 1.45, c, 13, 1.8);
+          for (let k = 0; k < 10; k++) {
+            const a = (k / 10) * Math.PI * 2;
+            quiSuit("flamme", (u) => { const r = 13 - 10.5 * lisse3(Math.min(1, u * 1.15)), aa = a + u * 1.2; const q = V3(P.x + Math.cos(aa) * r, 0, P.z + Math.sin(aa) * r); q.y = sol(q.x, q.z); return q; }, 1.45, 12, { axe: "y" });
+          }
+        });
+        plusTard(1.6, () => {
+          flash(B, c, 6, 30, 0.8, 1, true, 5); gerbe(B, c, 70, 15, -7, 1.4, 2.6); anneau(P.x, P.z, c, 22, 0.9); teinter(x.pb, c, 1.5);
+          son("fr-feu"); tremblement = Math.max(tremblement, 0.8); toucher(x);
+          explosion(B, 24); brasier(P, 8, 6, 2.6, 13); nuages(B.clone().add(V3(0, 6, 0)), 3, 4, TEINTES.sombre, 20);
+        });
+        return { impact: 1.6, bandes: 1, plans: [
+          { d: 0.55, cam: fixe(V3(P.x + 4, P.y + 34, P.z + 4).add(versLaMer(P).multiplyScalar(10))), vise: fixe(P), fov: fixe(40) },
+          { d: 1.05, cam: autour(P, 20, 12, -0.6, 0.9), vise: fixe(P.clone().add(V3(0, 4, 0))), fov: zoom(38, 30), lignes: (u) => 0.4 * u, roulis: (u) => 0.12 * u },
+          { d: 0.8, cam: travelling(deLaMer(P, 13, 4, -2), deLaMer(P, 18, 6, -2)), vise: fixe(B), fov: zoom(24, 32), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.55, 0.15), 0.36, 0.12), secousse: decroit(1.1) },
+          { d: 1.2, cam: travelling(deLaMer(P, 26, 10, 6), deLaMer(P, 32, 13, 8)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
-      // DRAGON DE FEU : contre-plongée, un dragon de flammes sort de lui, fait le tour du ciel, plonge ; tout s'embrase
+      // DRAGON DE FEU : le sol s'embrase autour de lui ; un dragon de flammes sort de son poing, monte en spirale, fait
+      // le tour du ciel rougi, plonge sur l'autre (la caméra sur sa nuque) ; le choc au ralenti, puis tout brûle
       (x) => {
         const { A, B, c } = x;
-        const haut = V3(A.x, A.y + 30, A.z), tourne = V3((A.x + B.x) / 2, A.y + 42, (A.z + B.z) / 2);
+        const PA = x.pa ? piedDe(x.pa) : V3(A.x, sol(A.x, A.z), A.z);
+        const haut = V3(A.x, A.y + 34, A.z), tourne = V3((A.x + B.x) / 2, A.y + 46, (A.z + B.z) / 2);
+        const D0 = 1.6, DD = 4.6; // (le dragon part à 1,6 s et vole 4,6 s)
         const chemin = (u) => {
-          if (u < 0.45) { const v = u / 0.45; const p = A.clone().lerp(haut, sort3(v)); p.x += Math.sin(v * 7) * 3; p.z += Math.cos(v * 7) * 3; return p; }
-          if (u < 0.75) { const v = (u - 0.45) / 0.3, a = v * Math.PI * 1.6; return V3(tourne.x + Math.cos(a) * 22, tourne.y + Math.sin(v * Math.PI) * 6, tourne.z + Math.sin(a) * 22); }
-          const v = (u - 0.75) / 0.25, d0 = V3(tourne.x + Math.cos(Math.PI * 1.6) * 22, tourne.y, tourne.z + Math.sin(Math.PI * 1.6) * 22);
+          if (u < 0.32) { const v = u / 0.32; const p = A.clone().lerp(haut, sort3(v)); p.x += Math.sin(v * 9) * 4 * v; p.z += Math.cos(v * 9) * 4 * v; return p; }
+          if (u < 0.74) { const v = (u - 0.32) / 0.42, a = v * Math.PI * 2.1; return V3(tourne.x + Math.cos(a) * 26, tourne.y + Math.sin(v * Math.PI) * 8, tourne.z + Math.sin(a) * 26); }
+          const v = (u - 0.74) / 0.26, a1 = Math.PI * 2.1, d0 = V3(tourne.x + Math.cos(a1) * 26, tourne.y, tourne.z + Math.sin(a1) * 26);
           return d0.lerp(B, entre3(v));
         };
-        const tChaine = horloge + 0.55;
-        plusTard(0.55, () => { chaine(chemin, 34, 1.5, c, 4.2, 0.02); gerbe(A, c, 40, 10, -8, 1.2, 2); son("fr-feu"); });
-        // (la caméra suit la tête du dragon là où elle est vraiment, un peu en avance)
-        const tete = (avance = 0) => chemin(Math.max(0, Math.min(1, (horloge - tChaine) / 1.5 + avance)));
-        const suit = (recul, h) => () => { const p = tete(0.02); return p.clone().add(versLaMer(p).multiplyScalar(recul)).add(V3(0, h, 0)); };
-        plusTard(2.05, () => {
-          bouleDeFeu(B, 1.25); colonnes(x.P, 12, 4, 16, 1.2, c, 16, 2); anneau(B.x, B.z, c, 34, 1.1);
-          gerbe(B, c, 90, 18, -6, 1.6, 2.8); teinter(x.pb, c, 1.8); son("fr-feu"); son("choc"); tremblement = Math.max(tremblement, 1.3); toucher(x);
+        // 1. il serre le poing : le sol s'embrase, des braises montent
+        plusTard(0.1, () => { brasier(PA, 6, 4.5, 2.2, 10); gerbe(PA, c, 30, 4, -10, 1.6, 1.4); son("fr-feu"); });
+        plusTard(0.8, () => { colonnes(PA, 6, 3, 6, 1.0, c, 10, 1.4); flash(A, new THREE.Color(1, 0.7, 0.3), 4, 16, 0.6, 0.9); });
+        // 2. le dragon
+        let suite = null;
+        const tD = horloge + D0;
+        plusTard(D0, () => { suite = dragon(chemin, DD, c, 4.6); gerbe(A, c, 50, 12, -8, 1.3, 2.2); explosion(A, 12, { sansFumee: true }); son("fr-feu"); });
+        const tete = (avance = 0) => chemin(Math.max(0, Math.min(1, (horloge - tD) / DD + avance)));
+        const nuque = (recul, h) => () => { const p = tete(0), q = tete(0.03), dir = q.clone().sub(p); if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0); dir.normalize(); return p.clone().addScaledVector(dir, -recul).add(V3(0, h, 0)); };
+        // (des braises qui tombent du ciel pendant qu'il tourne)
+        for (let k = 0; k < 8; k++) plusTard(D0 + 1.6 + k * 0.25, () => gerbe(tete(0), c, 10, 3, -12, 1.2, 1.6));
+        // 3. le choc
+        const T = D0 + DD; // (il touche)
+        plusTard(T, () => {
+          explosion(B, 34); plusTard(0.12, () => explosion(B.clone().add(V3(3, 2, -2)), 24, { sansFumee: true })); plusTard(0.25, () => explosion(B.clone().add(V3(-3, 1, 2)), 22));
+          colonnes(x.P, 12, 4, 18, 1.4, c, 18, 2.2); anneau(B.x, B.z, c, 38, 1.2); anneau(B.x, B.z, new THREE.Color(1, 0.85, 0.5), 22, 0.8);
+          gerbe(B, c, 90, 18, -6, 1.6, 2.8); teinter(x.pb, c, 2.4); son("fr-feu"); son("choc"); tremblement = Math.max(tremblement, 1.5); toucher(x);
+          brasier(x.P, 12, 9, 3.6, 14);
         });
-        return { impact: 2.05, bandes: 1, plans: [
-          { d: 0.55, cam: travelling(deLaMer(A, 15, 1.5, -3), deLaMer(A, 13, 1, -2)), vise: fixe(A.clone().add(V3(0, 5, 0))), fov: zoom(40, 32), lignes: (u) => 0.6 * u, roulis: fixe(-0.12) },
-          { d: 0.7, cam: suit(22, -3), vise: () => tete(0.03), fov: fixe(48), lignes: fixe(0.35) },
-          { d: 0.8, cam: (u) => deLaMer(tourne, 58, -14, 0).lerp(deLaMer(B, 30, 10, 8), lisse3(u)), vise: (u) => tete(0.02).lerp(tourne, 0.3 * (1 - u)), fov: fixe(50) },
-          { d: 0.75, cam: travelling(deLaMer(B, 14, 3, 4), deLaMer(B, 24, 7, 6)), vise: fixe(B), fov: zoom(24, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.55, 0.15), 0.51, 0.14), secousse: decroit(1.6), lignes: decroit(0.8, 0.5), roulis: (u) => 0.08 * (1 - u) },
-          { d: 0.8, cam: travelling(deLaMer(B, 34, 14, 10), deLaMer(B, 46, 20, 14)), vise: fixe(B), fov: fixe(36) },
+        plusTard(T + 1.1, () => nuages(B.clone().add(V3(0, 10, 0)), 5, 7, TEINTES.sombre, 26, { etale: 0.8 }));
+        return { impact: T, bandes: 1, plans: [
+          { d: 0.8, cam: travelling(deLaMer(PA, 9, 1.2, -3), deLaMer(PA, 7.5, 0.8, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(44, 34), lignes: (u) => 0.5 * u, roulis: fixe(-0.1) },
+          { d: 0.8, cam: autour(PA, 12, 2, -0.5, 0.4), vise: fixe(A.clone().add(V3(0, 3, 0))), fov: fixe(38), voile: (u) => [new THREE.Color(1, 0.5, 0.15), 0.12 * u], secousse: (u) => 0.2 * u },
+          { d: 1.4, cam: (u) => deLaMer(A, 16 + 6 * u, -1 + 2 * u, -3), vise: () => tete(0.02), fov: fixe(50), lignes: fixe(0.4), voile: eclairBlanc(new THREE.Color(1, 0.6, 0.2), 0.3, 0.1) },
+          { d: 1.9, cam: (u) => deLaMer(tourne, 70 - 8 * u, -18 + 6 * u, 6 * u), vise: (u) => tete(0.01).lerp(tourne, 0.35 * (1 - u)), fov: fixe(52), nuit: (u) => 0.35 * lisse3(u), roulis: (u) => 0.08 * Math.sin(u * 3) },
+          { d: 1.3, cam: nuque(26, 9), vise: () => tete(0.07), fov: zoom(44, 54), lignes: fixe(0.8), nuit: fixe(0.35), secousse: fixe(0.35), roulis: fixe(-0.07) },
+          { d: 0.95, cam: travelling(deLaMer(B, 15, 3, 5), deLaMer(B, 26, 8, 7)), vise: fixe(B), fov: zoom(24, 36), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(new THREE.Color(1, 0.55, 0.15), 0.55, 0.14), secousse: decroit(1.8), lignes: decroit(0.9, 0.5), nuit: decroit(0.35, 0.5), roulis: (u) => 0.1 * (1 - u) },
+          { d: 2.2, cam: travelling(deLaMer(B, 34, 13, 10), deLaMer(B, 48, 22, 16)), vise: fixe(B.clone().add(V3(0, 4, 0))), fov: fixe(38), secousse: decroit(0.3, 0.4) },
         ] };
       },
     ],
@@ -1963,61 +2254,82 @@ void main(){
       // DÉCHARGE : la main crépite, un arc saute d'une affiche à l'autre, il reste cloué, parcouru d'étincelles
       (x) => {
         const { A, B, c } = x;
-        plusTard(0.1, () => { gerbe(A, c, 18, 4, 0, 0.5, 0.9); flash(A, c, 2, 7, 0.4, 0.8); });
-        plusTard(0.55, () => {
+        plusTard(0.1, () => { gerbe(A, c, 18, 4, 0, 0.5, 0.9); flash(A, c, 2, 7, 0.4, 0.8); planche("eclair", A, { taille: 9, duree: 0.45, axe: "ecran", rot: 1.6, vitesse: 2 }); });
+        plusTard(0.6, () => {
           for (let k = 0; k < 3; k++) plusTard(k * 0.07, () => eclair(A.clone().add(V3(0, 1, 0)), B, c, 0.35));
-          flash(B, BLANC, 6, 22, 0.35, 1); gerbe(B, c, 44, 13, 14, 0.8); secouer(x.pb, 1, 0.8); teinter(x.pb, c, 1.1, 1.6);
+          flash(B, BLANC, 6, 22, 0.35, 1); gerbe(B, c, 44, 13, 14, 0.8); secouer(x.pb, 1.2, 0.8); teinter(x.pb, c, 1.3, 1.6);
           uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 1.2); son("fr-foudre"); tremblement = Math.max(tremblement, 0.6); toucher(x);
+          planche("eclair", B, { taille: 12, duree: 0.9, axe: "ecran", vitesse: 2.2 }); planche("eclair", B, { taille: 10, duree: 0.9, axe: "ecran", rot: Math.PI / 2, vitesse: 2.5, image0: 7 });
+          eclat(B, 12, { teinte: new THREE.Color(0.7, 0.85, 1.2) });
         });
-        return { impact: 0.55, plans: [
-          { d: 0.5, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: zoom(30, 24), lignes: (u) => 0.3 * u },
-          { d: 0.55, cam: fixe(deCote(A, B, 19, 4)), vise: fixe(A.clone().lerp(B, 0.55)), fov: zoom(28, 36, 36, 0.3), tempo: ralenti(0.35, 0.35), voile: eclairBlanc(new THREE.Color(0.7, 0.85, 1), 0.36, 0.14), secousse: decroit(0.6) },
-          { d: 0.55, cam: travelling(deLaMer(B, 12, 3, 2), deLaMer(B, 16, 4, 3)), vise: fixe(B), fov: fixe(28), roulis: fixe(0.06) },
+        return { impact: 0.6, plans: [
+          { d: 0.55, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: zoom(30, 24), lignes: (u) => 0.3 * u },
+          { d: 0.6, cam: fixe(deCote(A, B, 19, 4)), vise: fixe(A.clone().lerp(B, 0.55)), fov: zoom(28, 36, 36, 0.3), tempo: ralenti(0.35, 0.35), voile: eclairBlanc(new THREE.Color(0.7, 0.85, 1), 0.36, 0.14), secousse: decroit(0.6) },
+          { d: 0.9, cam: travelling(deLaMer(B, 12, 3, 2), deLaMer(B, 16, 4, 3)), vise: fixe(B), fov: fixe(28), roulis: fixe(0.06) },
         ] };
       },
       // JUGEMENT : contre-plongée sur lui, le doigt vers le ciel qui s'assombrit ; la foudre tombe sur l'autre
       (x) => {
         const { A, B, c } = x;
-        if (x.pa) plusTard(0.2, () => { gerbe(auDessus(x.pa, 0), c, 20, 5, -2, 0.7); flash(auDessus(x.pa, 0), c, 2, 8, 0.5, 0.8); });
-        plusTard(0.3, () => { uCiel.uEclair.value = 1.2; });
-        plusTard(0.8, () => {
+        if (x.pa) plusTard(0.2, () => { gerbe(auDessus(x.pa, 0), c, 20, 5, -2, 0.7); flash(auDessus(x.pa, 0), c, 2, 8, 0.5, 0.8); planche("eclair", auDessus(x.pa, 0), { taille: 8, duree: 0.6, axe: "ecran", vitesse: 2 }); });
+        plusTard(0.3, () => { uCiel.uEclair.value = 1.2; nuages(B.clone().add(V3(0, 40, 0)), 7, 18, new THREE.Color(0.5, 0.52, 0.62), 44, { force: 0.5 }); });
+        plusTard(1.0, () => {
           const haut = B.clone().add(V3((Math.random() - 0.5) * 8, 60, (Math.random() - 0.5) * 8));
           eclair(haut, B, c, 0.7); plusTard(0.08, () => eclair(haut.clone().add(V3(3, 0, -2)), B, c, 0.5));
+          foudreEn(x.P, 46, 0.6); plusTard(0.1, () => foudreEn(x.P, 40, 0.45));
           flash(B, new THREE.Color(0.8, 0.9, 1), 8, 30, 0.5, 1); gerbe(B, c, 60, 16, 16, 0.9); anneau(B.x, B.z, c, 18, 0.8);
-          fumee(V3(B.x, B.y - 3, B.z), 5, 5); secouer(x.pb, 1.1, 0.9); teinter(x.pb, c, 1.2, 1.6);
+          eclat(B, 20, { teinte: new THREE.Color(0.75, 0.88, 1.2) }); nuages(x.P, 3, 3, TEINTES.grise, 14);
+          secouer(x.pb, 1.1, 0.9); teinter(x.pb, c, 1.2, 1.6);
           son("fr-foudre"); tremblement = Math.max(tremblement, 0.9); toucher(x, "duel");
         });
         const S = x.pa ? A : B;
-        return { impact: 0.8, bandes: 1, plans: [
-          { d: 0.75, cam: travelling(deLaMer(S, 11, -2, -2), deLaMer(S, 10, -2.5, -1)), vise: travelling(S.clone().add(V3(0, 3, 0)), S.clone().add(V3(0, 11, 0))), fov: fixe(50), nuit: (u) => 0.35 * u, roulis: fixe(-0.1) },
-          { d: 0.6, cam: fixe(deLaMer(B, 30, 8, 6)), vise: fixe(B.clone().add(V3(0, 8, 0))), fov: zoom(30, 40, 40, 0.15), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(0.85, 0.92, 1), 0.54, 0.14), secousse: decroit(1.0), nuit: decroit(0.35, 0.4) },
-          { d: 0.6, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 15, 5, 4)), vise: fixe(B), fov: fixe(28) },
+        return { impact: 1.0, bandes: 1, plans: [
+          { d: 0.95, cam: travelling(deLaMer(S, 11, -2, -2), deLaMer(S, 10, -2.5, -1)), vise: travelling(S.clone().add(V3(0, 3, 0)), S.clone().add(V3(0, 11, 0))), fov: fixe(50), nuit: (u) => 0.45 * u, roulis: fixe(-0.1) },
+          { d: 0.7, cam: fixe(deLaMer(B, 30, 8, 6)), vise: fixe(B.clone().add(V3(0, 8, 0))), fov: zoom(30, 40, 40, 0.15), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(0.85, 0.92, 1), 0.54, 0.14), secousse: decroit(1.0), nuit: decroit(0.45, 0.4) },
+          { d: 1.0, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 16, 5, 4)), vise: fixe(B), fov: fixe(28) },
         ] };
       },
-      // COLÈRE DU CIEL : le ciel se ferme, des dizaines d'éclairs tombent tout autour, le dernier sur lui
+      // COLÈRE DU CIEL : il lève le bras, le ciel se ferme et gronde ; la tempête s'abat sur l'île en dizaines d'éclairs ;
+      // la caméra tourne dans l'orage ; puis la colonne de foudre finale tombe sur lui, et l'île reste fumante
       (x) => {
         const { A, B, c } = x;
         const M = A.clone().lerp(B, 0.5);
-        plusTard(0.3, () => { uCiel.uEclair.value = 1.4; });
-        for (let k = 0; k < 16; k++) plusTard(0.7 + k * 0.075, () => {
-          const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 22, P = V3(M.x + Math.cos(a) * r, 0, M.z + Math.sin(a) * r);
-          P.y = sol(P.x, P.z) + 0.5;
-          eclair(P.clone().add(V3((Math.random() - 0.5) * 6, 55, (Math.random() - 0.5) * 6)), P, c, 0.4);
-          if (k % 3 === 0) { anneau(P.x, P.z, c, 6, 0.5); gerbe(P, c, 12, 8, 14, 0.6); son("fr-foudre"); }
+        const ciel = M.clone().add(V3(0, 46, 0));
+        // 1. le bras levé, le ciel se ferme (des nuages d'orage sombres au-dessus)
+        if (x.pa) plusTard(0.3, () => { gerbe(auDessus(x.pa, 0), c, 30, 6, -2, 1, 1); planche("eclair", auDessus(x.pa, 0), { taille: 10, duree: 1.4, axe: "ecran", vitesse: 2.2 }); });
+        plusTard(0.4, () => { uCiel.uEclair.value = 1.4; nuages(ciel, 16, 40, new THREE.Color(0.5, 0.52, 0.62), 60, { force: 0.5, etale: 1.2 }); son("fr-foudre"); });
+        for (let k = 0; k < 6; k++) plusTard(0.9 + k * 0.28, () => { uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 0.9 + Math.random() * 0.5); const q = ciel.clone().add(V3((Math.random() - 0.5) * 40, 0, (Math.random() - 0.5) * 40)); flash(q, new THREE.Color(0.7, 0.8, 1), 10, 30, 0.3, 0.7); });
+        // 2. la tempête : les éclairs tombent tout autour, de plus en plus près
+        const n = 22;
+        for (let k = 0; k < n; k++) plusTard(2.6 + k * 0.13, () => {
+          const a = Math.random() * Math.PI * 2, r = 30 - 22 * (k / n) + Math.random() * 6, P = V3(M.x + Math.cos(a) * r, 0, M.z + Math.sin(a) * r);
+          P.y = sol(P.x, P.z) + 0.3;
+          foudreEn(P, 40 + Math.random() * 16, 0.32 + Math.random() * 0.2);
+          if (k % 2 === 0) eclair(P.clone().add(V3((Math.random() - 0.5) * 6, 55, (Math.random() - 0.5) * 6)), P, c, 0.35);
+          if (k % 3 === 0) { anneau(P.x, P.z, c, 6, 0.5); gerbe(P, c, 12, 8, 14, 0.6); nuages(P, 1, 1, TEINTES.grise, 10); son("fr-foudre"); }
+          eclat(P.clone().add(V3(0, 1, 0)), 9, { teinte: new THREE.Color(0.7, 0.85, 1.2), vitesse: 2 });
           uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 1.3);
         });
-        plusTard(2.05, () => {
-          const haut = B.clone().add(V3(0, 70, 0));
-          for (let k = 0; k < 3; k++) eclair(haut.clone().add(V3((k - 1) * 4, 0, 0)), B, c, 0.9);
-          flash(B, BLANC, 10, 40, 0.6, 1); gerbe(B, c, 90, 20, 16, 1); anneau(B.x, B.z, c, 30, 1); anneau(B.x, B.z, BLANC, 18, 0.7);
-          fumee(V3(B.x, B.y - 3, B.z), 8, 8); secouer(x.pb, 1.4, 1.2); teinter(x.pb, c, 1.6, 1.8);
-          son("fr-foudre"); son("choc"); tremblement = Math.max(tremblement, 1.4); toucher(x);
+        // 3. la colonne finale
+        const T = 6.0;
+        plusTard(T - 0.35, () => { uCiel.uEclair.value = 1.6; flash(ciel, BLANC, 20, 60, 0.4, 0.8); });
+        plusTard(T, () => {
+          const hautB = B.clone().add(V3(0, 75, 0));
+          for (let k = 0; k < 4; k++) eclair(hautB.clone().add(V3((k - 1.5) * 4, 0, 0)), B, c, 1.0);
+          foudreEn(x.P, 80, 0.9, { vitesse: 2.4 }); plusTard(0.05, () => foudreEn(x.P, 70, 0.8, { vitesse: 2.8 })); plusTard(0.1, () => foudreEn(x.P, 60, 0.7, { vitesse: 3 }));
+          eclat(B, 46, { teinte: new THREE.Color(0.8, 0.9, 1.3), vitesse: 1 }); explosion(B, 22, { teinte: new THREE.Color(0.75, 0.85, 1.1) });
+          flash(B, BLANC, 10, 40, 0.6, 1); gerbe(B, c, 90, 20, 16, 1); anneau(B.x, B.z, c, 34, 1.1); anneau(B.x, B.z, BLANC, 20, 0.7);
+          secouer(x.pb, 1.6, 1.3); teinter(x.pb, c, 2, 1.8);
+          son("fr-foudre"); son("choc"); tremblement = Math.max(tremblement, 1.6); toucher(x);
         });
-        return { impact: 2.05, bandes: 1, plans: [
-          { d: 0.7, cam: travelling(deLaMer(M, 70, 26, 0), deLaMer(M, 56, 22, 8)), vise: fixe(M.clone().add(V3(0, 10, 0))), fov: fixe(42), nuit: (u) => 0.6 * u },
-          { d: 1.3, cam: autour(M, 38, 12, -0.5, 0.5), vise: fixe(M.clone().add(V3(0, 4, 0))), fov: fixe(40), nuit: fixe(0.6), secousse: fixe(0.35), lignes: fixe(0.25), roulis: (u) => -0.06 + 0.12 * u },
-          { d: 0.85, cam: travelling(deLaMer(B, 13, 2, 3), deLaMer(B, 20, 5, 4)), vise: fixe(B.clone().add(V3(0, 3, 0))), fov: zoom(24, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(1.6), nuit: (u) => 0.6 * (1 - u), lignes: decroit(0.9, 0.5) },
-          { d: 0.7, cam: fixe(deLaMer(B, 34, 12, 8)), vise: fixe(B), fov: fixe(36) },
+        plusTard(T + 0.9, () => { nuages(x.P, 5, 5, TEINTES.grise, 22, { etale: 0.6 }); for (let k = 0; k < 5; k++) plusTard(k * 0.3, () => planche("eclair", B.clone().add(V3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0)), { taille: 8, duree: 0.3, axe: "ecran", rot: Math.random() * 6, vitesse: 3 })); });
+        return { impact: T, bandes: 1, plans: [
+          { d: 0.9, cam: travelling(deLaMer(A, 10, -1.5, -2), deLaMer(A, 9, -2, -1)), vise: travelling(A.clone().add(V3(0, 3, 0)), A.clone().add(V3(0, 12, 0))), fov: fixe(48), nuit: (u) => 0.3 * u, roulis: fixe(-0.1) },
+          { d: 1.6, cam: travelling(deLaMer(M, 74, 20, -4), deLaMer(M, 62, 26, 6)), vise: fixe(ciel.clone().add(V3(0, -14, 0))), fov: fixe(46), nuit: (u) => 0.3 + 0.35 * u, secousse: (u) => 0.2 * u },
+          { d: 2.2, cam: autour(M, 40, 10, -0.7, 0.6), vise: fixe(M.clone().add(V3(0, 4, 0))), fov: fixe(42), nuit: fixe(0.65), secousse: fixe(0.4), lignes: fixe(0.25), roulis: (u) => -0.08 + 0.16 * u },
+          { d: 1.3, cam: travelling(deLaMer(B, 22, 1, -6), deLaMer(B, 16, 0.5, -3)), vise: fixe(B.clone().add(V3(0, 10, 0))), fov: zoom(40, 50), nuit: fixe(0.65), secousse: fixe(0.5), lignes: (u) => 0.5 * u },
+          { d: 1.0, cam: travelling(deLaMer(B, 13, 2, 3), deLaMer(B, 24, 6, 4)), vise: fixe(B.clone().add(V3(0, 3, 0))), fov: zoom(24, 36), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(BLANC, 0.7, 0.16), secousse: decroit(1.8), nuit: (u) => 0.65 * (1 - u), lignes: decroit(0.9, 0.5) },
+          { d: 2.0, cam: travelling(deLaMer(B, 36, 12, 8), deLaMer(B, 46, 16, 12)), vise: fixe(B), fov: fixe(36), secousse: decroit(0.25, 0.5) },
         ] };
       },
     ],
@@ -2026,43 +2338,61 @@ void main(){
       (x) => {
         const { A, B } = x;
         if (x.pa && x.pb && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: x.pb.groupe.position.x, z: x.pb.groupe.position.z, t0: horloge + 0.05 };
-        plusTard(0.45, () => { bouleDeFeu(B, 0.8); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.2); son("fr-explosion"); toucher(x); });
-        return { impact: 0.45, plans: [
-          { d: 0.45, cam: travelling(deCote(A, B, 16, 3, -8), deCote(A, B, 14, 3, 2)), vise: travelling(A, B), fov: fixe(34), lignes: (u) => 0.6 * u },
-          { d: 0.7, cam: travelling(deLaMer(B, 13, 3, -3), deLaMer(B, 19, 5, -4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.7, 0.3), 0.45, 0.12), secousse: decroit(1.2), roulis: fixe(-0.07) },
-          { d: 0.5, cam: fixe(deLaMer(B, 28, 10, -6)), vise: fixe(B), fov: fixe(34) },
+        plusTard(0.5, () => { bouleDeFeu(B, 0.8); explosion(B, 22); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.4); son("fr-explosion"); toucher(x); });
+        return { impact: 0.5, plans: [
+          { d: 0.5, cam: travelling(deCote(A, B, 16, 3, -8), deCote(A, B, 14, 3, 2)), vise: travelling(A, B), fov: fixe(34), lignes: (u) => 0.6 * u },
+          { d: 0.85, cam: travelling(deLaMer(B, 13, 3, -3), deLaMer(B, 20, 5, -4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.7, 0.3), 0.45, 0.12), secousse: decroit(1.2), roulis: fixe(-0.07) },
+          { d: 0.9, cam: travelling(deLaMer(B, 26, 9, -6), deLaMer(B, 30, 11, -7)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
       // BOUM : celui qui tombe gonfle, rougeoie… et explose sur son vainqueur
       (x) => {
-        const { A, B, c } = x;
+        const { A, B } = x;
         const C0 = x.pa ? auMilieu(x.pa).add(V3(0, -1.5, 0)) : A;
         // (une boule rouge qui gonfle par-dessus son affiche, même derrière les palmiers)
         const boule = spriteAdd(new THREE.Color(1, 0.3, 0.08), 3);
         boule.material.depthTest = false; boule.renderOrder = 5;
-        effet(0.85, (u) => { boule.position.copy(C0); boule.scale.setScalar(3 + u * u * 13 + Math.sin(u * 60) * 0.8 * u); boule.material.opacity = 0.65 + 0.35 * Math.sin(u * 50); }, () => oter(boule));
-        plusTard(0.85, () => { bouleDeFeu(C0, 1.6); if (x.pb) teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.3); son("fr-explosion"); son("choc"); tremblement = Math.max(tremblement, 1.4); if (x.pb && x.pa) repousse(x.pb, x.pa, 5); toucher(x); });
-        return { impact: 0.85, bandes: 1, plans: [
-          { d: 0.85, cam: travelling(deLaMer(C0, 14, 3, -3), deLaMer(C0, 9, 2, -2), entre3), vise: fixe(C0), fov: zoom(32, 26, 22, 0.6), lignes: (u) => 0.7 * u, voile: (u) => [new THREE.Color(1, 0.2, 0.05), 0.25 * u * (0.6 + 0.4 * Math.sin(u * 40))] },
-          { d: 0.8, cam: travelling(deLaMer(C0, 20, 5, 0), deLaMer(C0, 30, 10, 4), sort3), vise: fixe(C0.clone().lerp(B, 0.4)), fov: fixe(42), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(1.8) },
-          { d: 0.5, cam: fixe(deLaMer(C0, 32, 11, 4)), vise: fixe(C0), fov: fixe(38) },
+        effet(1.05, (u) => { boule.position.copy(C0); boule.scale.setScalar(3 + u * u * 13 + Math.sin(u * 60) * 0.8 * u); boule.material.opacity = 0.65 + 0.35 * Math.sin(u * 50); }, () => oter(boule));
+        plusTard(0.3, () => quiSuit("flamme", () => C0.clone().add(V3(0, 2, 0)), 0.75, 7, { teinte: new THREE.Color(1, 0.5, 0.3) }));
+        plusTard(1.05, () => {
+          bouleDeFeu(C0, 1.6); explosion(C0, 34); plusTard(0.15, () => explosion(C0.clone().add(V3(2, 3, 0)), 22, { sansFumee: true }));
+          if (x.pb) teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.5); son("fr-explosion"); son("choc"); tremblement = Math.max(tremblement, 1.4); if (x.pb && x.pa) repousse(x.pb, x.pa, 5); toucher(x);
+        });
+        return { impact: 1.05, bandes: 1, plans: [
+          { d: 1.05, cam: travelling(deLaMer(C0, 14, 3, -3), deLaMer(C0, 9, 2, -2), entre3), vise: fixe(C0), fov: zoom(32, 26, 22, 0.6), lignes: (u) => 0.7 * u, voile: (u) => [new THREE.Color(1, 0.2, 0.05), 0.25 * u * (0.6 + 0.4 * Math.sin(u * 40))] },
+          { d: 0.95, cam: travelling(deLaMer(C0, 20, 5, 0), deLaMer(C0, 32, 11, 4), sort3), vise: fixe(C0.clone().lerp(B, 0.4)), fov: fixe(42), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(1.8) },
+          { d: 1.0, cam: fixe(deLaMer(C0, 34, 12, 4)), vise: fixe(C0), fov: fixe(38) },
         ] };
       },
-      // BOMBARDEMENT : une rangée d'explosions remonte la plage jusqu'à lui ; la caméra court à côté
+      // BOMBARDEMENT : il frappe le sol ; une rangée d'explosions remonte la plage jusqu'à l'autre (la caméra court à
+      // côté) ; le dernier pas est un champignon de feu ; il reste un nuage noir sur la plage
       (x) => {
         const { A, B, c } = x;
-        const n = 8;
-        for (let k = 0; k < n; k++) plusTard(0.55 + k * 0.16, () => {
-          const P = A.clone().lerp(B, (k + 1) / (n + 1)); P.y = sol(P.x, P.z) + 2;
-          bouleDeFeu(P, 0.5 + k * 0.04); son("fr-explosion");
+        const PA = x.pa ? piedDe(x.pa) : V3(A.x, sol(A.x, A.z), A.z);
+        plusTard(0.5, () => { explosion(PA.clone().add(V3(0, 1, 0)), 12, { sansFumee: true }); gerbe(PA, c, 30, 10, 14, 1); son("fr-explosion"); tremblement = Math.max(tremblement, 0.5); });
+        const n = 12, T0 = 1.3, pas = 0.26;
+        const ba = V3(A.x - B.x, 0, A.z - B.z); if (ba.lengthSq() < 1) ba.copy(versLaMer(B)).multiplyScalar(-1); ba.normalize();
+        const D0 = B.clone().addScaledVector(ba, Math.max(26, A.distanceTo(B) + 6)); // (la rangée part d'ici)
+        for (let k = 0; k < n; k++) plusTard(T0 + k * pas, () => {
+          const P = D0.clone().lerp(B, (k + 1) / (n + 1.6)); P.x += (Math.random() - 0.5) * 5; P.z += (Math.random() - 0.5) * 5; P.y = sol(P.x, P.z) + 2;
+          explosion(P, 16 + k * 0.9, { sansFumee: k % 2 === 1 }); bouleDeFeu(P, 0.35 + k * 0.03);
+          if (k % 2 === 0) son("fr-explosion");
+          tremblement = Math.max(tremblement, 0.6);
         });
-        plusTard(2.0, () => { bouleDeFeu(B, 1.5); anneau(B.x, B.z, c, 36, 1.1); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.5); son("choc"); tremblement = Math.max(tremblement, 1.5); toucher(x); });
-        const front = (u) => { const P = A.clone().lerp(B, Math.min(1, u)); return P; };
-        return { impact: 2.0, bandes: 1, plans: [
-          { d: 0.55, cam: travelling(deLaMer(A, 10, 2, -2), deLaMer(A, 12, 3, -3)), vise: fixe(A.clone().add(V3(0, 3, 0))), fov: zoom(34, 26), roulis: fixe(0.08) },
-          { d: 1.45, cam: (u) => { const P = front(0.1 + u * 0.85); return deCote(P, B, 18, 5, -4); }, vise: (u) => front(0.15 + u * 0.85), fov: fixe(40), secousse: fixe(0.5), lignes: fixe(0.4) },
-          { d: 0.8, cam: travelling(deLaMer(B, 16, 4, 4), deLaMer(B, 28, 9, 6)), vise: fixe(B), fov: zoom(26, 36), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.75, 0.4), 0.54, 0.14), secousse: decroit(1.8) },
-          { d: 0.6, cam: fixe(deLaMer(B, 38, 14, 8)), vise: fixe(B), fov: fixe(36) },
+        const T = T0 + n * pas + 0.35;
+        plusTard(T, () => {
+          bouleDeFeu(B, 1.6); explosion(B, 42); plusTard(0.12, () => explosion(B.clone().add(V3(0, 7, 0)), 34, { sansFumee: true })); plusTard(0.3, () => explosion(B.clone().add(V3(0, 15, 0)), 28));
+          anneau(B.x, B.z, c, 40, 1.2); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 2); son("choc"); son("fr-explosion"); tremblement = Math.max(tremblement, 1.7); toucher(x);
+        });
+        plusTard(T + 0.9, () => { nuages(B.clone().add(V3(0, 16, 0)), 5, 6, TEINTES.sombre, 30, { etale: 0.8 }); nuages(x.P, 4, 8, TEINTES.grise, 18); });
+        const front = (u) => { const p = D0.clone().lerp(B, Math.min(1, u)); p.y = sol(p.x, p.z) + 3; return p; };
+        return { impact: T, bandes: 1, plans: [
+          { d: 0.75, cam: travelling(deLaMer(A, 10, 2, -2), deLaMer(A, 12, 3, -3)), vise: fixe(A.clone().add(V3(0, 3, 0))), fov: zoom(34, 26), roulis: fixe(0.08) },
+          { d: 0.55, cam: fixe(deCote(D0, B, 40, 18, -12)), vise: fixe(D0.clone().lerp(B, 0.3)), fov: fixe(42), secousse: decroit(0.6) },
+          { d: n * pas, cam: (u) => deCote(front(0.05 + u * 0.8), B, 30, 12, -8), vise: (u) => front(0.12 + u * 0.82), fov: fixe(44), secousse: fixe(0.6), lignes: fixe(0.45) },
+          { d: 0.35, cam: travelling(deLaMer(B, 30, 3, -8), deLaMer(B, 22, 2, -5)), vise: fixe(B.clone().add(V3(0, 4, 0))), fov: fixe(36), lignes: fixe(0.6) },
+          { d: 1.0, cam: travelling(deLaMer(B, 18, 4, 4), deLaMer(B, 34, 12, 8)), vise: fixe(B.clone().add(V3(0, 6, 0))), fov: zoom(26, 40), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(new THREE.Color(1, 0.75, 0.4), 0.6, 0.14), secousse: decroit(2) },
+          { d: 2.0, cam: travelling(deLaMer(B, 44, 18, 10), deLaMer(B, 56, 26, 14)), vise: fixe(B.clone().add(V3(0, 12, 0))), fov: fixe(38), secousse: decroit(0.4, 0.5) },
         ] };
       },
     ],
@@ -2071,23 +2401,31 @@ void main(){
       (x) => {
         const { A, B, c } = x;
         const pa = x.pa;
-        if (pa) effet(0.45, (u) => { pa.tete.scale.set(1 - 0.3 * u, 1 + 0.35 * u, 1); }, () => effet(0.25, (u) => pa.tete.scale.set(0.7 + 0.3 * u, 1.35 - 0.35 * u, 1), () => pa.tete.scale.set(1, 1, 1)));
+        if (pa) effet(0.55, (u) => { pa.tete.scale.set(1 - 0.3 * u, 1 + 0.35 * u, 1); }, () => effet(0.25, (u) => pa.tete.scale.set(0.7 + 0.3 * u, 1.35 - 0.35 * u, 1), () => pa.tete.scale.set(1, 1, 1)));
         let bras = null;
         const poing = spriteAdd(c, 0);
-        effet(0.9, (u) => {
-          if (u < 0.5) return;
-          const v = u < 0.72 ? (u - 0.5) / 0.22 : 1 - (u - 0.72) / 0.28;
+        // (le poing de Blender au bout du bras, s'il est là)
+        const vrai = poingMesh(c), dirAB = B.clone().sub(A).normalize(), arriere = V3();
+        if (vrai) { vrai.visible = false; scene.add(vrai); }
+        effet(1.0, (u) => {
+          if (u < 0.55) return;
+          const v = u < 0.75 ? (u - 0.55) / 0.2 : 1 - (u - 0.75) / 0.25;
           const bout = A.clone().lerp(B, sort3(Math.max(0, v)));
           if (bras) jeter(bras);
           bras = ruban([A.clone(), A.clone().lerp(bout, 0.5).add(V3(0, 1.2 * Math.sin(v * 3), 0)), bout], 1.1, c, 0.95);
-          poing.position.copy(bout); poing.scale.setScalar(3.4);
-        }, () => { if (bras) jeter(bras); oter(poing); });
-        plusTard(0.65, () => { anneau(B.x, B.z, c, 12, 0.6); gerbe(B, c, 30, 11, 12, 0.8); flash(B, BLANC, 4, 16, 0.35, 0.9); secouer(x.pb, 0.6, 0.7); son("fr-caoutchouc"); tremblement = Math.max(tremblement, 0.6); toucher(x); });
-        return { impact: 0.65, plans: [
-          { d: 0.45, cam: travelling(deLaMer(A, 12, 2, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: zoom(32, 26), roulis: fixe(-0.08) },
-          { d: 0.3, cam: travelling(deCote(A, B, 14, 3, -7), deCote(A, B, 14, 3, 7), entre3), vise: travelling(A, B, entre3), fov: fixe(38), lignes: fixe(0.8) },
-          { d: 0.6, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 17, 4, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.35, 0.35), voile: eclairBlanc(BLANC, 0.3, 0.14), secousse: decroit(0.8) },
-          { d: 0.4, cam: fixe(deLaMer(B, 24, 8, 6)), vise: fixe(B), fov: fixe(34) },
+          poing.position.copy(bout); poing.scale.setScalar(vrai ? 2 : 3.4);
+          if (vrai) { vrai.visible = true; vrai.position.copy(bout); vrai.lookAt(arriere.copy(bout).sub(dirAB)); vrai.scale.setScalar(1.9); }
+        }, () => { if (bras) jeter(bras); oter(poing); if (vrai) scene.remove(vrai); });
+        plusTard(0.75, () => {
+          anneau(B.x, B.z, c, 12, 0.6); gerbe(B, c, 30, 11, 12, 0.8); flash(B, BLANC, 4, 16, 0.35, 0.9); secouer(x.pb, 0.7, 0.8);
+          eclat(B, 13, { vitesse: 1.8 }); nuages(x.P, 2, 2, TEINTES.poussiere, 9);
+          son("fr-caoutchouc"); tremblement = Math.max(tremblement, 0.6); toucher(x);
+        });
+        return { impact: 0.75, plans: [
+          { d: 0.55, cam: travelling(deLaMer(A, 12, 2, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: zoom(32, 26), roulis: fixe(-0.08) },
+          { d: 0.2, cam: travelling(deCote(A, B, 14, 3, -7), deCote(A, B, 14, 3, 7), entre3), vise: travelling(A, B, entre3), fov: fixe(38), lignes: fixe(0.8) },
+          { d: 0.8, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 17, 4, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.35, 0.35), voile: eclairBlanc(BLANC, 0.3, 0.14), secousse: decroit(0.8) },
+          { d: 0.7, cam: fixe(deLaMer(B, 24, 8, 6)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
       // REBOND : le coup arrive sur lui… son affiche s'étire comme un élastique, et renvoie tout à l'envoyeur
@@ -2105,33 +2443,49 @@ void main(){
           coup.position.copy(p); coup.scale.setScalar(u < 0.35 || u > 0.55 ? 3 : 1.5);
         }, () => oter(coup));
         plusTard(0.45, () => effet(1.1, (u) => { if (pb.etat !== "debout") return; const k = Math.exp(-u * 4) * Math.sin(u * 22); pb.tete.scale.set(1 - k * 0.45, 1 + k * 0.9, 1); }, () => pb.tete.scale.set(1, 1, 1)));
-        plusTard(0.5, () => { anneau(B.x, B.z, c, 10, 0.6); son("fr-caoutchouc"); });
-        plusTard(1.3, () => { if (pa && pa.etat === "debout") { gerbe(A, BLANC, 24, 10, 12, 0.7); repousse(pa, pb, 6); pa.saut = horloge; } flotter("🎈 REBOND", auDessus(pb, 2), "rose"); });
+        plusTard(0.5, () => { anneau(B.x, B.z, c, 10, 0.6); eclat(B, 9, { vitesse: 2 }); son("fr-caoutchouc"); });
+        plusTard(1.3, () => { if (pa && pa.etat === "debout") { gerbe(A, BLANC, 24, 10, 12, 0.7); eclat(A, 12, { vitesse: 1.8 }); repousse(pa, pb, 6); pa.saut = horloge; } flotter("🎈 REBOND", auDessus(pb, 2), "rose"); });
         return { impact: 1.3, plans: [
           { d: 0.45, cam: travelling(deLaMer(B, 14, 3, 3), deLaMer(B, 11, 2.5, 2)), vise: fixe(B), fov: fixe(30) },
           { d: 0.65, cam: autour(B, 12, 3, 0.3, -0.4), vise: fixe(B.clone().add(V3(0, 1, 0))), fov: zoom(24, 30, 32, 0.3), tempo: ralenti(0.3, 0.35), lignes: (u) => 0.4 * (1 - u) },
           { d: 0.4, cam: travelling(deCote(B, A, 16, 4, 4), deCote(B, A, 16, 4, -4)), vise: travelling(B, A), fov: fixe(36), lignes: fixe(0.6) },
-          { d: 0.5, cam: fixe(deLaMer(A, 20, 6, -4)), vise: fixe(A), fov: zoom(26, 32), secousse: decroit(0.6) },
+          { d: 0.8, cam: fixe(deLaMer(A, 20, 6, -4)), vise: fixe(A), fov: zoom(26, 32), secousse: decroit(0.6) },
         ] };
       },
-      // PLUIE DE POINGS : des dizaines de poings en rafale, la caméra tout près, puis le dernier, énorme
+      // PLUIE DE POINGS : il tend le bras en arrière comme un ressort ; des dizaines de poings en rafale (la caméra tout
+      // près, chaque coup claque) ; il recule pour le dernier, énorme, qui emporte tout dans un nuage de poussière
       (x) => {
         const { A, B, c } = x;
-        const n = 22;
-        for (let k = 0; k < n; k++) plusTard(0.5 + k * 0.06, () => {
-          const cible = B.clone().add(V3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3));
-          projectile({ de: A.clone().add(V3((Math.random() - 0.5) * 2, (Math.random() - 0.3) * 2, 0)), a: cible, duree: 0.16, couleur: c, taille: 2.2, trainee: 0.4, coeur: new THREE.Color(1, 0.8, 0.7), auBout: () => { flash(cible, BLANC, 1, 5, 0.18, 0.8); if (k % 4 === 0) son("fr-caoutchouc"); } });
+        const pa = x.pa;
+        if (pa) effet(1.0, (u) => { pa.tete.scale.set(1 - 0.25 * u, 1 + 0.3 * u, 1); }, () => pa.tete.scale.set(1, 1, 1));
+        plusTard(0.2, () => { anneau(A.x, A.z, c, 8, 0.6); son("fr-caoutchouc"); });
+        const n = 44, T0 = 1.1, pas = 0.065;
+        for (let k = 0; k < n; k++) plusTard(T0 + k * pas, () => {
+          const cible = B.clone().add(V3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3));
+          const de = A.clone().add(V3((Math.random() - 0.5) * 2, (Math.random() - 0.3) * 2, 0));
+          const auBout = () => { flash(cible, BLANC, 1, 5, 0.18, 0.8); if (k % 3 === 0) eclat(cible, 6 + Math.random() * 3, { vitesse: 2.4 }); if (k % 4 === 0) son("fr-caoutchouc"); };
+          // (de vrais poings, faits dans Blender ; sinon, des traits de couleur)
+          if (!poingVolant(de, cible, 0.16, 1.4 + Math.random() * 0.7, c, auBout)) projectile({ de, a: cible, duree: 0.16, couleur: c, taille: 2.4, trainee: 0.4, coeur: new THREE.Color(1, 0.8, 0.7), auBout });
         });
-        plusTard(0.55, () => secouer(x.pb, 1.4, 0.9));
-        plusTard(2.05, () => {
-          projectile({ de: A.clone().add(V3(0, 1, 0)), a: B, duree: 0.12, couleur: c, taille: 7, trainee: 1.2 });
-          plusTard(0.12, () => { flash(B, BLANC, 8, 30, 0.45, 1); anneau(B.x, B.z, c, 26, 0.8); gerbe(B, c, 60, 16, 12, 1); son("choc"); tremblement = Math.max(tremblement, 1.2); toucher(x); });
+        plusTard(T0 + 0.1, () => secouer(x.pb, n * pas + 0.4, 1));
+        const T1 = T0 + n * pas + 0.5; // (le grand coup)
+        plusTard(T1 - 0.45, () => { if (pa) effet(0.45, (u) => pa.tete.scale.set(1 - 0.35 * u, 1 + 0.4 * u, 1), () => pa.tete.scale.set(1, 1, 1)); flash(A, c, 3, 12, 0.45, 0.9); });
+        plusTard(T1, () => {
+          projectile({ de: A.clone().add(V3(0, 1, 0)), a: B, duree: 0.14, couleur: c, taille: 8, trainee: 1.4 });
+          poingVolant(A.clone().add(V3(0, 1, 0)), B, 0.14, 5.5, c);
+          plusTard(0.14, () => {
+            flash(B, BLANC, 8, 34, 0.5, 1); anneau(B.x, B.z, c, 30, 0.9); anneau(B.x, B.z, BLANC, 18, 0.6); gerbe(B, c, 70, 18, 12, 1);
+            eclat(B, 30, { vitesse: 1.2 }); nuages(x.P, 6, 6, TEINTES.poussiere, 20, { etale: 0.5 }); nuages(B, 2, 2, TEINTES.poussiere, 22);
+            son("choc"); son("fr-caoutchouc"); tremblement = Math.max(tremblement, 1.4); toucher(x);
+          });
         });
-        return { impact: 2.17, bandes: 1, plans: [
-          { d: 0.5, cam: travelling(deLaMer(A, 10, 2, -2), deLaMer(A, 9, 1.5, -1.5)), vise: fixe(A), fov: zoom(32, 26), lignes: (u) => 0.6 * u, roulis: fixe(-0.1) },
-          { d: 1.55, cam: (u) => deCote(A, B, 11, 3, 4 + Math.sin(u * 30) * 0.4), vise: fixe(B), fov: fixe(30), secousse: fixe(0.45), lignes: fixe(0.75), roulis: (u) => 0.08 * Math.sin(u * 9) },
-          { d: 0.8, cam: travelling(deLaMer(B, 11, 2.5, 2), deLaMer(B, 22, 6, 4)), vise: fixe(B), fov: zoom(22, 32), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.51, 0.14), secousse: decroit(1.5) },
-          { d: 0.55, cam: fixe(deLaMer(B, 30, 10, 6)), vise: fixe(B), fov: fixe(36) },
+        return { impact: T1 + 0.14, bandes: 1, plans: [
+          { d: 0.55, cam: travelling(deLaMer(A, 11, 2, -2), deLaMer(A, 9, 1.5, -1.5)), vise: fixe(A), fov: zoom(34, 26), lignes: (u) => 0.4 * u, roulis: fixe(-0.1) },
+          { d: 0.55, cam: autour(A, 10, 2, 0.3, -0.3), vise: fixe(A), fov: fixe(28), voile: (u) => [c, 0.1 * u] },
+          { d: n * pas * 0.55, cam: (u) => deCote(A, B, 11, 3, 4 + Math.sin(u * 30) * 0.4), vise: fixe(B), fov: fixe(30), secousse: fixe(0.45), lignes: fixe(0.75), roulis: (u) => 0.08 * Math.sin(u * 9) },
+          { d: n * pas * 0.45 + 0.5, cam: (u) => deLaMer(B, 9 + 2 * u, 2, 2 + Math.sin(u * 40) * 0.3), vise: fixe(B), fov: fixe(26), secousse: fixe(0.6), lignes: fixe(0.8), roulis: (u) => -0.06 * Math.sin(u * 11) },
+          { d: 0.95, cam: travelling(deLaMer(B, 11, 2.5, 2), deLaMer(B, 26, 7, 4)), vise: fixe(B), fov: zoom(22, 34), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(1.6) },
+          { d: 1.7, cam: travelling(deLaMer(B, 32, 11, 6), deLaMer(B, 40, 15, 8)), vise: fixe(B), fov: fixe(36) },
         ] };
       },
     ],
@@ -2140,19 +2494,19 @@ void main(){
       (x) => {
         const { A, B, c } = x;
         const P = x.P;
-        plusTard(0.15, () => { disque(A.x, A.z, 5, new THREE.Color(0, 0, 0), 1.6, false, 0.85); });
-        plusTard(0.45, () => {
-          disque(P.x, P.z, 8.5, new THREE.Color(0, 0, 0), 1.6, false, 0.95);
+        plusTard(0.15, () => { disque(A.x, A.z, 5, new THREE.Color(0, 0, 0), 1.8, false, 0.85); nuages(piedDe(x.pa || x.pb), 2, 2, TEINTES.nuit, 10); });
+        plusTard(0.5, () => {
+          disque(P.x, P.z, 8.5, new THREE.Color(0, 0, 0), 1.9, false, 0.95);
           anneau(P.x, P.z, c, 10, 1.2);
           for (let k = 0; k < 5; k++) plusTard(k * 0.12, () => gerbe(P.clone().add(V3(0, 1, 0)), c, 12, 4, -6, 0.9, 1.3));
-          fumee(P.clone().add(V3(0, 1, 0)), 8, 7);
-          teinter(x.pb, new THREE.Color(0.25, 0.05, 0.45), 1.4, 0.05);
+          nuages(P, 5, 4, TEINTES.nuit, 16, { etale: 0.6 });
+          teinter(x.pb, new THREE.Color(0.25, 0.05, 0.45), 1.6, 0.05);
         });
-        plusTard(0.95, () => { flash(B, c, 3, 16, 0.5, 0.9); son("fr-tenebres"); toucher(x); });
-        return { impact: 0.95, plans: [
-          { d: 0.45, cam: travelling(deLaMer(A, 11, 3, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: fixe(30), nuit: (u) => 0.25 * u },
-          { d: 0.8, cam: travelling(V3(P.x, P.y + 22, P.z).add(versLaMer(P).multiplyScalar(9)), V3(P.x, P.y + 15, P.z).add(versLaMer(P).multiplyScalar(11))), vise: fixe(P), fov: zoom(34, 28, 26, 0.3), tempo: ralenti(0.45, 0.35), nuit: fixe(0.3), roulis: (u) => 0.15 * u },
-          { d: 0.5, cam: fixe(deLaMer(P, 18, 6, 4)), vise: fixe(B), fov: fixe(32), nuit: decroit(0.3) },
+        plusTard(1.05, () => { flash(B, c, 3, 16, 0.5, 0.9); eclat(B, 12, { teinte: TEINTES.violet }); son("fr-tenebres"); toucher(x); });
+        return { impact: 1.05, plans: [
+          { d: 0.5, cam: travelling(deLaMer(A, 11, 3, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: fixe(30), nuit: (u) => 0.25 * u },
+          { d: 0.95, cam: travelling(V3(P.x, P.y + 22, P.z).add(versLaMer(P).multiplyScalar(9)), V3(P.x, P.y + 15, P.z).add(versLaMer(P).multiplyScalar(11))), vise: fixe(P), fov: zoom(34, 28, 26, 0.3), tempo: ralenti(0.45, 0.35), nuit: fixe(0.3), roulis: (u) => 0.15 * u },
+          { d: 0.9, cam: fixe(deLaMer(P, 18, 6, 4)), vise: fixe(B), fov: fixe(32), nuit: decroit(0.3) },
         ] };
       },
       // TROU NOIR : un trou noir s'ouvre entre eux ; la caméra recule pendant que le cadre se resserre (le vertige)
@@ -2161,47 +2515,66 @@ void main(){
         if (x.pb) evtTrouNoir(x.pa, x.pb);
         const M = A.clone().lerp(B, 0.5);
         const o = versLaMer(M);
+        plusTard(0.3, () => nuages(M, 6, 6, TEINTES.nuit, 18, { etale: 0.9 }));
         return { impact: 1.8, bandes: 1, plans: [
           { d: 1.7, cam: (u) => M.clone().addScaledVector(o, 12 + 30 * lisse3(u)).add(V3(0, 3 + 5 * u, 0)), vise: fixe(M), fov: (u) => 62 - 40 * lisse3(u), roulis: (u) => 0.18 * u, nuit: (u) => 0.4 * Math.min(1, u * 3), lignes: (u) => 0.35 * Math.sin(u * Math.PI) },
-          { d: 0.5, cam: fixe(M.clone().addScaledVector(o, 42).add(V3(0, 9, 0))), vise: fixe(M), fov: fixe(28), voile: eclairBlanc(new THREE.Color(0.6, 0.3, 1), 0.3, 0.14), nuit: decroit(0.4) },
+          { d: 0.9, cam: fixe(M.clone().addScaledVector(o, 42).add(V3(0, 9, 0))), vise: fixe(M), fov: fixe(28), voile: eclairBlanc(new THREE.Color(0.6, 0.3, 1), 0.3, 0.14), nuit: decroit(0.4) },
         ] };
       },
-      // NUIT ÉTERNELLE : la nuit tombe sur l'île, tout ce qui brille est aspiré vers lui, puis tout implose
+      // NUIT ÉTERNELLE : la nuit tombe sur l'île ; des ténèbres montent de partout et tournent vers lui ; tout ce qui brille
+      // est aspiré dans le trou noir qui grossit au-dessus de lui ; puis tout implose, et la lumière revient lentement
       (x) => {
         const { A, B, c } = x;
-        const H = A.clone().add(V3(0, 9, 0));
+        const H = A.clone().add(V3(0, 11, 0));
+        const M = A.clone().lerp(B, 0.5);
+        const DUR = 5.5, T = 6.4; // (le trou noir vit 5,5 s à partir de 0,9 s : jusqu'à l'implosion, à 6,4 s)
         const coeur = new THREE.Sprite(new THREE.SpriteMaterial({ map: texRond, color: 0x000000, transparent: true, opacity: 0, depthWrite: false, fog: false }));
         const bord = new THREE.Sprite(new THREE.SpriteMaterial({ map: texAnneauNoir, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
         coeur.position.copy(H); bord.position.copy(H); coeur.renderOrder = 3; bord.renderOrder = 4;
         scene.add(coeur, bord);
         const grains = [];
-        for (let k = 0; k < (reduit ? 10 : 70); k++) {
+        for (let k = 0; k < (reduit ? 10 : 90); k++) {
           const s = spriteAdd(Math.random() < 0.4 ? BLANC : c, 0.6 + Math.random() * 0.8);
-          const a = Math.random() * Math.PI * 2, r = 15 + Math.random() * 40;
-          s.userData = { d: V3(Math.cos(a) * r, (Math.random() - 0.2) * 20, Math.sin(a) * r), t: Math.random() * 0.5 };
+          const a = Math.random() * Math.PI * 2, r = 15 + Math.random() * 45;
+          s.userData = { d: V3(Math.cos(a) * r, (Math.random() - 0.2) * 22, Math.sin(a) * r), t: Math.random() * 0.5 };
           s.material.opacity = 0;
           grains.push(s);
         }
-        effet(2.6, (u) => {
-          const g = u < 0.3 ? u / 0.3 : u < 0.85 ? 1 : 1 - (u - 0.85) / 0.15;
-          const r = 2 + 6 * g * (1 + 0.05 * Math.sin(u * 50));
-          coeur.scale.setScalar(r * 1.3); coeur.material.opacity = 0.97 * g;
-          bord.scale.setScalar(r * 2.5); bord.material.opacity = g; bord.material.rotation = u * 10;
+        plusTard(0.9, () => effet(DUR, (u) => {
+          const g = u < 0.25 ? u / 0.25 : u < 0.92 ? 1 + 0.25 * (u - 0.25) : (1.17) * (1 - (u - 0.92) / 0.08);
+          const r = 2 + 7 * g * (1 + 0.05 * Math.sin(u * 60));
+          coeur.scale.setScalar(r * 1.3); coeur.material.opacity = 0.97 * Math.min(1, g);
+          bord.scale.setScalar(r * 2.5); bord.material.opacity = Math.min(1, g); bord.material.rotation = u * 16;
           for (const s of grains) {
-            const v = Math.max(0, Math.min(1, (u - 0.15 - s.userData.t) / 0.6));
+            const v = Math.max(0, Math.min(1, (u - 0.12 - s.userData.t) / 0.55));
             s.position.copy(H).addScaledVector(s.userData.d, (1 - v) ** 1.6);
             s.material.opacity = v > 0 && v < 1 ? Math.min(1, v * 4) * (1 - v) : 0;
           }
-          if (x.pb && x.pb.etat === "debout" && u > 0.55 && u < 0.8 && !x.combat) x.pb.elan = { x: H.x, z: H.z, t0: horloge };
-        }, () => { oter(coeur); oter(bord); grains.forEach(oter); });
-        plusTard(2.35, () => { flash(H, c, 4, 40, 0.7, 1); anneau(H.x, H.z, c, 34, 1); gerbe(H, c, 80, 18, 4, 1.2, 1.4); teinter(x.pb, new THREE.Color(0.3, 0.05, 0.5), 1.4, 0.05); son("fr-tenebres"); son("choc"); tremblement = Math.max(tremblement, 1.2); toucher(x); });
-        plusTard(0.1, () => son("fr-tenebres"));
-        const M = A.clone().lerp(B, 0.5);
-        return { impact: 2.35, bandes: 1, plans: [
-          { d: 0.8, cam: travelling(deLaMer(M, 44, 16, -6), deLaMer(M, 36, 12, -2)), vise: fixe(H), fov: fixe(40), nuit: (u) => 0.85 * lisse3(u) },
-          { d: 1.4, cam: autour(H, 30, 3, -0.4, 0.6), vise: fixe(H), fov: zoom(40, 30, 26, 0.6), nuit: fixe(0.85), lignes: (u) => 0.3 * u, roulis: (u) => 0.12 * Math.sin(u * 3) },
-          { d: 0.75, cam: travelling(deLaMer(H, 16, 1, 3), deLaMer(H, 30, 6, 5)), vise: fixe(H), fov: zoom(24, 36), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(0.7, 0.4, 1), 0.48, 0.14), secousse: decroit(1.4), nuit: (u) => 0.85 * (1 - u) },
-          { d: 0.6, cam: fixe(deLaMer(M, 40, 14, 4)), vise: fixe(M), fov: fixe(36) },
+          if (x.pb && x.pb.etat === "debout" && u > 0.6 && u < 0.9 && !x.combat) x.pb.elan = { x: H.x, z: H.z, t0: horloge };
+        }, () => { oter(coeur); oter(bord); grains.forEach(oter); }));
+        // les ténèbres montent de tout autour et tournent vers lui
+        for (let k = 0; k < 14; k++) {
+          const a0 = (k / 14) * Math.PI * 2, r0 = 26 + Math.random() * 14;
+          plusTard(1.2 + k * 0.12, () => planche("fumee", null, { taille: 22, teinte: TEINTES.nuit, axe: "ecran", duree: 3.6, force: 0.8, entree: 0.15, sortie: 0.25,
+            suivre: (u) => { const r = r0 * (1 - 0.85 * lisse3(u)), a = a0 + u * 2.4; return V3(H.x + Math.cos(a) * r, H.y - 6 + 8 * u, H.z + Math.sin(a) * r); } }));
+        }
+        plusTard(0.2, () => son("fr-tenebres"));
+        plusTard(3.4, () => son("fr-tenebres"));
+        plusTard(T, () => {
+          // (l'implosion : un souffle de ténèbres et des anneaux violets ; pas de feu, presque pas de blanc)
+          flash(H, c, 4, 40, 0.7, 0.85); anneau(H.x, H.z, c, 40, 1.2); anneau(H.x, H.z, c.clone().lerp(BLANC, 0.35), 24, 0.8); gerbe(H, c, 90, 20, 4, 1.3, 1.5);
+          eclat(H, 26, { teinte: new THREE.Color(0.5, 0.22, 0.95), force: 0.8 });
+          for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; plusTard(k * 0.03, () => planche("fumee", H.clone().add(V3(Math.cos(a) * 4, (Math.random() - 0.5) * 4, Math.sin(a) * 4)), { taille: 30 + Math.random() * 10, teinte: TEINTES.nuit, axe: "ecran", force: 0.95, vitesse: 1.3 })); }
+          teinter(x.pb, new THREE.Color(0.3, 0.05, 0.5), 2, 0.05); son("fr-tenebres"); son("choc"); tremblement = Math.max(tremblement, 1.4); toucher(x);
+        });
+        plusTard(T + 0.8, () => nuages(H, 6, 10, TEINTES.nuit, 26, { etale: 0.6, force: 0.7 }));
+        return { impact: T, bandes: 1, plans: [
+          { d: 1.0, cam: travelling(deLaMer(A, 11, 1.5, -3), deLaMer(A, 9, 1, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(36, 30), nuit: (u) => 0.4 * u, roulis: fixe(-0.08) },
+          { d: 1.4, cam: travelling(deLaMer(M, 48, 18, -8), deLaMer(M, 38, 13, -2)), vise: fixe(H), fov: fixe(40), nuit: (u) => 0.4 + 0.8 * lisse3(u) },
+          { d: 2.3, cam: autour(H, 32, 3, -0.6, 0.8), vise: fixe(H), fov: zoom(42, 30, 26, 0.7), nuit: fixe(1.2), lignes: (u) => 0.35 * u, roulis: (u) => 0.12 * Math.sin(u * 3) },
+          { d: 1.7, cam: travelling(deLaMer(H, 13, -2, 2), deLaMer(H, 10, -3, 1)), vise: fixe(H), fov: zoom(36, 46), nuit: fixe(1.2), secousse: (u) => 0.5 * u, lignes: fixe(0.6), voile: (u) => [new THREE.Color(0.3, 0.1, 0.5), 0.2 * u] },
+          { d: 0.95, cam: travelling(deLaMer(H, 18, 1, 3), deLaMer(H, 34, 7, 5)), vise: fixe(H), fov: zoom(24, 38), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(new THREE.Color(0.45, 0.2, 0.8), 0.45, 0.16), secousse: decroit(1.6), nuit: (u) => 1.2 * (1 - lisse3(u)) },
+          { d: 2.0, cam: travelling(deLaMer(M, 42, 15, 4), deLaMer(M, 50, 19, 8)), vise: fixe(M), fov: fixe(36) },
         ] };
       },
     ],
@@ -2210,50 +2583,69 @@ void main(){
       (x) => {
         const { A, B, c } = x;
         if (x.pa && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: A.x + (B.x - A.x) * 0.15, z: A.z + (B.z - A.z) * 0.15, t0: horloge + 0.2 };
-        plusTard(0.4, () => { verre(A.clone().lerp(B, 0.2), c); son("fr-seisme"); });
+        plusTard(0.45, () => { verre(A.clone().lerp(B, 0.2), c); son("fr-seisme"); });
         let trait = null;
-        effet(0.5, (u) => { if (trait) jeter(trait); const bout = A.clone().lerp(B, u); bout.y = sol(bout.x, bout.z) + 0.6; const d0 = A.clone(); d0.y = sol(d0.x, d0.z) + 0.6; trait = ruban(zigzag(d0, bout, 2.5, 4), 0.5, BLANC.clone().lerp(c, 0.4), 0.95); }, () => plusTard(0.6, () => trait && jeter(trait)));
-        plusTard(0.85, () => { verre(B, c); flash(B, BLANC, 6, 20, 0.35, 0.95); anneau(B.x, B.z, BLANC.clone().lerp(c, 0.4), 14, 0.8); secouer(x.pb, 0.8, 1); tremblement = Math.max(tremblement, 1); toucher(x); });
-        return { impact: 0.85, plans: [
-          { d: 0.4, cam: travelling(deLaMer(A, 12, 3, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: zoom(32, 26) },
-          { d: 0.45, cam: fixe(deCote(A, B, 20, 3)), vise: travelling(A, B), fov: fixe(36), secousse: fixe(0.4), lignes: fixe(0.4) },
-          { d: 0.6, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 18, 5, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.36, 0.14), secousse: decroit(1.1), roulis: fixe(0.07) },
-          { d: 0.4, cam: fixe(deLaMer(B, 26, 9, 5)), vise: fixe(B), fov: fixe(34) },
+        plusTard(0.05, () => effet(0.55, (u) => { if (trait) jeter(trait); const bout = A.clone().lerp(B, u); bout.y = sol(bout.x, bout.z) + 0.6; const d0 = A.clone(); d0.y = sol(d0.x, d0.z) + 0.6; trait = ruban(zigzag(d0, bout, 2.5, 4), 0.5, BLANC.clone().lerp(c, 0.4), 0.95); }, () => plusTard(0.6, () => trait && jeter(trait))));
+        plusTard(0.95, () => {
+          verre(B, c); flash(B, BLANC, 6, 20, 0.35, 0.95); anneau(B.x, B.z, BLANC.clone().lerp(c, 0.4), 14, 0.8); secouer(x.pb, 0.9, 1); tremblement = Math.max(tremblement, 1); toucher(x);
+          nuages(x.P, 4, 4, TEINTES.poussiere, 14, { etale: 0.3 }); planche("lave", x.P, { taille: 12, teinte: TEINTES.roche, vitesse: 1.2 });
+        });
+        return { impact: 0.95, plans: [
+          { d: 0.45, cam: travelling(deLaMer(A, 12, 3, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: zoom(32, 26) },
+          { d: 0.5, cam: fixe(deCote(A, B, 20, 3)), vise: travelling(A, B), fov: fixe(36), secousse: fixe(0.4), lignes: fixe(0.4) },
+          { d: 0.7, cam: travelling(deLaMer(B, 12, 3, 3), deLaMer(B, 18, 5, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.36, 0.14), secousse: decroit(1.1), roulis: fixe(0.07) },
+          { d: 0.8, cam: fixe(deLaMer(B, 26, 9, 5)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
       // ONDE DE CHOC : l'air se brise comme une vitre devant lui ; l'onde balaie l'île, la caméra est soufflée en arrière
       (x) => {
         const { A, B, c } = x;
-        plusTard(0.5, () => {
+        plusTard(0.55, () => {
           verre(A.clone().lerp(B, 0.3), c); verre(A.clone().lerp(B, 0.55), c);
           for (let k = 0; k < 4; k++) plusTard(k * 0.1, () => anneau(A.x, A.z, BLANC.clone().lerp(c, 0.4), 20 + k * 14, 1));
           anneau(0, 0, c, R * 2.3, 1.6, niveau + 0.5);
           flash(A.clone().lerp(B, 0.3), BLANC, 8, 30, 0.4, 1); son("fr-seisme"); son("choc"); tremblement = Math.max(tremblement, 1.5);
+          for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; const P = V3(A.x + Math.cos(a) * 9, 0, A.z + Math.sin(a) * 9); P.y = sol(P.x, P.z); plusTard(0.05 + k * 0.02, () => nuages(P, 1, 1, TEINTES.poussiere, 12, { etale: 0 })); }
         });
-        plusTard(0.65, () => { secouer(x.pb, 0.8, 1); toucher(x); });
-        return { impact: 0.65, bandes: 1, plans: [
-          { d: 0.5, cam: travelling(deLaMer(A, 10, 2, -2), deLaMer(A, 8, 1.5, -1.5)), vise: fixe(A), fov: zoom(30, 24), lignes: (u) => 0.5 * u },
-          { d: 0.9, cam: travelling(deLaMer(A, 9, 2, -1), deLaMer(A, 52, 18, -6), sort3), vise: fixe(A.clone().lerp(B, 0.4)), fov: (u) => 24 + 18 * sort3(u), tempo: ralenti(0.3, 0.3), voile: eclairBlanc(BLANC, 0.48, 0.14), secousse: decroit(2), lignes: decroit(0.8), roulis: (u) => -0.15 * (1 - u) },
-          { d: 0.5, cam: fixe(deLaMer(A, 54, 19, -6)), vise: fixe(A.clone().lerp(B, 0.5)), fov: fixe(36) },
+        plusTard(0.7, () => { secouer(x.pb, 0.9, 1); toucher(x); nuages(x.P, 2, 2, TEINTES.poussiere, 12); });
+        return { impact: 0.7, bandes: 1, plans: [
+          { d: 0.55, cam: travelling(deLaMer(A, 10, 2, -2), deLaMer(A, 8, 1.5, -1.5)), vise: fixe(A), fov: zoom(30, 24), lignes: (u) => 0.5 * u },
+          { d: 1.0, cam: travelling(deLaMer(A, 9, 2, -1), deLaMer(A, 52, 18, -6), sort3), vise: fixe(A.clone().lerp(B, 0.4)), fov: (u) => 24 + 18 * sort3(u), tempo: ralenti(0.3, 0.3), voile: eclairBlanc(BLANC, 0.48, 0.14), secousse: decroit(2), lignes: decroit(0.8), roulis: (u) => -0.15 * (1 - u) },
+          { d: 1.0, cam: fixe(deLaMer(A, 54, 19, -6)), vise: fixe(A.clone().lerp(B, 0.5)), fov: fixe(36) },
         ] };
       },
-      // CATACLYSME : il saisit l'air et le tord ; l'horizon penche, la mer se soulève, la terre éclate
+      // CATACLYSME : il saisit l'air et le tord ; l'horizon penche, la terre éclate en geysers de roche et de poussière
+      // tout autour, la mer se soulève ; il frappe une dernière fois et l'air se brise sur l'autre
       (x) => {
         const { A, B, c } = x;
         const M = A.clone().lerp(B, 0.5);
-        plusTard(0.5, () => { verre(A.clone().add(V3(-3, 2, 0)), c); verre(A.clone().add(V3(3, 2, 0)), c); son("fr-seisme"); });
-        for (let k = 0; k < 7; k++) plusTard(0.8 + k * 0.17, () => {
-          anneau(0, 0, BLANC.clone().lerp(c, 0.5), R * (1.4 + k * 0.25), 1.2, niveau + 0.6);
-          const a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 25, P = V3(M.x + Math.cos(a) * r, 0, M.z + Math.sin(a) * r); P.y = sol(P.x, P.z) + 1;
-          gerbe(P, TERRE, 16, 12, 18, 1.2, 1.5); verre(P.clone().add(V3(0, 4, 0)), c);
+        plusTard(0.55, () => { verre(A.clone().add(V3(-3, 2, 0)), c); verre(A.clone().add(V3(3, 2, 0)), c); son("fr-seisme"); tremblement = Math.max(tremblement, 0.6); });
+        plusTard(1.3, () => { verre(A.clone().add(V3(0, 5, 0)), c); anneau(A.x, A.z, BLANC.clone().lerp(c, 0.4), 24, 1); });
+        const n = 12;
+        for (let k = 0; k < n; k++) plusTard(1.8 + k * 0.24, () => {
+          anneau(0, 0, BLANC.clone().lerp(c, 0.5), R * (1.4 + k * 0.16), 1.2, niveau + 0.6);
+          const a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 26, P = V3(M.x + Math.cos(a) * r, 0, M.z + Math.sin(a) * r); P.y = sol(P.x, P.z);
+          gerbe(P.clone().add(V3(0, 1, 0)), TERRE, 16, 12, 18, 1.2, 1.5);
+          planche("lave", P, { taille: 14 + Math.random() * 6, teinte: TEINTES.roche, vitesse: 1.1 });
+          nuages(P, 2, 2, TEINTES.poussiere, 16, { etale: 0.2 });
+          if (k % 3 === 0) verre(P.clone().add(V3(0, 4, 0)), c);
           if (k % 2 === 0) son("fr-seisme");
+          tremblement = Math.max(tremblement, 0.9);
         });
-        plusTard(2.1, () => { verre(B, c); verre(B.clone().add(V3(0, 3, 0)), c); flash(B, BLANC, 8, 34, 0.5, 1); anneau(B.x, B.z, c, 30, 1); gerbe(B, TERRE, 40, 14, 16, 1.2, 1.6); secouer(x.pb, 1.2, 1.3); son("choc"); tremblement = Math.max(tremblement, 1.8); toucher(x); });
-        return { impact: 2.1, bandes: 1, plans: [
-          { d: 0.6, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 1.5, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(32, 26), lignes: (u) => 0.4 * u },
-          { d: 1.45, cam: travelling(deLaMer(M, 48, 20, 0), deLaMer(M, 40, 15, 10)), vise: fixe(M), fov: fixe(40), roulis: (u) => 0.32 * Math.sin(u * Math.PI * 0.5), secousse: fixe(0.9), lignes: fixe(0.3) },
-          { d: 0.8, cam: travelling(deLaMer(B, 12, 2, 3), deLaMer(B, 22, 6, 4)), vise: fixe(B), fov: zoom(22, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.54, 0.14), secousse: decroit(2), roulis: (u) => 0.32 * (1 - lisse3(u)) },
-          { d: 0.6, cam: fixe(deLaMer(B, 34, 12, 6)), vise: fixe(B), fov: fixe(36) },
+        const T = 5.2;
+        plusTard(T - 0.3, () => { flash(A, BLANC, 3, 14, 0.3, 0.9); });
+        plusTard(T, () => {
+          verre(B, c); verre(B.clone().add(V3(0, 3, 0)), c); verre(B.clone().add(V3(-2, -1, 0)), c); flash(B, BLANC, 8, 34, 0.5, 1); anneau(B.x, B.z, c, 34, 1.1);
+          gerbe(B, TERRE, 40, 14, 16, 1.2, 1.6); planche("lave", x.P, { taille: 24, teinte: TEINTES.roche }); nuages(x.P, 6, 6, TEINTES.poussiere, 22, { etale: 0.4 });
+          eclat(B, 22, { vitesse: 1.4 }); secouer(x.pb, 1.4, 1.4); son("choc"); son("fr-seisme"); tremblement = Math.max(tremblement, 2); toucher(x);
+        });
+        return { impact: T, bandes: 1, plans: [
+          { d: 0.75, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 1.5, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(32, 26), lignes: (u) => 0.4 * u },
+          { d: 0.9, cam: autour(A, 10, 1.5, -0.3, 0.3), vise: fixe(A.clone().add(V3(0, 3, 0))), fov: fixe(30), roulis: (u) => 0.12 * u, secousse: fixe(0.3) },
+          { d: 2.9, cam: travelling(deLaMer(M, 52, 22, -6), deLaMer(M, 40, 15, 10)), vise: fixe(M), fov: fixe(42), roulis: (u) => 0.3 * Math.sin(u * Math.PI * 0.7), secousse: fixe(0.9), lignes: fixe(0.3) },
+          { d: 0.65, cam: travelling(deLaMer(A, 14, 1, -4), deLaMer(A, 11, 0.8, -3)), vise: fixe(A.clone().lerp(B, 0.3)), fov: fixe(34), secousse: fixe(0.6), lignes: fixe(0.6) },
+          { d: 1.0, cam: travelling(deLaMer(B, 12, 2, 3), deLaMer(B, 24, 7, 4)), vise: fixe(B), fov: zoom(22, 36), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(2.2), roulis: (u) => 0.3 * (1 - lisse3(u)) },
+          { d: 2.0, cam: travelling(deLaMer(B, 36, 13, 6), deLaMer(B, 44, 17, 9)), vise: fixe(B), fov: fixe(36), secousse: decroit(0.4, 0.6) },
         ] };
       },
     ],
@@ -2261,39 +2653,75 @@ void main(){
       // SOUFFLE GLACÉ : un souffle blanc file vers lui ; il gèle sur place, couvert d'aiguilles de glace
       (x) => {
         const { A, B, c } = x;
-        for (let k = 0; k < 14; k++) plusTard(0.35 + k * 0.03, () => projectile({ de: A.clone().add(V3((Math.random() - 0.5), (Math.random() - 0.5), 0)), a: B.clone().add(V3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3)), duree: 0.4, couleur: c, taille: 1.8, trainee: 0.6, gravite: 2, coeur: BLANC }));
-        plusTard(0.85, () => { pics(x.P, 14, 4.5, c, 1.6, 6); flash(B, BLANC, 5, 18, 0.4, 0.8); gerbe(B, c, 40, 10, 18, 1.1, 1.3); teinter(x.pb, new THREE.Color(0.6, 0.85, 1), 1.6, 1.3); son("fr-glace"); toucher(x); });
-        return { impact: 0.85, plans: [
-          { d: 0.35, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: fixe(28) },
+        for (let k = 0; k < 14; k++) plusTard(0.4 + k * 0.03, () => projectile({ de: A.clone().add(V3((Math.random() - 0.5), (Math.random() - 0.5), 0)), a: B.clone().add(V3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3)), duree: 0.4, couleur: c, taille: 1.8, trainee: 0.6, gravite: 2, coeur: BLANC }));
+        plusTard(0.42, () => quiSuit("fumee", (u) => A.clone().lerp(B, u), 0.45, 10, { teinte: TEINTES.givre, boucle: false, force: 0.6, image0: 6 }));
+        plusTard(0.9, () => {
+          pics(x.P, 10, 4.5, c, 1.6, 6); flash(B, BLANC, 5, 18, 0.4, 0.8); gerbe(B, c, 40, 10, 18, 1.1, 1.3); teinter(x.pb, new THREE.Color(0.6, 0.85, 1), 1.8, 1.3); son("fr-glace"); toucher(x);
+          planche("glace", x.P, { taille: 16 }); nuages(x.P, 3, 3, TEINTES.givre, 14, { force: 0.6 });
+        });
+        return { impact: 0.9, plans: [
+          { d: 0.4, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: fixe(28) },
           { d: 0.5, cam: travelling(deCote(A, B, 15, 3, -5), deCote(A, B, 15, 3, 4)), vise: travelling(A, B), fov: fixe(36), lignes: fixe(0.3) },
-          { d: 0.75, cam: autour(B, 13, 3, 0.3, -0.3), vise: fixe(B), fov: zoom(24, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(0.8, 0.95, 1), 0.27, 0.14), secousse: decroit(0.5) },
-          { d: 0.4, cam: fixe(deLaMer(B, 24, 8, 4)), vise: fixe(B), fov: fixe(34) },
+          { d: 0.9, cam: autour(B, 13, 3, 0.3, -0.3), vise: fixe(B), fov: zoom(24, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(0.8, 0.95, 1), 0.27, 0.14), secousse: decroit(0.5) },
+          { d: 0.8, cam: fixe(deLaMer(B, 24, 8, 4)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
       // ÈRE GLACIAIRE : vue du ciel, la mer gèle d'un coup tout autour de l'île
       (x) => {
         const S = x.pa ? x.A : V3(0, 6, 0);
         evtGlace(x.pa);
-        plusTard(0.3, () => { for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; const P = V3(Math.cos(a) * R * 1.15, niveau, Math.sin(a) * R * 1.15); pics(P, 3, 4, couleurFruit("glace"), 2.2, 9); } });
+        plusTard(0.3, () => {
+          for (let k = 0; k < 10; k++) {
+            const a = (k / 10) * Math.PI * 2; const P = V3(Math.cos(a) * R * 1.15, niveau, Math.sin(a) * R * 1.15);
+            pics(P, 3, 4, couleurFruit("glace"), 2.2, 9);
+            plusTard(k * 0.06, () => { planche("glace", P, { taille: 26 }); nuages(P, 1, 2, TEINTES.givre, 22, { force: 0.6 }); });
+          }
+        });
         return { impact: 0.6, plans: [
           { d: 0.5, cam: travelling(deLaMer(S, 10, 2, -2), deLaMer(S, 12, 3, -3)), vise: fixe(S), fov: fixe(30) },
-          { d: 1.7, cam: travelling(V3(S.x * 0.3, 60, S.z * 0.3).add(versLaMer(S).multiplyScalar(60)), V3(0, 120, 0).add(versLaMer(S).multiplyScalar(80))), vise: fixe(V3(0, 0, 0)), fov: fixe(44), voile: eclairBlanc(new THREE.Color(0.85, 0.95, 1), 0.21, 0.14) },
+          { d: 2.2, cam: travelling(V3(S.x * 0.3, 60, S.z * 0.3).add(versLaMer(S).multiplyScalar(60)), V3(0, 120, 0).add(versLaMer(S).multiplyScalar(80))), vise: fixe(V3(0, 0, 0)), fov: fixe(44), voile: eclairBlanc(new THREE.Color(0.85, 0.95, 1), 0.21, 0.14) },
         ] };
       },
-      // ZÉRO ABSOLU : le temps s'arrête dans le froid ; il devient une statue de glace… qui vole en éclats
+      // ZÉRO ABSOLU : le froid descend sur l'île (givre, brume) ; le temps ralentit ; des pics de glace jaillissent en
+      // cercle et se referment sur lui ; il devient une statue de glace… le silence… puis tout vole en éclats
       (x) => {
         const { A, B, c } = x;
         const P = x.P;
-        plusTard(0.4, () => { gerbe(A, c, 30, 6, 2, 1.2, 1.2); son("fr-glace"); });
-        plusTard(0.8, () => { disque(P.x, P.z, 16, new THREE.Color(0.7, 0.9, 1), 2.2, true, 0.45); pics(P, 30, 12, c, 2.2, 5); });
-        plusTard(1.6, () => { pics(P, 10, 2, BLANC.clone().lerp(c, 0.3), 1.2, 11); teinter(x.pb, new THREE.Color(0.65, 0.9, 1), 1.8, 1.5); });
-        plusTard(2.4, () => { flash(B, BLANC, 5, 22, 0.45, 0.75); gerbe(B, BLANC.clone().lerp(c, 0.4), 70, 18, 20, 1.3, 1.5); anneau(P.x, P.z, c, 26, 1); son("fr-glace"); son("choc"); tremblement = Math.max(tremblement, 1.1); toucher(x); });
-        return { impact: 2.4, bandes: 1, plans: [
-          { d: 0.8, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 1.5, -2)), vise: fixe(A), fov: zoom(32, 27), voile: (u) => [new THREE.Color(0.8, 0.95, 1), 0.15 * u] },
-          { d: 1.3, cam: autour(P, 18, 6, -0.5, 0.6), vise: fixe(B), fov: zoom(36, 28, 26, 0.5), tempo: (u) => 1 - 0.55 * lisse3(u), voile: (u) => [new THREE.Color(0.8, 0.95, 1), 0.1 + 0.12 * u], lignes: (u) => 0.2 * u },
-          { d: 0.45, cam: travelling(deLaMer(B, 11, 2, 2), deLaMer(B, 9, 2, 1)), vise: fixe(B), fov: fixe(26), tempo: fixe(0.4), voile: fixe([new THREE.Color(0.8, 0.95, 1), 0.22]) },
-          { d: 0.7, cam: travelling(deLaMer(B, 10, 2, 1), deLaMer(B, 24, 7, 4)), vise: fixe(B), fov: zoom(22, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(BLANC, 0.54, 0.14), secousse: decroit(1.2) },
-          { d: 0.5, cam: fixe(deLaMer(B, 30, 10, 5)), vise: fixe(B), fov: fixe(36) },
+        const PA = x.pa ? piedDe(x.pa) : V3(A.x, sol(A.x, A.z), A.z);
+        plusTard(0.3, () => { gerbe(A, c, 30, 6, 2, 1.2, 1.2); nuages(PA, 4, 4, TEINTES.givre, 14, { force: 0.6 }); son("fr-glace"); });
+        plusTard(1.0, () => { disque(P.x, P.z, 18, new THREE.Color(0.7, 0.9, 1), 6, true, 0.42); nuages(P, 8, 14, TEINTES.givre, 22, { force: 0.5, etale: 1.2 }); });
+        // le cercle de glace qui se referme
+        for (let k = 0; k < 10; k++) {
+          const a = (k / 10) * Math.PI * 2 + 0.3;
+          plusTard(1.8 + k * 0.1, () => { const r = 13 - k * 0.6; const Q = V3(P.x + Math.cos(a) * r, 0, P.z + Math.sin(a) * r); Q.y = sol(Q.x, Q.z); planche("glace", Q, { taille: 18, vitesse: 0.9 }); });
+        }
+        plusTard(2.2, () => pics(P, 30, 12, c, 3.4, 5));
+        // il gèle : la statue (des aiguilles serrées qui l'enferment), il reste figé
+        const TG = 3.6, TC = 6.3; // (il gèle, puis la statue casse)
+        let statue = null;
+        plusTard(TG, () => {
+          // la statue de glace de Blender pousse autour de son affiche (sinon, des pics et la planche de glace)
+          statue = statueDeGlace(P, 4.2 * (x.pb?.echelle || 1), 0.9);
+          if (!statue) { pics(P, 16, 2.6, BLANC.clone().lerp(c, 0.3), TC - TG + 0.1, 11); planche("glace", P, { taille: 20, vitesse: 0.25, duree: TC - TG, image0: 4, sortie: 0.04 }); }
+          teinter(x.pb, new THREE.Color(0.65, 0.9, 1), TC - TG + 0.6, 1.6);
+          eclat(B, 16, { teinte: new THREE.Color(0.8, 0.95, 1.2) }); gerbe(B, BLANC.clone().lerp(c, 0.4), 40, 8, 4, 1.2, 1.4); son("fr-glace");
+        });
+        // (des paillettes de givre qui tombent pendant le silence)
+        for (let k = 0; k < 5; k++) plusTard(TG + 0.6 + k * 0.4, () => gerbe(B.clone().add(V3(0, 4, 0)), BLANC.clone().lerp(c, 0.3), 10, 3, 2, 1.2, 0.8));
+        plusTard(TC, () => {
+          if (statue) statue.casser();
+          flash(B, BLANC, 5, 26, 0.5, 0.85); gerbe(B, BLANC.clone().lerp(c, 0.4), 90, 20, 20, 1.4, 1.6); anneau(P.x, P.z, c, 30, 1.1); anneau(P.x, P.z, BLANC, 18, 0.7);
+          planche("glace", P, { taille: 30, image0: 22, vitesse: 1.1 }); plusTard(0.08, () => planche("glace", B, { taille: 22, image0: 24 })); eclat(B, 30, { teinte: new THREE.Color(0.8, 0.95, 1.2) });
+          nuages(P, 6, 6, TEINTES.givre, 24, { force: 0.7 });
+          son("fr-glace"); son("choc"); tremblement = Math.max(tremblement, 1.3); toucher(x);
+        });
+        return { impact: TC, bandes: 1, plans: [
+          { d: 1.0, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 1.5, -2)), vise: fixe(A), fov: zoom(32, 27), voile: (u) => [new THREE.Color(0.8, 0.95, 1), 0.15 * u] },
+          { d: 1.3, cam: travelling(deLaMer(P, 50, 26, -8), deLaMer(P, 40, 20, 4)), vise: fixe(P), fov: fixe(40), voile: fixe([new THREE.Color(0.8, 0.95, 1), 0.15]) },
+          { d: 1.4, cam: autour(P, 18, 5, -0.5, 0.6), vise: fixe(B), fov: zoom(36, 28, 26, 0.5), tempo: (u) => 1 - 0.45 * lisse3(u), voile: (u) => [new THREE.Color(0.8, 0.95, 1), 0.15 + 0.08 * u], lignes: (u) => 0.2 * u },
+          { d: 2.6, cam: autour(B, 24, 2.5, -0.55, 0.45), vise: fixe(B.clone().add(V3(0, -0.5, 0))), fov: zoom(36, 31), tempo: fixe(0.75), voile: fixe([new THREE.Color(0.8, 0.95, 1), 0.16]) },
+          { d: 0.95, cam: travelling(deLaMer(B, 10, 2, 1), deLaMer(B, 26, 8, 4)), vise: fixe(B), fov: zoom(22, 36), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(1.4) },
+          { d: 1.9, cam: travelling(deLaMer(B, 32, 11, 5), deLaMer(B, 40, 15, 8)), vise: fixe(B), fov: fixe(36) },
         ] };
       },
     ],
@@ -2301,13 +2729,20 @@ void main(){
       // POING DE MAGMA : un poing de roche en fusion part en cloche et s'écrase ; la plage fond sous lui
       (x) => {
         const { A, B, c } = x;
-        plusTard(0.4, () => projectile({ de: A.clone().add(V3(0, 1, 0)), a: B, duree: 0.55, couleur: c, taille: 4.6, arc: 7, coeur: new THREE.Color(0.35, 0.08, 0.02), trainee: 1.2, gravite: 10 }));
-        plusTard(0.95, () => { const P = x.P; disque(P.x, P.z, 5.5, c, 1.8, false, 0.8); gerbe(B, c, 50, 15, 28, 1.4, 2.4); flash(B, c, 6, 22, 0.7, 0.9, true, 2); fumee(B, 5, 7); teinter(x.pb, c, 1.5); son("fr-magma"); tremblement = Math.max(tremblement, 0.8); toucher(x); });
-        return { impact: 0.95, plans: [
-          { d: 0.4, cam: travelling(deLaMer(A, 11, 1.5, -3), deLaMer(A, 9, 1, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(32, 26), roulis: fixe(-0.07) },
+        plusTard(0.45, () => {
+          projectile({ de: A.clone().add(V3(0, 1, 0)), a: B, duree: 0.55, couleur: c, taille: 4.6, arc: 7, coeur: new THREE.Color(0.35, 0.08, 0.02), trainee: 1.2, gravite: 10 });
+          quiSuit("flamme", (u) => { const p = A.clone().add(V3(0, 1, 0)).lerp(B, u); p.y += 7 * 4 * u * (1 - u); return p; }, 0.55, 8, { entree: 0.01, sortie: 0.05 });
+        });
+        plusTard(1.0, () => {
+          const P = x.P; disque(P.x, P.z, 5.5, c, 2.2, false, 0.8); gerbe(B, c, 50, 15, 28, 1.4, 2.4); flash(B, c, 6, 22, 0.7, 0.9, true, 2); teinter(x.pb, c, 1.7);
+          son("fr-magma"); tremblement = Math.max(tremblement, 0.8); toucher(x);
+          planche("lave", P, { taille: 18 }); brasier(P, 3, 3, 1.8, 8); nuages(B.clone().add(V3(0, 4, 0)), 2, 2, TEINTES.sombre, 16);
+        });
+        return { impact: 1.0, plans: [
+          { d: 0.45, cam: travelling(deLaMer(A, 11, 1.5, -3), deLaMer(A, 9, 1, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(32, 26), roulis: fixe(-0.07) },
           { d: 0.55, cam: fixe(deCote(A, B, 22, 6)), vise: (u) => A.clone().lerp(B, u).add(V3(0, 7 * 4 * u * (1 - u), 0)), fov: fixe(38) },
-          { d: 0.65, cam: travelling(deLaMer(B, 12, 2, 3), deLaMer(B, 17, 4, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.5, 0.15), 0.36, 0.12), secousse: decroit(1) },
-          { d: 0.4, cam: fixe(deLaMer(B, 26, 9, 5)), vise: fixe(B), fov: fixe(34) },
+          { d: 0.8, cam: travelling(deLaMer(B, 12, 2, 3), deLaMer(B, 18, 4, 4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.5, 0.15), 0.36, 0.12), secousse: decroit(1) },
+          { d: 0.8, cam: fixe(deLaMer(B, 26, 9, 5)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
       // COULÉE DE LAVE : une coulée descend la pente et engloutit tout son côté de l'île ; la caméra la suit
@@ -2316,40 +2751,74 @@ void main(){
         const S = V3(VOLCAN.x, sommet - 2, VOLCAN.z);
         const chemin = (u) => { const p = S.clone().lerp(B, u); p.y = Math.max(sol(p.x, p.z) + 0.6, p.y * (1 - u) + (sol(p.x, p.z) + 0.6) * u); return p; };
         let coulee = null;
-        effet(1.2, (u) => {
+        effet(1.4, (u) => {
           if (coulee) jeter(coulee);
           const pts = []; for (let k = 0; k <= 16; k++) pts.push(chemin((k / 16) * u));
           coulee = ruban(pts, 5 + 3 * u, c, 0.85);
         }, () => plusTard(0.8, () => coulee && jeter(coulee)));
-        for (let k = 0; k < 6; k++) plusTard(0.1 + k * 0.18, () => gerbe(chemin(k / 6), c, 10, 6, 20, 0.8, 1.6));
-        plusTard(1.25, () => { const P = x.P; disque(P.x, P.z, 7.5, c, 2, false, 0.8); gerbe(B, c, 60, 14, 26, 1.4, 2.4); flash(B, c, 6, 26, 0.8, 0.9, true, 3); fumee(B, 8, 9); teinter(x.pb, c, 1.6); son("fr-magma"); tremblement = Math.max(tremblement, 1); toucher(x); });
+        for (let k = 0; k < 8; k++) plusTard(0.1 + k * 0.17, () => { const q = chemin(k / 8); gerbe(q, c, 10, 6, 20, 0.8, 1.6); planche("lave", q, { taille: 12 + k, vitesse: 1.2 }); if (k % 2 === 0) brasier(q, 1, 1, 1.2, 7); });
+        plusTard(1.45, () => {
+          const P = x.P; disque(P.x, P.z, 7.5, c, 2.2, false, 0.8); gerbe(B, c, 60, 14, 26, 1.4, 2.4); flash(B, c, 6, 26, 0.8, 0.9, true, 3); teinter(x.pb, c, 1.8);
+          son("fr-magma"); tremblement = Math.max(tremblement, 1); toucher(x);
+          planche("lave", P, { taille: 22 }); brasier(P, 4, 4, 2.2, 10); nuages(B.clone().add(V3(0, 5, 0)), 3, 3, TEINTES.sombre, 20);
+        });
         plusTard(0.1, () => son("fr-magma"));
-        return { impact: 1.25, bandes: 1, plans: [
-          { d: 0.4, cam: fixe(deLaMer(S, 40, 10, 8)), vise: fixe(S), fov: fixe(36) },
-          { d: 0.9, cam: (u) => { const p = chemin(Math.min(1, u * 1.05)); return deCote(p, B, 16, 8, -6); }, vise: (u) => chemin(Math.min(1, u * 1.05)), fov: fixe(40), lignes: fixe(0.3), secousse: fixe(0.3) },
-          { d: 0.75, cam: travelling(deLaMer(B, 13, 3, 3), deLaMer(B, 20, 6, 4)), vise: fixe(B), fov: zoom(24, 32), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.5, 0.15), 0.39, 0.12), secousse: decroit(1.1) },
-          { d: 0.45, cam: fixe(deLaMer(B, 30, 11, 5)), vise: fixe(B), fov: fixe(34) },
+        return { impact: 1.45, bandes: 1, plans: [
+          { d: 0.45, cam: fixe(deLaMer(S, 40, 10, 8)), vise: fixe(S), fov: fixe(36) },
+          { d: 1.0, cam: (u) => { const p = chemin(Math.min(1, u * 1.05)); return deCote(p, B, 16, 8, -6); }, vise: (u) => chemin(Math.min(1, u * 1.05)), fov: fixe(40), lignes: fixe(0.3), secousse: fixe(0.3) },
+          { d: 0.85, cam: travelling(deLaMer(B, 13, 3, 3), deLaMer(B, 21, 6, 4)), vise: fixe(B), fov: zoom(24, 32), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.5, 0.15), 0.39, 0.12), secousse: decroit(1.1) },
+          { d: 0.9, cam: fixe(deLaMer(B, 30, 11, 5)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
-      // ÉRUPTION : il lève le poing, le volcan lui répond ; une pluie de bombes de lave tombe sur l'autre
+      // ÉRUPTION : il lève le poing, la terre tremble ; le volcan lui répond dans une colonne de feu et de fumée noire ;
+      // une pluie de bombes de lave s'abat sur la plage ; la dernière, la plus grosse, tombe sur l'autre
       (x) => {
         const { A, B, c } = x;
         const S = V3(VOLCAN.x, sommet, VOLCAN.z);
-        plusTard(0.5, () => { gerbe(A, c, 30, 8, -6, 1, 1.6); });
-        plusTard(0.8, () => { flash(S, c, 10, 50, 1.2, 1, true, 10); for (let k = 0; k < 6; k++) plusTard(k * 0.08, () => gerbe(S, k % 2 ? c : new THREE.Color(1, 0.75, 0.3), 40, 30, 22, 2, 2.8)); fumee(S.clone().add(V3(0, 6, 0)), 10, 18); son("fr-magma"); son("choc"); tremblement = Math.max(tremblement, 1.1); });
-        for (let k = 0; k < 6; k++) plusTard(1.7 + k * 0.12, () => {
-          const cible = k === 5 ? B : B.clone().add(V3((Math.random() - 0.5) * 16, 0, (Math.random() - 0.5) * 16));
-          cible.y = k === 5 ? B.y : sol(cible.x, cible.z) + 1;
-          projectile({ de: S.clone().add(V3(0, 10, 0)), a: cible, duree: 0.5, couleur: c, taille: 3.6, arc: 26, coeur: new THREE.Color(0.4, 0.1, 0.02), trainee: 1, gravite: 8,
-            auBout: () => { gerbe(cible, c, 24, 10, 24, 1, 2); disque(cible.x, cible.z, 3, c, 1.4, false, 0.8); if (k % 2) son("fr-magma"); } });
+        plusTard(0.4, () => { gerbe(A, c, 30, 8, -6, 1, 1.6); brasier(piedDe(x.pa || x.pb), 4, 3, 1.6, 8); tremblement = Math.max(tremblement, 0.4); });
+        plusTard(1.3, () => {
+          flash(S, c, 10, 50, 1.2, 1, true, 10); for (let k = 0; k < 6; k++) plusTard(k * 0.08, () => gerbe(S, k % 2 ? c : new THREE.Color(1, 0.75, 0.3), 40, 30, 22, 2, 2.8));
+          planche("lave", S.clone().add(V3(0, -2, 0)), { taille: 60, vitesse: 0.9 }); explosion(S.clone().add(V3(0, 6, 0)), 46, { sansFumee: true });
+          brasier(S, 5, 6, 3.4, 22);
+          son("fr-magma"); son("choc"); tremblement = Math.max(tremblement, 1.2);
         });
-        plusTard(2.32, () => { bouleDeFeu(B, 1.1); const P = x.P; disque(P.x, P.z, 8.5, c, 2.2, false, 0.8); teinter(x.pb, c, 1.8); tremblement = Math.max(tremblement, 1.5); toucher(x); });
-        return { impact: 2.32, bandes: 1, plans: [
-          { d: 0.65, cam: travelling(deLaMer(A, 10, 1, -2), deLaMer(A, 9, 0.8, -1.5)), vise: fixe(A.clone().add(V3(0, 5, 0))), fov: zoom(36, 30), roulis: fixe(-0.1), lignes: (u) => 0.4 * u },
-          { d: 1.05, cam: travelling(deLaMer(S, 80, 8, 0), deLaMer(S, 70, 12, 12)), vise: fixe(S.clone().add(V3(0, 12, 0))), fov: fixe(40), secousse: (u) => (u > 0.2 ? 0.7 * (1 - u) : 0), nuit: fixe(0.2) },
-          { d: 0.62, cam: travelling(deLaMer(B, 16, 1.5, 4), deLaMer(B, 14, 1.2, 3)), vise: fixe(B.clone().add(V3(0, 10, 0))), fov: fixe(44), nuit: decroit(0.2) },
-          { d: 0.8, cam: travelling(deLaMer(B, 13, 3, 3), deLaMer(B, 26, 9, 5)), vise: fixe(B), fov: zoom(24, 34), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.6, 0.25), 0.51, 0.14), secousse: decroit(1.8) },
-          { d: 0.55, cam: fixe(deLaMer(B, 36, 13, 6)), vise: fixe(B), fov: fixe(36) },
+        // la colonne de fumée noire qui monte du cratère
+        for (let k = 0; k < 9; k++) plusTard(1.6 + k * 0.22, () => planche("fumee", S.clone().add(V3((Math.random() - 0.5) * 6, 8 + k * 5, (Math.random() - 0.5) * 6)), { taille: 34 + k * 4, teinte: TEINTES.sombre, axe: "ecran", force: 0.85, vitesse: 0.7 }));
+        // les bombes de lave
+        const n = 11, T0 = 3.4;
+        for (let k = 0; k < n; k++) plusTard(T0 + k * 0.17, () => {
+          const fin = k === n - 1;
+          const cible = fin ? B.clone() : B.clone().add(V3((Math.random() - 0.5) * 28, 0, (Math.random() - 0.5) * 28));
+          if (!fin) cible.y = sol(cible.x, cible.z) + 1;
+          const de = S.clone().add(V3(0, 12, 0));
+          const arc = 30, duree = fin ? 0.85 : 0.6;
+          projectile({ de, a: cible, duree, couleur: c, taille: fin ? 7 : 3.8, arc, coeur: new THREE.Color(0.4, 0.1, 0.02), trainee: 1, gravite: 8,
+            auBout: () => {
+              gerbe(cible, c, 24, 10, 24, 1, 2); disque(cible.x, cible.z, 3, c, 1.6, false, 0.8);
+              const Q = V3(cible.x, sol(cible.x, cible.z), cible.z);
+              planche("lave", Q, { taille: fin ? 26 : 14 }); if (!fin) brasier(Q, 1, 1, 1.4, 7);
+              if (k % 2) son("fr-magma");
+            } });
+          quiSuit("flamme", (u) => { const p = de.clone().lerp(cible, u); p.y += arc * 4 * u * (1 - u); return p; }, duree, fin ? 11 : 6, { entree: 0.01, sortie: 0.05 });
+        });
+        const T = T0 + (n - 1) * 0.17 + 0.85;
+        plusTard(T, () => {
+          // (la bombe éclate en lave : une gerbe de roche en fusion, la boule de feu prise déjà orange, la fumée noire)
+          const P = x.P;
+          flash(B, c, 5, 30, 0.7, 0.95, true, 3); anneau(B.x, B.z, new THREE.Color(1, 0.55, 0.2), 28, 0.9); gerbe(B, c, 70, 18, 26, 1.4, 2.4); gerbe(B, new THREE.Color(1, 0.8, 0.4), 24, 12, 18, 0.9, 1.4);
+          explosion(B, 30, { image0: 20, teinte: new THREE.Color(1, 0.6, 0.42), sansFumee: true });
+          planche("lave", P, { taille: 34 }); plusTard(0.12, () => planche("lave", P.clone().add(V3(2, 0, 1)), { taille: 26, image0: 4 }));
+          plusTard(0.35, () => nuages(B.clone().add(V3(0, 5, 0)), 4, 5, TEINTES.sombre, 26, { etale: 0.4 }));
+          disque(P.x, P.z, 9, c, 2.6, false, 0.8); brasier(P, 6, 6, 3, 12);
+          teinter(x.pb, c, 2.2); son("choc"); tremblement = Math.max(tremblement, 1.6); toucher(x);
+        });
+        return { impact: T, bandes: 1, plans: [
+          { d: 0.9, cam: travelling(deLaMer(A, 10, 1, -2), deLaMer(A, 9, 0.8, -1.5)), vise: fixe(A.clone().add(V3(0, 5, 0))), fov: zoom(36, 30), roulis: fixe(-0.1), lignes: (u) => 0.4 * u, secousse: (u) => 0.3 * u },
+          { d: 2.0, cam: travelling(deLaMer(S, 90, 6, -6), deLaMer(S, 74, 14, 12)), vise: fixe(S.clone().add(V3(0, 16, 0))), fov: fixe(42), secousse: (u) => (u > 0.15 ? 0.8 * (1 - u) : 0.2), nuit: fixe(0.25) },
+          { d: 1.0, cam: autour(S, 50, 26, 0.4, 0.9), vise: fixe(S.clone().add(V3(0, 20, 0))), fov: fixe(46), nuit: fixe(0.3), secousse: fixe(0.3) },
+          { d: 2.05, cam: travelling(deLaMer(B, 22, 1.2, 6), deLaMer(B, 15, 1, 3)), vise: fixe(B.clone().add(V3(0, 12, 0))), fov: fixe(48), nuit: decroit(0.3), secousse: fixe(0.45), lignes: fixe(0.3) },
+          { d: 1.0, cam: travelling(deLaMer(B, 13, 3, 3), deLaMer(B, 28, 9, 5)), vise: fixe(B), fov: zoom(24, 36), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(new THREE.Color(1, 0.6, 0.25), 0.6, 0.14), secousse: decroit(1.8) },
+          { d: 2.0, cam: travelling(deLaMer(B, 38, 14, 6), deLaMer(B, 50, 20, 10)), vise: fixe(B.clone().add(V3(0, 6, 0))), fov: fixe(38), secousse: decroit(0.3, 0.5) },
         ] };
       },
     ],
@@ -2358,19 +2827,19 @@ void main(){
       (x) => {
         const { A, B, c } = x;
         const pa = x.pa;
-        plusTard(0.3, () => {
-          flash(A, BLANC, 4, 14, 0.3, 1);
-          if (pa) { pa.groupe.visible = false; plusTard(0.55, () => { pa.groupe.visible = true; pa.saut = horloge; }); }
+        plusTard(0.35, () => {
+          flash(A, BLANC, 4, 14, 0.3, 1); eclat(A, 12, { vitesse: 2 });
+          if (pa) { pa.groupe.visible = false; plusTard(0.6, () => { pa.groupe.visible = true; pa.saut = horloge; }); }
           const pts = zigzag(A, B, A.distanceTo(B) * 0.5, 3);
           const r1 = ruban(pts, 1.4, new THREE.Color(1.4, 1.3, 1), 1), r2 = ruban(pts, 4, c, 0.5);
           effet(0.5, (u) => { r1.material.opacity = 1 - u; r2.material.opacity = 0.5 * (1 - u); }, () => { jeter(r1); jeter(r2); });
           son("fr-lumiere");
         });
-        plusTard(0.42, () => { flash(B, BLANC, 6, 24, 0.4, 1); gerbe(B, c, 46, 14, 4, 1, 1.2); secouer(x.pb, 0.6, 0.7); teinter(x.pb, c, 1, 1.6); tremblement = Math.max(tremblement, 0.6); toucher(x); });
-        return { impact: 0.42, plans: [
-          { d: 0.3, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: zoom(30, 24), voile: (u) => [BLANC, 0.2 * u] },
-          { d: 0.7, cam: travelling(deCote(A, B, 18, 4, -4), deLaMer(B, 14, 3, 3), entre3), vise: travelling(A, B, entre3), fov: zoom(40, 26, 30, 0.2), tempo: ralenti(0.35, 0.35), lignes: decroit(0.9, 0.8), voile: eclairBlanc(BLANC, 0.36, 0.14), secousse: decroit(0.6) },
-          { d: 0.5, cam: fixe(deLaMer(B, 22, 7, 4)), vise: fixe(B), fov: fixe(34) },
+        plusTard(0.47, () => { flash(B, BLANC, 6, 24, 0.4, 1); gerbe(B, c, 46, 14, 4, 1, 1.2); eclat(B, 20); secouer(x.pb, 0.7, 0.7); teinter(x.pb, c, 1.2, 1.6); tremblement = Math.max(tremblement, 0.6); toucher(x); });
+        return { impact: 0.47, plans: [
+          { d: 0.35, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: zoom(30, 24), voile: (u) => [BLANC, 0.2 * u] },
+          { d: 0.8, cam: travelling(deCote(A, B, 18, 4, -4), deLaMer(B, 14, 3, 3), entre3), vise: travelling(A, B, entre3), fov: zoom(40, 26, 30, 0.2), tempo: ralenti(0.35, 0.35), lignes: decroit(0.9, 0.8), voile: eclairBlanc(BLANC, 0.36, 0.14), secousse: decroit(0.6) },
+          { d: 0.85, cam: fixe(deLaMer(B, 22, 7, 4)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
       // MIRAGE : le coup arrive… il devient lumière ; le danger le traverse sans le toucher, il réapparaît à côté
@@ -2378,35 +2847,51 @@ void main(){
         const { A, B } = x;
         if (!x.pb) return null;
         if (x.pa && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: x.pb.pos.x, z: x.pb.pos.z, t0: horloge + 0.1 };
-        plusTard(0.4, () => { if (x.pb.etat === "debout") evtLumiere(x.pb); });
+        plusTard(0.4, () => { if (x.pb.etat === "debout") { evtLumiere(x.pb); eclat(B, 14, { vitesse: 1.6 }); } });
         const S = x.pa ? A : B.clone().add(V3(-6, 0, 0));
         plusTard(0.5, () => { const pts = [S.clone(), B.clone().lerp(S, -0.6)]; const r = ruban(pts, 0.6, BLANC, 0.9); effet(0.3, (u) => { r.material.opacity = 0.9 * (1 - u); }, () => jeter(r)); });
         return { impact: 0.6, plans: [
           { d: 0.4, cam: travelling(deLaMer(B, 14, 3, 3), deLaMer(B, 11, 2.5, 2)), vise: fixe(B), fov: fixe(30) },
-          { d: 0.7, cam: autour(B, 11, 3, 0.4, -0.5), vise: fixe(B), fov: zoom(24, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.95, 0.7), 0.3, 0.14), lignes: (u) => 0.5 * (1 - u) },
-          { d: 0.45, cam: fixe(deLaMer(B, 22, 7, 4)), vise: fixe(B), fov: fixe(34) },
+          { d: 0.8, cam: autour(B, 11, 3, 0.4, -0.5), vise: fixe(B), fov: zoom(24, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.95, 0.7), 0.3, 0.14), lignes: (u) => 0.5 * (1 - u) },
+          { d: 0.7, cam: fixe(deLaMer(B, 22, 7, 4)), vise: fixe(B), fov: fixe(34) },
         ] };
       },
-      // SUPERNOVA : une étoile naît au-dessus de lui, grossit, grossit… puis explose en rayons sur toute la plage
+      // SUPERNOVA : il s'élève dans la lumière ; une étoile naît au-dessus de lui, aspire la lumière de l'île et grossit,
+      // grossit… le monde blanchit ; elle explose en rayons sur toute la plage ; une pluie d'étincelles retombe
       (x) => {
         const { A, B, c } = x;
-        const H = A.clone().add(V3(0, 16, 0));
+        const H = A.clone().add(V3(0, 18, 0));
+        const M = A.clone().lerp(B, 0.5);
+        const TN = 5.4; // (la supernova)
         const etoile = spriteAdd(new THREE.Color(1, 0.95, 0.75), 0), halo = spriteAdd(c, 0);
-        effet(1.9, (u) => { const k = 1.5 + 12 * u * u; etoile.position.copy(H); halo.position.copy(H); etoile.scale.setScalar(k * (1 + 0.06 * Math.sin(u * 60))); halo.scale.setScalar(k * 2.6); halo.material.opacity = 0.7; }, () => { oter(etoile); oter(halo); });
-        plusTard(0.3, () => son("fr-lumiere"));
-        for (let k = 0; k < 8; k++) plusTard(0.4 + k * 0.17, () => gerbe(H, k % 2 ? BLANC : c, 10, 4, 0, 0.6, 1));
-        plusTard(1.9, () => {
-          rayons(H, 22, 70, new THREE.Color(1.3, 1.2, 0.9), 0.9);
-          flash(H, BLANC, 16, 70, 0.6, 0.8); gerbe(H, c, 90, 24, 6, 1.4, 1.6); anneau(B.x, B.z, c, 40, 1.2);
-          for (const p of [x.pb]) if (p) { teinter(p, c, 1.4, 2); secouer(p, 0.8, 1); }
-          son("fr-lumiere"); son("choc"); tremblement = Math.max(tremblement, 1.4);
+        plusTard(0.9, () => effet(TN - 0.9, (u) => { const k = 1.5 + 14 * u * u; etoile.position.copy(H); halo.position.copy(H); etoile.scale.setScalar(k * (1 + 0.06 * Math.sin(u * 80))); halo.scale.setScalar(k * 2.6); halo.material.opacity = 0.7; }, () => { oter(etoile); oter(halo); }));
+        plusTard(0.3, () => { eclat(A, 14, { vitesse: 1.4 }); gerbe(A, c, 30, 5, -6, 1.2, 1.2); son("fr-lumiere"); });
+        // la lumière de l'île monte vers l'étoile (des éclats qui filent vers elle), et elle pulse
+        for (let k = 0; k < 16; k++) plusTard(1.2 + k * 0.17, () => {
+          const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 22, D = V3(H.x + Math.cos(a) * r, H.y - 14 + Math.random() * 10, H.z + Math.sin(a) * r);
+          projectile({ de: D, a: H, duree: 0.6, couleur: k % 2 ? BLANC : c, taille: 1.6, trainee: 0.5, gravite: 0 });
+          if (k % 4 === 0) eclat(H, 10 + k * 1.2, { vitesse: 1.8, force: 0.8 });
         });
-        plusTard(2.05, () => toucher(x));
-        return { impact: 2.05, bandes: 1, plans: [
-          { d: 0.8, cam: travelling(deLaMer(A, 11, 0.8, -2), deLaMer(A, 10, 0.6, -1.5)), vise: travelling(A.clone().add(V3(0, 5, 0)), H), fov: fixe(46), nuit: (u) => 0.4 * u, roulis: fixe(-0.08) },
-          { d: 1.1, cam: travelling(deLaMer(H, 30, 0, -4), deLaMer(H, 48, 4, 4)), vise: fixe(H), fov: zoom(30, 38, 40, 0.5), nuit: fixe(0.45), lignes: (u) => 0.6 * u, secousse: (u) => 0.4 * u },
-          { d: 0.75, cam: travelling(deLaMer(B, 30, 10, 6), deLaMer(B, 44, 16, 8)), vise: fixe(H.clone().lerp(B, 0.6)), fov: fixe(40), tempo: ralenti(0.3, 0.35), voile: (u) => [BLANC, u < 0.06 ? 0.6 : 0.6 * Math.max(0, 1 - (u - 0.06) / 0.22)], secousse: decroit(1.6), nuit: decroit(0.45, 0.3) },
-          { d: 0.6, cam: fixe(deLaMer(B, 44, 16, 8)), vise: fixe(B), fov: fixe(36) },
+        for (let k = 0; k < 10; k++) plusTard(0.9 + k * 0.4, () => gerbe(H, k % 2 ? BLANC : c, 10, 4, 0, 0.6, 1));
+        plusTard(TN - 0.6, () => son("fr-lumiere"));
+        plusTard(TN, () => {
+          rayons(H, 26, 80, new THREE.Color(1.3, 1.2, 0.9), 1.1);
+          eclat(H, 90, { vitesse: 0.8 }); plusTard(0.1, () => eclat(H, 60, { vitesse: 1.1, rot: 0.4 }));
+          flash(H, BLANC, 16, 80, 0.7, 0.8); gerbe(H, c, 110, 26, 6, 1.6, 1.6); anneau(B.x, B.z, c, 44, 1.3); anneau(M.x, M.z, BLANC, 30, 0.9);
+          for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; const Q = V3(M.x + Math.cos(a) * 18, 0, M.z + Math.sin(a) * 18); Q.y = sol(Q.x, Q.z) + 1; plusTard(0.1 + k * 0.03, () => eclat(Q, 14, { vitesse: 1.6 })); }
+          for (const p of [x.pb]) if (p) { teinter(p, c, 1.8, 2); secouer(p, 1, 1); }
+          son("fr-lumiere"); son("choc"); tremblement = Math.max(tremblement, 1.5);
+        });
+        plusTard(TN + 0.15, () => toucher(x));
+        // la pluie d'étincelles
+        for (let k = 0; k < 10; k++) plusTard(TN + 0.6 + k * 0.12, () => gerbe(H.clone().add(V3((Math.random() - 0.5) * 30, 4, (Math.random() - 0.5) * 30)), k % 2 ? BLANC : c, 14, 3, -8, 1.4, 1));
+        return { impact: TN + 0.15, bandes: 1, plans: [
+          { d: 0.9, cam: travelling(deLaMer(A, 11, 0.8, -2), deLaMer(A, 10, 0.6, -1.5)), vise: travelling(A.clone().add(V3(0, 4, 0)), A.clone().add(V3(0, 8, 0))), fov: fixe(46), nuit: (u) => 0.4 * u, roulis: fixe(-0.08) },
+          { d: 1.6, cam: travelling(deLaMer(H, 30, -6, -4), deLaMer(H, 40, -2, 2)), vise: fixe(H), fov: fixe(42), nuit: fixe(0.45), lignes: (u) => 0.3 * u },
+          { d: 1.6, cam: autour(H, 46, -4, -0.5, 0.5), vise: fixe(H), fov: zoom(42, 34, 32, 0.6), nuit: fixe(0.5), lignes: fixe(0.4), secousse: (u) => 0.4 * u, voile: (u) => [new THREE.Color(1, 0.95, 0.8), 0.15 * u] },
+          { d: 1.3, cam: travelling(deLaMer(H, 28, -2, 3), deLaMer(H, 22, -3, 2)), vise: fixe(H), fov: zoom(34, 44), nuit: fixe(0.5), secousse: (u) => 0.4 + 0.4 * u, voile: (u) => [new THREE.Color(1, 0.95, 0.8), 0.15 + 0.35 * u * u], lignes: fixe(0.7) },
+          { d: 0.95, cam: travelling(deLaMer(B, 30, 10, 6), deLaMer(B, 46, 17, 9)), vise: fixe(H.clone().lerp(B, 0.6)), fov: fixe(42), tempo: ralenti(0.25, 0.4), voile: (u) => [BLANC, u < 0.06 ? 0.75 : 0.75 * Math.max(0, 1 - (u - 0.06) / 0.25)], secousse: decroit(1.8), nuit: decroit(0.5, 0.3) },
+          { d: 2.0, cam: travelling(deLaMer(M, 46, 17, 8), deLaMer(M, 56, 22, 12)), vise: fixe(M.clone().add(V3(0, 6, 0))), fov: fixe(38) },
         ] };
       },
     ],
@@ -2426,7 +2911,7 @@ void main(){
     // (le nom sur le carton : celui qui lance l'attaque ; pour le caoutchouc et la lumière qui esquivent, celui qui la subit)
     const qui = rang === 1 && (fruit === "caoutchouc" || fruit === "lumiere") ? x.pb || x.pa : x.pa || x.pb;
     dessinerCarton(ATTAQUES[fruit][rang], x.c, qui?.d?.nom || "", rang);
-    cartonVie = { t0: horloge + 0.02, duree: [1.15, 1.35, 1.6][rang] };
+    cartonVie = { t0: horloge + 0.02, duree: [1.15, 1.4, 2.0][rang] };
     son("bandeau");
     son(`cri-${fruit}-${rang}`);
     let duree = 0;
@@ -3242,6 +3727,9 @@ void main(){
       effets.length = 0;
       if (cine) { cine = null; surCinema(false); }
       if (post) { for (const k of ["scene", "l1", "l1b", "l2", "l2b"]) post[k].dispose(); for (const k of ["reduire", "flou", "final"]) post[k].dispose(); post = null; }
+      for (const t of PL.tex.values()) t.dispose();
+      for (const ps of MODELES.values()) for (const q of ps) q.geo.dispose();
+      for (const m of Object.values(MATS_MOD)) m.dispose();
       rendu.dispose();
     },
   };

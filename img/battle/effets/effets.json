@@ -1,0 +1,110 @@
+{
+ "version": 1,
+ "planches": {
+  "flamme": {
+   "fichier": "/img/battle/effets/flamme.webp",
+   "petit": "/img/battle/effets/flamme-petit.webp",
+   "images": 64,
+   "colonnes": 8,
+   "lignes": 8,
+   "fond": "noir",
+   "boucle": true,
+   "ips": 30,
+   "ancre": [
+    0.5,
+    0.0769
+   ],
+   "cadre": 2.6
+  },
+  "explosion": {
+   "fichier": "/img/battle/effets/explosion.webp",
+   "petit": "/img/battle/effets/explosion-petit.webp",
+   "images": 64,
+   "colonnes": 8,
+   "lignes": 8,
+   "fond": "transparent",
+   "boucle": false,
+   "ips": 32,
+   "ancre": [
+    0.5,
+    0.4853
+   ],
+   "cadre": 3.4
+  },
+  "fumee": {
+   "fichier": "/img/battle/effets/fumee.webp",
+   "petit": "/img/battle/effets/fumee-petit.webp",
+   "images": 48,
+   "colonnes": 8,
+   "lignes": 6,
+   "fond": "transparent",
+   "boucle": false,
+   "ips": 24,
+   "ancre": [
+    0.5,
+    0.4722
+   ],
+   "cadre": 3.6
+  },
+  "eclair": {
+   "fichier": "/img/battle/effets/eclair.webp",
+   "petit": "/img/battle/effets/eclair-petit.webp",
+   "images": 16,
+   "colonnes": 4,
+   "lignes": 4,
+   "fond": "noir",
+   "boucle": true,
+   "ips": 15,
+   "ancre": [
+    0.5,
+    0.05
+   ],
+   "cadre": 2.6
+  },
+  "glace": {
+   "fichier": "/img/battle/effets/glace.webp",
+   "petit": "/img/battle/effets/glace-petit.webp",
+   "images": 48,
+   "colonnes": 8,
+   "lignes": 6,
+   "fond": "transparent",
+   "boucle": false,
+   "ips": 30,
+   "ancre": [
+    0.5,
+    0.1833
+   ],
+   "cadre": 3.0
+  },
+  "lave": {
+   "fichier": "/img/battle/effets/lave.webp",
+   "petit": "/img/battle/effets/lave-petit.webp",
+   "images": 48,
+   "colonnes": 8,
+   "lignes": 6,
+   "fond": "transparent",
+   "boucle": false,
+   "ips": 30,
+   "ancre": [
+    0.5,
+    0.1029
+   ],
+   "cadre": 3.4
+  },
+  "lumiere": {
+   "fichier": "/img/battle/effets/lumiere.webp",
+   "petit": "/img/battle/effets/lumiere-petit.webp",
+   "images": 32,
+   "colonnes": 8,
+   "lignes": 4,
+   "fond": "noir",
+   "boucle": false,
+   "ips": 26,
+   "ancre": [
+    0.5,
+    0.5
+   ],
+   "cadre": 2.4
+  }
+ }
+}
