@@ -768,7 +768,15 @@
       SON.ctx = new Ctx();
       SON.maitre = SON.ctx.createGain();
       SON.maitre.gain.value = 0.9;
-      SON.maitre.connect(SON.ctx.destination);
+      // (un limiteur à la sortie : quand plusieurs gros sons tombent ensemble, ils ne saturent pas)
+      let sortie = SON.ctx.destination;
+      try {
+        const lim = SON.ctx.createDynamicsCompressor();
+        lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.25;
+        lim.connect(SON.ctx.destination);
+        sortie = lim;
+      } catch {}
+      SON.maitre.connect(sortie);
     }
     if (SON.ctx.state === "suspended" && !document.hidden) SON.ctx.resume().catch(() => {});
     return SON.ctx;
@@ -4874,6 +4882,14 @@
     // les pouvoirs des fruits du démon (l'île 3D)
     "fr-feu": [["br-fr-feu", 0.8]], "fr-foudre": [["br-fr-foudre", 0.8]], "fr-explosion": [["br-fr-explosion", 0.85]], "fr-caoutchouc": [["br-fr-caoutchouc", 1]],
     "fr-tenebres": [["br-fr-tenebres", 0.85]], "fr-seisme": [["br-fr-seisme", 0.85]], "fr-glace": [["br-fr-glace", 0.8]], "fr-magma": [["br-fr-magma", 0.8]], "fr-lumiere": [["br-fr-lumiere", 0.75]],
+    // les couches des attaques (son/br-at-*.m4a, outils/fruits/sons_attaques.py) : le dragon de feu, le carton, la montée
+    // et le grand coup des ultimes, et ce qui fait chaque pouvoir (le tonnerre, la glace qui casse, la lave…)
+    "dragon-sortie": [["br-at-dragon-sortie", 0.85]], "dragon-vol": [["br-at-dragon-vol", 0.6]], "dragon-rugit": [["br-at-dragon-rugit", 0.8]], "dragon-souffle": [["br-at-dragon-souffle", 0.75]],
+    "feu-jet": [["br-at-dragon-souffle", 0.5, 1.3]], "ulti-titre": [["br-at-ulti-titre", 0.55]], "ulti-montee": [["br-at-ulti-montee", 0.5]], "ulti-impact": [["br-at-ulti-impact", 0.7]],
+    "foudre-tonnerre": [["br-at-foudre-tonnerre", 0.8]], "foudre-crepite": [["br-at-foudre-crepite", 0.45]], "explosion-grosse": [["br-at-explosion-grosse", 0.8]], "explosion-moyenne": [["br-at-explosion-grosse", 0.5, 2]],
+    "caoutchouc-etire": [["br-at-caoutchouc-etire", 0.6]], "caoutchouc-poing": [["br-at-caoutchouc-poing", 0.6]], "tenebres-aspire": [["br-at-tenebres-aspire", 0.65]], "tenebres-coup": [["br-at-tenebres-coup", 0.75]],
+    "seisme-gronde": [["br-at-seisme-gronde", 0.7]], "seisme-brise": [["br-at-seisme-brise", 0.65]], "glace-gel": [["br-at-glace-gel", 0.6]], "glace-souffle": [["br-at-glace-gel", 0.5, 1.4]], "glace-brise": [["br-at-glace-brise", 0.7]],
+    "magma-eruption": [["br-at-magma-eruption", 0.8]], "magma-coulee": [["br-at-magma-coulee", 0.55]], "lumiere-rayon": [["br-at-lumiere-rayon", 0.55]], "lumiere-charge": [["br-at-lumiere-charge", 0.55]],
   };
   // les cris des attaques des fruits (la voix de Liliano) : son/cri-<fruit>-<rang>.m4a (0 la base, 1 la spéciale, 2 l'ultime).
   // Ceux des fruits qui sont sur l'île se chargent d'avance ; pendant un cri, la musique du combat se pousse un peu.

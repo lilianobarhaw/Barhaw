@@ -2423,6 +2423,7 @@ float brBruit(vec3 p) {
         const { A, B, c } = x;
         plusTard(0.05, () => { brasier(piedDe(x.pa || x.pb), 3, 2.5, 1.0, 7); flash(A, c, 2, 8, 0.4, 0.8); });
         plusTard(0.5, () => {
+          son("feu-jet");
           projectile({ de: A.clone().add(V3(0, 0.5, 0)), a: B, duree: 0.42, couleur: c, taille: 4.2, coeur: new THREE.Color(1, 0.9, 0.5), trainee: 1.4, gravite: -9 });
           quiSuit("flamme", (u) => A.clone().add(V3(0, 0.5, 0)).lerp(B, u), 0.42, 8, { entree: 0.01, sortie: 0.05 });
         });
@@ -2443,6 +2444,7 @@ float brBruit(vec3 p) {
         const { B, c } = x;
         const P = x.P;
         plusTard(0.2, () => {
+          son("feu-jet");
           colonnes(P, 10, 13, 2.5, 1.45, c, 13, 1.8);
           for (let k = 0; k < 10; k++) {
             const a = (k / 10) * Math.PI * 2;
@@ -2451,7 +2453,7 @@ float brBruit(vec3 p) {
         });
         plusTard(1.6, () => {
           flash(B, c, 6, 30, 0.8, 1, true, 5); gerbe(B, c, 70, 15, -7, 1.4, 2.6); anneau(P.x, P.z, c, 22, 0.9); teinter(x.pb, c, 1.5);
-          son("fr-feu"); tremblement = Math.max(tremblement, 0.8); toucher(x);
+          son("fr-feu"); son("explosion-moyenne"); tremblement = Math.max(tremblement, 0.8); toucher(x);
           explosion(B, 24); brasier(P, 8, 6, 2.6, 13); nuages(B.clone().add(V3(0, 6, 0)), 3, 4, TEINTES.sombre, 20);
         });
         return { impact: 1.6, bandes: 1, plans: [
@@ -2481,7 +2483,11 @@ float brBruit(vec3 p) {
         let suite = null;
         const tD = horloge + D0;
         // (le vrai dragon de Blender s'il est là ; sinon le serpent de flammes)
-        plusTard(D0, () => { suite = dragonVrai(chemin, DD, c, 3.4) || dragon(chemin, DD, c, 4.6); gerbe(A, c, 50, 12, -8, 1.3, 2.2); explosion(A, 12, { sansFumee: true }); son("fr-feu"); });
+        plusTard(D0, () => { suite = dragonVrai(chemin, DD, c, 3.4) || dragon(chemin, DD, c, 4.6); gerbe(A, c, 50, 12, -8, 1.3, 2.2); explosion(A, 12, { sansFumee: true }); son("dragon-sortie"); });
+        // (sa voix : il vole, il rugit avant de plonger, il crache le feu)
+        plusTard(D0 + 1.3, () => son("dragon-vol"));
+        plusTard(D0 + DD * 0.6, () => son("dragon-rugit"));
+        plusTard(D0 + DD * 0.74, () => son("dragon-souffle"));
         // (il crache le feu en plongeant)
         for (let k = 0; k < 14; k++) plusTard(D0 + DD * 0.74 + k * 0.075, () => {
           if (!suite || !suite.bouche) return;
@@ -2499,7 +2505,7 @@ float brBruit(vec3 p) {
         plusTard(T, () => {
           explosion(B, 34); plusTard(0.12, () => explosion(B.clone().add(V3(3, 2, -2)), 24, { sansFumee: true })); plusTard(0.25, () => explosion(B.clone().add(V3(-3, 1, 2)), 22));
           colonnes(x.P, 12, 4, 18, 1.4, c, 18, 2.2); anneau(B.x, B.z, c, 38, 1.2); anneau(B.x, B.z, new THREE.Color(1, 0.85, 0.5), 22, 0.8);
-          gerbe(B, c, 90, 18, -6, 1.6, 2.8); teinter(x.pb, c, 2.4); son("fr-feu"); son("choc"); tremblement = Math.max(tremblement, 1.5); toucher(x);
+          gerbe(B, c, 90, 18, -6, 1.6, 2.8); teinter(x.pb, c, 2.4); son("fr-feu"); son("choc"); son("explosion-grosse"); tremblement = Math.max(tremblement, 1.5); toucher(x);
           brasier(x.P, 12, 9, 3.6, 14);
         });
         plusTard(T + 1.1, () => nuages(B.clone().add(V3(0, 10, 0)), 5, 7, TEINTES.sombre, 26, { etale: 0.8 }));
@@ -2518,7 +2524,7 @@ float brBruit(vec3 p) {
       // DÉCHARGE : la main crépite, un arc saute d'une affiche à l'autre, il reste cloué, parcouru d'étincelles
       (x) => {
         const { A, B, c } = x;
-        plusTard(0.1, () => { gerbe(A, c, 18, 4, 0, 0.5, 0.9); flash(A, c, 2, 7, 0.4, 0.8); planche("eclair", A, { taille: 9, duree: 0.45, axe: "ecran", rot: 1.6, vitesse: 2 }); });
+        plusTard(0.1, () => { son("foudre-crepite"); gerbe(A, c, 18, 4, 0, 0.5, 0.9); flash(A, c, 2, 7, 0.4, 0.8); planche("eclair", A, { taille: 9, duree: 0.45, axe: "ecran", rot: 1.6, vitesse: 2 }); });
         plusTard(0.6, () => {
           for (let k = 0; k < 3; k++) plusTard(k * 0.07, () => eclair(A.clone().add(V3(0, 1, 0)), B, c, 0.35));
           flash(B, BLANC, 6, 22, 0.35, 1); gerbe(B, c, 44, 13, 14, 0.8); secouer(x.pb, 1.2, 0.8); teinter(x.pb, c, 1.3, 1.6);
@@ -2535,7 +2541,7 @@ float brBruit(vec3 p) {
       // JUGEMENT : contre-plongée sur lui, le doigt vers le ciel qui s'assombrit ; la foudre tombe sur l'autre
       (x) => {
         const { A, B, c } = x;
-        if (x.pa) plusTard(0.2, () => { gerbe(auDessus(x.pa, 0), c, 20, 5, -2, 0.7); flash(auDessus(x.pa, 0), c, 2, 8, 0.5, 0.8); planche("eclair", auDessus(x.pa, 0), { taille: 8, duree: 0.6, axe: "ecran", vitesse: 2 }); });
+        if (x.pa) plusTard(0.2, () => { son("foudre-crepite"); gerbe(auDessus(x.pa, 0), c, 20, 5, -2, 0.7); flash(auDessus(x.pa, 0), c, 2, 8, 0.5, 0.8); planche("eclair", auDessus(x.pa, 0), { taille: 8, duree: 0.6, axe: "ecran", vitesse: 2 }); });
         plusTard(0.3, () => { uCiel.uEclair.value = 1.2; nuages(B.clone().add(V3(0, 40, 0)), 7, 18, new THREE.Color(0.5, 0.52, 0.62), 44, { force: 0.5 }); });
         plusTard(1.0, () => {
           const haut = B.clone().add(V3((Math.random() - 0.5) * 8, 60, (Math.random() - 0.5) * 8));
@@ -2544,7 +2550,7 @@ float brBruit(vec3 p) {
           flash(B, new THREE.Color(0.8, 0.9, 1), 8, 30, 0.5, 1); gerbe(B, c, 60, 16, 16, 0.9); anneau(B.x, B.z, c, 18, 0.8);
           eclat(B, 20, { teinte: new THREE.Color(0.75, 0.88, 1.2) }); nuages(x.P, 3, 3, TEINTES.grise, 14);
           secouer(x.pb, 1.1, 0.9); teinter(x.pb, c, 1.2, 1.6);
-          son("fr-foudre"); tremblement = Math.max(tremblement, 0.9); toucher(x, "duel");
+          son("fr-foudre"); son("foudre-tonnerre"); tremblement = Math.max(tremblement, 0.9); toucher(x, "duel");
         });
         const S = x.pa ? A : B;
         return { impact: 1.0, bandes: 1, plans: [
@@ -2561,7 +2567,7 @@ float brBruit(vec3 p) {
         const ciel = M.clone().add(V3(0, 46, 0));
         // 1. le bras levé, le ciel se ferme (des nuages d'orage sombres au-dessus)
         if (x.pa) plusTard(0.3, () => { gerbe(auDessus(x.pa, 0), c, 30, 6, -2, 1, 1); planche("eclair", auDessus(x.pa, 0), { taille: 10, duree: 1.4, axe: "ecran", vitesse: 2.2 }); });
-        plusTard(0.4, () => { uCiel.uEclair.value = 1.4; nuages(ciel, 16, 40, new THREE.Color(0.5, 0.52, 0.62), 60, { force: 0.5, etale: 1.2 }); son("fr-foudre"); });
+        plusTard(0.4, () => { uCiel.uEclair.value = 1.4; nuages(ciel, 16, 40, new THREE.Color(0.5, 0.52, 0.62), 60, { force: 0.5, etale: 1.2 }); son("foudre-tonnerre"); });
         for (let k = 0; k < 6; k++) plusTard(0.9 + k * 0.28, () => { uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 0.9 + Math.random() * 0.5); const q = ciel.clone().add(V3((Math.random() - 0.5) * 40, 0, (Math.random() - 0.5) * 40)); flash(q, new THREE.Color(0.7, 0.8, 1), 10, 30, 0.3, 0.7); });
         // 2. la tempête : les éclairs tombent tout autour, de plus en plus près
         const n = 22;
@@ -2570,7 +2576,8 @@ float brBruit(vec3 p) {
           P.y = sol(P.x, P.z) + 0.3;
           foudreEn(P, 40 + Math.random() * 16, 0.32 + Math.random() * 0.2);
           if (k % 2 === 0) eclair(P.clone().add(V3((Math.random() - 0.5) * 6, 55, (Math.random() - 0.5) * 6)), P, c, 0.35);
-          if (k % 3 === 0) { anneau(P.x, P.z, c, 6, 0.5); gerbe(P, c, 12, 8, 14, 0.6); nuages(P, 1, 1, TEINTES.grise, 10); son("fr-foudre"); }
+          if (k % 3 === 0) { anneau(P.x, P.z, c, 6, 0.5); gerbe(P, c, 12, 8, 14, 0.6); nuages(P, 1, 1, TEINTES.grise, 10); son(k % 6 === 3 ? "foudre-tonnerre" : "fr-foudre"); }
+          else if (k % 4 === 1) son("foudre-crepite");
           eclat(P.clone().add(V3(0, 1, 0)), 9, { teinte: new THREE.Color(0.7, 0.85, 1.2), vitesse: 2 });
           uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 1.3);
         });
@@ -2584,7 +2591,7 @@ float brBruit(vec3 p) {
           eclat(B, 46, { teinte: new THREE.Color(0.8, 0.9, 1.3), vitesse: 1 }); explosion(B, 22, { teinte: new THREE.Color(0.75, 0.85, 1.1) });
           flash(B, BLANC, 10, 40, 0.6, 1); gerbe(B, c, 90, 20, 16, 1); anneau(B.x, B.z, c, 34, 1.1); anneau(B.x, B.z, BLANC, 20, 0.7);
           secouer(x.pb, 1.6, 1.3); teinter(x.pb, c, 2, 1.8);
-          son("fr-foudre"); son("choc"); tremblement = Math.max(tremblement, 1.6); toucher(x);
+          son("fr-foudre"); son("choc"); son("foudre-tonnerre"); tremblement = Math.max(tremblement, 1.6); toucher(x);
         });
         plusTard(T + 0.9, () => { nuages(x.P, 5, 5, TEINTES.grise, 22, { etale: 0.6 }); for (let k = 0; k < 5; k++) plusTard(k * 0.3, () => planche("eclair", B.clone().add(V3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0)), { taille: 8, duree: 0.3, axe: "ecran", rot: Math.random() * 6, vitesse: 3 })); });
         return { impact: T, bandes: 1, plans: [
@@ -2602,7 +2609,7 @@ float brBruit(vec3 p) {
       (x) => {
         const { A, B } = x;
         if (x.pa && x.pb && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: x.pb.groupe.position.x, z: x.pb.groupe.position.z, t0: horloge + 0.05 };
-        plusTard(0.5, () => { bouleDeFeu(B, 0.8); explosion(B, 22); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.4); son("fr-explosion"); toucher(x); });
+        plusTard(0.5, () => { bouleDeFeu(B, 0.8); explosion(B, 22); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.4); son("fr-explosion"); son("explosion-moyenne"); toucher(x); });
         return { impact: 0.5, plans: [
           { d: 0.5, cam: travelling(deCote(A, B, 16, 3, -8), deCote(A, B, 14, 3, 2)), vise: travelling(A, B), fov: fixe(34), lignes: (u) => 0.6 * u },
           { d: 0.85, cam: travelling(deLaMer(B, 13, 3, -3), deLaMer(B, 20, 5, -4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.7, 0.3), 0.45, 0.12), secousse: decroit(1.2), roulis: fixe(-0.07) },
@@ -2620,7 +2627,7 @@ float brBruit(vec3 p) {
         plusTard(0.3, () => quiSuit("flamme", () => C0.clone().add(V3(0, 2, 0)), 0.75, 7, { teinte: new THREE.Color(1, 0.5, 0.3) }));
         plusTard(1.05, () => {
           bouleDeFeu(C0, 1.6); explosion(C0, 34); plusTard(0.15, () => explosion(C0.clone().add(V3(2, 3, 0)), 22, { sansFumee: true }));
-          if (x.pb) teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.5); son("fr-explosion"); son("choc"); tremblement = Math.max(tremblement, 1.4); if (x.pb && x.pa) repousse(x.pb, x.pa, 5); toucher(x);
+          if (x.pb) teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.5); son("fr-explosion"); son("choc"); son("explosion-grosse"); tremblement = Math.max(tremblement, 1.4); if (x.pb && x.pa) repousse(x.pb, x.pa, 5); toucher(x);
         });
         return { impact: 1.05, bandes: 1, plans: [
           { d: 1.05, cam: travelling(deLaMer(C0, 14, 3, -3), deLaMer(C0, 9, 2, -2), entre3), vise: fixe(C0), fov: zoom(32, 26, 22, 0.6), lignes: (u) => 0.7 * u, voile: (u) => [new THREE.Color(1, 0.2, 0.05), 0.25 * u * (0.6 + 0.4 * Math.sin(u * 40))] },
@@ -2641,12 +2648,13 @@ float brBruit(vec3 p) {
           const P = D0.clone().lerp(B, (k + 1) / (n + 1.6)); P.x += (Math.random() - 0.5) * 5; P.z += (Math.random() - 0.5) * 5; P.y = sol(P.x, P.z) + 2;
           explosion(P, 16 + k * 0.9, { sansFumee: k % 2 === 1 }); bouleDeFeu(P, 0.35 + k * 0.03);
           if (k % 2 === 0) son("fr-explosion");
+          else if (k % 4 === 3) son("explosion-moyenne");
           tremblement = Math.max(tremblement, 0.6);
         });
         const T = T0 + n * pas + 0.35;
         plusTard(T, () => {
           bouleDeFeu(B, 1.6); explosion(B, 42); plusTard(0.12, () => explosion(B.clone().add(V3(0, 7, 0)), 34, { sansFumee: true })); plusTard(0.3, () => explosion(B.clone().add(V3(0, 15, 0)), 28));
-          anneau(B.x, B.z, c, 40, 1.2); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 2); son("choc"); son("fr-explosion"); tremblement = Math.max(tremblement, 1.7); toucher(x);
+          anneau(B.x, B.z, c, 40, 1.2); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 2); son("choc"); son("fr-explosion"); son("explosion-grosse"); tremblement = Math.max(tremblement, 1.7); toucher(x);
         });
         plusTard(T + 0.9, () => { nuages(B.clone().add(V3(0, 16, 0)), 5, 6, TEINTES.sombre, 30, { etale: 0.8 }); nuages(x.P, 4, 8, TEINTES.grise, 18); });
         const front = (u) => { const p = D0.clone().lerp(B, Math.min(1, u)); p.y = sol(p.x, p.z) + 3; return p; };
@@ -2665,6 +2673,7 @@ float brBruit(vec3 p) {
       (x) => {
         const { A, B, c } = x;
         const pa = x.pa;
+        son("caoutchouc-etire");
         if (pa) effet(0.55, (u) => { pa.tete.scale.set(1 - 0.3 * u, 1 + 0.35 * u, 1); }, () => effet(0.25, (u) => pa.tete.scale.set(0.7 + 0.3 * u, 1.35 - 0.35 * u, 1), () => pa.tete.scale.set(1, 1, 1)));
         let bras = null;
         const poing = spriteAdd(c, 0);
@@ -2683,7 +2692,7 @@ float brBruit(vec3 p) {
         plusTard(0.75, () => {
           anneau(B.x, B.z, c, 12, 0.6); gerbe(B, c, 30, 11, 12, 0.8); flash(B, BLANC, 4, 16, 0.35, 0.9); secouer(x.pb, 0.7, 0.8);
           eclat(B, 13, { vitesse: 1.8 }); nuages(x.P, 2, 2, TEINTES.poussiere, 9);
-          son("fr-caoutchouc"); tremblement = Math.max(tremblement, 0.6); toucher(x);
+          son("fr-caoutchouc"); son("caoutchouc-poing"); tremblement = Math.max(tremblement, 0.6); toucher(x);
         });
         return { impact: 0.75, plans: [
           { d: 0.55, cam: travelling(deLaMer(A, 12, 2, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: zoom(32, 26), roulis: fixe(-0.08) },
@@ -2706,9 +2715,10 @@ float brBruit(vec3 p) {
           else p = B.clone().lerp(A, (u - 0.55) / 0.45).add(V3(0, Math.sin(((u - 0.55) / 0.45) * Math.PI) * 4, 0));
           coup.position.copy(p); coup.scale.setScalar(u < 0.35 || u > 0.55 ? 3 : 1.5);
         }, () => oter(coup));
+        plusTard(0.45, () => son("caoutchouc-etire"));
         plusTard(0.45, () => effet(1.1, (u) => { if (pb.etat !== "debout") return; const k = Math.exp(-u * 4) * Math.sin(u * 22); pb.tete.scale.set(1 - k * 0.45, 1 + k * 0.9, 1); }, () => pb.tete.scale.set(1, 1, 1)));
         plusTard(0.5, () => { anneau(B.x, B.z, c, 10, 0.6); eclat(B, 9, { vitesse: 2 }); son("fr-caoutchouc"); });
-        plusTard(1.3, () => { if (pa && pa.etat === "debout") { gerbe(A, BLANC, 24, 10, 12, 0.7); eclat(A, 12, { vitesse: 1.8 }); repousse(pa, pb, 6); pa.saut = horloge; } flotter("🎈 REBOND", auDessus(pb, 2), "rose"); });
+        plusTard(1.3, () => { son("caoutchouc-poing"); if (pa && pa.etat === "debout") { gerbe(A, BLANC, 24, 10, 12, 0.7); eclat(A, 12, { vitesse: 1.8 }); repousse(pa, pb, 6); pa.saut = horloge; } flotter("🎈 REBOND", auDessus(pb, 2), "rose"); });
         return { impact: 1.3, plans: [
           { d: 0.45, cam: travelling(deLaMer(B, 14, 3, 3), deLaMer(B, 11, 2.5, 2)), vise: fixe(B), fov: fixe(30) },
           { d: 0.65, cam: autour(B, 12, 3, 0.3, -0.4), vise: fixe(B.clone().add(V3(0, 1, 0))), fov: zoom(24, 30, 32, 0.3), tempo: ralenti(0.3, 0.35), lignes: (u) => 0.4 * (1 - u) },
@@ -2722,25 +2732,25 @@ float brBruit(vec3 p) {
         const { A, B, c } = x;
         const pa = x.pa;
         if (pa) effet(1.0, (u) => { pa.tete.scale.set(1 - 0.25 * u, 1 + 0.3 * u, 1); }, () => pa.tete.scale.set(1, 1, 1));
-        plusTard(0.2, () => { anneau(A.x, A.z, c, 8, 0.6); son("fr-caoutchouc"); });
+        plusTard(0.2, () => { anneau(A.x, A.z, c, 8, 0.6); son("fr-caoutchouc"); son("caoutchouc-etire"); });
         const n = 44, T0 = 1.1, pas = 0.065;
         for (let k = 0; k < n; k++) plusTard(T0 + k * pas, () => {
           const cible = B.clone().add(V3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3));
           const de = A.clone().add(V3((Math.random() - 0.5) * 2, (Math.random() - 0.3) * 2, 0));
-          const auBout = () => { flash(cible, BLANC, 1, 5, 0.18, 0.8); if (k % 3 === 0) eclat(cible, 6 + Math.random() * 3, { vitesse: 2.4 }); if (k % 4 === 0) son("fr-caoutchouc"); };
+          const auBout = () => { flash(cible, BLANC, 1, 5, 0.18, 0.8); if (k % 3 === 0) eclat(cible, 6 + Math.random() * 3, { vitesse: 2.4 }); if (k % 4 === 0) son("fr-caoutchouc"); else if (k % 4 === 2) son("caoutchouc-poing"); };
           // (de vrais poings, faits dans Blender ; sinon, des traits de couleur)
           if (!poingVolant(de, cible, 0.16, 1.4 + Math.random() * 0.7, c, auBout)) projectile({ de, a: cible, duree: 0.16, couleur: c, taille: 2.4, trainee: 0.4, coeur: new THREE.Color(1, 0.8, 0.7), auBout });
         });
         plusTard(T0 + 0.1, () => secouer(x.pb, n * pas + 0.4, 1));
         const T1 = T0 + n * pas + 0.5; // (le grand coup)
-        plusTard(T1 - 0.45, () => { if (pa) effet(0.45, (u) => pa.tete.scale.set(1 - 0.35 * u, 1 + 0.4 * u, 1), () => pa.tete.scale.set(1, 1, 1)); flash(A, c, 3, 12, 0.45, 0.9); });
+        plusTard(T1 - 0.45, () => { son("caoutchouc-etire"); if (pa) effet(0.45, (u) => pa.tete.scale.set(1 - 0.35 * u, 1 + 0.4 * u, 1), () => pa.tete.scale.set(1, 1, 1)); flash(A, c, 3, 12, 0.45, 0.9); });
         plusTard(T1, () => {
           projectile({ de: A.clone().add(V3(0, 1, 0)), a: B, duree: 0.14, couleur: c, taille: 8, trainee: 1.4 });
           poingVolant(A.clone().add(V3(0, 1, 0)), B, 0.14, 5.5, c);
           plusTard(0.14, () => {
             flash(B, BLANC, 8, 34, 0.5, 1); anneau(B.x, B.z, c, 30, 0.9); anneau(B.x, B.z, BLANC, 18, 0.6); gerbe(B, c, 70, 18, 12, 1);
             eclat(B, 30, { vitesse: 1.2 }); nuages(x.P, 6, 6, TEINTES.poussiere, 20, { etale: 0.5 }); nuages(B, 2, 2, TEINTES.poussiere, 22);
-            son("choc"); son("fr-caoutchouc"); tremblement = Math.max(tremblement, 1.4); toucher(x);
+            son("choc"); son("fr-caoutchouc"); son("caoutchouc-poing"); tremblement = Math.max(tremblement, 1.4); toucher(x);
           });
         });
         return { impact: T1 + 0.14, bandes: 1, plans: [
@@ -2758,7 +2768,7 @@ float brBruit(vec3 p) {
       (x) => {
         const { A, B, c } = x;
         const P = x.P;
-        plusTard(0.15, () => { disque(A.x, A.z, 5, new THREE.Color(0, 0, 0), 1.8, false, 0.85); nuages(piedDe(x.pa || x.pb), 2, 2, TEINTES.nuit, 10); });
+        plusTard(0.15, () => { son("tenebres-aspire"); disque(A.x, A.z, 5, new THREE.Color(0, 0, 0), 1.8, false, 0.85); nuages(piedDe(x.pa || x.pb), 2, 2, TEINTES.nuit, 10); });
         plusTard(0.5, () => {
           disque(P.x, P.z, 8.5, new THREE.Color(0, 0, 0), 1.9, false, 0.95);
           anneau(P.x, P.z, c, 10, 1.2);
@@ -2766,7 +2776,7 @@ float brBruit(vec3 p) {
           nuages(P, 5, 4, TEINTES.nuit, 16, { etale: 0.6 });
           teinter(x.pb, new THREE.Color(0.25, 0.05, 0.45), 1.6, 0.05);
         });
-        plusTard(1.05, () => { flash(B, c, 3, 16, 0.5, 0.9); eclat(B, 12, { teinte: TEINTES.violet }); son("fr-tenebres"); toucher(x); });
+        plusTard(1.05, () => { flash(B, c, 3, 16, 0.5, 0.9); eclat(B, 12, { teinte: TEINTES.violet }); son("fr-tenebres"); son("tenebres-coup"); toucher(x); });
         return { impact: 1.05, plans: [
           { d: 0.5, cam: travelling(deLaMer(A, 11, 3, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: fixe(30), nuit: (u) => 0.25 * u },
           { d: 0.95, cam: travelling(V3(P.x, P.y + 22, P.z).add(versLaMer(P).multiplyScalar(9)), V3(P.x, P.y + 15, P.z).add(versLaMer(P).multiplyScalar(11))), vise: fixe(P), fov: zoom(34, 28, 26, 0.3), tempo: ralenti(0.45, 0.35), nuit: fixe(0.3), roulis: (u) => 0.15 * u },
@@ -2780,6 +2790,10 @@ float brBruit(vec3 p) {
         const M = A.clone().lerp(B, 0.5);
         const o = versLaMer(M);
         plusTard(0.3, () => nuages(M, 6, 6, TEINTES.nuit, 18, { etale: 0.9 }));
+        // (le trou noir avale l'air, puis frappe)
+        plusTard(0.1, () => son("tenebres-aspire"));
+        plusTard(1.2, () => son("fr-tenebres"));
+        plusTard(1.8, () => son("tenebres-coup"));
         return { impact: 1.8, bandes: 1, plans: [
           { d: 1.7, cam: (u) => M.clone().addScaledVector(o, 12 + 30 * lisse3(u)).add(V3(0, 3 + 5 * u, 0)), vise: fixe(M), fov: (u) => 62 - 40 * lisse3(u), roulis: (u) => 0.18 * u, nuit: (u) => 0.4 * Math.min(1, u * 3), lignes: (u) => 0.35 * Math.sin(u * Math.PI) },
           { d: 0.9, cam: fixe(M.clone().addScaledVector(o, 42).add(V3(0, 9, 0))), vise: fixe(M), fov: fixe(28), voile: eclairBlanc(new THREE.Color(0.6, 0.3, 1), 0.3, 0.14), nuit: decroit(0.4) },
@@ -2823,13 +2837,15 @@ float brBruit(vec3 p) {
             suivre: (u) => { const r = r0 * (1 - 0.85 * lisse3(u)), a = a0 + u * 2.4; return V3(H.x + Math.cos(a) * r, H.y - 6 + 8 * u, H.z + Math.sin(a) * r); } }));
         }
         plusTard(0.2, () => son("fr-tenebres"));
+        plusTard(1.0, () => son("tenebres-aspire"));
         plusTard(3.4, () => son("fr-tenebres"));
+        plusTard(3.9, () => son("tenebres-aspire"));
         plusTard(T, () => {
           // (l'implosion : un souffle de ténèbres et des anneaux violets ; pas de feu, presque pas de blanc)
           flash(H, c, 4, 40, 0.7, 0.85); anneau(H.x, H.z, c, 40, 1.2); anneau(H.x, H.z, c.clone().lerp(BLANC, 0.35), 24, 0.8); gerbe(H, c, 90, 20, 4, 1.3, 1.5);
           eclat(H, 26, { teinte: new THREE.Color(0.5, 0.22, 0.95), force: 0.8 });
           for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; plusTard(k * 0.03, () => planche("fumee", H.clone().add(V3(Math.cos(a) * 4, (Math.random() - 0.5) * 4, Math.sin(a) * 4)), { taille: 30 + Math.random() * 10, teinte: TEINTES.nuit, axe: "ecran", force: 0.95, vitesse: 1.3 })); }
-          teinter(x.pb, new THREE.Color(0.3, 0.05, 0.5), 2, 0.05); son("fr-tenebres"); son("choc"); tremblement = Math.max(tremblement, 1.4); toucher(x);
+          teinter(x.pb, new THREE.Color(0.3, 0.05, 0.5), 2, 0.05); son("fr-tenebres"); son("choc"); son("tenebres-coup"); tremblement = Math.max(tremblement, 1.4); toucher(x);
         });
         plusTard(T + 0.8, () => nuages(H, 6, 10, TEINTES.nuit, 26, { etale: 0.6, force: 0.7 }));
         return { impact: T, bandes: 1, plans: [
@@ -2847,7 +2863,8 @@ float brBruit(vec3 p) {
       (x) => {
         const { A, B, c } = x;
         if (x.pa && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: A.x + (B.x - A.x) * 0.15, z: A.z + (B.z - A.z) * 0.15, t0: horloge + 0.2 };
-        plusTard(0.45, () => { verre(A.clone().lerp(B, 0.2), c); son("fr-seisme"); });
+        plusTard(0.45, () => { verre(A.clone().lerp(B, 0.2), c); son("fr-seisme"); son("seisme-brise"); });
+        plusTard(0.95, () => son("seisme-gronde"));
         let trait = null;
         plusTard(0.05, () => effet(0.55, (u) => { if (trait) jeter(trait); const bout = A.clone().lerp(B, u); bout.y = sol(bout.x, bout.z) + 0.6; const d0 = A.clone(); d0.y = sol(d0.x, d0.z) + 0.6; trait = ruban(zigzag(d0, bout, 2.5, 4), 0.5, BLANC.clone().lerp(c, 0.4), 0.95); }, () => plusTard(0.6, () => trait && jeter(trait))));
         plusTard(0.95, () => {
@@ -2868,7 +2885,7 @@ float brBruit(vec3 p) {
           verre(A.clone().lerp(B, 0.3), c); verre(A.clone().lerp(B, 0.55), c);
           for (let k = 0; k < 4; k++) plusTard(k * 0.1, () => anneau(A.x, A.z, BLANC.clone().lerp(c, 0.4), 20 + k * 14, 1));
           anneau(0, 0, c, R * 2.3, 1.6, niveau + 0.5);
-          flash(A.clone().lerp(B, 0.3), BLANC, 8, 30, 0.4, 1); son("fr-seisme"); son("choc"); tremblement = Math.max(tremblement, 1.5);
+          flash(A.clone().lerp(B, 0.3), BLANC, 8, 30, 0.4, 1); son("fr-seisme"); son("choc"); son("seisme-brise"); son("seisme-gronde"); tremblement = Math.max(tremblement, 1.5);
           for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; const P = V3(A.x + Math.cos(a) * 9, 0, A.z + Math.sin(a) * 9); P.y = sol(P.x, P.z); plusTard(0.05 + k * 0.02, () => nuages(P, 1, 1, TEINTES.poussiere, 12, { etale: 0 })); }
         });
         plusTard(0.7, () => { secouer(x.pb, 0.9, 1); toucher(x); nuages(x.P, 2, 2, TEINTES.poussiere, 12); });
@@ -2883,8 +2900,8 @@ float brBruit(vec3 p) {
       (x) => {
         const { A, B, c } = x;
         const M = A.clone().lerp(B, 0.5);
-        plusTard(0.55, () => { verre(A.clone().add(V3(-3, 2, 0)), c); verre(A.clone().add(V3(3, 2, 0)), c); son("fr-seisme"); tremblement = Math.max(tremblement, 0.6); });
-        plusTard(1.3, () => { verre(A.clone().add(V3(0, 5, 0)), c); anneau(A.x, A.z, BLANC.clone().lerp(c, 0.4), 24, 1); });
+        plusTard(0.55, () => { verre(A.clone().add(V3(-3, 2, 0)), c); verre(A.clone().add(V3(3, 2, 0)), c); son("fr-seisme"); son("seisme-brise"); tremblement = Math.max(tremblement, 0.6); });
+        plusTard(1.3, () => { son("seisme-brise"); verre(A.clone().add(V3(0, 5, 0)), c); anneau(A.x, A.z, BLANC.clone().lerp(c, 0.4), 24, 1); });
         const n = 12;
         for (let k = 0; k < n; k++) plusTard(1.8 + k * 0.24, () => {
           anneau(0, 0, BLANC.clone().lerp(c, 0.5), R * (1.4 + k * 0.16), 1.2, niveau + 0.6);
@@ -2894,6 +2911,7 @@ float brBruit(vec3 p) {
           nuages(P, 2, 2, TEINTES.poussiere, 16, { etale: 0.2 });
           if (k % 3 === 0) verre(P.clone().add(V3(0, 4, 0)), c);
           if (k % 2 === 0) son("fr-seisme");
+          if (k % 4 === 1) son("seisme-gronde");
           tremblement = Math.max(tremblement, 0.9);
         });
         const T = 5.2;
@@ -2901,7 +2919,7 @@ float brBruit(vec3 p) {
         plusTard(T, () => {
           verre(B, c); verre(B.clone().add(V3(0, 3, 0)), c); verre(B.clone().add(V3(-2, -1, 0)), c); flash(B, BLANC, 8, 34, 0.5, 1); anneau(B.x, B.z, c, 34, 1.1);
           gerbe(B, TERRE, 40, 14, 16, 1.2, 1.6); planche("lave", x.P, { taille: 24, teinte: TEINTES.roche }); nuages(x.P, 6, 6, TEINTES.poussiere, 22, { etale: 0.4 });
-          eclat(B, 22, { vitesse: 1.4 }); secouer(x.pb, 1.4, 1.4); son("choc"); son("fr-seisme"); tremblement = Math.max(tremblement, 2); toucher(x);
+          eclat(B, 22, { vitesse: 1.4 }); secouer(x.pb, 1.4, 1.4); son("choc"); son("fr-seisme"); son("seisme-gronde"); son("seisme-brise"); tremblement = Math.max(tremblement, 2); toucher(x);
         });
         return { impact: T, bandes: 1, plans: [
           { d: 0.75, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 1.5, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(32, 26), lignes: (u) => 0.4 * u },
@@ -2918,9 +2936,10 @@ float brBruit(vec3 p) {
       (x) => {
         const { A, B, c } = x;
         for (let k = 0; k < 14; k++) plusTard(0.4 + k * 0.03, () => projectile({ de: A.clone().add(V3((Math.random() - 0.5), (Math.random() - 0.5), 0)), a: B.clone().add(V3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3)), duree: 0.4, couleur: c, taille: 1.8, trainee: 0.6, gravite: 2, coeur: BLANC }));
+        plusTard(0.38, () => son("glace-souffle"));
         plusTard(0.42, () => quiSuit("fumee", (u) => A.clone().lerp(B, u), 0.45, 10, { teinte: TEINTES.givre, boucle: false, force: 0.6, image0: 6 }));
         plusTard(0.9, () => {
-          pics(x.P, 10, 4.5, c, 1.6, 6); flash(B, BLANC, 5, 18, 0.4, 0.8); gerbe(B, c, 40, 10, 18, 1.1, 1.3); teinter(x.pb, new THREE.Color(0.6, 0.85, 1), 1.8, 1.3); son("fr-glace"); toucher(x);
+          pics(x.P, 10, 4.5, c, 1.6, 6); flash(B, BLANC, 5, 18, 0.4, 0.8); gerbe(B, c, 40, 10, 18, 1.1, 1.3); teinter(x.pb, new THREE.Color(0.6, 0.85, 1), 1.8, 1.3); son("fr-glace"); son("glace-brise"); toucher(x);
           planche("glace", x.P, { taille: 16 }); nuages(x.P, 3, 3, TEINTES.givre, 14, { force: 0.6 });
         });
         return { impact: 0.9, plans: [
@@ -2935,6 +2954,7 @@ float brBruit(vec3 p) {
         const S = x.pa ? x.A : V3(0, 6, 0);
         evtGlace(x.pa);
         plusTard(0.3, () => {
+          son("glace-gel"); son("fr-glace"); plusTard(0.3, () => son("glace-brise"));
           for (let k = 0; k < 10; k++) {
             const a = (k / 10) * Math.PI * 2; const P = V3(Math.cos(a) * R * 1.15, niveau, Math.sin(a) * R * 1.15);
             pics(P, 3, 4, couleurFruit("glace"), 2.2, 9);
@@ -2953,13 +2973,13 @@ float brBruit(vec3 p) {
         const P = x.P;
         const PA = x.pa ? piedDe(x.pa) : V3(A.x, sol(A.x, A.z), A.z);
         plusTard(0.3, () => { gerbe(A, c, 30, 6, 2, 1.2, 1.2); nuages(PA, 4, 4, TEINTES.givre, 14, { force: 0.6 }); son("fr-glace"); });
-        plusTard(1.0, () => { disque(P.x, P.z, 18, new THREE.Color(0.7, 0.9, 1), 6, true, 0.42); nuages(P, 8, 14, TEINTES.givre, 22, { force: 0.5, etale: 1.2 }); });
+        plusTard(1.0, () => { son("glace-gel"); disque(P.x, P.z, 18, new THREE.Color(0.7, 0.9, 1), 6, true, 0.42); nuages(P, 8, 14, TEINTES.givre, 22, { force: 0.5, etale: 1.2 }); });
         // le cercle de glace qui se referme
         for (let k = 0; k < 10; k++) {
           const a = (k / 10) * Math.PI * 2 + 0.3;
           plusTard(1.8 + k * 0.1, () => { const r = 13 - k * 0.6; const Q = V3(P.x + Math.cos(a) * r, 0, P.z + Math.sin(a) * r); Q.y = sol(Q.x, Q.z); planche("glace", Q, { taille: 18, vitesse: 0.9 }); });
         }
-        plusTard(2.2, () => pics(P, 30, 12, c, 3.4, 5));
+        plusTard(2.2, () => { pics(P, 30, 12, c, 3.4, 5); son("glace-brise"); });
         // il gèle : la statue (des aiguilles serrées qui l'enferment), il reste figé
         const TG = 3.6, TC = 6.3; // (il gèle, puis la statue casse)
         let statue = null;
@@ -2968,7 +2988,7 @@ float brBruit(vec3 p) {
           statue = statueDeGlace(P, 4.2 * (x.pb?.echelle || 1), 0.9);
           if (!statue) { pics(P, 16, 2.6, BLANC.clone().lerp(c, 0.3), TC - TG + 0.1, 11); planche("glace", P, { taille: 20, vitesse: 0.25, duree: TC - TG, image0: 4, sortie: 0.04 }); }
           teinter(x.pb, new THREE.Color(0.65, 0.9, 1), TC - TG + 0.6, 1.6);
-          eclat(B, 16, { teinte: new THREE.Color(0.8, 0.95, 1.2) }); gerbe(B, BLANC.clone().lerp(c, 0.4), 40, 8, 4, 1.2, 1.4); son("fr-glace");
+          eclat(B, 16, { teinte: new THREE.Color(0.8, 0.95, 1.2) }); gerbe(B, BLANC.clone().lerp(c, 0.4), 40, 8, 4, 1.2, 1.4); son("fr-glace"); son("glace-gel");
         });
         // (des paillettes de givre qui tombent pendant le silence)
         for (let k = 0; k < 5; k++) plusTard(TG + 0.6 + k * 0.4, () => gerbe(B.clone().add(V3(0, 4, 0)), BLANC.clone().lerp(c, 0.3), 10, 3, 2, 1.2, 0.8));
@@ -2977,7 +2997,7 @@ float brBruit(vec3 p) {
           flash(B, BLANC, 5, 26, 0.5, 0.85); gerbe(B, BLANC.clone().lerp(c, 0.4), 90, 20, 20, 1.4, 1.6); anneau(P.x, P.z, c, 30, 1.1); anneau(P.x, P.z, BLANC, 18, 0.7);
           planche("glace", P, { taille: 30, image0: 22, vitesse: 1.1 }); plusTard(0.08, () => planche("glace", B, { taille: 22, image0: 24 })); eclat(B, 30, { teinte: new THREE.Color(0.8, 0.95, 1.2) });
           nuages(P, 6, 6, TEINTES.givre, 24, { force: 0.7 });
-          son("fr-glace"); son("choc"); tremblement = Math.max(tremblement, 1.3); toucher(x);
+          son("fr-glace"); son("choc"); son("glace-brise"); tremblement = Math.max(tremblement, 1.3); toucher(x);
         });
         return { impact: TC, bandes: 1, plans: [
           { d: 1.0, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 1.5, -2)), vise: fixe(A), fov: zoom(32, 27), voile: (u) => [new THREE.Color(0.8, 0.95, 1), 0.15 * u] },
@@ -2999,7 +3019,7 @@ float brBruit(vec3 p) {
         });
         plusTard(1.0, () => {
           const P = x.P; disque(P.x, P.z, 5.5, c, 2.2, false, 0.8); gerbe(B, c, 50, 15, 28, 1.4, 2.4); flash(B, c, 6, 22, 0.7, 0.9, true, 2); teinter(x.pb, c, 1.7);
-          son("fr-magma"); tremblement = Math.max(tremblement, 0.8); toucher(x);
+          son("fr-magma"); son("magma-coulee"); tremblement = Math.max(tremblement, 0.8); toucher(x);
           planche("lave", P, { taille: 18 }); brasier(P, 3, 3, 1.8, 8); nuages(B.clone().add(V3(0, 4, 0)), 2, 2, TEINTES.sombre, 16);
         });
         return { impact: 1.0, plans: [
@@ -3023,10 +3043,10 @@ float brBruit(vec3 p) {
         for (let k = 0; k < 8; k++) plusTard(0.1 + k * 0.17, () => { const q = chemin(k / 8); gerbe(q, c, 10, 6, 20, 0.8, 1.6); planche("lave", q, { taille: 12 + k, vitesse: 1.2 }); if (k % 2 === 0) brasier(q, 1, 1, 1.2, 7); });
         plusTard(1.45, () => {
           const P = x.P; disque(P.x, P.z, 7.5, c, 2.2, false, 0.8); gerbe(B, c, 60, 14, 26, 1.4, 2.4); flash(B, c, 6, 26, 0.8, 0.9, true, 3); teinter(x.pb, c, 1.8);
-          son("fr-magma"); tremblement = Math.max(tremblement, 1); toucher(x);
+          son("fr-magma"); son("seisme-gronde"); tremblement = Math.max(tremblement, 1); toucher(x);
           planche("lave", P, { taille: 22 }); brasier(P, 4, 4, 2.2, 10); nuages(B.clone().add(V3(0, 5, 0)), 3, 3, TEINTES.sombre, 20);
         });
-        plusTard(0.1, () => son("fr-magma"));
+        plusTard(0.1, () => { son("fr-magma"); son("magma-coulee"); });
         return { impact: 1.45, bandes: 1, plans: [
           { d: 0.45, cam: fixe(deLaMer(S, 40, 10, 8)), vise: fixe(S), fov: fixe(36) },
           { d: 1.0, cam: (u) => { const p = chemin(Math.min(1, u * 1.05)); return deCote(p, B, 16, 8, -6); }, vise: (u) => chemin(Math.min(1, u * 1.05)), fov: fixe(40), lignes: fixe(0.3), secousse: fixe(0.3) },
@@ -3039,12 +3059,12 @@ float brBruit(vec3 p) {
       (x) => {
         const { A, B, c } = x;
         const S = V3(VOLCAN.x, sommet, VOLCAN.z);
-        plusTard(0.4, () => { gerbe(A, c, 30, 8, -6, 1, 1.6); brasier(piedDe(x.pa || x.pb), 4, 3, 1.6, 8); tremblement = Math.max(tremblement, 0.4); });
+        plusTard(0.4, () => { gerbe(A, c, 30, 8, -6, 1, 1.6); brasier(piedDe(x.pa || x.pb), 4, 3, 1.6, 8); tremblement = Math.max(tremblement, 0.4); son("seisme-gronde"); });
         plusTard(1.3, () => {
           flash(S, c, 10, 50, 1.2, 1, true, 10); for (let k = 0; k < 6; k++) plusTard(k * 0.08, () => gerbe(S, k % 2 ? c : new THREE.Color(1, 0.75, 0.3), 40, 30, 22, 2, 2.8));
           planche("lave", S.clone().add(V3(0, -2, 0)), { taille: 60, vitesse: 0.9 }); explosion(S.clone().add(V3(0, 6, 0)), 46, { sansFumee: true });
           brasier(S, 5, 6, 3.4, 22);
-          son("fr-magma"); son("choc"); tremblement = Math.max(tremblement, 1.2);
+          son("fr-magma"); son("choc"); son("magma-eruption"); tremblement = Math.max(tremblement, 1.2);
         });
         // la colonne de fumée noire qui monte du cratère
         for (let k = 0; k < 9; k++) plusTard(1.6 + k * 0.22, () => planche("fumee", S.clone().add(V3((Math.random() - 0.5) * 6, 8 + k * 5, (Math.random() - 0.5) * 6)), { taille: 34 + k * 4, teinte: TEINTES.sombre, axe: "ecran", force: 0.85, vitesse: 0.7 }));
@@ -3062,6 +3082,7 @@ float brBruit(vec3 p) {
               const Q = V3(cible.x, sol(cible.x, cible.z), cible.z);
               planche("lave", Q, { taille: fin ? 26 : 14 }); if (!fin) brasier(Q, 1, 1, 1.4, 7);
               if (k % 2) son("fr-magma");
+              else if (k % 4 === 0) son("explosion-moyenne");
             } });
           quiSuit("flamme", (u) => { const p = de.clone().lerp(cible, u); p.y += arc * 4 * u * (1 - u); return p; }, duree, fin ? 11 : 6, { entree: 0.01, sortie: 0.05 });
         });
@@ -3074,7 +3095,7 @@ float brBruit(vec3 p) {
           planche("lave", P, { taille: 34 }); plusTard(0.12, () => planche("lave", P.clone().add(V3(2, 0, 1)), { taille: 26, image0: 4 }));
           plusTard(0.35, () => nuages(B.clone().add(V3(0, 5, 0)), 4, 5, TEINTES.sombre, 26, { etale: 0.4 }));
           disque(P.x, P.z, 9, c, 2.6, false, 0.8); brasier(P, 6, 6, 3, 12);
-          teinter(x.pb, c, 2.2); son("choc"); tremblement = Math.max(tremblement, 1.6); toucher(x);
+          teinter(x.pb, c, 2.2); son("choc"); son("magma-coulee"); tremblement = Math.max(tremblement, 1.6); toucher(x);
         });
         return { impact: T, bandes: 1, plans: [
           { d: 0.9, cam: travelling(deLaMer(A, 10, 1, -2), deLaMer(A, 9, 0.8, -1.5)), vise: fixe(A.clone().add(V3(0, 5, 0))), fov: zoom(36, 30), roulis: fixe(-0.1), lignes: (u) => 0.4 * u, secousse: (u) => 0.3 * u },
@@ -3097,7 +3118,7 @@ float brBruit(vec3 p) {
           const pts = zigzag(A, B, A.distanceTo(B) * 0.5, 3);
           const r1 = ruban(pts, 1.4, new THREE.Color(1.4, 1.3, 1), 1), r2 = ruban(pts, 4, c, 0.5);
           effet(0.5, (u) => { r1.material.opacity = 1 - u; r2.material.opacity = 0.5 * (1 - u); }, () => { jeter(r1); jeter(r2); });
-          son("fr-lumiere");
+          son("fr-lumiere"); son("lumiere-rayon");
         });
         plusTard(0.47, () => { flash(B, BLANC, 6, 24, 0.4, 1); gerbe(B, c, 46, 14, 4, 1, 1.2); eclat(B, 20); secouer(x.pb, 0.7, 0.7); teinter(x.pb, c, 1.2, 1.6); tremblement = Math.max(tremblement, 0.6); toucher(x); });
         return { impact: 0.47, plans: [
@@ -3111,7 +3132,8 @@ float brBruit(vec3 p) {
         const { A, B } = x;
         if (!x.pb) return null;
         if (x.pa && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: x.pb.pos.x, z: x.pb.pos.z, t0: horloge + 0.1 };
-        plusTard(0.4, () => { if (x.pb.etat === "debout") { evtLumiere(x.pb); eclat(B, 14, { vitesse: 1.6 }); } });
+        plusTard(0.4, () => { son("lumiere-rayon"); if (x.pb.etat === "debout") { evtLumiere(x.pb); eclat(B, 14, { vitesse: 1.6 }); } });
+        plusTard(0.55, () => son("fr-lumiere"));
         const S = x.pa ? A : B.clone().add(V3(-6, 0, 0));
         plusTard(0.5, () => { const pts = [S.clone(), B.clone().lerp(S, -0.6)]; const r = ruban(pts, 0.6, BLANC, 0.9); effet(0.3, (u) => { r.material.opacity = 0.9 * (1 - u); }, () => jeter(r)); });
         return { impact: 0.6, plans: [
@@ -3129,7 +3151,7 @@ float brBruit(vec3 p) {
         const TN = 5.4; // (la supernova)
         const etoile = spriteAdd(new THREE.Color(1, 0.95, 0.75), 0), halo = spriteAdd(c, 0);
         plusTard(0.9, () => effet(TN - 0.9, (u) => { const k = 1.5 + 14 * u * u; etoile.position.copy(H); halo.position.copy(H); etoile.scale.setScalar(k * (1 + 0.06 * Math.sin(u * 80))); halo.scale.setScalar(k * 2.6); halo.material.opacity = 0.7; }, () => { oter(etoile); oter(halo); }));
-        plusTard(0.3, () => { eclat(A, 14, { vitesse: 1.4 }); gerbe(A, c, 30, 5, -6, 1.2, 1.2); son("fr-lumiere"); });
+        plusTard(0.3, () => { eclat(A, 14, { vitesse: 1.4 }); gerbe(A, c, 30, 5, -6, 1.2, 1.2); son("fr-lumiere"); son("lumiere-rayon"); });
         // la lumière de l'île monte vers l'étoile (des éclats qui filent vers elle), et elle pulse
         for (let k = 0; k < 16; k++) plusTard(1.2 + k * 0.17, () => {
           const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 22, D = V3(H.x + Math.cos(a) * r, H.y - 14 + Math.random() * 10, H.z + Math.sin(a) * r);
@@ -3138,6 +3160,7 @@ float brBruit(vec3 p) {
         });
         for (let k = 0; k < 10; k++) plusTard(0.9 + k * 0.4, () => gerbe(H, k % 2 ? BLANC : c, 10, 4, 0, 0.6, 1));
         plusTard(TN - 0.6, () => son("fr-lumiere"));
+        plusTard(TN - 2.4, () => son("lumiere-charge"));
         plusTard(TN, () => {
           rayons(H, 26, 80, new THREE.Color(1.3, 1.2, 0.9), 1.1);
           eclat(H, 90, { vitesse: 0.8 }); plusTard(0.1, () => eclat(H, 60, { vitesse: 1.1, rot: 0.4 }));
@@ -3149,7 +3172,7 @@ float brBruit(vec3 p) {
         plusTard(TN + 0.15, () => toucher(x));
         // la pluie d'étincelles
         for (let k = 0; k < 10; k++) plusTard(TN + 0.6 + k * 0.12, () => gerbe(H.clone().add(V3((Math.random() - 0.5) * 30, 4, (Math.random() - 0.5) * 30)), k % 2 ? BLANC : c, 14, 3, -8, 1.4, 1));
-        return { impact: TN + 0.15, bandes: 1, plans: [
+        return { impact: TN + 0.15, coup: TN, bandes: 1, plans: [
           { d: 0.9, cam: travelling(deLaMer(A, 11, 0.8, -2), deLaMer(A, 10, 0.6, -1.5)), vise: travelling(A.clone().add(V3(0, 4, 0)), A.clone().add(V3(0, 8, 0))), fov: fixe(46), nuit: (u) => 0.4 * u, roulis: fixe(-0.08) },
           { d: 1.6, cam: travelling(deLaMer(H, 30, -6, -4), deLaMer(H, 40, -2, 2)), vise: fixe(H), fov: fixe(42), nuit: fixe(0.45), lignes: (u) => 0.3 * u },
           { d: 1.6, cam: autour(H, 46, -4, -0.5, 0.5), vise: fixe(H), fov: zoom(42, 34, 32, 0.6), nuit: fixe(0.5), lignes: fixe(0.4), secousse: (u) => 0.4 * u, voile: (u) => [new THREE.Color(1, 0.95, 0.8), 0.15 * u] },
@@ -3178,6 +3201,13 @@ float brBruit(vec3 p) {
     cartonVie = { t0: horloge + 0.02, duree: [1.15, 1.4, 2.0][rang] };
     son("bandeau");
     son(`cri-${fruit}-${rang}`);
+    // (les ultimes : le carton claque, la musique de cinéma monte jusqu'au coup, puis le grand coup)
+    if (rang === 2) {
+      son("ulti-titre");
+      const coup = r.coup ?? r.impact;
+      if (coup > 3) plusTard(coup - 2.4, () => son("ulti-montee"));
+      plusTard(coup, () => son("ulti-impact"));
+    }
     let duree = 0;
     for (const p of r.plans || []) duree += p.d;
     if (r.plans?.length) cinema(r.plans, { bandes: r.bandes ?? (rang === 2 ? 1 : 0) });
