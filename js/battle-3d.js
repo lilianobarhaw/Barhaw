@@ -1378,7 +1378,7 @@ vec3 brLumieres() {
     scene.add(s);
     effet(duree, (u) => { s.scale.setScalar(depart + (fin - depart) * (1 - (1 - u) ** 2)); s.material.opacity = opacite * (1 - u) ** 1.3; s.position.y = pos.y + montee * u; }, () => jeter(s));
     // (un grand éclair de lumière éclaire aussi l'île autour)
-    if (additif && fin >= 14) lumiere(pos, couleur, Math.min(3, fin / 13) * opacite, fin * 1.9, duree * 1.6);
+    if (additif && fin >= 14) lumiere(pos, couleur, Math.min(2, fin / 15) * opacite, Math.min(70, fin * 1.7), duree * 1.5);
     return s;
   }
   const texFumee = lueur("rgba(40,34,32,0.9)", 64);
@@ -2145,6 +2145,37 @@ vec3 brLumieres() {
     g.renderOrder = 4;
     return g;
   }
+  // (une forme adoucie : ses normales moyennées sur les sommets qui se touchent ; pour le poing géant, gonflé comme un ballon)
+  const LISSES = new Map();
+  function geoLisse(geo) {
+    if (LISSES.has(geo)) return LISSES.get(geo);
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.computeVertexNormals();
+    const p = g.attributes.position, nn = g.attributes.normal, somme = new Map();
+    const cle = (i) => `${Math.round(p.getX(i) * 1e3)},${Math.round(p.getY(i) * 1e3)},${Math.round(p.getZ(i) * 1e3)}`;
+    for (let i = 0; i < p.count; i++) { const k = cle(i); let v = somme.get(k); if (!v) somme.set(k, (v = V3())); v.x += nn.getX(i); v.y += nn.getY(i); v.z += nn.getZ(i); }
+    for (const v of somme.values()) v.normalize();
+    for (let i = 0; i < p.count; i++) { const v = somme.get(cle(i)); nn.setXYZ(i, v.x, v.y, v.z); }
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    LISSES.set(geo, g);
+    return g;
+  }
+  function poingGeantMesh(c) {
+    const pieces = MODELES.get("poing");
+    if (!pieces) return null;
+    if (!MATS_MOD.peauGeant) {
+      MATS_MOD.peauGeant = new THREE.MeshStandardMaterial({ color: new THREE.Color(1, 0.62, 0.52), roughness: 0.32, metalness: 0, emissive: new THREE.Color(0.2, 0.04, 0.03) });
+      MATS_MOD.haloGeant = new THREE.MeshBasicMaterial({ color: c.clone().lerp(BLANC, 0.1), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false });
+    }
+    const g = new THREE.Group();
+    for (const q of pieces) {
+      const geo = geoLisse(q.geo);
+      g.add(new THREE.Mesh(geo, MATS_MOD.peauGeant));
+      const h = new THREE.Mesh(geo, MATS_MOD.haloGeant); h.scale.setScalar(1.06); g.add(h);
+    }
+    g.renderOrder = 4;
+    return g;
+  }
   function poingVolant(de, a, duree, taille, c, auBout = null) {
     const g = poingMesh(c);
     if (!g) return false;
@@ -2161,16 +2192,96 @@ vec3 brLumieres() {
     if (auBout) plusTard(duree, auBout);
     return true;
   }
-  // la statue de glace : ses cristaux poussent du sol autour de P (chacun depuis son pied, l'un après l'autre),
-  // puis, au moment voulu, elle vole en éclats. Rend { casser(), finir() }, ou null si le modèle n'est pas là.
-  function statueDeGlace(P, taille, pousse = 0.9) {
-    const pieces = MODELES.get("statue");
-    if (!pieces) return null;
+  // le poing géant (PLUIE DE POINGS) : il gonfle comme un ballon au bout du bras, en arrière de A (par à-coups, comme
+  // quand on souffle), part, s'écrase sur l'autre, puis se dégonfle en revenant ; le bras (un ruban de la couleur du
+  // fruit) le suit. Il touche à gonfle + vol. Rend false si le modèle n'est pas là.
+  function poingGeant(A, B, c, { gonfle = 0.45, vol = 0.14, taille = 12 } = {}) {
+    const g = poingGeantMesh(c);
+    if (!g) return false;
+    scene.add(g);
+    const dir = B.clone().sub(A).normalize(), arriere = V3(), p = V3(), mi = V3();
+    const depart = A.clone().addScaledVector(dir, -taille * 0.45).add(V3(0, taille * 0.35, 0));
+    const contre = B.clone().addScaledVector(dir, -taille * 0.42);
+    const ECRASE = 0.22, RETOUR = 0.55, T = gonfle + vol + ECRASE + RETOUR;
+    let bras = null;
+    effet(T, (u) => {
+      const t = u * T;
+      let s, etire = 1;
+      if (t < gonfle) {
+        const v = t / gonfle, souffle = Math.floor(v * 4) / 4 + sort3((v * 4) % 1) / 4; // (quatre bouffées)
+        s = taille * (0.18 + 0.82 * souffle) * (1 + 0.06 * Math.sin(v * 38));
+        p.copy(A).lerp(depart, sort3(v));
+      } else if (t < gonfle + vol) {
+        const v = (t - gonfle) / vol;
+        s = taille; etire = 1.7 - 0.7 * v;
+        p.copy(depart).lerp(contre, v);
+      } else if (t < gonfle + vol + ECRASE) {
+        const v = (t - gonfle - vol) / ECRASE;
+        s = taille * (1 + 0.18 * Math.sin(v * Math.PI)); etire = 0.55 + 0.45 * sort3(v);
+        p.copy(contre);
+      } else {
+        const v = (t - gonfle - vol - ECRASE) / RETOUR;
+        s = taille * (1 - 0.9 * lisse3(v)) * (1 + 0.1 * Math.sin(v * 25) * (1 - v)); // (il se dégonfle en tremblotant)
+        p.copy(contre).lerp(A, lisse3(v));
+      }
+      g.position.copy(p);
+      g.lookAt(arriere.copy(p).sub(dir)); // (le dos du poing en +z : les phalanges devant)
+      g.scale.set(Math.max(0.001, s), Math.max(0.001, s), Math.max(0.001, s * etire));
+      if (bras) jeter(bras);
+      mi.copy(A).lerp(p, 0.5).y += 1.5;
+      bras = ruban([A.clone(), mi.clone(), p.clone().addScaledVector(dir, s * 0.3)], Math.max(1.2, s * 0.22), c, 0.95);
+    }, () => { scene.remove(g); if (bras) jeter(bras); });
+    return true;
+  }
+  function matCristal() {
     if (!MATS_MOD.cristal) {
       MATS_MOD.cristal = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.7, 0.88, 1), emissive: new THREE.Color(0.16, 0.34, 0.55), roughness: 0.1, metalness: 0.05, transparent: true, opacity: 0.84, flatShading: true });
       MATS_MOD.neige = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.9, 0.96, 1), emissive: new THREE.Color(0.1, 0.16, 0.24), roughness: 0.75, metalness: 0, flatShading: true });
       MATS_MOD.lueur = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 0.75, 1), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false });
     }
+    return MATS_MOD.cristal;
+  }
+  // un pic de glace géant (ZÉRO ABSOLU) : il jaillit du sol en Q, penché de penche (radians) vers dir, avec deux plus
+  // petits à son pied ; casser() : il vole en éclats de glace ; finir() : il s'en va
+  const geoPicGeant = new THREE.ConeGeometry(1, 1, 6, 1).translate(0, 0.5, 0);
+  function picGeant(Q, h, larg, penche, dir) {
+    matCristal();
+    if (!MATS_MOD.cristalGeant) MATS_MOD.cristalGeant = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.48, 0.74, 1), emissive: new THREE.Color(0.1, 0.28, 0.6), roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.66, flatShading: true });
+    const g = new THREE.Group();
+    const axe = V3(0, 1, 0).multiplyScalar(Math.cos(penche)).addScaledVector(dir, Math.sin(penche)).normalize();
+    g.quaternion.setFromUnitVectors(V3(0, 1, 0), axe);
+    g.position.set(Q.x, sol(Q.x, Q.z) - larg * 0.4, Q.z);
+    for (const [bx, bz, kl, kh, kp] of [[0, 0, 1, 1, 0], [0.9, 0.3, 0.45, 0.5, 0.5], [-0.8, -0.5, 0.35, 0.42, -0.45]]) {
+      const b = new THREE.Group();
+      b.position.set(bx * larg, 0, bz * larg);
+      b.rotation.set(kp * 0.5, Math.random() * 6, -kp * 0.6);
+      const m = new THREE.Mesh(geoPicGeant, MATS_MOD.cristalGeant);
+      m.scale.set(larg * kl, h * kh, larg * kl);
+      const l = new THREE.Mesh(geoPicGeant, MATS_MOD.lueur);
+      l.scale.set(larg * kl * 1.14, h * kh * 1.03, larg * kl * 1.14);
+      b.add(m, l);
+      g.add(b);
+    }
+    g.scale.set(1, 0.001, 1);
+    scene.add(g);
+    effet(0.24, (u) => g.scale.set(1, Math.max(0.001, sort3(u) * (1 + 0.1 * Math.sin(u * Math.PI))), 1));
+    let fini = false;
+    const finir = () => { if (!fini) { fini = true; scene.remove(g); } };
+    return {
+      casser() {
+        if (fini) return;
+        rochers(g.position.clone().addScaledVector(axe, h * 0.45), 4, 16, larg * 0.7, { mat: MATS_MOD.cristalGeant, angle: 1.0, vie: 1.6 });
+        effet(0.2, (u) => g.scale.set(1 - u * 0.6, Math.max(0.001, 1 - u), 1 - u * 0.6), finir);
+      },
+      finir,
+    };
+  }
+  // la statue de glace : ses cristaux poussent du sol autour de P (chacun depuis son pied, l'un après l'autre),
+  // puis, au moment voulu, elle vole en éclats. Rend { casser(), finir() }, ou null si le modèle n'est pas là.
+  function statueDeGlace(P, taille, pousse = 0.9) {
+    const pieces = MODELES.get("statue");
+    if (!pieces) return null;
+    matCristal();
     const racine = new THREE.Group();
     racine.position.copy(P);
     racine.scale.setScalar(taille);
@@ -2250,6 +2361,344 @@ vec3 brLumieres() {
     planche("explosion", M, { taille, vitesse: 1.1, ...o });
     lumiere(M, o.teinte ? o.teinte.clone().lerp(new THREE.Color(1, 0.55, 0.2), 0.5) : new THREE.Color(1, 0.55, 0.2), Math.min(3.2, taille / 10), taille * 2.6, 1.3);
     if (!o.sansFumee) plusTard(0.55, () => planche("fumee", M.clone().add(V3(0, taille * 0.18, 0)), { taille: taille * 1.1, teinte: TEINTES.grise, axe: "ecran", force: 0.8 }));
+  }
+  // ---------- les roches (les éclats des explosions, les plaques du séisme, les météores du magma) ----------
+  // une roche : un icosaèdre cabossé (chaque sommet poussé ou rentré, pareil partout où il se répète : pas de trou), à
+  // facettes, chaque facette un peu plus claire ou plus sombre ; quelques formes tirées une fois pour toutes
+  function geoRoche(graine, detail = 1, bosses = 0.5) {
+    const g = new THREE.IcosahedronGeometry(1, detail);
+    const p = g.attributes.position;
+    const h = (x, y, z, k = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + graine * 19.19 + k * 7.3) * 43758.5453; return v - Math.floor(v); };
+    for (let i = 0; i < p.count; i++) {
+      const x = Math.round(p.getX(i) * 1e3) / 1e3, y = Math.round(p.getY(i) * 1e3) / 1e3, z = Math.round(p.getZ(i) * 1e3) / 1e3;
+      const k = 1 - bosses / 2 + bosses * h(x, y, z);
+      p.setXYZ(i, x * k, y * k, z * k);
+    }
+    g.computeVertexNormals();
+    const coul = new Float32Array(p.count * 3);
+    for (let f = 0; f < p.count; f += 3) { const v = 0.82 + 0.36 * h(f, f * 0.37, 1, 3); for (let j = 0; j < 9; j++) coul[f * 3 + j] = v; }
+    g.setAttribute("color", new THREE.BufferAttribute(coul, 3));
+    return g;
+  }
+  const ROCHES = [];
+  const formesRoches = () => { if (!ROCHES.length) for (let k = 0; k < 6; k++) ROCHES.push(geoRoche(k * 3.7 + 1, k < 3 ? 0 : 1, 0.55)); return ROCHES; };
+  // la roche (grise et brune, mate) ; la roche en fusion (une croûte noire, des fentes de lave qui brillent : calculées
+  // au pixel, comme les écailles du dragon)
+  function matEclat() {
+    if (!MATS_MOD.roche) MATS_MOD.roche = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.34, 0.29, 0.25), vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true });
+    return MATS_MOD.roche;
+  }
+  const uLave = { value: 2.6 };
+  function matRocheChaude() {
+    if (MATS_MOD.rocheChaude) return MATS_MOD.rocheChaude;
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.2, 0.13, 0.1), vertexColors: true, roughness: 0.85, metalness: 0, flatShading: true, emissive: new THREE.Color(0.08, 0.02, 0.005) });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uLave = uLave;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPosObjet;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPosObjet = position;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vPosObjet;
+uniform float uLave;
+float lvH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float lvBruit(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(lvH(i), lvH(i + vec3(1.0, 0.0, 0.0)), f.x), mix(lvH(i + vec3(0.0, 1.0, 0.0)), lvH(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(lvH(i + vec3(0.0, 0.0, 1.0)), lvH(i + vec3(1.0, 0.0, 1.0)), f.x), mix(lvH(i + vec3(0.0, 1.0, 1.0)), lvH(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+  {
+    float n = lvBruit(vPosObjet * 2.6) * 0.6 + lvBruit(vPosObjet * 6.1 + 3.7) * 0.4;
+    float fente = 1.0 - smoothstep(0.0, 0.07, abs(n - 0.5));
+    totalEmissiveRadiance += mix(vec3(1.0, 0.3, 0.04), vec3(1.0, 0.75, 0.3), fente * fente) * fente * uLave;
+  }`);
+    };
+    m.customProgramCacheKey = () => "br-roche-lave";
+    MATS_MOD.rocheChaude = m;
+    return m;
+  }
+  // des rochers lancés depuis M (des éclats, ou de gros blocs) : en cloche, ils tournent, rebondissent une fois, puis s'enfoncent dans le sol.
+  // o.chaudes : la part en fusion (avec une traînée de fumée) ; o.angle : à quel point ils montent ; o.vers : un élan
+  // de plus dans une direction ; o.vie : leur durée
+  function rochers(M, n, force, taille, o = {}) {
+    if (reduit) n = Math.ceil(n / 3);
+    const formes = formesRoches();
+    for (let k = 0; k < n; k++) {
+      const chaude = Boolean(o.chaudes) && Math.random() < o.chaudes;
+      const m = new THREE.Mesh(formes[(Math.random() * formes.length) | 0], o.mat || (chaude ? matRocheChaude() : matEclat()));
+      const s = taille * (0.35 + Math.random() * 0.9);
+      m.scale.set(s * (0.8 + Math.random() * 0.5), s * (0.6 + Math.random() * 0.5), s * (0.8 + Math.random() * 0.5));
+      const a = Math.random() * Math.PI * 2, el = (o.angle ?? 0.9) * (0.45 + Math.random() * 0.75);
+      const v = force * (0.55 + Math.random() * 0.6);
+      const vit = V3(Math.cos(a) * Math.cos(el) * v, Math.sin(el) * v, Math.sin(a) * Math.cos(el) * v);
+      if (o.vers) vit.addScaledVector(o.vers, force * 0.6);
+      const pos = M.clone().add(V3((Math.random() - 0.5) * taille, Math.random() * taille * 0.5, (Math.random() - 0.5) * taille));
+      const axe = V3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), q = new THREE.Quaternion();
+      let tourne = 3 + Math.random() * 9;
+      m.position.copy(pos);
+      m.quaternion.setFromAxisAngle(axe, Math.random() * 6);
+      scene.add(m);
+      const vie = (o.vie ?? 2.2) * (0.8 + Math.random() * 0.4);
+      let t0 = 0, rebonds = 0, pose = false;
+      if (chaude) quiSuit("fumee", () => m.position, vie * 0.55, s * 3.4, { teinte: TEINTES.sombre, force: 0.5, entree: 0.05, sortie: 0.45 });
+      effet(vie, (u) => {
+        const t = u * vie, dt = Math.min(0.05, Math.max(0, t - t0));
+        t0 = t;
+        if (!pose) {
+          vit.y -= 30 * dt;
+          pos.addScaledVector(vit, dt);
+          const y0 = sol(pos.x, pos.z) + s * 0.35;
+          if (pos.y < y0) {
+            pos.y = y0;
+            if (++rebonds > 1 || Math.abs(vit.y) < 5) pose = true;
+            else { vit.y = -vit.y * 0.3; vit.x *= 0.45; vit.z *= 0.45; tourne *= 0.5; }
+          }
+          m.quaternion.premultiply(q.setFromAxisAngle(axe, tourne * dt));
+        }
+        m.position.copy(pos);
+        if (u > 0.75) m.position.y -= ((u - 0.75) / 0.25) * s * 1.3; // (il s'enfonce)
+      }, () => scene.remove(m));
+    }
+  }
+  // une plaque de roche (le séisme) : elle sort du sol en P d'un coup et se dresse, penchée (de côté par rapport à dir),
+  // tremble, puis se renfonce à la fin (fin : le temps qu'elle met à rentrer)
+  function plaque(P, taille, dir, duree, o = {}) {
+    const m = new THREE.Mesh(formesRoches()[3 + ((Math.random() * 3) | 0)], matEclat());
+    const L = taille * (0.9 + Math.random() * 0.3), H = taille * (0.2 + Math.random() * 0.1), Pr = taille * (0.55 + Math.random() * 0.3);
+    m.scale.set(L, H, Pr);
+    const lacet = Math.atan2(dir.x, dir.z) + (Math.random() - 0.5) * 0.5;
+    const incl = (o.incl ?? 0.85) * (0.6 + Math.random() * 0.55) * (Math.random() < 0.5 ? -1 : 1);
+    const y0 = sol(P.x, P.z), haut = taille * (o.haut ?? 0.28), monte = o.monte ?? 0.22, fin = o.fin ?? 0.8;
+    m.position.set(P.x, y0 - H * 1.5, P.z);
+    scene.add(m);
+    effet(duree, (u) => {
+      const t = u * duree;
+      const v = sort3(Math.min(1, t / monte)), rentre = t > duree - fin ? lisse3((t - (duree - fin)) / fin) : 0;
+      const trem = t < monte + 0.6 ? Math.max(0, 1 - (t - monte) / 0.6) * taille * 0.05 : 0;
+      m.position.set(P.x + (Math.random() - 0.5) * trem, y0 - H * 1.5 + (H * 1.5 + haut) * v - (haut + taille * 0.5) * rentre, P.z + (Math.random() - 0.5) * trem);
+      m.rotation.set(incl * v * (1 - 0.4 * rentre), lacet, (Math.random() - 0.5) * trem * 0.02, "YXZ");
+    }, () => scene.remove(m));
+  }
+  // un météore de lave (le magma) : un rocher en fusion qui suit la cloche de de à a en tournant sur lui-même, avec sa
+  // traînée de fumée noire
+  function meteore(de, a, duree, arc, taille) {
+    const m = new THREE.Mesh(formesRoches()[3 + ((Math.random() * 3) | 0)], matRocheChaude());
+    m.scale.set(taille, taille * 0.85, taille * 0.95);
+    const axe = V3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), q = new THREE.Quaternion();
+    const chemin = (u) => { const p = de.clone().lerp(a, u); p.y += arc * 4 * u * (1 - u); return p; };
+    m.position.copy(de);
+    scene.add(m);
+    quiSuit("fumee", (u) => chemin(Math.max(0, u - 0.07)), duree, taille * 4.2, { teinte: TEINTES.sombre, force: 0.75, entree: 0.05, sortie: 0.1 });
+    let u0 = 0;
+    effet(duree, (u) => { m.position.copy(chemin(u)); m.quaternion.premultiply(q.setFromAxisAngle(axe, (u - u0) * duree * 7)); u0 = u; }, () => scene.remove(m));
+  }
+  // ---------- la lumière : de grands rayons ----------
+  // un rayon : un cône ouvert, éclairé de l'intérieur (plus clair au cœur qu'aux bords, il s'éteint vers le bout, des
+  // stries qui filent dessus) ; en lumière (il passe le seuil de la lueur de l'image)
+  const geoFaisceau = new THREE.CylinderGeometry(1, 0.08, 1, 20, 1, true).translate(0, 0.5, 0);
+  function matFaisceau(couleur) {
+    return new THREE.ShaderMaterial({
+      uniforms: { uCouleur: { value: couleur.clone() }, uOpacite: { value: 0 }, uT: { value: 0 } },
+      vertexShader: `varying float vL; varying vec3 vN; varying vec3 vV;
+void main() { vL = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 uCouleur; uniform float uOpacite; uniform float uT; varying float vL; varying vec3 vN; varying vec3 vV;
+void main() {
+  float bord = pow(abs(dot(normalize(vN), normalize(vV))), 1.5);
+  float le = smoothstep(0.0, 0.06, vL) * pow(1.0 - vL, 1.6);
+  float stries = 0.7 + 0.3 * sin(vL * 26.0 - uT * 9.0);
+  gl_FragColor = vec4(uCouleur * bord * le * stries * uOpacite, 1.0);
+}`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    });
+  }
+  // des rayons qui partent de H dans tous les sens : o.bas (0 à 1) les penche vers le sol, o.tourne (rad/s) les fait
+  // tourner autour de H ; ils s'allongent en o.monte (s), tiennent, puis s'éteignent en o.sortie
+  function faisceaux(H, n, longueur, largeur, couleur, duree, o = {}) {
+    if (reduit) n = Math.ceil(n / 2);
+    const mat = matFaisceau(couleur), groupe = new THREE.Group(), rs = [];
+    groupe.position.copy(H);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + Math.random() * 0.4, b = (Math.random() - 0.5) * 1.2 - (o.bas ?? 0) * 0.9;
+      const dir = V3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).normalize();
+      const m = new THREE.Mesh(geoFaisceau, mat);
+      m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir);
+      m.frustumCulled = false;
+      groupe.add(m);
+      rs.push({ m, l: longueur * (0.6 + Math.random() * 0.6), w: largeur * (0.6 + Math.random() * 0.7), ph: Math.random() * 6 });
+    }
+    scene.add(groupe);
+    const monte = o.monte ?? 0.3, sortie = o.sortie ?? 0.35;
+    effet(duree, (u) => {
+      const t = u * duree, v = sort3(Math.min(1, t / monte)), f = t > duree - sortie ? Math.max(0, (duree - t) / sortie) : 1;
+      mat.uniforms.uT.value = horloge;
+      mat.uniforms.uOpacite.value = (o.force ?? 1) * f * Math.min(1, t / Math.max(0.01, monte * 0.5));
+      groupe.rotation.y = (o.tourne ?? 0) * t;
+      for (const r of rs) { const p = 1 + 0.12 * Math.sin(horloge * 7 + r.ph); r.m.scale.set(Math.max(0.001, r.w * p), Math.max(0.001, r.l * v), Math.max(0.001, r.w * p)); }
+    }, () => { scene.remove(groupe); mat.dispose(); });
+  }
+  // ---------- les ténèbres : le trou noir et son disque ----------
+  // le disque de matière qui tourne autour du trou noir (en lumière : chaud au bord du trou, violet dehors, des bandes
+  // qui tournent plus vite près du centre), penché vers la mer (d'où regardent les caméras) ; une boule noire au centre
+  // cache la moitié du disque qui passe derrière. Rend { maj(r, opacite), finir() } ; r : le rayon du trou.
+  const geoDisqueTrou = new THREE.RingGeometry(0.62, 2.7, 128, 8);
+  function disqueTrouNoir(H, c) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uT: { value: 0 }, uOpacite: { value: 0 }, uChaud: { value: new THREE.Color(1.5, 1.15, 1.6) }, uFroid: { value: c.clone().multiplyScalar(1.1) } },
+      vertexShader: `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform float uT; uniform float uOpacite; uniform vec3 uChaud; uniform vec3 uFroid; varying vec2 vP;
+float tnH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float tnBruit(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(tnH(i), tnH(i + vec3(1.0, 0.0, 0.0)), f.x), mix(tnH(i + vec3(0.0, 1.0, 0.0)), tnH(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(tnH(i + vec3(0.0, 0.0, 1.0)), tnH(i + vec3(1.0, 0.0, 1.0)), f.x), mix(tnH(i + vec3(0.0, 1.0, 1.0)), tnH(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+void main() {
+  float r = length(vP), x = clamp((r - 0.62) / (2.7 - 0.62), 0.0, 1.0);
+  float a = atan(vP.y, vP.x) + uT * (1.6 / (0.25 + x));
+  vec2 cs = vec2(cos(a), sin(a));
+  float bandes = tnBruit(vec3(cs * 2.2, x * 7.0)) * 0.6 + tnBruit(vec3(cs * 5.0, x * 19.0 + 3.0)) * 0.4;
+  float spirale = 0.5 + 0.5 * sin(a * 3.0 + x * 14.0);
+  float i = pow(1.0 - x, 1.7) * (0.45 + 0.75 * bandes) * (0.7 + 0.3 * spirale) * smoothstep(0.0, 0.06, x) * smoothstep(1.0, 0.85, x);
+  gl_FragColor = vec4(mix(uFroid, uChaud, pow(1.0 - x, 2.2)) * i * uOpacite, 1.0);
+}`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    });
+    const disque = new THREE.Mesh(geoDisqueTrou, mat);
+    disque.rotation.x = -Math.PI / 2;
+    disque.renderOrder = 5;
+    const pivot = new THREE.Group();
+    pivot.position.copy(H);
+    const o = versLaMer(H);
+    pivot.quaternion.setFromAxisAngle(V3(-o.z, 0, o.x).normalize(), 0.42);
+    pivot.add(disque);
+    const boule = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
+    boule.position.copy(H);
+    scene.add(pivot, boule);
+    return {
+      maj(r, opacite) {
+        mat.uniforms.uT.value = horloge;
+        mat.uniforms.uOpacite.value = opacite;
+        pivot.scale.setScalar(Math.max(0.001, r));
+        boule.scale.setScalar(Math.max(0.001, r * 0.45));
+      },
+      finir() { scene.remove(pivot, boule); mat.dispose(); boule.geometry.dispose(); boule.material.dispose(); },
+    };
+  }
+  // ---------- la foudre : l'oiseau de tonnerre ----------
+  // plusieurs traits de lumière dans une seule forme : remplir(lignes, largeur) la refait (un ruban face à la caméra par
+  // ligne de points) sans rien créer de neuf à chaque image
+  function traits(max, couleur, opacite) {
+    const pos = new Float32Array(max * 6), idx = new Uint32Array(max * 6);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: opacite, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+    m.frustumCulled = false;
+    scene.add(m);
+    return {
+      m,
+      remplir(lignes, largeur) {
+        let n = 0, ni = 0;
+        for (const pts of lignes) {
+          for (let i = 0; i < pts.length && n < max; i++, n++) {
+            const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], p = pts[i];
+            tan3.subVectors(b, a).normalize();
+            vue3.subVectors(camera.position, p).normalize();
+            cote3.crossVectors(tan3, vue3).normalize().multiplyScalar((largeur / 2) * (i === pts.length - 1 ? 0.3 : 1));
+            pos[n * 6] = p.x - cote3.x; pos[n * 6 + 1] = p.y - cote3.y; pos[n * 6 + 2] = p.z - cote3.z;
+            pos[n * 6 + 3] = p.x + cote3.x; pos[n * 6 + 4] = p.y + cote3.y; pos[n * 6 + 5] = p.z + cote3.z;
+            if (i > 0) { const q = (n - 1) * 2; idx[ni] = q; idx[ni + 1] = q + 1; idx[ni + 2] = q + 2; idx[ni + 3] = q + 1; idx[ni + 4] = q + 3; idx[ni + 5] = q + 2; ni += 6; }
+          }
+        }
+        g.attributes.position.needsUpdate = true;
+        g.index.needsUpdate = true;
+        g.setDrawRange(0, ni);
+      },
+      jeter() { scene.remove(m); g.dispose(); m.material.dispose(); },
+    };
+  }
+  // des voiles de lumière (des éventails de triangles : centre, puis le contour) : les ailes de l'oiseau, pleines
+  function voiles(max, couleur, opacite) {
+    const pos = new Float32Array(max * 9);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: opacite, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+    m.frustumCulled = false;
+    scene.add(m);
+    return {
+      m,
+      remplir(eventails) {
+        let n = 0;
+        for (const [o, ...bord] of eventails) for (let i = 0; i < bord.length - 1 && n < max; i++, n++) pos.set([o.x, o.y, o.z, bord[i].x, bord[i].y, bord[i].z, bord[i + 1].x, bord[i + 1].y, bord[i + 1].z], n * 9);
+        g.attributes.position.needsUpdate = true;
+        g.setDrawRange(0, n * 3);
+      },
+      jeter() { scene.remove(m); g.dispose(); m.material.dispose(); },
+    };
+  }
+  // un éclair entre a et b, au hasard fixé par graine (le même pendant quelques images : il ne grésille pas trop vite)
+  function zigzagFixe(a, b, ecart, niveaux, graine) {
+    let s = (graine * 9301 + 49297) % 233280 || 1;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    let pts = [a.clone(), b.clone()], e = ecart;
+    for (let n = 0; n < niveaux; n++) {
+      const nv = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const m = pts[i].clone().lerp(pts[i + 1], 0.5);
+        m.x += (rnd() - 0.5) * e; m.y += (rnd() - 0.5) * e; m.z += (rnd() - 0.5) * e;
+        nv.push(m, pts[i + 1]);
+      }
+      pts = nv;
+      e *= 0.55;
+    }
+    return pts;
+  }
+  // l'oiseau de tonnerre (COLÈRE DU CIEL) : un oiseau géant (inventé) fait d'éclairs, qui bat des ailes ; il suit
+  // chemin(u) (la tête vers où il va) pendant duree ; taille : son envergure. Rend { pos() }.
+  function oiseauTonnerre(chemin, duree, c, taille = 38) {
+    const coeur = traits(1600, new THREE.Color(1.5, 1.6, 2), 1), halo = traits(1600, c.clone().multiplyScalar(1.2), 0.55);
+    const ailes = voiles(64, c.clone().lerp(new THREE.Color(0.55, 0.75, 1), 0.5), 0.3);
+    const lueur = spriteAdd(c, taille * 0.5), oeil = spriteAdd(BLANC, taille * 0.08);
+    const M = new THREE.Matrix4(), X = V3(), Y = V3(), Z = V3(), HAUT = V3(0, 1, 0), p = V3(), devant = V3(0, 0, 1);
+    const L = (x, y, z) => V3(x * taille, y * taille, z * taille).applyMatrix4(M);
+    // (une aile, à droite ; s = -1 pour la gauche) : l'épaule, le coude, le poignet, quatre grandes plumes, le bord de fuite
+    const aile = (s, b1, b2) => {
+      const rot = (x, y, z, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
+      const P = (x, y, z, a) => { const [rx, ry, rz] = rot(x, y, z, a); return L(s * rx, ry, rz); };
+      const epaule = P(0.05, 0.03, 0.08, 0), coude = P(0.21, 0.05, 0.04, b1), poignet = P(0.35, 0.04, -0.02, b1 + b2 * 0.5);
+      const plumes = [[0.52, 0.02, -0.1], [0.5, 0, -0.16], [0.46, -0.01, -0.21], [0.4, -0.01, -0.25]].map(([x, y, z]) => P(x, y, z, b1 + b2));
+      const fuite = [poignet, P(0.3, 0, -0.13, b1 + b2 * 0.4), P(0.2, 0, -0.13, b1 * 0.8), P(0.1, 0, -0.1, b1 * 0.3), L(0, 0, -0.08)];
+      return { bras: [epaule, coude, poignet], plumes: plumes.map((q) => [poignet, q]), fuite, voile: [P(0.12, 0.02, -0.02, b1 * 0.5), epaule, coude, poignet, ...plumes, ...fuite.slice(1)] };
+    };
+    let dernierZ = null;
+    effet(duree, (u) => {
+      p.copy(chemin(u));
+      Z.copy(chemin(Math.min(1, u + 0.012))).sub(p);
+      if (Z.lengthSq() < 1e-6) Z.copy(dernierZ || devant); else Z.normalize();
+      dernierZ = Z.clone();
+      X.crossVectors(HAUT, Z); if (X.lengthSq() < 1e-4) X.set(1, 0, 0); X.normalize();
+      Y.crossVectors(Z, X).normalize();
+      M.makeBasis(X, Y, Z).setPosition(p);
+      const t = horloge * 7.5, b1 = 0.55 * Math.sin(t), b2 = 0.4 * Math.sin(t - 0.8);
+      const graine = Math.floor(horloge * 18) * 31;
+      const lignes = [];
+      const fil = (pts, k) => { const out = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) out.push(...zigzagFixe(pts[i], pts[i + 1], pts[i].distanceTo(pts[i + 1]) * 0.22, 3, graine + k * 7 + i).slice(1)); return out; };
+      lignes.push(fil([L(0, 0, -0.32), L(0, 0.02, 0), L(0, 0.03, 0.12), L(0, 0.06, 0.2), L(0, 0.08, 0.27), L(0, 0.05, 0.37)], 1));
+      for (const [k, x] of [[2, -0.08], [3, 0], [4, 0.08]]) lignes.push(fil([L(0, 0, -0.3), L(x, -0.01, -0.5 + Math.abs(x) * 0.25)], k));
+      const eventails = [[L(0, 0.02, 0), L(0, 0, -0.32), L(-0.08, -0.01, -0.48), L(0, -0.01, -0.5), L(0.08, -0.01, -0.48), L(0, 0, -0.32)]];
+      for (const [s, k0] of [[1, 10], [-1, 30]]) {
+        const a = aile(s, b1, b2);
+        lignes.push(fil(a.bras, k0));
+        a.plumes.forEach((pl, i) => lignes.push(fil(pl, k0 + 2 + i)));
+        lignes.push(fil(a.fuite, k0 + 9));
+        eventails.push(a.voile);
+      }
+      const f = Math.min(1, u * 8) * (u > 0.97 ? (1 - u) / 0.03 : 1);
+      coeur.remplir(lignes, taille * 0.016); halo.remplir(lignes, taille * 0.075);
+      ailes.remplir(eventails);
+      coeur.m.material.opacity = f; halo.m.material.opacity = 0.55 * f * (0.8 + 0.2 * Math.sin(horloge * 40));
+      ailes.m.material.opacity = 0.3 * f * (0.85 + 0.15 * Math.sin(horloge * 23));
+      lueur.position.copy(L(0, 0.03, 0.05)); lueur.material.opacity = 0.75 * f;
+      oeil.position.copy(L(0, 0.09, 0.28)); oeil.material.opacity = f;
+    }, () => { coeur.jeter(); halo.jeter(); ailes.jeter(); oter(lueur); oter(oeil); });
+    return { pos: () => p.clone() };
   }
   // le dragon : son corps de rubans, et des flammes de Blender tout le long (elles le suivent avec un retard)
   function dragon(chemin, duree, c, taille = 4.2) {
@@ -2569,20 +3018,33 @@ float brBruit(vec3 p) {
         if (x.pa) plusTard(0.3, () => { gerbe(auDessus(x.pa, 0), c, 30, 6, -2, 1, 1); planche("eclair", auDessus(x.pa, 0), { taille: 10, duree: 1.4, axe: "ecran", vitesse: 2.2 }); });
         plusTard(0.4, () => { uCiel.uEclair.value = 1.4; nuages(ciel, 16, 40, new THREE.Color(0.5, 0.52, 0.62), 60, { force: 0.5, etale: 1.2 }); son("foudre-tonnerre"); });
         for (let k = 0; k < 6; k++) plusTard(0.9 + k * 0.28, () => { uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 0.9 + Math.random() * 0.5); const q = ciel.clone().add(V3((Math.random() - 0.5) * 40, 0, (Math.random() - 0.5) * 40)); flash(q, new THREE.Color(0.7, 0.8, 1), 10, 30, 0.3, 0.7); });
-        // 2. la tempête : les éclairs tombent tout autour, de plus en plus près
+        // l'oiseau de tonnerre : il sort des nuages (derrière l'île), tourne au-dessus d'elle en lançant des éclairs,
+        // remonte au-dessus de l'autre, et plonge sur lui : il devient la colonne de foudre finale
+        const T = 6.0, TO = 1.5, mer = versLaMer(M), haut0 = M.clone().addScaledVector(mer, -55).add(V3(0, 40, 0));
+        const tour = (v) => { const a = Math.atan2(-mer.z, -mer.x) + v * Math.PI * 2.3; return V3(M.x + Math.cos(a) * 24, M.y + 19 + 4 * Math.sin(v * Math.PI * 2), M.z + Math.sin(a) * 24); };
+        const auDessusB = B.clone().addScaledVector(versLaMer(B), 8).add(V3(0, 44, 0));
+        const vol = (u) => {
+          if (u < 0.2) return haut0.clone().lerp(tour(0), lisse3(u / 0.2));
+          if (u < 0.76) return tour((u - 0.2) / 0.56);
+          if (u < 0.88) return tour(1).lerp(auDessusB, lisse3((u - 0.76) / 0.12));
+          return auDessusB.clone().lerp(B, entre3((u - 0.88) / 0.12));
+        };
+        let oiseau = null;
+        plusTard(TO, () => { oiseau = oiseauTonnerre(vol, T - TO, c, 44); son("foudre-oiseau"); uCiel.uEclair.value = 1.6; });
+        plusTard(TO + (T - TO) * 0.8, () => son("foudre-oiseau"));
+        // 2. la tempête : les éclairs tombent tout autour, de plus en plus près (certains partent de l'oiseau)
         const n = 22;
         for (let k = 0; k < n; k++) plusTard(2.6 + k * 0.13, () => {
           const a = Math.random() * Math.PI * 2, r = 30 - 22 * (k / n) + Math.random() * 6, P = V3(M.x + Math.cos(a) * r, 0, M.z + Math.sin(a) * r);
           P.y = sol(P.x, P.z) + 0.3;
           foudreEn(P, 40 + Math.random() * 16, 0.32 + Math.random() * 0.2);
-          if (k % 2 === 0) eclair(P.clone().add(V3((Math.random() - 0.5) * 6, 55, (Math.random() - 0.5) * 6)), P, c, 0.35);
+          if (k % 2 === 0) eclair(oiseau && k % 4 === 0 && k < 18 ? oiseau.pos() : P.clone().add(V3((Math.random() - 0.5) * 6, 55, (Math.random() - 0.5) * 6)), P, c, 0.35);
           if (k % 3 === 0) { anneau(P.x, P.z, c, 6, 0.5); gerbe(P, c, 12, 8, 14, 0.6); nuages(P, 1, 1, TEINTES.grise, 10); son(k % 6 === 3 ? "foudre-tonnerre" : "fr-foudre"); }
           else if (k % 4 === 1) son("foudre-crepite");
           eclat(P.clone().add(V3(0, 1, 0)), 9, { teinte: new THREE.Color(0.7, 0.85, 1.2), vitesse: 2 });
           uCiel.uEclair.value = Math.max(uCiel.uEclair.value, 1.3);
         });
         // 3. la colonne finale
-        const T = 6.0;
         plusTard(T - 0.35, () => { uCiel.uEclair.value = 1.6; flash(ciel, BLANC, 20, 60, 0.4, 0.8); });
         plusTard(T, () => {
           const hautB = B.clone().add(V3(0, 75, 0));
@@ -2597,7 +3059,7 @@ float brBruit(vec3 p) {
         return { impact: T, bandes: 1, plans: [
           { d: 0.9, cam: travelling(deLaMer(A, 10, -1.5, -2), deLaMer(A, 9, -2, -1)), vise: travelling(A.clone().add(V3(0, 3, 0)), A.clone().add(V3(0, 12, 0))), fov: fixe(48), nuit: (u) => 0.3 * u, roulis: fixe(-0.1) },
           { d: 1.6, cam: travelling(deLaMer(M, 74, 20, -4), deLaMer(M, 62, 26, 6)), vise: fixe(ciel.clone().add(V3(0, -14, 0))), fov: fixe(46), nuit: (u) => 0.3 + 0.35 * u, secousse: (u) => 0.2 * u },
-          { d: 2.2, cam: autour(M, 40, 10, -0.7, 0.6), vise: fixe(M.clone().add(V3(0, 4, 0))), fov: fixe(42), nuit: fixe(0.65), secousse: fixe(0.4), lignes: fixe(0.25), roulis: (u) => -0.08 + 0.16 * u },
+          { d: 2.2, cam: autour(M, 40, 10, -0.7, 0.6), vise: fixe(M.clone().add(V3(0, 10, 0))), fov: fixe(44), nuit: fixe(0.65), secousse: fixe(0.4), lignes: fixe(0.25), roulis: (u) => -0.08 + 0.16 * u },
           { d: 1.3, cam: travelling(deLaMer(B, 22, 1, -6), deLaMer(B, 16, 0.5, -3)), vise: fixe(B.clone().add(V3(0, 10, 0))), fov: zoom(40, 50), nuit: fixe(0.65), secousse: fixe(0.5), lignes: (u) => 0.5 * u },
           { d: 1.0, cam: travelling(deLaMer(B, 13, 2, 3), deLaMer(B, 24, 6, 4)), vise: fixe(B.clone().add(V3(0, 3, 0))), fov: zoom(24, 36), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(BLANC, 0.7, 0.16), secousse: decroit(1.8), nuit: (u) => 0.65 * (1 - u), lignes: decroit(0.9, 0.5) },
           { d: 2.0, cam: travelling(deLaMer(B, 36, 12, 8), deLaMer(B, 46, 16, 12)), vise: fixe(B), fov: fixe(36), secousse: decroit(0.25, 0.5) },
@@ -2609,7 +3071,7 @@ float brBruit(vec3 p) {
       (x) => {
         const { A, B } = x;
         if (x.pa && x.pb && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: x.pb.groupe.position.x, z: x.pb.groupe.position.z, t0: horloge + 0.05 };
-        plusTard(0.5, () => { bouleDeFeu(B, 0.8); explosion(B, 22); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.4); son("fr-explosion"); son("explosion-moyenne"); toucher(x); });
+        plusTard(0.5, () => { bouleDeFeu(B, 0.8); explosion(B, 22); rochers(B, 9, 20, 1.6, { chaudes: 0.35 }); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.4); son("fr-explosion"); son("explosion-moyenne"); toucher(x); });
         return { impact: 0.5, plans: [
           { d: 0.5, cam: travelling(deCote(A, B, 16, 3, -8), deCote(A, B, 14, 3, 2)), vise: travelling(A, B), fov: fixe(34), lignes: (u) => 0.6 * u },
           { d: 0.85, cam: travelling(deLaMer(B, 13, 3, -3), deLaMer(B, 20, 5, -4)), vise: fixe(B), fov: zoom(22, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(new THREE.Color(1, 0.7, 0.3), 0.45, 0.12), secousse: decroit(1.2), roulis: fixe(-0.07) },
@@ -2627,6 +3089,7 @@ float brBruit(vec3 p) {
         plusTard(0.3, () => quiSuit("flamme", () => C0.clone().add(V3(0, 2, 0)), 0.75, 7, { teinte: new THREE.Color(1, 0.5, 0.3) }));
         plusTard(1.05, () => {
           bouleDeFeu(C0, 1.6); explosion(C0, 34); plusTard(0.15, () => explosion(C0.clone().add(V3(2, 3, 0)), 22, { sansFumee: true }));
+          rochers(C0, 16, 26, 2, { chaudes: 0.4, angle: 1.1 });
           if (x.pb) teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 1.5); son("fr-explosion"); son("choc"); son("explosion-grosse"); tremblement = Math.max(tremblement, 1.4); if (x.pb && x.pa) repousse(x.pb, x.pa, 5); toucher(x);
         });
         return { impact: 1.05, bandes: 1, plans: [
@@ -2647,6 +3110,7 @@ float brBruit(vec3 p) {
         for (let k = 0; k < n; k++) plusTard(T0 + k * pas, () => {
           const P = D0.clone().lerp(B, (k + 1) / (n + 1.6)); P.x += (Math.random() - 0.5) * 5; P.z += (Math.random() - 0.5) * 5; P.y = sol(P.x, P.z) + 2;
           explosion(P, 16 + k * 0.9, { sansFumee: k % 2 === 1 }); bouleDeFeu(P, 0.35 + k * 0.03);
+          rochers(P, 5 + Math.floor(k / 3), 18 + k, 1.4 + k * 0.05, { chaudes: 0.3 });
           if (k % 2 === 0) son("fr-explosion");
           else if (k % 4 === 3) son("explosion-moyenne");
           tremblement = Math.max(tremblement, 0.6);
@@ -2654,6 +3118,8 @@ float brBruit(vec3 p) {
         const T = T0 + n * pas + 0.35;
         plusTard(T, () => {
           bouleDeFeu(B, 1.6); explosion(B, 42); plusTard(0.12, () => explosion(B.clone().add(V3(0, 7, 0)), 34, { sansFumee: true })); plusTard(0.3, () => explosion(B.clone().add(V3(0, 15, 0)), 28));
+          // (les rochers : beaucoup d'éclats, et quelques gros blocs en fusion qui montent haut)
+          rochers(B, 22, 30, 1.9, { chaudes: 0.35, angle: 1.15 }); rochers(B, 4, 34, 3, { chaudes: 0.7, angle: 1.3, vie: 2.8 });
           anneau(B.x, B.z, c, 40, 1.2); teinter(x.pb, new THREE.Color(1, 0.4, 0.1), 2); son("choc"); son("fr-explosion"); son("explosion-grosse"); tremblement = Math.max(tremblement, 1.7); toucher(x);
         });
         plusTard(T + 0.9, () => { nuages(B.clone().add(V3(0, 16, 0)), 5, 6, TEINTES.sombre, 30, { etale: 0.8 }); nuages(x.P, 4, 8, TEINTES.grise, 18); });
@@ -2744,9 +3210,12 @@ float brBruit(vec3 p) {
         plusTard(T0 + 0.1, () => secouer(x.pb, n * pas + 0.4, 1));
         const T1 = T0 + n * pas + 0.5; // (le grand coup)
         plusTard(T1 - 0.45, () => { son("caoutchouc-etire"); if (pa) effet(0.45, (u) => pa.tete.scale.set(1 - 0.35 * u, 1 + 0.4 * u, 1), () => pa.tete.scale.set(1, 1, 1)); flash(A, c, 3, 12, 0.45, 0.9); });
+        // (le dernier : un poing géant qui gonfle au bout de son bras, puis part ; sans le modèle, l'ancien coup)
+        let geant = false;
+        plusTard(T1 - 0.45, () => { geant = poingGeant(A.clone().add(V3(0, 1, 0)), B, c, { gonfle: 0.45, vol: 0.14, taille: 12 }); });
         plusTard(T1, () => {
-          projectile({ de: A.clone().add(V3(0, 1, 0)), a: B, duree: 0.14, couleur: c, taille: 8, trainee: 1.4 });
-          poingVolant(A.clone().add(V3(0, 1, 0)), B, 0.14, 5.5, c);
+          if (!geant) { projectile({ de: A.clone().add(V3(0, 1, 0)), a: B, duree: 0.14, couleur: c, taille: 8, trainee: 1.4 }); poingVolant(A.clone().add(V3(0, 1, 0)), B, 0.14, 5.5, c); }
+          else gerbe(A.clone().add(V3(0, 2, 0)), BLANC, 20, 10, 8, 0.6);
           plusTard(0.14, () => {
             flash(B, BLANC, 8, 34, 0.5, 1); anneau(B.x, B.z, c, 30, 0.9); anneau(B.x, B.z, BLANC, 18, 0.6); gerbe(B, c, 70, 18, 12, 1);
             eclat(B, 30, { vitesse: 1.2 }); nuages(x.P, 6, 6, TEINTES.poussiere, 20, { etale: 0.5 }); nuages(B, 2, 2, TEINTES.poussiere, 22);
@@ -2757,7 +3226,8 @@ float brBruit(vec3 p) {
           { d: 0.55, cam: travelling(deLaMer(A, 11, 2, -2), deLaMer(A, 9, 1.5, -1.5)), vise: fixe(A), fov: zoom(34, 26), lignes: (u) => 0.4 * u, roulis: fixe(-0.1) },
           { d: 0.55, cam: autour(A, 10, 2, 0.3, -0.3), vise: fixe(A), fov: fixe(28), voile: (u) => [c, 0.1 * u] },
           { d: n * pas * 0.55, cam: (u) => deCote(A, B, 11, 3, 4 + Math.sin(u * 30) * 0.4), vise: fixe(B), fov: fixe(30), secousse: fixe(0.45), lignes: fixe(0.75), roulis: (u) => 0.08 * Math.sin(u * 9) },
-          { d: n * pas * 0.45 + 0.5, cam: (u) => deLaMer(B, 9 + 2 * u, 2, 2 + Math.sin(u * 40) * 0.3), vise: fixe(B), fov: fixe(26), secousse: fixe(0.6), lignes: fixe(0.8), roulis: (u) => -0.06 * Math.sin(u * 11) },
+          { d: n * pas * 0.45 - 0.1, cam: (u) => deLaMer(B, 9 + 2 * u, 2, 2 + Math.sin(u * 40) * 0.3), vise: fixe(B), fov: fixe(26), secousse: fixe(0.6), lignes: fixe(0.8), roulis: (u) => -0.06 * Math.sin(u * 11) },
+          { d: 0.6, cam: travelling(deCote(A, B, 30, 7, -5), deCote(A, B, 27, 6, -3)), vise: fixe(A.clone().lerp(B, 0.3).add(V3(0, 3, 0))), fov: fixe(42), lignes: (u) => 0.5 * u, secousse: (u) => 0.3 * u },
           { d: 0.95, cam: travelling(deLaMer(B, 11, 2.5, 2), deLaMer(B, 26, 7, 4)), vise: fixe(B), fov: zoom(22, 34), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(1.6) },
           { d: 1.7, cam: travelling(deLaMer(B, 32, 11, 6), deLaMer(B, 40, 15, 8)), vise: fixe(B), fov: fixe(36) },
         ] };
@@ -2818,9 +3288,12 @@ float brBruit(vec3 p) {
           s.material.opacity = 0;
           grains.push(s);
         }
+        let trou = null; // (le disque qui tourne autour du trou)
         plusTard(0.9, () => effet(DUR, (u) => {
           const g = u < 0.25 ? u / 0.25 : u < 0.92 ? 1 + 0.25 * (u - 0.25) : (1.17) * (1 - (u - 0.92) / 0.08);
           const r = 2 + 7 * g * (1 + 0.05 * Math.sin(u * 60));
+          if (!trou) trou = disqueTrouNoir(H, c);
+          trou.maj(r, Math.min(1, g * 1.2) * (u > 0.92 ? 1 - (u - 0.92) / 0.08 : 1));
           coeur.scale.setScalar(r * 1.3); coeur.material.opacity = 0.97 * Math.min(1, g);
           bord.scale.setScalar(r * 2.5); bord.material.opacity = Math.min(1, g); bord.material.rotation = u * 16;
           for (const s of grains) {
@@ -2829,7 +3302,7 @@ float brBruit(vec3 p) {
             s.material.opacity = v > 0 && v < 1 ? Math.min(1, v * 4) * (1 - v) : 0;
           }
           if (x.pb && x.pb.etat === "debout" && u > 0.6 && u < 0.9 && !x.combat) x.pb.elan = { x: H.x, z: H.z, t0: horloge };
-        }, () => { oter(coeur); oter(bord); grains.forEach(oter); }));
+        }, () => { oter(coeur); oter(bord); grains.forEach(oter); trou?.finir(); }));
         // les ténèbres montent de tout autour et tournent vers lui
         for (let k = 0; k < 14; k++) {
           const a0 = (k / 14) * Math.PI * 2, r0 = 26 + Math.random() * 14;
@@ -2864,7 +3337,11 @@ float brBruit(vec3 p) {
         const { A, B, c } = x;
         if (x.pa && x.pa.etat === "debout" && !x.combat) x.pa.elan = { x: A.x + (B.x - A.x) * 0.15, z: A.z + (B.z - A.z) * 0.15, t0: horloge + 0.2 };
         plusTard(0.45, () => { verre(A.clone().lerp(B, 0.2), c); son("fr-seisme"); son("seisme-brise"); });
-        plusTard(0.95, () => son("seisme-gronde"));
+        plusTard(0.95, () => {
+          son("seisme-gronde");
+          const d = V3(B.x - A.x, 0, B.z - A.z).normalize(), cote = V3(-d.z, 0, d.x);
+          for (let k = 1; k <= 4; k++) { const Q = A.clone().lerp(B, k / 4.6).addScaledVector(cote, (k % 2 ? 1 : -1) * 1.5); plusTard(k * 0.05, () => plaque(Q, 4 + k * 0.6, cote, 2.2, { incl: 0.7, monte: 0.15 })); }
+        });
         let trait = null;
         plusTard(0.05, () => effet(0.55, (u) => { if (trait) jeter(trait); const bout = A.clone().lerp(B, u); bout.y = sol(bout.x, bout.z) + 0.6; const d0 = A.clone(); d0.y = sol(d0.x, d0.z) + 0.6; trait = ruban(zigzag(d0, bout, 2.5, 4), 0.5, BLANC.clone().lerp(c, 0.4), 0.95); }, () => plusTard(0.6, () => trait && jeter(trait))));
         plusTard(0.95, () => {
@@ -2902,24 +3379,33 @@ float brBruit(vec3 p) {
         const M = A.clone().lerp(B, 0.5);
         plusTard(0.55, () => { verre(A.clone().add(V3(-3, 2, 0)), c); verre(A.clone().add(V3(3, 2, 0)), c); son("fr-seisme"); son("seisme-brise"); tremblement = Math.max(tremblement, 0.6); });
         plusTard(1.3, () => { son("seisme-brise"); verre(A.clone().add(V3(0, 5, 0)), c); anneau(A.x, A.z, BLANC.clone().lerp(c, 0.4), 24, 1); });
-        const n = 12;
+        const n = 12, T = 5.2;
         for (let k = 0; k < n; k++) plusTard(1.8 + k * 0.24, () => {
           anneau(0, 0, BLANC.clone().lerp(c, 0.5), R * (1.4 + k * 0.16), 1.2, niveau + 0.6);
           const a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 26, P = V3(M.x + Math.cos(a) * r, 0, M.z + Math.sin(a) * r); P.y = sol(P.x, P.z);
           gerbe(P.clone().add(V3(0, 1, 0)), TERRE, 16, 12, 18, 1.2, 1.5);
           planche("lave", P, { taille: 14 + Math.random() * 6, teinte: TEINTES.roche, vitesse: 1.1 });
+          // (la terre se soulève en plaques de roche, qui restent dressées jusqu'à la fin)
+          const dehors = V3(P.x - M.x, 0, P.z - M.z).normalize();
+          plaque(P, 7 + Math.random() * 4, dehors, T + 2.6 - (1.8 + k * 0.24));
+          rochers(P, 5, 15, 1.3, { angle: 1.2 });
           nuages(P, 2, 2, TEINTES.poussiere, 16, { etale: 0.2 });
           if (k % 3 === 0) verre(P.clone().add(V3(0, 4, 0)), c);
           if (k % 2 === 0) son("fr-seisme");
           if (k % 4 === 1) son("seisme-gronde");
           tremblement = Math.max(tremblement, 0.9);
         });
-        const T = 5.2;
         plusTard(T - 0.3, () => { flash(A, BLANC, 3, 14, 0.3, 0.9); });
         plusTard(T, () => {
           verre(B, c); verre(B.clone().add(V3(0, 3, 0)), c); verre(B.clone().add(V3(-2, -1, 0)), c); flash(B, BLANC, 8, 34, 0.5, 1); anneau(B.x, B.z, c, 34, 1.1);
           gerbe(B, TERRE, 40, 14, 16, 1.2, 1.6); planche("lave", x.P, { taille: 24, teinte: TEINTES.roche }); nuages(x.P, 6, 6, TEINTES.poussiere, 22, { etale: 0.4 });
           eclat(B, 22, { vitesse: 1.4 }); secouer(x.pb, 1.4, 1.4); son("choc"); son("fr-seisme"); son("seisme-gronde"); son("seisme-brise"); tremblement = Math.max(tremblement, 2); toucher(x);
+          // (le sol éclate autour de lui en plaques dressées vers le dehors, et en rochers)
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2 + Math.random() * 0.4, d = V3(Math.cos(a), 0, Math.sin(a));
+            plusTard(k * 0.03, () => plaque(x.P.clone().addScaledVector(d, 6 + Math.random() * 3), 6 + Math.random() * 3, d, 2.9, { incl: 1.0, monte: 0.16 }));
+          }
+          rochers(B, 16, 24, 1.6, { angle: 1.1 });
         });
         return { impact: T, bandes: 1, plans: [
           { d: 0.75, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 1.5, -2)), vise: fixe(A.clone().add(V3(0, 2, 0))), fov: zoom(32, 26), lignes: (u) => 0.4 * u },
@@ -2983,6 +3469,20 @@ float brBruit(vec3 p) {
         // il gèle : la statue (des aiguilles serrées qui l'enferment), il reste figé
         const TG = 3.6, TC = 6.3; // (il gèle, puis la statue casse)
         let statue = null;
+        // le champ de pics géants : une vague de pics qui court tout autour de l'autre, derrière lui (du côté de la terre :
+        // les caméras sont du côté de la mer, rien ne leur cache la statue), penchés sur lui comme une cage ; puis un
+        // second rang, plus près ; tout éclate avec la statue
+        const champ = [];
+        const mer = versLaMer(P), aMer = Math.atan2(mer.z, mer.x);
+        const autourDe = (k, n, r, h, larg, penche) => {
+          const a = aMer + 1.25 + (k / (n - 1)) * (Math.PI * 2 - 2.5) + (Math.random() - 0.5) * 0.15;
+          const Q = V3(P.x + Math.cos(a) * r, 0, P.z + Math.sin(a) * r);
+          champ.push(picGeant(Q, h, larg, penche, V3(P.x - Q.x, 0, P.z - Q.z).normalize()));
+        };
+        for (let k = 0; k < 11; k++) plusTard(1.75 + k * 0.06, () => { autourDe(k, 11, 10 + Math.random() * 5, 10 + Math.random() * 8, 1.7 + Math.random() * 0.9, 0.35 + Math.random() * 0.25); if (k % 3 === 0) son("glace-brise"); });
+        for (let k = 0; k < 6; k++) plusTard(2.45 + k * 0.05, () => autourDe(k, 6, 6 + Math.random() * 2, 6 + Math.random() * 4, 1.1 + Math.random() * 0.5, 0.25 + Math.random() * 0.2));
+        plusTard(TC, () => champ.forEach((p, k) => plusTard(k * 0.012, () => p.casser())));
+        plusTard(TC + 1.4, () => champ.forEach((p) => p.finir()));
         plusTard(TG, () => {
           // la statue de glace de Blender pousse autour de son affiche (sinon, des pics et la planche de glace)
           statue = statueDeGlace(P, 4.2 * (x.pb?.echelle || 1), 0.9);
@@ -3064,6 +3564,7 @@ float brBruit(vec3 p) {
           flash(S, c, 10, 50, 1.2, 1, true, 10); for (let k = 0; k < 6; k++) plusTard(k * 0.08, () => gerbe(S, k % 2 ? c : new THREE.Color(1, 0.75, 0.3), 40, 30, 22, 2, 2.8));
           planche("lave", S.clone().add(V3(0, -2, 0)), { taille: 60, vitesse: 0.9 }); explosion(S.clone().add(V3(0, 6, 0)), 46, { sansFumee: true });
           brasier(S, 5, 6, 3.4, 22);
+          rochers(S.clone().add(V3(0, 4, 0)), 12, 34, 2.6, { chaudes: 0.85, angle: 1.35, vie: 3.2 });
           son("fr-magma"); son("choc"); son("magma-eruption"); tremblement = Math.max(tremblement, 1.2);
         });
         // la colonne de fumée noire qui monte du cratère
@@ -3076,10 +3577,12 @@ float brBruit(vec3 p) {
           if (!fin) cible.y = sol(cible.x, cible.z) + 1;
           const de = S.clone().add(V3(0, 12, 0));
           const arc = 30, duree = fin ? 0.85 : 0.6;
-          projectile({ de, a: cible, duree, couleur: c, taille: fin ? 7 : 3.8, arc, coeur: new THREE.Color(0.4, 0.1, 0.02), trainee: 1, gravite: 8,
+          meteore(de, cible, duree, arc, fin ? 4.2 : 1.7 + Math.random() * 0.8);
+          projectile({ de, a: cible, duree, couleur: c, taille: fin ? 9 : 4.6, arc, coeur: new THREE.Color(0.4, 0.1, 0.02), trainee: 1, gravite: 8,
             auBout: () => {
               gerbe(cible, c, 24, 10, 24, 1, 2); disque(cible.x, cible.z, 3, c, 1.6, false, 0.8);
               const Q = V3(cible.x, sol(cible.x, cible.z), cible.z);
+              rochers(Q.clone().add(V3(0, 1, 0)), fin ? 0 : 3, 12, 1, { chaudes: 0.7 });
               planche("lave", Q, { taille: fin ? 26 : 14 }); if (!fin) brasier(Q, 1, 1, 1.4, 7);
               if (k % 2) son("fr-magma");
               else if (k % 4 === 0) son("explosion-moyenne");
@@ -3092,6 +3595,7 @@ float brBruit(vec3 p) {
           const P = x.P;
           flash(B, c, 5, 30, 0.7, 0.95, true, 3); anneau(B.x, B.z, new THREE.Color(1, 0.55, 0.2), 28, 0.9); gerbe(B, c, 70, 18, 26, 1.4, 2.4); gerbe(B, new THREE.Color(1, 0.8, 0.4), 24, 12, 18, 0.9, 1.4);
           explosion(B, 30, { image0: 20, teinte: new THREE.Color(1, 0.6, 0.42), sansFumee: true });
+          rochers(B, 14, 24, 1.7, { chaudes: 0.75, angle: 1.1 });
           planche("lave", P, { taille: 34 }); plusTard(0.12, () => planche("lave", P.clone().add(V3(2, 0, 1)), { taille: 26, image0: 4 }));
           plusTard(0.35, () => nuages(B.clone().add(V3(0, 5, 0)), 4, 5, TEINTES.sombre, 26, { etale: 0.4 }));
           disque(P.x, P.z, 9, c, 2.6, false, 0.8); brasier(P, 6, 6, 3, 12);
@@ -3161,10 +3665,19 @@ float brBruit(vec3 p) {
         for (let k = 0; k < 10; k++) plusTard(0.9 + k * 0.4, () => gerbe(H, k % 2 ? BLANC : c, 10, 4, 0, 0.6, 1));
         plusTard(TN - 0.6, () => son("fr-lumiere"));
         plusTard(TN - 2.4, () => son("lumiere-charge"));
+        // les grands rayons : ils sortent de l'étoile pendant qu'elle grossit (de plus en plus, et ils tournent), puis, à
+        // la supernova, d'immenses rayons s'abattent sur toute l'île
+        const ray = c.clone().lerp(BLANC, 0.55).multiplyScalar(1.6);
+        plusTard(0.9, () => faisceaux(H, 8, 26, 2.2, ray, TN - 0.9, { tourne: 0.45, monte: 2.2, sortie: 0.2, force: 0.8 }));
+        plusTard(3.0, () => faisceaux(H, 8, 24, 2.4, ray, TN - 3.0, { tourne: -0.6, monte: 1.6, sortie: 0.15, force: 0.75 }));
+        plusTard(TN, () => {
+          faisceaux(H, 12, 95, 5, ray, 1.1, { bas: 0.95, monte: 0.18, sortie: 0.85, force: 0.55 });
+          faisceaux(H, 8, 130, 2.2, BLANC.clone().multiplyScalar(1.5), 0.9, { bas: 0.6, monte: 0.12, sortie: 0.7, force: 0.45 });
+        });
         plusTard(TN, () => {
           rayons(H, 26, 80, new THREE.Color(1.3, 1.2, 0.9), 1.1);
-          eclat(H, 90, { vitesse: 0.8 }); plusTard(0.1, () => eclat(H, 60, { vitesse: 1.1, rot: 0.4 }));
-          flash(H, BLANC, 16, 80, 0.7, 0.8); gerbe(H, c, 110, 26, 6, 1.6, 1.6); anneau(B.x, B.z, c, 44, 1.3); anneau(M.x, M.z, BLANC, 30, 0.9);
+          eclat(H, 64, { vitesse: 0.9 }); plusTard(0.1, () => eclat(H, 44, { vitesse: 1.2, rot: 0.4 }));
+          flash(H, BLANC, 16, 60, 0.55, 0.7); gerbe(H, c, 110, 26, 6, 1.6, 1.6); anneau(B.x, B.z, c, 44, 1.3); anneau(M.x, M.z, BLANC, 30, 0.9);
           for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; const Q = V3(M.x + Math.cos(a) * 18, 0, M.z + Math.sin(a) * 18); Q.y = sol(Q.x, Q.z) + 1; plusTard(0.1 + k * 0.03, () => eclat(Q, 14, { vitesse: 1.6 })); }
           for (const p of [x.pb]) if (p) { teinter(p, c, 1.8, 2); secouer(p, 1, 1); }
           son("fr-lumiere"); son("choc"); tremblement = Math.max(tremblement, 1.5);

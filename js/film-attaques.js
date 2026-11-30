@@ -22,7 +22,7 @@ const SONS = {
   // et le grand coup des ultimes, et ce qui fait chaque pouvoir (le tonnerre, la glace qui casse, la lave…)
   "dragon-sortie": [["br-at-dragon-sortie", 0.85]], "dragon-vol": [["br-at-dragon-vol", 0.6]], "dragon-rugit": [["br-at-dragon-rugit", 0.8]], "dragon-souffle": [["br-at-dragon-souffle", 0.75]],
   "feu-jet": [["br-at-dragon-souffle", 0.5, 1.3]], "ulti-titre": [["br-at-ulti-titre", 0.55]], "ulti-montee": [["br-at-ulti-montee", 0.5]], "ulti-impact": [["br-at-ulti-impact", 0.7]],
-  "foudre-tonnerre": [["br-at-foudre-tonnerre", 0.8]], "foudre-crepite": [["br-at-foudre-crepite", 0.45]], "explosion-grosse": [["br-at-explosion-grosse", 0.8]], "explosion-moyenne": [["br-at-explosion-grosse", 0.5, 2]],
+  "foudre-tonnerre": [["br-at-foudre-tonnerre", 0.8]], "foudre-crepite": [["br-at-foudre-crepite", 0.45]], "foudre-oiseau": [["br-at-foudre-oiseau", 0.8]], "explosion-grosse": [["br-at-explosion-grosse", 0.8]], "explosion-moyenne": [["br-at-explosion-grosse", 0.5, 2]],
   "caoutchouc-etire": [["br-at-caoutchouc-etire", 0.6]], "caoutchouc-poing": [["br-at-caoutchouc-poing", 0.6]], "tenebres-aspire": [["br-at-tenebres-aspire", 0.65]], "tenebres-coup": [["br-at-tenebres-coup", 0.75]],
   "seisme-gronde": [["br-at-seisme-gronde", 0.7]], "seisme-brise": [["br-at-seisme-brise", 0.65]], "glace-gel": [["br-at-glace-gel", 0.6]], "glace-souffle": [["br-at-glace-gel", 0.5, 1.4]], "glace-brise": [["br-at-glace-brise", 0.7]],
   "magma-eruption": [["br-at-magma-eruption", 0.8]], "magma-coulee": [["br-at-magma-coulee", 0.55]], "lumiere-rayon": [["br-at-lumiere-rayon", 0.55]], "lumiere-charge": [["br-at-lumiere-charge", 0.55]],
