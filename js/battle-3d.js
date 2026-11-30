@@ -1586,7 +1586,13 @@ void main(){
   const cvCarton = toile(1024, 300), texCarton = texture(cvCarton);
   const carton = new THREE.Mesh(geoEcran, matEcran({ map: texCarton }));
   voileEcran.renderOrder = 990; traitsVitesse.renderOrder = 991; bandeHaut.renderOrder = bandeBas.renderOrder = 992; carton.renderOrder = 995;
-  for (const m of [voileEcran, traitsVitesse, bandeHaut, bandeBas, carton]) { m.position.z = -1; m.visible = false; m.frustumCulled = false; camera.add(m); }
+  // le négatif d'une « impact frame » quand il n'y a pas la lueur (téléphone) : un seul calque qui inverse les couleurs
+  const negatif = new THREE.Mesh(geoEcran, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, toneMapped: false, fog: false, transparent: true,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.ZeroFactor }));
+  negatif.renderOrder = 989;
+  // (couche 1 : les calques de l'écran se dessinent après la lueur et les impact frames, nets)
+  for (const m of [negatif, voileEcran, traitsVitesse, bandeHaut, bandeBas, carton]) { m.position.z = -1; m.visible = false; m.frustumCulled = false; m.layers.set(1); camera.add(m); }
+  camera.layers.enable(1);
   let cartonVie = null; // { t0, duree }
   // le nom de l'attaque : une bande noire penchée, le nom en grand (dégradé de la couleur du fruit), qui frappe au-dessus
   function dessinerCarton(nom, couleur, qui, rang) {
@@ -2416,6 +2422,7 @@ void main(){
     x.P = x.pb ? piedDe(x.pb) : V3(x.B.x, sol(x.B.x, x.B.z), x.B.z);
     const r = film(x);
     if (!r) return null;
+    plusTard(r.impact, () => impactFrame(rang)); // (le coup : 2 ou 3 images en noir et blanc, façon anime)
     // (le nom sur le carton : celui qui lance l'attaque ; pour le caoutchouc et la lumière qui esquivent, celui qui la subit)
     const qui = rang === 1 && (fruit === "caoutchouc" || fruit === "lumiere") ? x.pb || x.pa : x.pa || x.pb;
     dessinerCarton(ATTAQUES[fruit][rang], x.c, qui?.d?.nom || "", rang);
@@ -3059,18 +3066,142 @@ void main(){
     }
   }
   let facteur = 1; // la vitesse du temps sur l'île (la rediff peut passer en ×2)
+  // ---------- la lueur (ordinateur seulement) et les « impact frames » ----------
+  // La lueur : l'île se dessine dans une image en haute dynamique ; ce qui dépasse le blanc (le feu, la lave, la foudre, la
+  // lumière, les éclats) est flouté en petit et rajouté autour. Les impact frames : au coup d'une attaque, 2 ou 3 images en
+  // noir et blanc tranché, en négatif, avec des traits d'encre (rouges pour l'ultime), comptées en vrai temps (le ralenti ne
+  // les allonge pas). Sur téléphone, pas de lueur, et l'impact frame est un simple négatif. Rien en « mouvements réduits ».
+  let reel = 0, impactSeq = null;
+  function impactFrame(rang) {
+    if (reduit) return;
+    const ROUGE = new THREE.Color(0.95, 0.1, 0.08);
+    impactSeq = { t0: reel, etapes: rang === 2 ? [[0.07, 1, BLANC], [0.05, 0, BLANC], [0.07, 1, ROUGE], [0.04, 0, BLANC]] : rang === 1 ? [[0.06, 1, BLANC], [0.05, 0, BLANC]] : [[0.065, 1, BLANC]] };
+  }
+  function impactActuel() {
+    if (!impactSeq) return null;
+    let t = reel - impactSeq.t0;
+    for (const e of impactSeq.etapes) { if (t < e[0]) return e; t -= e[0]; }
+    impactSeq = null;
+    return null;
+  }
+  const quadScene = new THREE.Scene(), quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  quadScene.add(quad);
+  const VERT_QUAD = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+  const passe = (frag, uniforms, toneMapped = false) => new THREE.ShaderMaterial({ vertexShader: VERT_QUAD, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped });
+  let post = null;
+  const peutLueur = !petit && !reduit && rendu.capabilities.isWebGL2 && (rendu.extensions.has("EXT_color_buffer_float") || rendu.extensions.has("EXT_color_buffer_half_float"));
+  if (peutLueur) {
+    const cible = (samples = 0) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });
+    const P = { scene: cible(4), l1: cible(), l1b: cible(), l2: cible(), l2b: cible(), taille: new THREE.Vector2(-1, -1) };
+    P.reduire = passe(`uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uSeuil; varying vec2 vUv;
+      void main() {
+        vec3 c = (texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb
+          + texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb) * 0.25;
+        float m = max(c.r, max(c.g, c.b));
+        gl_FragColor = vec4(c * smoothstep(uSeuil, uSeuil + 0.8, m), 1.0);
+      }`, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uSeuil: { value: 1.1 } });
+    P.flou = passe(`uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;
+      void main() {
+        vec3 c = texture2D(tSrc, vUv).rgb * 0.2270270270;
+        c += (texture2D(tSrc, vUv + uDir * 1.3846153846).rgb + texture2D(tSrc, vUv - uDir * 1.3846153846).rgb) * 0.3162162162;
+        c += (texture2D(tSrc, vUv + uDir * 3.2307692308).rgb + texture2D(tSrc, vUv - uDir * 3.2307692308).rgb) * 0.0702702703;
+        gl_FragColor = vec4(c, 1.0);
+      }`, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+    P.final = passe(`uniform sampler2D tScene; uniform sampler2D tL1; uniform sampler2D tL2; uniform float uLueur;
+      uniform float uImpact; uniform float uInverse; uniform vec3 uTeinte; uniform vec2 uTexel; varying vec2 vUv;
+      float lum(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return l / (1.0 + l); }
+      void main() {
+        vec3 c = texture2D(tScene, vUv).rgb + (texture2D(tL1, vUv).rgb * 0.9 + texture2D(tL2, vUv).rgb * 0.75) * uLueur;
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        if (uImpact > 0.5) {
+          float gx = lum(texture2D(tScene, vUv + vec2(uTexel.x, 0.0)).rgb) - lum(texture2D(tScene, vUv - vec2(uTexel.x, 0.0)).rgb);
+          float gy = lum(texture2D(tScene, vUv + vec2(0.0, uTexel.y)).rgb) - lum(texture2D(tScene, vUv - vec2(0.0, uTexel.y)).rgb);
+          float trait = smoothstep(0.06, 0.13, length(vec2(gx, gy)));
+          float v = smoothstep(0.42, 0.48, dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)));
+          v = mix(v, 1.0 - v, uInverse);
+          v = mix(v, 1.0 - v, trait);
+          gl_FragColor.rgb = mix(vec3(0.03, 0.02, 0.03), uTeinte, v);
+        }
+      }`, { tScene: { value: null }, tL1: { value: null }, tL2: { value: null }, uLueur: { value: 0.85 }, uImpact: { value: 0 }, uInverse: { value: 1 }, uTeinte: { value: new THREE.Color(1, 1, 1) }, uTexel: { value: new THREE.Vector2() } }, true);
+    post = P;
+  }
+  const tailleTampon = new THREE.Vector2();
+  function passer(mat, vers) { quad.material = mat; rendu.setRenderTarget(vers); rendu.render(quadScene, quadCam); }
+  function rendre() {
+    const e = impactActuel();
+    if (!post) {
+      negatif.visible = Boolean(e && e[1]);
+      if (negatif.visible) { negatif.material.color.copy(e[2]); const hh = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); negatif.scale.set(hh * camera.aspect * 1.05, hh * 1.05, 1); }
+      rendreJuste(rendu, scene, camera);
+      return;
+    }
+    const P = post;
+    rendu.getDrawingBufferSize(tailleTampon);
+    if (!tailleTampon.equals(P.taille)) {
+      P.taille.copy(tailleTampon);
+      const w = tailleTampon.x, hb = tailleTampon.y;
+      P.scene.setSize(w, hb);
+      P.l1.setSize(Math.ceil(w / 4), Math.ceil(hb / 4)); P.l1b.setSize(Math.ceil(w / 4), Math.ceil(hb / 4));
+      P.l2.setSize(Math.ceil(w / 8), Math.ceil(hb / 8)); P.l2b.setSize(Math.ceil(w / 8), Math.ceil(hb / 8));
+    }
+    // l'île (sans les calques de l'écran), en haute dynamique
+    camera.layers.set(0);
+    rendu.setRenderTarget(P.scene);
+    rendreJuste(rendu, scene, camera);
+    // la lueur : ce qui dépasse le blanc, réduit, flouté, deux fois (une lueur serrée, une large)
+    const w = P.taille.x, hb = P.taille.y;
+    P.reduire.uniforms.tSrc.value = P.scene.texture; P.reduire.uniforms.uTexel.value.set(1 / w, 1 / hb); P.reduire.uniforms.uSeuil.value = 1.1;
+    passer(P.reduire, P.l1);
+    P.flou.uniforms.tSrc.value = P.l1.texture; P.flou.uniforms.uDir.value.set(1 / P.l1.width, 0); passer(P.flou, P.l1b);
+    P.flou.uniforms.tSrc.value = P.l1b.texture; P.flou.uniforms.uDir.value.set(0, 1 / P.l1.height); passer(P.flou, P.l1);
+    P.reduire.uniforms.tSrc.value = P.l1.texture; P.reduire.uniforms.uTexel.value.set(1 / P.l1.width, 1 / P.l1.height); P.reduire.uniforms.uSeuil.value = -1;
+    passer(P.reduire, P.l2);
+    P.flou.uniforms.tSrc.value = P.l2.texture; P.flou.uniforms.uDir.value.set(1 / P.l2.width, 0); passer(P.flou, P.l2b);
+    P.flou.uniforms.tSrc.value = P.l2b.texture; P.flou.uniforms.uDir.value.set(0, 1 / P.l2.height); passer(P.flou, P.l2);
+    // l'image finale (la lueur, le réglage de la lumière, l'impact frame), puis les calques de l'écran par-dessus
+    const F = P.final.uniforms;
+    F.tScene.value = P.scene.texture; F.tL1.value = P.l1.texture; F.tL2.value = P.l2.texture;
+    F.uTexel.value.set(2.2 / w, 2.2 / hb);
+    F.uImpact.value = e ? 1 : 0;
+    if (e) { F.uInverse.value = e[1]; F.uTeinte.value.copy(e[2]); }
+    quad.material = P.final;
+    rendu.setRenderTarget(null);
+    rendreJuste(rendu, quadScene, quadCam);
+    camera.layers.set(1);
+    rendu.autoClear = false;
+    rendreJuste(rendu, scene, camera);
+    rendu.autoClear = true;
+    camera.layers.set(0); camera.layers.enable(1);
+  }
+  // (un ordinateur trop lent pour la lueur : on l'enlève, l'île reste fluide)
+  let lenteur = 0;
+  function surveiller(dt) {
+    if (!post || dt <= 0) return;
+    lenteur = dt > 1 / 28 ? lenteur + dt : Math.max(0, lenteur - dt * 0.5);
+    if (lenteur > 4) {
+      for (const k of ["scene", "l1", "l1b", "l2", "l2b"]) post[k].dispose();
+      for (const k of ["reduire", "flou", "final"]) post[k].dispose();
+      post = null;
+    }
+  }
   function dessiner(dt) {
     const vrai = dt;
+    reel += vrai;
     dt *= facteur * tempo; // (tempo : le ralenti d'une attaque)
     horloge += dt;
     animer(Math.min(dt, 0.05 * facteur), Math.min(vrai, 0.1));
-    rendreJuste(rendu, scene, camera);
+    rendre();
   }
   let avant = performance.now();
   function image(maintenant) {
     const dt = Math.max(0, Math.min(0.1, (maintenant - avant) / 1000));
     avant = maintenant;
     dessiner(dt);
+    surveiller(dt);
     raf = enPause ? 0 : requestAnimationFrame(image);
   }
   function pause(oui) {
@@ -3094,7 +3225,7 @@ void main(){
   return {
     etat, focus, pause, redimensionner,
     vitesse(v) { facteur = Math.max(0.25, Math.min(4, Number(v) || 1)); },
-    avancer(dt, rendre = true) { const dj = dt * tempo; horloge += dj; animer(Math.min(dj, 0.05), Math.min(dt, 0.1)); if (rendre) rendreJuste(rendu, scene, camera); },
+    avancer(dt, dessinerAussi = true) { reel += dt; const dj = dt * tempo; horloge += dj; animer(Math.min(dj, 0.05), Math.min(dt, 0.1)); if (dessinerAussi) rendre(); },
     // (la rediff attend la fin des attaques avant de passer au round suivant)
     occupe() { return Boolean(cine) || (avecFilms && file.length > 0); },
     arreter() {
@@ -3106,6 +3237,7 @@ void main(){
       file.length = 0;
       effets.length = 0;
       if (cine) { cine = null; surCinema(false); }
+      if (post) { for (const k of ["scene", "l1", "l1b", "l2", "l2b"]) post[k].dispose(); for (const k of ["reduire", "flou", "final"]) post[k].dispose(); post = null; }
       rendu.dispose();
     },
   };
