@@ -179,7 +179,9 @@ def placer(fr, fruit, bob=0.0, echelle=1.0, dx=0.0):
     return cv2.warpAffine(pre, M, (L, L), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
 
-EXPO = {"mochi": (0.78, 1.25), "fumee": (0.86, 1.15), "cire": (0.9, 1.1)}   # (les fruits très clairs : un peu moins de lumière, un peu plus de contraste)
+EXPO = {"mochi": (0.78, 1.25), "fumee": (0.86, 1.15), "cire": (0.8, 1.22), "repulsion": (0.82, 1.2), "amour": (0.82, 1.2), "dragon": (0.88, 1.12),
+        "leopard": (0.84, 1.18), "glissant": (0.86, 1.15), "chant": (0.8, 1.22), "girafe": (0.84, 1.18),
+        "fantome": (0.88, 1.12), "bulles": (0.9, 1.1)}   # (les fruits très clairs : un peu moins de lumière, un peu plus de contraste)
 
 
 def image_tour(fruit, i):
