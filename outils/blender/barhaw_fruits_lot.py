@@ -26,6 +26,10 @@ try:
         import barhaw_fruits_v5 as J5      # (le lot 4)
     except ImportError:
         J5 = None
+    try:
+        import barhaw_fruits_v6 as K6      # (le lot 5)
+    except ImportError:
+        K6 = None
     c = F.construire(fruit)
     if mode == "essai":
         images = [int(x) for x in args[2].split(",")] if len(args) > 2 else [0, 30, 54, 78]

@@ -20,6 +20,8 @@ AJUST = {                   # (décalage x, décalage y, échelle) pour que chaq
     "phenix": (0, -6, 1.06), "mochi": (0, -4, 1.04), "fumee": (0, -8, 1.0), "ombre": (63, -6, 1.05), "imitation": (0, -6, 1.04), "poids": (0, 0, 1.06),
     # lot 4
     "dragon": (0, -6, 1.0), "amour": (0, -4, 1.0), "fantome": (0, -34, 1.0), "leopard": (0, -4, 1.0), "bulles": (0, -6, 1.0), "glissant": (0, -6, 1.0),
+    # lot 5
+    "chant": (0, -4, 1.02), "repulsion": (0, -6, 1.05), "magnetisme": (0, -8, 1.0), "girafe": (0, 2, 1.0), "cire": (0, -2, 1.0), "glouton": (0, -6, 1.0),
 }
 
 

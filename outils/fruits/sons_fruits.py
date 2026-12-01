@@ -323,6 +323,73 @@ FRUITS = {
         piste("whoosh-elastique.wav", "asetrate=48000*1.9,aresample=48000,highpass=f=700", T + 3.05, 0.34),
         piste("saut.wav", "asetrate=48000*0.8,aresample=48000", T + 3.50, 0.34),
     ],
+    # ---------- lot 5 ----------
+    "chant": [
+        # un chœur qui monte (une nappe claire), la boîte à musique qui s'ouvre : une petite mélodie de clochettes
+        piste("recit-nappe-brillante.wav", "atrim=start=3.0:end=9.0,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=1.3,afade=t=out:st=4.2:d=1.7", 0.2, 2.6),
+        piste("ts-magie.wav", "aecho=0.8:0.5:150|310:0.3|0.15", T - 0.38, 0.50),
+        piste("recit-verre-chante.wav", "atrim=start=0.45:end=3.5,asetpts=PTS-STARTPTS,aecho=0.8:0.6:220|450:0.35|0.2,afade=t=in:st=0:d=0.2,afade=t=out:st=2.0:d=1.0", T + 0.10, 1.2),
+        piste("cloche.wav", "asetrate=48000*2.000,aresample=48000,highpass=f=500,aecho=0.8:0.6:120|250:0.4|0.2", T + 0.70, 2.6),
+        piste("cloche.wav", "asetrate=48000*2.520,aresample=48000,highpass=f=500,aecho=0.8:0.6:120|250:0.4|0.2", T + 0.95, 2.1),
+        piste("cloche.wav", "asetrate=48000*2.996,aresample=48000,highpass=f=500,aecho=0.8:0.6:120|250:0.4|0.2", T + 1.20, 2.6),
+        piste("cloche.wav", "asetrate=48000*4.000,aresample=48000,highpass=f=500,aecho=0.8:0.6:120|250:0.4|0.2", T + 1.45, 2.1),
+        piste("cloche.wav", "asetrate=48000*3.364,aresample=48000,highpass=f=500,aecho=0.8:0.6:120|250:0.4|0.2", T + 1.70, 2.6),
+        piste("cloche.wav", "asetrate=48000*2.996,aresample=48000,highpass=f=500,aecho=0.8:0.6:120|250:0.4|0.2", T + 2.20, 2.1),
+        piste("cloche.wav", "asetrate=48000*2.520,aresample=48000,highpass=f=500,aecho=0.8:0.6:120|250:0.4|0.2", T + 2.45, 2.6),
+        piste("cloche.wav", "asetrate=48000*2.996,aresample=48000,highpass=f=500,aecho=0.8:0.6:120|250:0.4|0.2", T + 2.70, 2.1),
+        piste("cloche.wav", "asetrate=48000*4.000,aresample=48000,highpass=f=500,aecho=0.8:0.6:120|250:0.4|0.2", T + 3.20, 2.6),
+    ],
+    "repulsion": [
+        # un « pop » d'air au coup, puis l'onde sourde qui pousse l'air (toutes les 2 s)
+        piste("br-onde.wav", "asetrate=48000*0.7,aresample=48000,lowpass=f=1800", T - 0.42, 0.66),
+        piste("pop-bulle.wav", "asetrate=48000*0.6,aresample=48000,aecho=0.8:0.5:90:0.3", T + 0.0, 0.50),
+        piste("whoosh-airy.wav", "asetrate=48000*0.5,aresample=48000,aecho=0.8:0.5:120:0.3", T + 0.06, 0.42),
+        piste("ts-rafale.wav", "asetrate=48000*0.7,aresample=48000,lowpass=f=2500,afade=t=in:st=0:d=0.2", T + 0.95, 0.24),
+        piste("br-onde.wav", "asetrate=48000*0.7,aresample=48000,lowpass=f=1500", T + 1.60, 0.46),
+        piste("pop-bulle.wav", "asetrate=48000*0.5,aresample=48000,aecho=0.8:0.5:90:0.3", T + 2.0, 0.36),
+        piste("ts-rafale.wav", "asetrate=48000*0.6,aresample=48000,lowpass=f=2200,afade=t=in:st=0:d=0.2", T + 2.9, 0.20),
+        piste("br-onde.wav", "asetrate=48000*0.65,aresample=48000,lowpass=f=1300,afade=t=out:st=0.8:d=0.6", T + 3.55, 0.36),
+    ],
+    "magnetisme": [
+        # le métal qui claque au coup, le bourdonnement de l'aimant, la ferraille qui s'assemble
+        piste("ts-impact-metal.wav", "atrim=start=1.25,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.5,afade=t=out:st=2.2:d=1.4", T - 0.78, 0.44),
+        piste("rt-drone.wav", "atrim=start=6.0:end=10.6,asetpts=PTS-STARTPTS,asetrate=48000*1.5,aresample=48000,afade=t=in:st=0:d=0.3,afade=t=out:st=2.0:d=1.0", T + 0.15, 0.60),
+        piste("rt-cadenas.wav", "atrim=start=0.45:end=0.85,asetpts=PTS-STARTPTS,aecho=0.8:0.4:70:0.3", T + 0.90, 1.0),
+        piste("rt-cadenas.wav", "atrim=start=0.45:end=0.85,asetpts=PTS-STARTPTS,asetrate=48000*1.3,aresample=48000,aecho=0.8:0.4:70:0.3", T + 1.70, 0.9),
+        piste("cr-pieces.wav", "asetrate=48000*0.7,aresample=48000,lowpass=f=5000,afade=t=out:st=2.4:d=1.0", T + 2.00, 0.34),
+        piste("rt-cadenas.wav", "atrim=start=0.45:end=0.85,asetpts=PTS-STARTPTS,asetrate=48000*0.85,aresample=48000,aecho=0.8:0.4:70:0.3", T + 2.60, 1.0),
+        piste("rt-cadenas.wav", "atrim=start=0.45:end=0.85,asetpts=PTS-STARTPTS,asetrate=48000*1.15,aresample=48000,aecho=0.8:0.4:70:0.3", T + 3.30, 0.9),
+    ],
+    "girafe": [
+        # un grand coup sourd ; le fruit se balance très haut : du bois qui craque, un souffle
+        piste("impact-taiko.wav", "lowpass=f=420,afade=t=out:st=1.6:d=1.4", T - 0.04, 0.50),
+        piste("recit-bois-grince.wav", "atrim=start=0.2:end=2.4,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.2,afade=t=out:st=1.7:d=0.5", T + 0.55, 0.70),
+        piste("ts-rafale-longue.wav", "asetrate=48000*0.7,aresample=48000,lowpass=f=2500,afade=t=in:st=0:d=0.3", T + 1.90, 0.30),
+        piste("recit-bois-grince.wav", "atrim=start=3.9:end=5.6,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.2,afade=t=out:st=1.2:d=0.5", T + 2.60, 0.60),
+    ],
+    "cire": [
+        # la mèche qui s'allume, un glouglou de cire épaisse ; la mèche crépite
+        piste("potion.wav", "asetrate=48000*0.6,aresample=48000,lowpass=f=2600", T - 0.72, 0.55),
+        piste("cr-feu.wav", "highpass=f=300", T - 0.28, 0.46),
+        piste("recit-feu-de-camp.wav", "atrim=start=0:end=4.4,asetpts=PTS-STARTPTS,highpass=f=1200,afade=t=in:st=0:d=0.3,afade=t=out:st=3.0:d=1.3", T + 0.20, 1.5),
+        # les gouttes de cire qui tombent, et la cire qui craque en durcissant
+        piste("rt-goutte.wav", "asetrate=48000*0.7,aresample=48000,lowpass=f=3000,aecho=0.8:0.5:100:0.3", T + 1.10, 0.36),
+        piste("cr-plouf.wav", "asetrate=48000*0.6,aresample=48000,lowpass=f=1400,afade=t=out:st=0.8:d=0.8", T + 1.50, 0.26),
+        piste("recit-glace-craque.wav", "atrim=start=0.2:end=1.3,asetpts=PTS-STARTPTS,asetrate=48000*1.1,aresample=48000,highpass=f=700,afade=t=out:st=0.7:d=0.3", T + 2.50, 0.30),
+        piste("rt-goutte.wav", "asetrate=48000*0.62,aresample=48000,lowpass=f=3000,aecho=0.8:0.5:100:0.3", T + 3.10, 0.34),
+    ],
+    "glouton": [
+        # un coup de canon au coup ; il aspire les cailloux… et referme d'un coup (1,7 s et 3,7 s après), il mâche, un petit rot
+        piste("recit-canon.wav", "afade=t=out:st=2.0:d=1.4", T - 0.58, 0.62),
+        piste("ts-whoosh-net.wav", "areverse,lowpass=f=3500,afade=t=in:st=0:d=0.4", T + 0.55, 0.36),
+        piste("rt-cadenas.wav", "atrim=start=0.45:end=0.85,asetpts=PTS-STARTPTS,asetrate=48000*0.7,aresample=48000", T + 1.70, 1.2),
+        piste("pop-bulle.wav", "asetrate=48000*0.45,aresample=48000,lowpass=f=1500", T + 1.72, 0.55),
+        piste("potion.wav", "atrim=start=0.15:end=0.75,asetpts=PTS-STARTPTS,asetrate=48000*0.8,aresample=48000,lowpass=f=1800", T + 1.95, 0.34),
+        piste("potion.wav", "atrim=start=0.15:end=0.75,asetpts=PTS-STARTPTS,asetrate=48000*0.9,aresample=48000,lowpass=f=1800", T + 2.25, 0.30),
+        piste("ts-whoosh-net.wav", "areverse,lowpass=f=3500,afade=t=in:st=0:d=0.4", T + 2.60, 0.32),
+        piste("rt-cadenas.wav", "atrim=start=0.45:end=0.85,asetpts=PTS-STARTPTS,asetrate=48000*0.75,aresample=48000", T + 3.70, 1.1),
+        piste("recit-crapaud.wav", "asetrate=48000*0.8,aresample=48000,lowpass=f=2400,afade=t=out:st=0.5:d=0.25", T + 3.85, 0.42),
+    ],
 }
 
 def fabriquer(fruit, sortie):

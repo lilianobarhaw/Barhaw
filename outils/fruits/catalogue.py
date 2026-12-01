@@ -38,4 +38,11 @@ FRUITS = {
     "leopard": {"numero": 25, "nom": "Neko Neko no Mi, modèle Léopard", "pouvoir": "Le fruit du Léopard", "type": "Zoan", "rarete": "epique", "teinte": (1.0, 0.74, 0.25), "fond": (0.22, 0.13, 0.02)},
     "bulles": {"numero": 26, "nom": "Awa Awa no Mi", "pouvoir": "Le fruit des Bulles", "type": "Paramecia", "rarete": "rare", "teinte": (0.60, 0.90, 1.0), "fond": (0.04, 0.13, 0.20)},
     "glissant": {"numero": 27, "nom": "Sube Sube no Mi", "pouvoir": "Le fruit du Glissant", "type": "Paramecia", "rarete": "commun", "teinte": (1.0, 0.66, 0.78), "fond": (0.20, 0.08, 0.12)},
+    # lot 5
+    "chant": {"numero": 28, "nom": "Uta Uta no Mi", "pouvoir": "Le fruit du Chant", "type": "Paramecia", "rarete": "mythique", "teinte": (1.0, 0.70, 0.80), "fond": (0.24, 0.08, 0.14)},
+    "repulsion": {"numero": 29, "nom": "Nikyu Nikyu no Mi", "pouvoir": "Le fruit de la Répulsion", "type": "Paramecia", "rarete": "legendaire", "teinte": (0.62, 0.84, 1.0), "fond": (0.05, 0.12, 0.24)},
+    "magnetisme": {"numero": 30, "nom": "Jiki Jiki no Mi", "pouvoir": "Le fruit du Magnétisme", "type": "Paramecia", "rarete": "epique", "teinte": (0.72, 0.55, 1.0), "fond": (0.12, 0.06, 0.22)},
+    "girafe": {"numero": 31, "nom": "Ushi Ushi no Mi, modèle Girafe", "pouvoir": "Le fruit de la Girafe", "type": "Zoan", "rarete": "rare", "teinte": (1.0, 0.80, 0.42), "fond": (0.22, 0.14, 0.04)},
+    "cire": {"numero": 32, "nom": "Doru Doru no Mi", "pouvoir": "Le fruit de la Cire", "type": "Paramecia", "rarete": "rare", "teinte": (1.0, 0.86, 0.60), "fond": (0.22, 0.15, 0.06)},
+    "glouton": {"numero": 33, "nom": "Baku Baku no Mi", "pouvoir": "Le fruit du Glouton", "type": "Paramecia", "rarete": "commun", "teinte": (0.60, 0.95, 0.50), "fond": (0.06, 0.16, 0.05)},
 }

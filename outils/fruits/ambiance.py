@@ -66,6 +66,13 @@ AUTRES = {
     "leopard": [("poussiere", (0.72, 0.56, 0.30))],
     "bulles": [("bulles", (0.75, 1.0, 1.25))],
     "glissant": [("paillettes", (1.3, 0.80, 0.95))],
+    # lot 5
+    "chant": [("spirale",), ("paillettes", (1.3, 0.85, 0.60))],
+    "repulsion": [("poussiere", (0.55, 0.66, 0.85))],
+    "magnetisme": [("etincelles",), ("paillettes", (0.95, 0.80, 1.3))],
+    "girafe": [("poussiere", (0.75, 0.62, 0.36))],
+    "cire": [("braises", (1.0, 0.60, 0.20), (1.0, 0.86, 0.50), 0.6, 0.4)],
+    "glouton": [("spirale",)],
 }
 
 
@@ -120,6 +127,10 @@ class Ambiance:
             u = (t % 4.0 - 3.4) / 0.6
             if 0 <= u < 1:
                 return {"anneau_lumiere": (2.0 + 9.0 * u, 1.5 * (1 - u) ** 1.5)}
+        if f == "repulsion":   # l'onde qui pousse l'air (toutes les 2 s)
+            u = (t % 2.0) / 1.2
+            if u < 1:
+                return {"anneau_lumiere": (1.5 + 8.5 * u, 1.1 * (1 - u) ** 1.5)}
         if f == "leopard":     # il bondit (2,1 s après le début de chaque tour) : des traces s'allument sur la stèle
             u = (t % 4.0 - 2.1) / 0.9
             if 0 <= u < 1:
@@ -139,8 +150,8 @@ class Ambiance:
     # ---------- l'air qui ondule (avant de poser le fruit) ----------
     def deformer(self, img, t):
         f = self.fruit
-        if f in ("feu", "magma", "phenix"):
-            a = 2.8 if f == "magma" else 2.2
+        if f in ("feu", "magma", "phenix", "cire"):
+            a = 2.8 if f == "magma" else 1.2 if f == "cire" else 2.2
             dx = a * np.sin(self.y / 9.0 + DEUX_PI * 13 * t / DUREE) * self.chaleur
             dy = 1.4 * np.sin(self.x / 13.0 + DEUX_PI * 9 * t / DUREE) * self.chaleur
             return cv2.remap(img, self.x + dx, self.y + dy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
