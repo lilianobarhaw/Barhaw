@@ -1141,6 +1141,10 @@ vec3 brLumieres() {
   const FRUIT_COULEURS = Object.fromEntries(Object.entries({
     feu: [1, 0.36, 0.06], foudre: [0.35, 0.7, 1], explosion: [1, 0.3, 0.05], caoutchouc: [1, 0.3, 0.16], tenebres: [0.62, 0.3, 1],
     seisme: [0.4, 0.85, 1], glace: [0.55, 0.85, 1], magma: [1, 0.33, 0.05], lumiere: [1, 0.85, 0.35],
+    // lots 2 à 4 (leurs films d'attaque arrivent plus tard : en attendant, leur coup est une gerbe à leur couleur)
+    operation: [0.36, 0.78, 1], sable: [0.91, 0.7, 0.35], resurrection: [0.55, 1, 0.69], fil: [1, 0.44, 0.71], eclosion: [0.72, 0.49, 1], decoupage: [1, 0.36, 0.3],
+    phenix: [0.3, 0.82, 1], mochi: [1, 0.72, 0.84], fumee: [1, 0.62, 0.52], ombre: [0.58, 0.36, 1], imitation: [0.72, 0.86, 1], poids: [0.86, 0.8, 0.66],
+    dragon: [0.25, 0.95, 0.85], amour: [1, 0.45, 0.68], fantome: [0.82, 0.72, 1], leopard: [1, 0.74, 0.25], bulles: [0.6, 0.9, 1], glissant: [1, 0.66, 0.78],
   }).map(([k, [r, g, b]]) => [k, new THREE.Color(r, g, b)]));
   // un point au-dessus de l'affiche d'un pirate (marge : de combien au-dessus de son bord), ou devant son milieu
   const auDessus = (p, marge = 1.5) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + 8.4 * p.echelle + marge, p.groupe.position.z);
@@ -1440,6 +1444,11 @@ vec3 brLumieres() {
     } else if (id === "caoutchouc") {
       anneau(x, z, c, 10, 0.6);
       gerbe(M, c, 20, 8, 12, 0.8);
+    } else {
+      // (un fruit qui n'a pas encore son effet à lui : une gerbe, un éclat et un anneau à sa couleur)
+      gerbe(M, c, 36, 11, 8, 1.1, 1.6);
+      flash(M, c, 4, 16, 0.5, 0.85);
+      anneau(x, z, c, 12, 0.8);
     }
   }
   // la foudre : un zigzag du ciel, ses branches, le ciel qui s'éclaire

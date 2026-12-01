@@ -14,6 +14,12 @@ ECH_FRUIT = 1300.0 / 1493.33  # les images du tour (840) → la taille du fruit 
 AJUST = {                   # (décalage x, décalage y, échelle) pour que chaque fruit flotte au même endroit
     "feu": (0, -26, 0.94), "foudre": (0, -52, 0.93), "explosion": (-10, 4, 0.96), "caoutchouc": (0, -8, 1.12),
     "tenebres": (-6, -4, 1.07), "seisme": (0, -22, 1.0), "glace": (0, -10, 1.0), "magma": (0, -10, 1.0), "lumiere": (0, -10, 1.0),
+    # lot 2
+    "operation": (0, -8, 1.0), "sable": (0, -6, 1.12), "resurrection": (0, -6, 1.12), "fil": (-14, -6, 1.0), "eclosion": (0, -4, 1.15), "decoupage": (0, -8, 1.0),
+    # lot 3
+    "phenix": (0, -6, 1.06), "mochi": (0, -4, 1.04), "fumee": (0, -8, 1.0), "ombre": (63, -6, 1.05), "imitation": (0, -6, 1.04), "poids": (0, 0, 1.06),
+    # lot 4
+    "dragon": (0, -6, 1.0), "amour": (0, -4, 1.0), "fantome": (0, -34, 1.0), "leopard": (0, -4, 1.0), "bulles": (0, -6, 1.0), "glissant": (0, -6, 1.0),
 }
 
 

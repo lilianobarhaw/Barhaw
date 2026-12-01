@@ -7,6 +7,7 @@
 #   python3 reveler.py feu [sortie.mp4] [--images 0,36,60]
 import sys, os, subprocess, math
 import numpy as np
+import vite  # (les grands flous, calculés en petit : trois fois plus rapide)
 import cv2
 from PIL import Image
 from compo import Salle, placer, image_tour, tonemap, lisse, CX, CY, L
@@ -148,7 +149,7 @@ def fabriquer(fruit, sortie, seulement=None):
         return
     tmp = sortie[:-4] + ".tmp.mp4"
     cmd = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{L}x{L}", "-r", str(IPS), "-i", "-", "-i", f"son/mix-{fruit}.wav",
-           "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-profile:v", "high", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", tmp]
+           "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "17", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-profile:v", "high", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", tmp]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for f in range(N):
         p.stdin.write(np.round(R.image(f)[..., :3] * 255).astype(np.uint8).tobytes())

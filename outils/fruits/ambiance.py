@@ -45,6 +45,30 @@ def zigzag2d(a, b, ecart, rng, niveaux=5):
     return np.array(pts)
 
 
+# Les fruits des lots 2 et suivants : leur ambiance est une recette (les mêmes particules, à leurs couleurs).
+AUTRES = {
+    "operation": [("paillettes", (0.45, 0.95, 1.5))],
+    "sable": [("neige", (1.2, 0.86, 0.42), 0.9), ("poussiere", (0.62, 0.48, 0.28))],
+    "resurrection": [("braises", (0.30, 1.0, 0.55), (0.75, 1.0, 0.88), 0.75, 0.45), ("fumee", (0.05, 0.12, 0.09), 0.45)],
+    "fil": [("fils", (1.35, 0.72, 1.0)), ("paillettes", (1.3, 0.62, 0.95))],
+    "eclosion": [("petales", (1.0, 0.52, 0.92))],
+    "decoupage": [("etincelles",), ("paillettes", (1.35, 0.72, 0.42))],
+    "phenix": [("braises", (0.18, 0.66, 1.0), (1.0, 0.82, 0.38), 1.0, 0.8)],
+    "mochi": [("neige", (1.0, 0.96, 0.92), 0.55)],
+    "fumee": [("fumee", (0.34, 0.35, 0.40), 0.6), ("braises", (1.0, 0.30, 0.08), (1.0, 0.55, 0.20), 0.7, 0.25)],
+    "ombre": [("fumee", (0.012, 0.006, 0.02), 1.0)],
+    "imitation": [("paillettes", (1.05, 1.2, 1.4))],
+    "poids": [("poussiere", (0.58, 0.52, 0.46))],
+    # lot 4
+    "dragon": [("neige", (0.50, 0.95, 1.15), 0.6), ("fumee", (0.50, 0.56, 0.62), 0.42)],
+    "amour": [("petales", (1.0, 0.48, 0.68)), ("paillettes", (1.3, 0.60, 0.85))],
+    "fantome": [("braises", (0.80, 0.74, 1.0), (1.0, 1.0, 1.0), 0.8, 0.5), ("fumee", (0.10, 0.08, 0.16), 0.38)],
+    "leopard": [("poussiere", (0.72, 0.56, 0.30))],
+    "bulles": [("bulles", (0.75, 1.0, 1.25))],
+    "glissant": [("paillettes", (1.3, 0.80, 0.95))],
+}
+
+
 class Ambiance:
     def __init__(self, fruit, teinte):
         self.fruit = fruit
@@ -88,6 +112,20 @@ class Ambiance:
             u = (t % 4.0 - 1.3) / 0.35
             if 0 <= u < 1:
                 return {"fruit": 1.0 + 0.9 * (1 - u) ** 2}
+        if f == "operation":   # le dôme : un cercle de lumière bleue s'ouvre sur la stèle à chaque tour
+            u = (t % 4.0 - 0.3) / 2.2
+            if 0 <= u < 1:
+                return {"anneau_lumiere": (1.5 + 8.5 * u, 1.3 * (1 - u) ** 1.5)}
+        if f == "poids":       # il retombe (3,4 s après le début de chaque tour) : une onde part du piédestal
+            u = (t % 4.0 - 3.4) / 0.6
+            if 0 <= u < 1:
+                return {"anneau_lumiere": (2.0 + 9.0 * u, 1.5 * (1 - u) ** 1.5)}
+        if f == "leopard":     # il bondit (2,1 s après le début de chaque tour) : des traces s'allument sur la stèle
+            u = (t % 4.0 - 2.1) / 0.9
+            if 0 <= u < 1:
+                return {"anneau_lumiere": (1.5 + 7.0 * u, 1.3 * (1 - u) ** 1.5)}
+        if f in ("ombre", "resurrection", "fantome"):
+            return {"feux": 0.78, "fruit": 0.92}
         return {}
 
     def eclat_foudre(self, t):
@@ -101,8 +139,8 @@ class Ambiance:
     # ---------- l'air qui ondule (avant de poser le fruit) ----------
     def deformer(self, img, t):
         f = self.fruit
-        if f in ("feu", "magma"):
-            a = 2.2 if f == "feu" else 2.8
+        if f in ("feu", "magma", "phenix"):
+            a = 2.8 if f == "magma" else 2.2
             dx = a * np.sin(self.y / 9.0 + DEUX_PI * 13 * t / DUREE) * self.chaleur
             dy = 1.4 * np.sin(self.x / 13.0 + DEUX_PI * 9 * t / DUREE) * self.chaleur
             return cv2.remap(img, self.x + dx, self.y + dy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
@@ -196,7 +234,7 @@ class Ambiance:
         out += (cv2.GaussianBlur(halo, (0, 0), 6.0) * 1.4 + cv2.GaussianBlur(halo, (0, 0), 22.0) * 1.0)[..., None] * (self.teinte * 0.8 + 0.2)[None, None, :]
         return out
 
-    def _fumee(self, img, t, devant):
+    def _fumee(self, img, t, devant, noir=(0.012, 0.006, 0.02), force=1.0):
         F = self.F
         a_tot = np.zeros((L, L), np.float32)
         for i in range(len(F["a"])):
@@ -206,8 +244,8 @@ class Ambiance:
             if (math.sin(ang) < 0) != (not devant):
                 continue
             cv2.circle(a_tot, (int(x * 4), int(y * 4)), int(F["s"][i] * 4 * (0.85 + 0.15 * per(t, 2, i))), float(F["o"][i]), -1, cv2.LINE_AA, 2)
-        a_tot = np.clip(cv2.GaussianBlur(a_tot, (0, 0), 26.0) * 1.2, 0, 0.88)
-        noir = np.array([0.012, 0.006, 0.02], np.float32)
+        a_tot = np.clip(cv2.GaussianBlur(a_tot, (0, 0), 26.0) * 1.2, 0, 0.88) * force
+        noir = np.array(noir, np.float32)
         bord = np.clip(cv2.GaussianBlur(a_tot, (0, 0), 8.0) - cv2.GaussianBlur(a_tot, (0, 0), 30.0), 0, None)
         img = img * (1 - a_tot[..., None]) + noir[None, None, :] * a_tot[..., None]
         return img + (bord * 1.6)[..., None] * (self.teinte * 0.9 + 0.1)[None, None, :]
@@ -226,7 +264,7 @@ class Ambiance:
         g = cv2.GaussianBlur(buf, (0, 0), 0.9) * 1.2 + cv2.GaussianBlur(buf, (0, 0), 6.0) * 1.2
         return g[..., None] * (self.teinte * 0.8 + 0.3)[None, None, :]
 
-    def _poussiere_tombe(self, t):
+    def _poussiere_tombe(self, t, coul=(0.55, 0.5, 0.45)):
         buf = np.zeros((L, L), np.float32)
         for i in range(70):
             age = (t / DUREE * (1 + i % 2) + i * 0.6180339) % 1.0
@@ -235,9 +273,9 @@ class Ambiance:
             v = 0.35 + 0.25 * math.sin(i * 1.7)
             cv2.circle(buf, (int(x * 16), int(y * 16)), int((1.0 + (i % 3) * 0.5) * 16), float(v), -1, cv2.LINE_AA, 4)
         g = cv2.GaussianBlur(buf, (0, 0), 0.7)
-        return g[..., None] * np.array([0.55, 0.5, 0.45], np.float32)[None, None, :]
+        return g[..., None] * np.array(coul, np.float32)[None, None, :]
 
-    def _neige(self, t, devant):
+    def _neige(self, t, devant, coul=(0.85, 0.95, 1.1)):
         buf = np.zeros((L, L), np.float32)
         for i in range(90):
             if (i % 2 == 0) != devant:
@@ -248,9 +286,9 @@ class Ambiance:
             s = 1.2 + (i % 4) * 0.7 * (1.6 if devant else 1.0)
             cv2.circle(buf, (int(x * 16), int(y * 16)), int(s * 16), 0.8, -1, cv2.LINE_AA, 4)
         g = cv2.GaussianBlur(buf, (0, 0), 1.0 if not devant else 1.8)
-        return g[..., None] * np.array([0.85, 0.95, 1.1], np.float32)[None, None, :]
+        return g[..., None] * np.array(coul, np.float32)[None, None, :]
 
-    def _paillettes(self, t, devant):
+    def _paillettes(self, t, devant, coul=(1.2, 1.0, 0.55)):
         buf = np.zeros((L, L), np.float32)
         for i in range(70):
             if (i % 2 == 0) != devant:
@@ -262,7 +300,89 @@ class Ambiance:
             v = max(0.0, per(t, 3 + i % 4, i * 1.3)) ** 3
             cv2.circle(buf, (int(x * 16), int(y * 16)), int(1.8 * 16), float(v), -1, cv2.LINE_AA, 4)
         g = cv2.GaussianBlur(buf, (0, 0), 0.8) * 1.5 + cv2.GaussianBlur(buf, (0, 0), 6.0) * 1.6
-        return g[..., None] * np.array([1.2, 1.0, 0.55], np.float32)[None, None, :]
+        return g[..., None] * np.array(coul, np.float32)[None, None, :]
+
+    def _petales(self, t, devant, coul=(1.0, 0.55, 0.95)):
+        """Des pétales qui tombent en tournant sur eux-mêmes (de petites ellipses qui se montrent de face, puis de côté)."""
+        buf = np.zeros((L, L), np.float32)
+        for i in range(44):
+            if (i % 2 == 0) != devant:
+                continue
+            age = (t / DUREE * (1 + i % 2) + i * 0.6180339) % 1.0
+            x = (i * 131.7) % L + 46 * per(t, 1 + i % 3, i)
+            y = -30 + 1140 * age
+            a = 7.0 + (i % 4) * 2.2 * (1.5 if devant else 1.0)
+            b = max(1.0, a * abs(per(t, 2 + i % 3, i * 2.1)) * 0.62)
+            cv2.ellipse(buf, (int(x * 16), int(y * 16)), (int(a * 16), int(b * 16)), (i * 37 + 180 * t / DUREE * (2 + i % 3)) % 360, 0, 360, 0.75, -1, cv2.LINE_AA, 4)
+        g = cv2.GaussianBlur(buf, (0, 0), 0.9 if not devant else 1.7)
+        return g[..., None] * np.array(coul, np.float32)[None, None, :]
+
+    def _bulles(self, t, devant, coul=(0.75, 1.0, 1.25)):
+        """Des bulles de savon qui montent en se balançant (un cercle fin, un petit reflet), et éclatent en haut."""
+        buf = np.zeros((L, L), np.float32)
+        teinte = np.zeros((L, L, 3), np.float32)
+        palette = [(1.0, 0.55, 0.85), (0.55, 1.0, 0.80), (0.60, 0.80, 1.25), (1.15, 0.95, 0.55)]
+        for i in range(34):
+            if (i % 2 == 0) != devant:
+                continue
+            age = (t / DUREE * (1 + i % 2) + i * 0.6180339) % 1.0
+            x = (i * 151.3) % L + 34 * per(t, 1 + i % 3, i)
+            y = L + 30 - 1100 * age
+            r = (7.0 + (i % 5) * 4.0) * (1.4 if devant else 1.0)
+            v = min(1.0, age * 6) * (1.0 if age < 0.9 else max(0.0, (1 - age) / 0.1))
+            un = np.zeros((L, L), np.float32)
+            cv2.circle(un, (int(x * 16), int(y * 16)), int(r * 16), float(0.8 * v), 2, cv2.LINE_AA, 4)
+            cv2.circle(un, (int((x - r * 0.38) * 16), int((y - r * 0.38) * 16)), int(max(1.2, r * 0.16) * 16), float(1.0 * v), -1, cv2.LINE_AA, 4)
+            buf += un
+            teinte += un[..., None] * np.array(palette[i % 4], np.float32)[None, None, :]
+        g = cv2.GaussianBlur(teinte, (0, 0), 0.8 if not devant else 1.3)
+        halo = cv2.GaussianBlur(buf, (0, 0), 6.0) * 0.5
+        return (g + halo[..., None]) * np.array(coul, np.float32)[None, None, :]
+
+    def _fils(self, t, coul=(1.3, 0.75, 1.0)):
+        """Des fils tendus à travers la salle, qu'on ne voit que quand un reflet glisse dessus."""
+        buf = np.zeros((L, L), np.float32)
+        eclat = np.zeros((L, L), np.float32)
+        for i in range(9):
+            a = (i * 2.399 + 0.4) % math.pi
+            d = FR * (0.25 + 0.5 * ((i * 0.618) % 1)) * (1 if i % 2 else -1)
+            cx, cy = FX - math.sin(a) * d, FY + math.cos(a) * d + 40
+            p0 = (cx - math.cos(a) * 900, cy - math.sin(a) * 900)
+            p1 = (cx + math.cos(a) * 900, cy + math.sin(a) * 900)
+            cv2.line(buf, (int(p0[0] * 16), int(p0[1] * 16)), (int(p1[0] * 16), int(p1[1] * 16)), 0.10 + 0.05 * per(t, 2, i), 1, cv2.LINE_AA, 4)
+            k = ((1 + i % 2) * t / DUREE + i * 0.37) % 1.0   # le reflet court le long du fil
+            gx, gy = p0[0] + (p1[0] - p0[0]) * k, p0[1] + (p1[1] - p0[1]) * k
+            q0 = (gx - math.cos(a) * 46, gy - math.sin(a) * 46)
+            q1 = (gx + math.cos(a) * 46, gy + math.sin(a) * 46)
+            cv2.line(eclat, (int(q0[0] * 16), int(q0[1] * 16)), (int(q1[0] * 16), int(q1[1] * 16)), 1.0, 2, cv2.LINE_AA, 4)
+        g = cv2.GaussianBlur(buf, (0, 0), 0.6) + cv2.GaussianBlur(eclat, (0, 0), 1.2) * 1.2 + cv2.GaussianBlur(eclat, (0, 0), 7.0) * 0.9
+        return g[..., None] * np.array(coul, np.float32)[None, None, :]
+
+    def _jouer(self, op, img, t, devant):
+        """Une ligne de la recette d'un fruit (AUTRES) : une des particules ci-dessus, à ses couleurs."""
+        g = op[0]
+        if g == "braises":
+            return img + self._braises(t, devant, op[1], op[2], force=op[3], part=op[4])
+        if g == "neige":
+            return img + self._neige(t, devant, op[1]) * op[2]
+        if g == "paillettes":
+            return img + self._paillettes(t, devant, op[1])
+        if g == "petales":
+            return img + self._petales(t, devant, op[1])
+        if g == "bulles":
+            return img + self._bulles(t, devant, op[1])
+        if g == "etincelles":
+            return img + self._etincelles(t, devant)
+        if g == "fumee":
+            return self._fumee(img, t, devant, op[1], op[2])
+        if not devant:
+            if g == "poussiere":
+                return img + self._poussiere_tombe(t, op[1])
+            if g == "fils":
+                return img + self._fils(t, op[1])
+            if g == "spirale":
+                return img + self._spirale(t)
+        return img
 
     # ---------- derrière le fruit, devant le fruit ----------
     def derriere(self, img, t):
@@ -285,6 +405,8 @@ class Ambiance:
             img = img + self._neige(t, False)
         elif f == "lumiere":
             img = img + self._paillettes(t, False)
+        for op in AUTRES.get(f, ()):
+            img = self._jouer(op, img, t, False)
         return img
 
     def devant(self, img, t):
@@ -301,10 +423,18 @@ class Ambiance:
             img = img + self._neige(t, True)
         elif f == "lumiere":
             img = img + self._paillettes(t, True)
+        for op in AUTRES.get(f, ()):
+            img = self._jouer(op, img, t, True)
         return img
 
     def secousse(self, t):
         """La salle tremble (le séisme) : un petit décalage (x, y) en pixels."""
+        if self.fruit == "poids":
+            u = (t % 4.0 - 3.4) / 0.4
+            if not (0 <= u < 1):
+                return 0.0, 0.0
+            a = 5.0 * (1 - u) ** 2
+            return a * math.sin(u * 37.0), a * math.cos(u * 29.0)
         if self.fruit != "seisme":
             return 0.0, 0.0
         u = (t % 4.0) / 0.45

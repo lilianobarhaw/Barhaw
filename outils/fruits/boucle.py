@@ -5,6 +5,7 @@
 #   python3 boucle.py <fruit> [sortie.mp4] [--images 0,48,96]   → sortie/<fruit>-boucle.mp4 (1080, à réduire pour le site)
 import sys, os, subprocess, math
 import numpy as np
+import vite  # (les grands flous, calculés en petit : trois fois plus rapide)
 import cv2
 from PIL import Image
 import salle as SA
@@ -108,7 +109,7 @@ def fabriquer(fruit, sortie, seulement=None):
         return
     tmp = sortie[:-4] + ".tmp.mp4"
     cmd = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{L}x{L}", "-r", str(IPS), "-i", "-",
-           "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp]
+           "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for f in range(N):
         p.stdin.write(np.round(B.image(f)[..., :3] * 255).astype(np.uint8).tobytes())
