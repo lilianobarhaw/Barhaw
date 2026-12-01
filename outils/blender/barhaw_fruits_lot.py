@@ -35,7 +35,8 @@ try:
         images = [int(x) for x in args[2].split(",")] if len(args) > 2 else [0, 30, 54, 78]
         b = F.tour(fruit, n=96, taille=(520, 520), echantillons=40, images=images, nom=fruit + "-essai", archive=False)
     else:
-        b = F.tour(fruit, n=96, taille=(840, 840), echantillons=64)
+        ech = int(args[2]) if len(args) > 2 and args[2].isdigit() else 64   # (tour <fruit> [échantillons])
+        b = F.tour(fruit, n=96, taille=(840, 840), echantillons=ech)
     res = {"fruit": fruit, "mode": mode, "etape": "fini", "ok": not b.get("erreurs"), "version": getattr(H, "VERSION", "?"), "construit": c, "tour": {k: b.get(k) for k in ("fait", "sur", "temps", "erreurs", "octets")}, "temps": round(time.time() - t0, 1)}
 except Exception:
     res = {"fruit": fruit, "mode": mode, "etape": "fini", "ok": False, "erreur": traceback.format_exc()[-1800:], "temps": round(time.time() - t0, 1)}

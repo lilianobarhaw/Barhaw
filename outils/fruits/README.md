@@ -12,3 +12,11 @@ Chaque fruit est un dessin **inventé** (son nom seul vient du manga). Il est mo
 7. **Le site** (`site_salle.py <dossier du site> <id> [--mystere]`) : la boucle `videos/fruits/<id>-boucle.mp4` (720 px, une image clé toutes les 12 pour suivre le doigt) et son image fixe `img/fruits/<id>-scene.jpg`, l'affiche `<id>.webp`, la carte `<id>.jpg` (pour Discord) et la révélation `videos/fruits/<id>.mp4` (720 px). `--mystere` refait la salle d'un fruit encore inconnu (`mystere-salle.webp`).
 
 `sons_battle.py <dossier son du site>` refait les bruitages des pouvoirs sur l'île 3D de la Battle (`son/br-fr-<fruit>.m4a`, coupés dans les mêmes couches Artlist, −16 LUFS). `site_fruits.py <dossier du site> --mystere` refait la silhouette du fruit qui dérive (l'alerte). `etalonner.py <id>` rattrape un fruit sorti trop clair du rendu (le Séisme). Ensuite : la ligne du fruit dans `lib/fruits.js` du bot (et l'enlever de `sansImages`).
+
+## Les lots suivants (2 à 5) : la chaîne en plus court
+
+- **Blender** : un lot = un fichier (`barhaw_fruits_v3.py` le lot 2, `v4` le lot 3, `v5` le lot 4, `v6` le lot 5). Le rendu se lance **en arrière-plan** avec `barhaw_fruits_lot.py` (`blender -b --factory-startup --python barhaw_fruits_lot.py -- essai|tour <id> [images | échantillons]`) : le fichier ouvert dans Blender n'est pas touché, et plusieurs fruits se rendent en même temps. **Jamais plus de 8 à la fois** : au-delà, la mémoire de la carte graphique (16 Go) déborde et tout ralentit dix fois.
+- **Pour un nouveau fruit**, quatre lignes à écrire : `catalogue.py` (numéro, nom, rareté, teinte), `compo.AJUST` (sa place dans la salle, `compo.EXPO` s'il est très clair), `ambiance.AUTRES` (sa recette de particules : braises, neige, paillettes, pétales, bulles, fils, fumée, poussière, spirale) et `sons_fruits.FRUITS` (ses couches de sons).
+- **Ensuite** `suite.sh <id>` : il déballe le tour, garde son zip et met dans la file (`file_attente.py`) la révélation, la boucle et les fichiers du site.
+- **`vite.py`** (importé par `reveler.py` et `boucle.py`) : les grands flous sont calculés sur une image réduite. Une vidéo se fabrique en 45 s au lieu de 4 min ; à l'œil c'est pareil.
+- **Les cris** (`son/cri-<id>-<0|1|2>.m4a`) : coupés dans l'enregistrement de Liliano, dans l'ordre du grand livre (les 14 premiers fruits sont faits).

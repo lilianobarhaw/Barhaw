@@ -179,8 +179,15 @@ def placer(fr, fruit, bob=0.0, echelle=1.0, dx=0.0):
     return cv2.warpAffine(pre, M, (L, L), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
 
+EXPO = {"mochi": (0.78, 1.25), "fumee": (0.86, 1.15), "cire": (0.9, 1.1)}   # (les fruits très clairs : un peu moins de lumière, un peu plus de contraste)
+
+
 def image_tour(fruit, i):
-    return np.asarray(Image.open(f"images/{fruit}/{i % 96:03d}.png").convert("RGBA"), np.float32) / 255.0
+    im = np.asarray(Image.open(f"images/{fruit}/{i % 96:03d}.png").convert("RGBA"), np.float32) / 255.0
+    if fruit in EXPO:
+        k, g = EXPO[fruit]
+        im[..., :3] = k * im[..., :3] ** g
+    return im
 
 
 if __name__ == "__main__":

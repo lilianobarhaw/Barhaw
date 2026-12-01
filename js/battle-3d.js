@@ -1649,6 +1649,31 @@ vec3 brLumieres() {
     glace: ["SOUFFLE GLACÉ", "ÈRE GLACIAIRE", "ZÉRO ABSOLU"],
     magma: ["POING DE MAGMA", "COULÉE DE LAVE", "ÉRUPTION"],
     lumiere: ["VITESSE DE LA LUMIÈRE", "MIRAGE", "SUPERNOVA"],
+    // lots 2 à 5 (le grand livre)
+    operation: ["SCALPEL", "ÉCHANGE", "GRANDE OPÉRATION"],
+    sable: ["FAUCILLE DE SABLE", "DÉSERT", "TEMPÊTE DE SABLE"],
+    resurrection: ["ARCHET GLACÉ", "RETOUR DES MORTS", "REQUIEM"],
+    fil: ["FIL TRANCHANT", "MARIONNETTE", "TOILE INFINIE"],
+    eclosion: ["ÉCLOSION", "ÉTREINTE", "JARDIN GÉANT"],
+    decoupage: ["POING VOLANT", "ÉCLATEMENT", "GRAND SPECTACLE"],
+    phenix: ["SERRES BLEUES", "RENAISSANCE", "AILES DU PHÉNIX"],
+    mochi: ["BOULE DE MOCHI", "PIÈGE COLLANT", "DÉLUGE DE MOCHI"],
+    fumee: ["SERPENT DE FUMÉE", "PRISON DE FUMÉE", "TEMPÊTE BLANCHE"],
+    ombre: ["OMBRE VIVANTE", "VOL D'OMBRE", "ARMÉE DES OMBRES"],
+    imitation: ["DOUBLE", "FAUX ALLIÉ", "MIROIR PARFAIT"],
+    poids: ["10 000 KILOS", "PLUME", "100 000 KILOS"],
+    dragon: ["FOUET DU DRAGON", "SOUFFLE AZUR", "OURAGAN CÉLESTE"],
+    amour: ["FLÈCHE D'AMOUR", "CŒUR DE PIERRE", "CHARME ABSOLU"],
+    fantome: ["FANTÔME EXPLOSIF", "FANTÔME NÉGATIF", "PARADE DES FANTÔMES"],
+    leopard: ["COUP DE GRIFFE", "BOND DU LÉOPARD", "ASSAUT FÉROCE"],
+    bulles: ["BULLE DE SAVON", "LAVAGE", "VAGUE DE MOUSSE"],
+    glissant: ["GLISSADE", "TOUT GLISSE", "PATINOIRE"],
+    chant: ["NOTE TRANCHANTE", "BERCEUSE", "LE GRAND FINAL"],
+    repulsion: ["POUSSÉE", "VOYAGE", "BOMBE D'AIR"],
+    magnetisme: ["BRAS DE FERRAILLE", "ATTRACTION", "TEMPÊTE DE MÉTAL"],
+    girafe: ["COUP DE TÊTE", "VIGIE", "MARTEAU DU CIEL"],
+    cire: ["JET DE CIRE", "ARMURE DE CIRE", "STATUE DE CIRE"],
+    glouton: ["GROSSE BOUCHÉE", "GLOUTON", "BOUCHE-CANON"],
   };
   // combien de temps une attaque occupe l'écran (horloge de l'île) : de quoi espacer les événements du round
   const DUREE_ATT = [2.6, 3.2, 9.5];
@@ -3706,6 +3731,85 @@ float brBruit(vec3 p) {
       },
     ],
   };
+  // ---------- les fruits des lots 2 à 5 : en attendant leurs films à eux, trois films simples à leur couleur ----------
+  // (le nom de l'attaque claque à l'écran et le cri part comme pour les autres fruits)
+  // les coups que le mangeur du fruit SUBIT (il esquive, il renaît, son armure encaisse) : son pouvoir éclate autour de lui
+  const SUBIT = /^(ESQUIVE|REBOND|REVENANT|RENAISSANCE|PICHENETTE|ARMURE DE CIRE)$/;
+  // … et ceux qui ne frappent pas encore (le coup vient après) : pas de « TIENT BON » au-dessus de l'autre
+  const SANS_COUP = /^(ÉCHANGE|FAUX ALLIÉ|DÉSERT|CHARME|DÉCOURAGÉ|ENDORMI|LAVAGE|IL VOLE)$/;
+  const FILMS_SIMPLES = [
+    // la base : une salve à sa couleur file sur l'adversaire
+    (x) => {
+      const { A, B, c } = x;
+      plusTard(0.3, () => { flash(A, c, 2, 9, 0.35, 0.8); lumiere(A, c, 2, 30, 0.5); });
+      for (let k = 0; k < 9; k++) plusTard(0.4 + k * 0.04, () => projectile({ de: A.clone().add(V3((Math.random() - 0.5), (Math.random() - 0.5), 0)), a: B.clone().add(V3((Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4)), duree: 0.42, couleur: c, taille: 1.7, trainee: 0.7, gravite: 2, coeur: BLANC }));
+      plusTard(0.9, () => { flash(B, c, 5, 18, 0.4, 0.85); gerbe(B, c, 40, 10, 14, 1.1, 1.4); eclat(B, 12); anneau(x.P.x, x.P.z, c, 12, 0.8); lumiere(B, c, 3, 40, 0.6); son("choc"); toucher(x); });
+      return { impact: 0.9, plans: [
+        { d: 0.4, cam: travelling(deLaMer(A, 11, 2, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: fixe(28) },
+        { d: 0.5, cam: travelling(deCote(A, B, 15, 3, -5), deCote(A, B, 15, 3, 4)), vise: travelling(A, B), fov: fixe(36), lignes: fixe(0.3) },
+        { d: 0.9, cam: autour(B, 13, 3, 0.3, -0.3), vise: fixe(B), fov: zoom(24, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(c, 0.25, 0.14), secousse: decroit(0.5) },
+        { d: 0.8, cam: fixe(deLaMer(B, 24, 8, 4)), vise: fixe(B), fov: fixe(34) },
+      ] };
+    },
+    // la spéciale : son pouvoir éclate (autour de lui s'il subit le coup, sinon il se referme sur l'adversaire)
+    (x) => {
+      const { A, B, c } = x;
+      const P = x.P;
+      const subit = SUBIT.test(x.tag || "") || !x.pa;
+      if (SANS_COUP.test(x.tag || "")) x.vise = false;
+      if (subit) {
+        // (des anneaux qui s'ouvrent autour de lui : le coup ne passe pas)
+        for (let k = 0; k < 3; k++) plusTard(0.25 + k * 0.16, () => { anneau(P.x, P.z, k % 2 ? BLANC : c, 7 + k * 4, 0.8); gerbe(B.clone().add(V3(0, k, 0)), c, 14, 6, -5, 0.9, 1.2); });
+        plusTard(0.3, () => { flash(B, c, 3, 12, 0.5, 0.85); lumiere(B, c, 2.5, 34, 0.9); });
+        plusTard(0.9, () => { flash(B, BLANC, 5, 20, 0.45, 0.9); gerbe(B, c, 46, 12, 4, 1.2, 1.5); eclat(B, 14); disque(P.x, P.z, 10, c, 0.9, true, 0.35); if (x.pb) teinter(x.pb, c, 1.4, 1.1); son("choc"); toucher(x); });
+        return { impact: 0.9, plans: [
+          { d: 0.5, cam: travelling(deLaMer(B, 12, 3, -3), deLaMer(B, 10, 2, -2)), vise: fixe(B), fov: fixe(30) },
+          { d: 0.4, cam: travelling(V3(P.x, P.y + 18, P.z).add(versLaMer(P).multiplyScalar(8)), V3(P.x, P.y + 13, P.z).add(versLaMer(P).multiplyScalar(10))), vise: fixe(P), fov: fixe(32), roulis: (u) => 0.1 * u },
+          { d: 0.9, cam: autour(B, 12, 3, -0.3, 0.3), vise: fixe(B), fov: zoom(24, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(c, 0.3, 0.14), secousse: decroit(0.6) },
+          { d: 0.8, cam: fixe(deLaMer(B, 24, 8, 4)), vise: fixe(B), fov: fixe(34) },
+        ] };
+      }
+      plusTard(0.25, () => { flash(A, c, 3, 12, 0.45, 0.85); anneau(A.x, A.z, c, 9, 0.7); lumiere(A, c, 2.5, 34, 0.7); });
+      for (let k = 0; k < 4; k++) plusTard(0.55 + k * 0.14, () => { disque(P.x, P.z, 13 - k * 2.6, c, 0.5, true, 0.35); gerbe(B.clone().add(V3(0, 1 + k, 0)), c, 10, 5, -6, 0.8, 1.1); });
+      plusTard(1.2, () => { flash(B, BLANC, 5, 20, 0.45, 0.9); gerbe(B, c, 46, 12, 10, 1.2, 1.5); eclat(B, 14); if (x.pb) teinter(x.pb, c, 1.4, 1.1); lumiere(B, c, 3.5, 44, 0.8); son("choc"); toucher(x); });
+      return { impact: 1.2, plans: [
+        { d: 0.5, cam: travelling(deLaMer(A, 11, 3, -3), deLaMer(A, 10, 2, -2)), vise: fixe(A), fov: fixe(30) },
+        { d: 0.7, cam: travelling(V3(P.x, P.y + 20, P.z).add(versLaMer(P).multiplyScalar(9)), V3(P.x, P.y + 14, P.z).add(versLaMer(P).multiplyScalar(11))), vise: fixe(P), fov: zoom(34, 28, 26, 0.3), roulis: (u) => 0.12 * u },
+        { d: 0.9, cam: autour(B, 12, 3, -0.3, 0.3), vise: fixe(B), fov: zoom(24, 30), tempo: ralenti(0.3, 0.35), voile: eclairBlanc(c, 0.3, 0.14), secousse: decroit(0.7) },
+        { d: 0.8, cam: fixe(deLaMer(B, 24, 8, 4)), vise: fixe(B), fov: fixe(34) },
+      ] };
+    },
+    // l'ultime : sa force monte au-dessus de l'adversaire, le ciel prend sa couleur… et tout retombe d'un coup
+    (x) => {
+      const { A, B, c } = x;
+      const P = x.P;
+      const H = B.clone().add(V3(0, 20, 0));
+      const TI = 3.4; // (le coup)
+      plusTard(0.3, () => { eclat(A, 14, { vitesse: 1.4 }); gerbe(A, c, 30, 5, -6, 1.2, 1.2); anneau(A.x, A.z, c, 10, 0.9); lumiere(A, c, 3, 40, 2.4); });
+      for (let k = 0; k < 14; k++) plusTard(0.7 + k * 0.16, () => {
+        projectile({ de: A.clone().add(V3((Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2)), a: H.clone().add(V3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 6)), duree: 0.6, couleur: k % 2 ? BLANC : c, taille: 1.8, trainee: 0.6, gravite: 0 });
+        if (k % 3 === 0) eclat(H, 10 + k * 1.4, { vitesse: 1.6, force: 0.8 });
+      });
+      plusTard(1.6, () => { disque(P.x, P.z, 16, c, TI - 1.2, true, 0.3); lumiere(H, c, 3, 70, TI - 1.6); });
+      plusTard(TI - 0.35, () => { for (let k = 0; k < 10; k++) projectile({ de: H.clone().add(V3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8)), a: B.clone().add(V3((Math.random() - 0.5) * 5, 0, (Math.random() - 0.5) * 5)), duree: 0.32, couleur: c, taille: 2.6, trainee: 0.9, gravite: 0 }); });
+      plusTard(TI, () => {
+        flash(B, BLANC, 12, 46, 0.55, 0.8); gerbe(B, c, 100, 22, 10, 1.6, 1.6); gerbe(B, BLANC, 40, 14, 14, 1.1, 1.2);
+        eclat(B, 44, { vitesse: 1.0 }); plusTard(0.1, () => eclat(B, 30, { vitesse: 1.3, rot: 0.4 }));
+        for (let k = 0; k < 3; k++) plusTard(k * 0.12, () => anneau(P.x, P.z, k ? c : BLANC, 16 + k * 10, 1.0));
+        pics(P, 14, 7, c, 1.8, 7); lumiere(B, c, 5, 80, 1.2);
+        if (x.pb) teinter(x.pb, c, 1.8, 2);
+        son("choc"); tremblement = Math.max(tremblement, 1.4); toucher(x);
+      });
+      return { impact: TI, plans: [
+        { d: 0.7, cam: travelling(deLaMer(A, 12, 3, -3), deLaMer(A, 9, 2, -2)), vise: fixe(A), fov: fixe(30) },
+        { d: 1.3, cam: autour(A, 14, 4, -0.5, 0.4), vise: travelling(A, A.clone().add(V3(0, 6, 0))), fov: fixe(34), lignes: (u) => 0.4 * u },
+        { d: 1.4, cam: travelling(deCote(A, B, 26, 6, -4), deCote(A, B, 30, 9, 2)), vise: travelling(A.clone().lerp(B, 0.5).add(V3(0, 6, 0)), H), fov: fixe(40), secousse: (u) => 0.3 * u },
+        { d: 1.1, cam: travelling(deLaMer(B, 12, 2.5, 2), deLaMer(B, 22, 6, 4)), vise: fixe(B), fov: zoom(22, 34), tempo: ralenti(0.25, 0.4), voile: eclairBlanc(BLANC, 0.6, 0.14), secousse: decroit(1.5) },
+        { d: 1.6, cam: travelling(deLaMer(B, 30, 10, 6), deLaMer(B, 38, 14, 8)), vise: fixe(B), fov: fixe(36) },
+      ] };
+    },
+  ];
+  for (const id of Object.keys(FRUIT_COULEURS)) if (!FILMS[id] && ATTAQUES[id]) FILMS[id] = FILMS_SIMPLES;
   // une attaque : son film (s'il existe), son nom qui claque à l'écran, son cri (la voix de Liliano, son/cri-<fruit>-<rang>.m4a).
   // Rend { impact (le moment du coup), duree (tout le film) } en secondes, ou null (pas de film : l'ancien effet joue)
   function attaque(fruit, rang, x) {
@@ -3719,7 +3823,7 @@ float brBruit(vec3 p) {
     if (!r) return null;
     plusTard(r.impact, () => impactFrame(rang)); // (le coup : 2 ou 3 images en noir et blanc, façon anime)
     // (le nom sur le carton : celui qui lance l'attaque ; pour le caoutchouc et la lumière qui esquivent, celui qui la subit)
-    const qui = rang === 1 && (fruit === "caoutchouc" || fruit === "lumiere") ? x.pb || x.pa : x.pa || x.pb;
+    const qui = rang === 1 && (fruit === "caoutchouc" || fruit === "lumiere" || (FILMS[fruit] === FILMS_SIMPLES && SUBIT.test(x.tag || ""))) ? x.pb || x.pa : x.pa || x.pb;
     dessinerCarton(ATTAQUES[fruit][rang], x.c, qui?.d?.nom || "", rang);
     cartonVie = { t0: horloge + 0.02, duree: [1.15, 1.4, 2.0][rang] };
     son("bandeau");
