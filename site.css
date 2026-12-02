@@ -3327,6 +3327,9 @@ html.v4 .nav.vf .lien-icone { display: block; grid-row: 1 / 3; width: 40px; heig
 html.v4 .nav.vf a:hover .lien-icone { scale: 1.12; }
 html.v4 .nav.vf .lien-desc { display: block; grid-column: 2; font-family: var(--texte); font-weight: 500; font-size: 12.5px; color: var(--terne); }
 html.v4 .nav.vf .rubrique-panneau a > .pastille-live, html.v4 .nav.vf .rubrique-panneau a > .compteur { justify-self: start; }
+/* un lien sans icône (oublié dans LIENS_VF, site.js) : une seule colonne, son nom garde toute la largeur */
+html.v4 .nav.vf .rubrique-panneau a.sans-icone { grid-template-columns: 1fr; padding-left: 12px; }
+html.v4 .nav.vf .rubrique-panneau a.sans-icone .lien-desc { grid-column: 1; }
 @media (max-width: 1320px) and (min-width: 901px) { html.v4 .entete .cta-discord { display: none; } html.v4 .rubrique-bouton { padding: 7px 10px; font-size: 14px; } }
 
 /* sur téléphone : une barre en bas de l'écran (l'accueil et les 4 rubriques), chaque rubrique s'ouvre au-dessus */
