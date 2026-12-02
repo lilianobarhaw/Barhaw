@@ -3843,7 +3843,7 @@ html.recit-ouvert { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .recit-pastille.nouvelle::after, .recit-bulle, .recit-voile, .recit-feuille { animation: none; } }
 
 /* =====================================================================================================
-   LE BARHAW SHOW (VF 1.0, février 2027) : l'affiche du plateau, les 4 équipes, le programme du mois, le classement
+   LE BARHAW SHOW (VF 1.0, mars 2027) : l'affiche du plateau, les 4 équipes, le programme du mois, le classement
    ===================================================================================================== */
 .type-show { --couleur: #ffd36b; }
 .show-affiche {
