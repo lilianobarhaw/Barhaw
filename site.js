@@ -406,8 +406,8 @@
     { id: "commu", nom: "La Commu", court: "Commu", icone: "chopes", liens: ["bahriot", "potes", "youtube", "discord"] },
   ];
   const LIENS_VF = {
-    chaine: ["camera", "Le live, le tchat, le planning"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en février"],
-    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], battle: ["epees", "L'Île sans retour, une fois par mois"],
+    chaine: ["camera", "Le live, le tchat, le planning"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en mars"],
+    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], battle: ["epees", "L'Île sans retour, une fois par mois"],
     chopper: ["gamelle", "La mascotte à faire vivre"], jeux: ["borne", "Les mini-jeux et leurs records"], cartes: ["coffre", "La collection de la commu"],
     faille: ["epees", "Les games de LoL entre potes"], bahriot: ["trophee", "Toute la flotte sur les jeux Riot"], potes: ["chopes", "Les streamers potes"], youtube: ["clap", "Les vidéos"], discord: ["cloche", "Rejoindre le serveur"],
   };
@@ -435,6 +435,8 @@
           menuVF.places.set(a, place);
           const [objet, desc] = LIENS_VF[id] || [];
           if (!a.querySelector(".lien-icone") && objet) a.prepend(objetMenu(objet, "lien-icone"));
+          // (un lien oublié dans LIENS_VF n'a pas d'icône : son nom prend alors toute la ligne, au lieu de se tasser dans la colonne de l'icône)
+          a.classList.toggle("sans-icone", !a.querySelector(".lien-icone"));
           if (!a.querySelector(".lien-desc") && desc) a.append(el("small", { class: "lien-desc", text: desc }));
           panneau.append(a);
         }
@@ -10036,13 +10038,17 @@
       el("p", { class: "note", text: `${nombre(f.relies || 0)} ${(f.relies || 0) > 1 ? "fidèles reliés" : "fidèle relié"} · seuls ceux qui ont relié leur Twitch apparaissent, avec leur pseudo Discord. Twitch ne compte que les viewers connectés au chat (connectés à leur compte, chat ouvert).` }),
     );
   }
-  // ---------- la VF 1.0 : LE BARHAW SHOW (février 2027) ----------
+  // ---------- la VF 1.0 : LE BARHAW SHOW (mars 2027 ; d'abord prévu en février, décalé d'un mois le 3/12/2026) ----------
   // 4 équipes de 5, chacune menée par un streameur qui joue aussi. 4 semaines : chaque semaine, un petit tournoi sur le jeu
   // d'une des équipes (elle joue « à domicile ») : les demi-finales le vendredi à 21 h, la finale et le match pour la 3e place
   // le samedi à 21 h. 10, 6, 3 et 1 points selon la place ; au bout du mois, le meilleur total gagne le Show.
   // Tout le monde peut streamer sa partie. Les résultats et les joueurs viendront du bot (donnees.show : { resultats:
   // { "1": [1er, 2e, 3e, 4e] (identifiants d'équipe) }, equipes: { kikso: { joueurs: [...] } } }) ; sans eux : le programme,
-  // les équipes (4 joueurs à révéler chacune) et un classement à zéro. L'ordre des semaines et les soirs se changent ici.
+  // les équipes (4 joueurs à révéler chacune) et un classement à zéro. L'ordre des semaines et les soirs se changent ici :
+  // le mois affiché (l'affiche, le surtitre de la partie, la ligne du menu) suit ces dates tout seul. Deux endroits ne
+  // suivent pas : la fin du trailer (videos/show-trailer-*, « MARS 2027 » est dans l'image) et, dans le bot, le dévoilement
+  // de la carte de la Guerre des commus, calé sur la finale du Show (lib/guerre.js : GUERRE.ouverture).
+  // (Les soirs sont écrits à l'heure d'hiver, +01:00 : à revoir si un soir passe après le dernier dimanche de mars.)
   const SHOW = {
     titre: "Le Barhaw Show",
     points: [10, 6, 3, 1],
@@ -10053,20 +10059,23 @@
       { id: "moode", capitaine: "Moode", twitch: "m_oo_de", c1: "#2fc4a8", c2: "#1e5fd6", vif: "#3fdcbf" },
     ],
     semaines: [
-      { n: 1, equipe: "kikso", jeu: "VALORANT", mode: "5 contre 5", icone: "viseur", du: "2027-02-01", au: "2027-02-07", demies: "2027-02-05T21:00:00+01:00", finale: "2027-02-06T21:00:00+01:00" },
-      { n: 2, equipe: "veyzo", jeu: "Rainbow Six Siege", mode: "5 contre 5", icone: "bouclier", du: "2027-02-08", au: "2027-02-14", demies: "2027-02-12T21:00:00+01:00", finale: "2027-02-13T21:00:00+01:00" },
-      { n: 3, equipe: "moode", jeu: "Fortnite", mode: "Zone Wars, 5 contre 5", icone: "zone", du: "2027-02-15", au: "2027-02-21", demies: "2027-02-19T21:00:00+01:00", finale: "2027-02-20T21:00:00+01:00" },
-      { n: 4, equipe: "liliano", jeu: "League of Legends", mode: "5 contre 5", icone: "epees", du: "2027-02-22", au: "2027-02-28", demies: "2027-02-26T21:00:00+01:00", finale: "2027-02-27T21:00:00+01:00" },
+      { n: 1, equipe: "kikso", jeu: "VALORANT", mode: "5 contre 5", icone: "viseur", du: "2027-03-01", au: "2027-03-07", demies: "2027-03-05T21:00:00+01:00", finale: "2027-03-06T21:00:00+01:00" },
+      { n: 2, equipe: "veyzo", jeu: "Rainbow Six Siege", mode: "5 contre 5", icone: "bouclier", du: "2027-03-08", au: "2027-03-14", demies: "2027-03-12T21:00:00+01:00", finale: "2027-03-13T21:00:00+01:00" },
+      { n: 3, equipe: "moode", jeu: "Fortnite", mode: "Zone Wars, 5 contre 5", icone: "zone", du: "2027-03-15", au: "2027-03-21", demies: "2027-03-19T21:00:00+01:00", finale: "2027-03-20T21:00:00+01:00" },
+      { n: 4, equipe: "liliano", jeu: "League of Legends", mode: "5 contre 5", icone: "epees", du: "2027-03-22", au: "2027-03-28", demies: "2027-03-26T21:00:00+01:00", finale: "2027-03-27T21:00:00+01:00" },
     ],
   };
   const SOIR_SHOW = 4 * 3_600_000; // un soir de match dure environ 4 h
   const fmtSoir = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short" });
   const fmtMoisLong = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", month: "long" });
-  const jourParis = (t) => new Date(t).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }); // « 2027-02-05 »
+  const fmtMoisAn = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", month: "long", year: "numeric" });
+  const jourParis = (t) => new Date(t).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }); // « 2027-03-05 »
+  // le mois du Show, lu dans ses dates : « mars », « Mars 2027 »
+  const moisShow = (annee = false) => (annee ? majuscule(fmtMoisAn.format(new Date(ms(SHOW.semaines[0].demies)))) : fmtMoisLong.format(new Date(ms(SHOW.semaines[0].demies))));
   const equipeShow = (id) => SHOW.equipes.find((e) => e.id === id) || SHOW.equipes[0];
   const placeTexte = (p) => (p === 1 ? "1er" : `${p}e`);
   const ptsTexte = (n) => `${n} pt${n > 1 ? "s" : ""}`;
-  const soirShow = (t) => `${majuscule(fmtSoir.format(new Date(ms(t))))} · ${heure(ms(t))}`; // « Ven. 5 févr. · 21 h »
+  const soirShow = (t) => `${majuscule(fmtSoir.format(new Date(ms(t))))} · ${heure(ms(t))}`; // « Ven. 5 mars · 21 h »
   function periodeShow(w) {
     const j = (d) => { const n = Number(d.slice(8, 10)); return n === 1 ? "1er" : String(n); };
     return `du ${j(w.du)} au ${j(w.au)} ${fmtMoisLong.format(new Date(`${w.au}T12:00:00+01:00`))}`;
@@ -10176,6 +10185,11 @@
     const pastille = $("pastille-show");
     if (pastille) pastille.hidden = !(vf && s.soir);
     if (!vf) { clearInterval(minuteurShow); cleShow = ""; return; }
+    // le mois du Show, écrit aussi au-dessus du titre de la partie et dans le menu : il suit les dates de SHOW.semaines
+    const surtitre = section.querySelector(".entete-section .surtitre");
+    if (surtitre) surtitre.textContent = `${moisShow(true)} · 4 équipes, 4 jeux, 1 mois`;
+    const ligneMenu = document.querySelector('#nav a[data-lien="barhaw-show"] .lien-desc');
+    if (ligneMenu) ligneMenu.textContent = `4 équipes, 4 jeux, en ${moisShow()}`;
     const lives = SHOW.equipes.map(enLiveShow);
     const joueurs = donnees?.show?.equipes || null;
     const cle = JSON.stringify([s.phase, s.semaine?.n || 0, s.soir ? `${s.soir[0].n}${s.soir[1]}` : "", s.prochain ? `${s.prochain[0].n}${s.prochain[1]}` : "", s.res, lives, joueurs]);
@@ -10234,7 +10248,7 @@
       el("div", { class: "sh-ampoules", "aria-hidden": "true" }),
       el("div", { class: "sh-projecteurs", "aria-hidden": "true" }, el("i"), el("i")),
       el("div", { class: "sh-scene" },
-        el("p", { class: "sh-surtitre", text: "Février 2027 · 4 semaines · 4 jeux" }),
+        el("p", { class: "sh-surtitre", text: `${moisShow(true)} · 4 semaines · 4 jeux` }),
         el("p", { class: "sh-logo", "aria-hidden": "true" }, el("span", { text: "Le Barhaw" }), el("b", { text: "Show" })),
         el("ul", { class: "sh-capitaines", "aria-label": "Les quatre capitaines" }, SHOW.equipes.map((e) => el("li", { style: styleEquipe(e) },
           emblemeShow(e, "grand"),
@@ -10762,7 +10776,8 @@
 
   // ---------- la VF 1.0 : la Guerre des commus (le bot compte : lib/guerre.js) ----------
   // Les commus de la flotte se disputent les îles de GRAND LINE, avec une bataille chaque soir à 21 h (saison 1 : du
-  // lundi 1er au dimanche 21 mars 2027 ; la carte se dévoile le samedi 27 février). Avant : les dates et le compte à
+  // lundi 29 mars au dimanche 18 avril 2027 ; la carte se dévoile le samedi 27 mars, à la finale du Show ; ces dates
+  // viennent du bot, décalées d'un mois le 3/12/2026 avec le Barhaw Show). Avant : les dates et le compte à
   // rebours. Ensuite : la carte (en 3D quand l'appareil suit, js/guerre-3d.js ; sinon en 2D, avec les images des îles),
   // le vote, ses troupes, les armées du jour, le journal des batailles. Jamais le pseudo d'un joueur : seulement les
   // commus, et ses propres troupes ; les votes de sa commu ne se voient que dans sa commu.
