@@ -987,16 +987,21 @@ vec3 brLumieres() {
   const texFruits = new Map();
   function texFruit(id) {
     if (!texFruits.has(id)) {
-      const t = new THREE.TextureLoader().load(`/img/fruits/${id}.webp`, () => { for (const p of pirates.values()) if (p.fruitId === id) p.fruit.visible = true; });
+      const t = new THREE.TextureLoader().load(id.startsWith("tech-") ? `/img/techniques/${id.slice(5)}.webp` : `/img/fruits/${id}.webp`, () => { for (const p of pirates.values()) if (p.fruitId === id) p.fruit.visible = true; });
       t.colorSpace = THREE.SRGBColorSpace;
       texFruits.set(id, t);
     }
     return texFruits.get(id);
   }
+  // (sans fruit, c'est la relique de sa technique qui flotte là, plus petite : le fruit reste ce qu'on remarque)
   function poserFruit(p) {
-    const id = FRUIT_COULEURS[p.d.fruit] ? p.d.fruit : "";
+    const relique = !FRUIT_COULEURS[p.d.fruit] && p.d.tech && FRUIT_COULEURS[`tech-${p.d.tech}`] ? `tech-${p.d.tech}` : "";
+    const id = FRUIT_COULEURS[p.d.fruit] ? p.d.fruit : relique;
     if (id === p.fruitId) return;
     p.fruitId = id;
+    p.fruitRelique = Boolean(relique);
+    p.fruit.scale.setScalar(relique ? 1.75 : 2.3);
+    p.fruitLueur.scale.setScalar(relique ? 2.5 : 3.6);
     if (!id) { p.fruit.visible = false; p.fruitLueur.material.opacity = 0; return; }
     const t = texFruit(id);
     p.fruit.material.map = t;
@@ -1146,6 +1151,15 @@ vec3 brLumieres() {
     phenix: [0.3, 0.82, 1], mochi: [1, 0.72, 0.84], fumee: [1, 0.62, 0.52], ombre: [0.58, 0.36, 1], imitation: [0.72, 0.86, 1], poids: [0.86, 0.8, 0.66],
     dragon: [0.25, 0.95, 0.85], amour: [1, 0.45, 0.68], fantome: [0.82, 0.72, 1], leopard: [1, 0.74, 0.25], bulles: [0.6, 0.9, 1], glissant: [1, 0.66, 0.78],
     chant: [1, 0.7, 0.8], repulsion: [0.62, 0.84, 1], magnetisme: [0.72, 0.55, 1], girafe: [1, 0.8, 0.42], cire: [1, 0.86, 0.6], glouton: [0.6, 0.95, 0.5],
+    // lots 6 à 8
+    loup: [0.7, 0.88, 1], jouet: [1, 0.62, 0.25], serpent: [0.47, 1, 0.47], lame: [0.8, 0.88, 1], axolotl: [1, 0.66, 0.8], pinceau: [1, 0.82, 0.4],
+    or: [1, 0.8, 0.3], vampire: [1, 0.22, 0.38], humain: [1, 0.82, 0.48], papier: [1, 0.94, 0.78], couture: [0.85, 0.75, 1], bison: [1, 0.76, 0.53],
+    assemblage: [1, 0.66, 0.3], nue: [0.66, 0.4, 1], ame: [0.45, 0.75, 1], clone: [0.45, 1, 0.8], vision: [1, 0.8, 0.42],
+    // les TECHNIQUES (lib/techniques.js du bot) : la technique « sabres » est rangée ici sous « tech-sabres », avec sa couleur
+    // (la même que sur la roulette), ses trois attaques plus bas, et les mêmes films simples que les fruits
+    "tech-observation": [0.75, 0.89, 1], "tech-armement": [1, 0.27, 0.22], "tech-rokushiki": [0.6, 0.66, 1], "tech-sabres": [0.87, 0.91, 0.96], "tech-jambe": [1, 0.48, 0.14],
+    "tech-karate": [0.25, 0.82, 1], "tech-cyborg": [1, 0.64, 0.34], "tech-rumble": [1, 0.79, 0.29], "tech-electro": [0.35, 0.63, 1], "tech-tir": [0.55, 1, 0.48],
+    "tech-clima": [0.5, 0.91, 0.82], "tech-okama": [1, 0.56, 0.78], "tech-rois": [1, 0.24, 0.33],
   }).map(([k, [r, g, b]]) => [k, new THREE.Color(r, g, b)]));
   // un point au-dessus de l'affiche d'un pirate (marge : de combien au-dessus de son bord), ou devant son milieu
   const auDessus = (p, marge = 1.5) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + 8.4 * p.echelle + marge, p.groupe.position.z);
@@ -1674,6 +1688,38 @@ vec3 brLumieres() {
     girafe: ["COUP DE TÊTE", "VIGIE", "MARTEAU DU CIEL"],
     cire: ["JET DE CIRE", "ARMURE DE CIRE", "STATUE DE CIRE"],
     glouton: ["GROSSE BOUCHÉE", "GLOUTON", "BOUCHE-CANON"],
+    // lots 6 à 8
+    loup: ["CROCS DE GIVRE", "GARDIEN DES NEIGES", "HURLEMENT POLAIRE"],
+    jouet: ["TOUCHE", "JOUET", "CONTRAT ÉTERNEL"],
+    serpent: ["VENIN", "TÊTE DE RECHANGE", "HUIT TÊTES"],
+    lame: ["BRAS-LAME", "CORPS D'ACIER", "TOURBILLON D'ACIER"],
+    axolotl: ["LANGUE COLLANTE", "RÉGÉNÉRATION", "BRUME TOXIQUE"],
+    pinceau: ["TRAIT D'ENCRE", "DESSIN VIVANT", "CHEF-D'ŒUVRE"],
+    or: ["LINGOT", "RANÇON", "EMPIRE D'OR"],
+    vampire: ["MORSURE NOCTURNE", "VOL DE VIE", "LUNE DE SANG"],
+    humain: ["INSTINCT", "LANGAGE DES BÊTES", "APPEL DE LA MEUTE"],
+    papier: ["LAME DE PAPIER", "RÉÉCRITURE", "MILLE PAGES"],
+    couture: ["POINT D'AIGUILLE", "COUTURE", "PATCHWORK"],
+    bison: ["COUP DE CORNES", "CHARGE", "RUÉE SAUVAGE"],
+    assemblage: ["PISTON", "ASSEMBLAGE", "FORTERESSE VIVANTE"],
+    nue: ["GRIFFE DE NUIT", "ENVOL", "NUÉE NOIRE"],
+    ame: ["ÉTINCELLE D'ÂME", "UNION", "FUSION TOTALE"],
+    clone: ["COMBINAISON", "CLONAGE", "GRANDE MARCHE"],
+    vision: ["PROJECTION", "IMAGE VIVANTE", "FANTASMAGORIE"],
+    // les techniques (la base, la spéciale au niveau 3, l'ultime à l'Éveil)
+    "tech-observation": ["PRESSENTIMENT", "VISION DU FUTUR", "ŒIL DU DESTIN"],
+    "tech-armement": ["POING NOIR", "ONDE INTÉRIEURE", "IMPACT NOIR"],
+    "tech-rois": ["REGARD DU ROI", "VOLONTÉ DU ROI", "CIEL FENDU"],
+    "tech-rokushiki": ["SHIGAN", "RANKYAKU", "ROKUOGAN"],
+    "tech-sabres": ["TAILLADE", "LAME DU VENT", "TRANCHE-MONTAGNE"],
+    "tech-jambe": ["CONCASSÉ", "JAMBE DU DIABLE", "GRAND FLAMBÉ"],
+    "tech-karate": ["GOUTTES-BALLES", "PAUME DE REQUIN", "LANCE DES MERS"],
+    "tech-cyborg": ["POING-FUSÉE", "COUP DE VENT", "RAYON RADICAL"],
+    "tech-rumble": ["FORME CORNES", "FORME BOUCLIER", "FORME MONSTRE"],
+    "tech-electro": ["GRIFFE ÉLECTRO", "PARALYSIE", "PLEINE LUNE"],
+    "tech-tir": ["TIR DE FRONDE", "GRAINE-PIÈGE", "TIR IMPOSSIBLE"],
+    "tech-clima": ["BOULE ORAGEUSE", "NUAGE NOIR", "LANCE DU TONNERRE"],
+    "tech-okama": ["POINTE DU CYGNE", "ARABESQUE", "CLIN D'ŒIL FATAL"],
   };
   // combien de temps une attaque occupe l'écran (horloge de l'île) : de quoi espacer les événements du round
   const DUREE_ATT = [2.6, 3.2, 9.5];
@@ -3734,9 +3780,17 @@ float brBruit(vec3 p) {
   // ---------- les fruits des lots 2 à 5 : en attendant leurs films à eux, trois films simples à leur couleur ----------
   // (le nom de l'attaque claque à l'écran et le cri part comme pour les autres fruits)
   // les coups que le mangeur du fruit SUBIT (il esquive, il renaît, son armure encaisse) : son pouvoir éclate autour de lui
-  const SUBIT = /^(ESQUIVE|REBOND|REVENANT|RENAISSANCE|PICHENETTE|ARMURE DE CIRE)$/;
+  // (pareil pour une technique : l'œil du destin, le Tekkai, le Soru, la danse… ; et la graine-piège du tireur, qu'on vient attaquer)
+  const SUBIT = /^(ESQUIVE|REBOND|REVENANT|RENAISSANCE|PICHENETTE|ARMURE DE CIRE|TÊTE DE RECHANGE|RÉGÉNÉRATION|DESSIN VIVANT|RANÇON|AMI DES BÊTES|ŒIL DU DESTIN|TEKKAI|CORPS DE FER|SORU|MIRAGE|DANSE|PRESSENTI|JAMBE DU DIABLE|GRAINE-PIÈGE)$/;
+  // … ceux où il protège un allié (le Loup prend le coup, la Nue l'emporte, le Papier réécrit) : le pouvoir éclate autour de l'allié
+  const PROTEGE = /^(GARDIEN|ENVOL|RÉÉCRITURE)$/;
   // … et ceux qui ne frappent pas encore (le coup vient après) : pas de « TIENT BON » au-dessus de l'autre
-  const SANS_COUP = /^(ÉCHANGE|FAUX ALLIÉ|DÉSERT|CHARME|DÉCOURAGÉ|ENDORMI|LAVAGE|IL VOLE)$/;
+  const SANS_COUP = /^(ÉCHANGE|FAUX ALLIÉ|DÉSERT|CHARME|DÉCOURAGÉ|ENDORMI|LAVAGE|IL VOLE|CHARGE|GÉANT DE MÉTAL|LANGAGE DES BÊTES|\+1 VIE|UNION|RÉGÉNÉRÉ|LIBÉRÉ|IMAGE VIVANTE|PERCÉ À JOUR|COUSU|CLONAGE|TIR D'ÉLITE|PLEINE LUNE|RUMBLE BALL|FORME MONSTRE|PARALYSÉ|HAKI DES ROIS)$/;
+  // (une technique dont la ligne ne montre rien de plus qu'un mot : désarmée par un fruit, le Haki qui annule un Logia, le cyborg rechargé)
+  const SANS_FILM = /^(DÉSARMÉ|HAKI|RECHARGÉ)$/;
+  // le pouvoir d'une ligne : « feu » pour un fruit, « tech-sabres » pour une technique ; et qui l'a, parmi les deux pirates
+  const cleFilm = (l) => (l?.fruit ? l.fruit : l?.tech ? `tech-${l.tech}` : "");
+  const possede = (p, cle) => Boolean(p?.d && (cle.startsWith("tech-") ? (cle === "tech-rois" ? p.d.rois : p.d.tech === cle.slice(5)) : p.d.fruit === cle));
   const FILMS_SIMPLES = [
     // la base : une salve à sa couleur file sur l'adversaire
     (x) => {
@@ -3755,7 +3809,7 @@ float brBruit(vec3 p) {
     (x) => {
       const { A, B, c } = x;
       const P = x.P;
-      const subit = SUBIT.test(x.tag || "") || !x.pa;
+      const subit = x.subit || SUBIT.test(x.tag || "") || !x.pa;
       if (SANS_COUP.test(x.tag || "")) x.vise = false;
       if (subit) {
         // (des anneaux qui s'ouvrent autour de lui : le coup ne passe pas)
@@ -3816,6 +3870,10 @@ float brBruit(vec3 p) {
     const film = FILMS[fruit]?.[rang];
     if (!film || !(x.pa || x.pb)) return null;
     x.c = couleurFruit(fruit);
+    // (la spéciale d'un film simple : le pouvoir éclate autour de celui qui l'a s'il subit le coup, ou autour de l'allié qu'il protège)
+    const simple = FILMS[fruit] === FILMS_SIMPLES && rang === 1, tag = x.tag || "";
+    const aLui = simple && (SUBIT.test(tag) || (!PROTEGE.test(tag) && possede(x.pb, fruit) && !possede(x.pa, fruit)));
+    if (simple) x.subit = aLui || PROTEGE.test(tag);
     x.A = x.pa ? auMilieu(x.pa) : auMilieu(x.pb).addScaledVector(versLaMer(auMilieu(x.pb)), 9).add(V3(0, 1, 0));
     x.B = x.pb ? auMilieu(x.pb) : x.A.clone();
     x.P = x.pb ? piedDe(x.pb) : V3(x.B.x, sol(x.B.x, x.B.z), x.B.z);
@@ -3823,7 +3881,7 @@ float brBruit(vec3 p) {
     if (!r) return null;
     plusTard(r.impact, () => impactFrame(rang)); // (le coup : 2 ou 3 images en noir et blanc, façon anime)
     // (le nom sur le carton : celui qui lance l'attaque ; pour le caoutchouc et la lumière qui esquivent, celui qui la subit)
-    const qui = rang === 1 && (fruit === "caoutchouc" || fruit === "lumiere" || (FILMS[fruit] === FILMS_SIMPLES && SUBIT.test(x.tag || ""))) ? x.pb || x.pa : x.pa || x.pb;
+    const qui = rang === 1 && (fruit === "caoutchouc" || fruit === "lumiere" || aLui) ? x.pb || x.pa : x.pa || x.pb;
     dessinerCarton(ATTAQUES[fruit][rang], x.c, qui?.d?.nom || "", rang);
     cartonVie = { t0: horloge + 0.02, duree: [1.15, 1.4, 2.0][rang] };
     son("bandeau");
@@ -3841,7 +3899,12 @@ float brBruit(vec3 p) {
     return { impact: r.impact, duree: Math.max(duree, r.impact + 0.4) };
   }
   // quelle attaque une ligne du fil raconte : 0 la base, 1 la spéciale, 2 l'ultime ; null : aucune (la marée, un fruit sans film)
-  const rangFilm = (l) => (l?.fruit && FILMS[l.fruit] && l.type !== "maree" ? (l.att != null ? Math.max(0, Math.min(2, Math.round(Number(l.att)) || 0)) : l.type === "fruit" ? 1 : 0) : null);
+  // (une technique : pareil, avec sa clé « tech-… » ; ses lignes « tech » sans rang sont des spéciales, comme celles d'un fruit)
+  const rangFilm = (l) => {
+    const cle = cleFilm(l);
+    if (!cle || !FILMS[cle] || l.type === "maree" || (l.tech && !l.fruit && SANS_FILM.test(l.tag || ""))) return null;
+    return l.att != null ? Math.max(0, Math.min(2, Math.round(Number(l.att)) || 0)) : l.type === "fruit" || l.type === "tech" ? 1 : 0;
+  };
   // (pour la rediff : l'île joue encore une attaque, ou en a encore à jouer)
   let avecFilms = false;
   function jouer(l) {
@@ -3849,7 +3912,7 @@ float brBruit(vec3 p) {
     // une attaque d'un fruit du démon : son petit film (celui qui doit tomber attend le coup)
     const rang = rangFilm(l);
     if (rang !== null && !reduit) {
-      const r = attaque(l.fruit, rang, { pa, pb, tag: l.tag });
+      const r = attaque(cleFilm(l), rang, { pa, pb, tag: l.tag });
       if (r) {
         tenir(r.impact + 0.15);
         // (après le film, la caméra du tour de l'île repart de là, sans grand saut)
@@ -3858,7 +3921,7 @@ float brBruit(vec3 p) {
       }
     }
     const ou = (l.type === "rhum" || l.type === "coffre" || l.type === "esquive" || l.type === "alliance" ? pa : pb) || pa || pb;
-    if (ou) signal(ou.groupe.position.x, ou.groupe.position.z, l.type === "fruit" ? couleurFruit(l.fruit) : { rhum: new THREE.Color(0.5, 1, 0.6), coffre: OR, alliance: BLEU, esquive: BLEU, bete: new THREE.Color(0.75, 0.5, 1), maree: BLEU, trahison: ROUGE }[l.type] || BLANC);
+    if (ou) signal(ou.groupe.position.x, ou.groupe.position.z, l.type === "fruit" ? couleurFruit(l.fruit) : l.type === "tech" ? couleurFruit(cleFilm(l)) : { rhum: new THREE.Color(0.5, 1, 0.6), coffre: OR, alliance: BLEU, esquive: BLEU, bete: new THREE.Color(0.75, 0.5, 1), maree: BLEU, trahison: ROUGE }[l.type] || BLANC);
     if (l.type === "fruit") {
       // (un pouvoir de fruit, c'est rare : la caméra va le voir de près quelques secondes, sauf pendant un duel ou la fête)
       let attente = 0;
@@ -3873,6 +3936,10 @@ float brBruit(vec3 p) {
         else if (l.fruit === "glace") evtGlace(pa || pb);
         else if (pb) { gerbe(auMilieu(pb), couleurFruit(l.fruit), 26, 9); son(`fr-${l.fruit}`); }
       });
+    } else if (l.type === "tech") {
+      // (une technique sans film : une gerbe à sa couleur, autour de celui qui l'a)
+      const qui = (possede(pb, cleFilm(l)) && pb) || pa || pb;
+      if (qui) { gerbe(auMilieu(qui), couleurFruit(cleFilm(l)), 22, 8); tenir(0.5); }
     } else if (l.type === "rhum" && pa) evtRhum(pa);
     else if (l.type === "duel" && pa && pb) evtDuel(pa, pb, l.tag, false, l.fruit);
     else if (l.type === "trahison" && pa && pb) evtDuel(pa, pb, l.tag || "TRAHISON", true);
@@ -4088,7 +4155,7 @@ float brBruit(vec3 p) {
         else { p.etat = "tombe"; p.fige = true; poserTombe(p); }
       }
       if (avant.avatar !== x.avatar || avant.portrait !== x.portrait) chargerPhoto(p);
-      if (avant.fruit !== x.fruit) poserFruit(p);
+      if (avant.fruit !== x.fruit || avant.tech !== x.tech) poserFruit(p);
       if (avant.top !== x.top || avant.prime !== x.prime || avant.vivant !== x.vivant || avant.nom !== x.nom || avant.vies !== x.vies) redessiner(p);
       p.couronne.visible = Boolean(x.top && x.vivant);
     }
@@ -4117,7 +4184,7 @@ float brBruit(vec3 p) {
         combat.res = du;
         const ligneDuel = (dr.fil || []).find((l) => l.type === "duel" && l.a === du.gagnant && l.b === du.perdant);
         combat.tag = ligneDuel?.tag || "";
-        combat.fruit = ligneDuel?.fruit || null;
+        combat.fruit = cleFilm(ligneDuel) || null;
         // le coup du vainqueur, s'il a un fruit : son film (l'ultime à partir du niveau Maître) ; le choc tombe sur son coup
         const rangDuel = rangFilm(ligneDuel);
         const r = rangDuel !== null ? attaque(combat.fruit, rangDuel, { pa: pirates.get(du.gagnant), pb: pirates.get(du.perdant), tag: combat.tag, combat: true }) : null;
@@ -4419,7 +4486,7 @@ float brBruit(vec3 p) {
           const f = reduit ? 0 : Math.sin(t * 2.2 + p.phase);
           p.fruit.position.y = 4.75 + f * 0.16;
           p.fruitLueur.position.y = p.fruit.position.y;
-          p.fruitLueur.material.opacity = p.fruit.visible ? 0.5 + 0.2 * f : 0;
+          p.fruitLueur.material.opacity = p.fruit.visible ? (p.fruitRelique ? 0.26 : 0.5) + 0.2 * f * (p.fruitRelique ? 0.5 : 1) : 0;
         }
       }
       // la chute

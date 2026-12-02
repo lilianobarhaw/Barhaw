@@ -4913,6 +4913,7 @@ html.rt-cadenas-ouvert, html.rt-journal-ouvert { overflow: hidden; }
 .btl-ligne b { color: #ffd23f; font-family: var(--fort); font-weight: 800; }
 .btl-ligne.maree { color: #9fe9e1; }
 .btl-ligne.fruit { color: #e9c9ff; } /* un fruit du démon s'en mêle */
+.btl-ligne.tech { color: #a9f1d6; } /* une technique s'en mêle */
 .btl-podium { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .btl-podium li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--verre); }
 .btl-podium li.rang-1 { border: 1.5px solid #ffd23f; }
@@ -5113,7 +5114,7 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 .frt-arc li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--brume); }
 .frt-arc li strong { color: var(--blanc); }
 .frt-arc li em { font-style: normal; font-size: 11px; color: var(--terne); }
-.frt-regles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.frt-regles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .frt-regle { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--verre); border: 1px solid var(--ligne-douce); }
 .frt-regle-picto { min-width: 44px; height: 44px; padding: 0 6px; display: grid; place-items: center; border-radius: 12px; background: var(--degrade-doux); border: 1px solid var(--ligne); font-family: var(--titre); font-size: 15px; color: var(--blanc); }
 .frt-regle strong { display: block; font-family: var(--fort); font-weight: 800; font-size: 13px; color: var(--blanc); }
@@ -5134,4 +5135,174 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 }
 @media (prefers-reduced-motion: reduce) {
   .frt-mystere, .frt-alerte-fruit img, .frt-alerte-halo, .frt-alerte-point { animation: none; }
+}
+
+/* ---------- les techniques, sur la page des fruits : la roulette qui attend, « Ta technique », les treize reliques ---------- */
+.frt-roulette {
+  --c: #2fd39a; --cr: 47, 211, 154;
+  position: relative; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: clamp(14px, 3vw, 44px);
+  padding: clamp(12px, 2vw, 26px) clamp(16px, 3vw, 44px); border-radius: var(--rayon); border: 2px solid rgba(var(--cr), 0.75); overflow: hidden; isolation: isolate;
+  background: radial-gradient(70% 120% at 24% 50%, rgba(var(--cr), 0.24), transparent 66%), linear-gradient(160deg, #0c1a17, #07050b 62%);
+  box-shadow: 6px 7px 0 rgba(var(--cr), 0.42), 0 0 80px rgba(var(--cr), 0.2);
+}
+.frt-roulette::before { content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(115deg, transparent 0 26px, rgba(var(--cr), 0.045) 26px 28px); pointer-events: none; }
+.frt-roulette-vue { position: relative; justify-self: center; width: min(100%, 440px); aspect-ratio: 1; display: grid; place-items: center; }
+.frt-roulette-roue { display: block; width: 100%; height: 100%; }
+.frt-roulette-couronne { width: 78%; height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 0 26px var(--c)); animation: frt-flotte 3.4s ease-in-out infinite; }
+.frt-roulette-texte { display: grid; gap: 12px; justify-items: start; min-width: 0; }
+.frt-roulette-sur { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-family: var(--fort); font-weight: 800; font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--c); }
+.frt-roulette-sur::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); animation: battre 1.4s ease-in-out infinite; }
+.frt-roulette-titre { margin: 0; font-family: var(--titre); font-size: clamp(26px, 4.3vw, 52px); line-height: 1.04; color: var(--blanc); text-shadow: 0 0 34px rgba(var(--cr), 0.55); }
+.frt-roulette-dit { margin: 0; max-width: 54ch; font-size: 15px; line-height: 1.55; color: var(--brume); }
+.frt-roulette-boutons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.frt .btn.frt-roulette-bouton { font-size: clamp(16px, 1.7vw, 19px); padding: 16px 28px; border-color: #04130e; background: linear-gradient(100deg, #9dffdc, #2fd39a 48%, #12a071); color: #04130e; text-shadow: none; box-shadow: 5px 5px 0 #0b5c43, 0 0 34px rgba(var(--cr), 0.55); animation: frt-appel 2.2s ease-in-out infinite; }
+.frt-roulette.rois .btn.frt-roulette-bouton { border-color: #2a040b; background: linear-gradient(100deg, #ffb3bd, #ff3d55 48%, #b3122a); color: #fff; box-shadow: 5px 5px 0 #6d0a1a, 0 0 34px rgba(var(--cr), 0.55); }
+.frt .btn.frt-roulette-bouton:disabled { animation: none; opacity: 0.6; }
+@keyframes frt-appel { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.16); } }
+.frt-roulette-note { margin: 0; max-width: 58ch; font-size: 12.5px; line-height: 1.45; color: var(--terne); }
+.frt-roulette-note.erreur { color: #ff9db8; }
+.frt-lien { justify-self: start; padding: 0; border: 0; background: none; font: inherit; font-family: var(--fort); font-weight: 800; font-size: 12.5px; color: var(--violet-clair); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.frt-lien:hover, .frt-lien:focus-visible { color: var(--blanc); }
+.frt-lien:disabled { opacity: 0.5; cursor: default; }
+/* « Ta technique » (le jade : la couleur des techniques) */
+.frt-moi.frt-tech { border-color: rgba(47, 211, 154, 0.42); }
+.frt-tech .frt-moi-titre { color: #8ff2cf; }
+.frt-moi-fruit.frt-rois .frt-moi-nom strong { font-size: 15px; }
+.frt-attaques { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.frt-moi .frt-attaques { margin-top: 0; }
+.frt-attaques li { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 11px; border-radius: 11px; border: 1px solid var(--ligne-douce); background: rgba(0, 0, 0, 0.24); color: var(--terne); }
+.frt-attaque-quand { font-family: var(--fort); font-weight: 800; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.frt-attaques strong { font-family: var(--fort); font-weight: 800; font-size: 13.5px; color: var(--brume); }
+.frt-attaques em { font-style: normal; font-size: 12px; }
+.frt-attaques li.acquis { border-color: rgba(var(--cr), 0.55); background: rgba(var(--cr), 0.1); color: var(--c); }
+.frt-attaques li.acquis strong { color: var(--blanc); }
+/* les treize reliques (leurs affiches sont cadrées plus serré que celles des fruits) */
+.frt-case.tech .frt-case-fruit img, .frt-moi.frt-tech .frt-case-fruit img { transform: scale(1.06); }
+.frt-case.tech.connu img { filter: drop-shadow(0 0 6px rgba(var(--cr), 0.55)); }
+.frt-case.tech.mienne { border-color: var(--c); background: radial-gradient(80% 60% at 50% 42%, rgba(var(--cr), 0.34), transparent 72%), linear-gradient(180deg, #1c0c21, #110713); }
+.frt-case.tech.mienne .frt-case-etat { color: var(--c); font-weight: 800; }
+.frt-case.tech.unique .frt-case-num { color: var(--c); }
+.frt-arc-tech { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--brume); }
+.frt-arc-tech strong { color: var(--blanc); }
+@media (max-width: 760px) {
+  .frt-roulette { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding-top: 6px; }
+  .frt-roulette-vue { width: min(100%, 330px); }
+  .frt-roulette-texte { justify-items: center; }
+  .frt-roulette-boutons { justify-content: center; }
+  .frt-lien { justify-self: center; }
+  .frt-moi .frt-lien { justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frt-roulette-couronne, .frt .btn.frt-roulette-bouton, .frt-roulette-sur::before { animation: none; }
+}
+
+/* ============================================================================================================
+   LA ROULETTE DES TECHNIQUES, en plein écran (js/roulette.js). --c : la couleur de la technique ; --cr : ses trois
+   nombres ; --tension : de 0 à 1, elle monte quand la roue ralentit (les rayons s'allument, les bords s'assombrissent).
+   ============================================================================================================ */
+.rlt {
+  --c: #2fd39a; --cr: 47, 211, 154; --tension: 0;
+  position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; overflow: hidden; isolation: isolate;
+  background: radial-gradient(60% 55% at 50% 47%, rgba(var(--cr), 0.2), transparent 70%), radial-gradient(120% 90% at 50% 100%, #1a0b22, transparent 60%), #050308;
+  color: var(--blanc); opacity: 0; transition: opacity 0.3s ease; overscroll-behavior: contain; touch-action: manipulation;
+}
+.rlt.la { opacity: 1; }
+.rlt [hidden] { display: none !important; }
+.rlt::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(78% 72% at 50% 47%, transparent 52%, rgba(0, 0, 0, 0.94)); opacity: calc(0.3 + var(--tension) * 0.7); }
+/* le mur de signes, de chaque côté (il défile quand la roue tourne) */
+.rlt-murs {
+  position: absolute; left: 0; right: 0; top: 0; height: calc(100% + 720px); z-index: -2; pointer-events: none; opacity: 0.22; will-change: transform;
+  background-repeat: repeat; background-size: 360px 720px; background-position: 50% 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 36%, transparent 64%, #000 100%); mask-image: linear-gradient(90deg, #000 0, transparent 36%, transparent 64%, #000 100%);
+}
+.rlt-scene { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 0; width: 100%; height: 100%; padding: clamp(46px, 6vh, 64px) 10px clamp(8px, 2vh, 20px); box-sizing: border-box; will-change: transform; transition: opacity 0.45s; }
+.rlt-scene.part { opacity: 0; pointer-events: none; }
+.rlt-tete { text-align: center; }
+.rlt-sur { margin: 0; font-family: var(--fort); font-weight: 800; font-size: clamp(10.5px, 1.5vw, 12.5px); letter-spacing: 0.16em; text-transform: uppercase; color: var(--c); }
+.rlt-titre { margin: 4px 0 0; font-family: var(--titre); font-size: clamp(21px, 4.2vw, 44px); line-height: 1.05; color: var(--blanc); text-shadow: 0 0 30px rgba(var(--cr), 0.6); }
+.rlt-zone { position: relative; width: min(98vw, 76vh, 840px); width: min(98vw, 76dvh, 840px); aspect-ratio: 1; margin: -1.2vh 0 -1.6vh; }
+.rlt-roue { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.rlt-rayons {
+  position: absolute; left: 50%; top: 52%; width: 270%; aspect-ratio: 1; z-index: -1; pointer-events: none; border-radius: 50%; transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgba(var(--cr), 0) 0deg 7deg, rgba(var(--cr), 0.32) 10deg, rgba(var(--cr), 0) 13deg 20deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent 78%); mask-image: radial-gradient(closest-side, #000 20%, transparent 78%);
+  opacity: calc(0.1 + var(--tension) * 0.5); animation: rlt-tourne 46s linear infinite;
+}
+.rlt.choisi .rlt-rayons { opacity: 0.85; animation-duration: 20s; }
+@keyframes rlt-tourne { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.rlt-couronne { position: absolute; left: 12%; top: 12%; width: 76%; height: 76%; object-fit: contain; filter: drop-shadow(0 0 44px var(--c)); opacity: 0; will-change: transform, opacity; }
+.rlt-film { position: absolute; left: 4.5%; top: 8.5%; z-index: 2; width: 91%; height: 91%; object-fit: cover; border-radius: 22px; background: #000; cursor: pointer; opacity: 0; transform: scale(0.86); transition: opacity 0.45s, transform 0.6s var(--doux); box-shadow: 0 0 0 2px rgba(var(--cr), 0.85), 0 0 90px rgba(var(--cr), 0.5); }
+.rlt-film.la { opacity: 1; transform: none; }
+/* le nom de la technique, qui claque sur la roue */
+.rlt-nom { position: absolute; left: 50%; top: 77%; z-index: 3; display: grid; justify-items: center; gap: 3px; width: max-content; max-width: 96vw; text-align: center; pointer-events: none; opacity: 0; transform: translate(-50%, -50%) rotate(-2deg); }
+.rlt-nom-sur { padding: 3px 12px 2px; border-radius: 999px; background: var(--c); color: #08060b; font-family: var(--fort); font-weight: 800; font-size: clamp(10.5px, 1.6vw, 13px); letter-spacing: 0.14em; text-transform: uppercase; }
+.rlt-nom strong { font-family: var(--titre); font-weight: 400; font-size: clamp(30px, 8vw, 84px); line-height: 1.02; color: #fff; text-wrap: balance; -webkit-text-stroke: clamp(4px, 0.8vw, 9px) #08060b; paint-order: stroke fill; text-shadow: 0 0 34px var(--c), 0 0 10px var(--c), 0 clamp(3px, 0.6vw, 7px) 0 rgba(0, 0, 0, 0.7); }
+.rlt-nom-relique { font-family: var(--fort); font-weight: 800; font-size: clamp(13px, 2.2vw, 19px); color: var(--blanc); text-shadow: 0 2px 8px #000, 0 0 3px #000; }
+.rlt-nom.claque { animation: rlt-claque 0.5s cubic-bezier(0.2, 1.5, 0.35, 1) both; }
+.rlt-nom.claque.part { animation: none; opacity: 0; }
+@keyframes rlt-claque { 0% { opacity: 0; transform: translate(-50%, -50%) scale(3.4) rotate(-7deg); } 60% { opacity: 1; } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-2deg); } }
+.rlt-bas { display: grid; justify-items: center; align-content: start; gap: 10px; min-height: clamp(44px, 8vh, 76px); text-align: center; }
+.rlt-etiquette { margin: 0; min-height: 1.3em; font-family: var(--titre); font-size: clamp(17px, 3vw, 30px); line-height: 1.15; color: var(--c); text-shadow: 0 0 18px currentColor; }
+.rlt-etiquette.erreur { max-width: 46ch; font-family: var(--fort); font-weight: 800; font-size: 15px; line-height: 1.45; color: #ffb7c9; text-shadow: none; }
+.rlt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.rlt .rlt-actions .btn-plein { border-color: #08060b; background: var(--c); color: #08060b; text-shadow: none; box-shadow: 4px 4px 0 rgba(var(--cr), 0.45); }
+/* les étincelles, l'éclair de l'arrêt, les boutons des coins */
+.rlt-fx { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+.rlt-eclair { position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0; background: radial-gradient(62% 62% at 50% 48%, #fff 0, rgba(255, 255, 255, 0.92) 30%, var(--c) 72%, rgba(var(--cr), 0.5) 100%); }
+.rlt-eclair.boum { animation: rlt-eclair 0.75s ease-out both; }
+@keyframes rlt-eclair { 0% { opacity: 0; } 7% { opacity: 1; } 100% { opacity: 0; } }
+.rlt-coin { position: absolute; z-index: 8; top: clamp(8px, 1.8vh, 16px); min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.24); background: rgba(10, 6, 14, 0.66); color: var(--blanc); font: inherit; font-family: var(--fort); font-weight: 800; font-size: 13px; cursor: pointer; }
+.rlt-coin:hover, .rlt-coin:focus-visible { border-color: var(--c); }
+.rlt-son { left: clamp(8px, 2vw, 20px); }
+.rlt-son:disabled { opacity: 0.62; cursor: default; }
+.rlt-fermer { right: clamp(8px, 2vw, 20px); width: 40px; padding: 0; font-size: 15px; }
+.rlt-passer { right: calc(clamp(8px, 2vw, 20px) + 50px); }
+.rlt-annonce { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* la carte de la technique */
+.rlt-carte { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; padding: clamp(56px, 8vh, 80px) 14px clamp(14px, 3vh, 30px); box-sizing: border-box; overflow-y: auto; opacity: 0; transition: opacity 0.5s; }
+.rlt-carte.la { opacity: 1; }
+.rlt-carte-cadre {
+  display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: clamp(16px, 3vw, 40px); align-items: center; width: min(1040px, 100%); box-sizing: border-box;
+  padding: clamp(14px, 2.4vw, 28px); border-radius: 24px; border: 2px solid rgba(var(--cr), 0.8);
+  background: radial-gradient(80% 100% at 20% 30%, rgba(var(--cr), 0.2), transparent 65%), linear-gradient(165deg, #1c0d22, #0a060e);
+  box-shadow: 7px 8px 0 rgba(var(--cr), 0.45), 0 0 120px rgba(var(--cr), 0.3); transform: translateY(26px) scale(0.96); transition: transform 0.6s var(--rebond);
+}
+.rlt-carte.la .rlt-carte-cadre { transform: none; }
+.rlt-carte-vue { position: relative; aspect-ratio: 1; border-radius: 18px; overflow: hidden; border: 1.5px solid rgba(var(--cr), 0.5); background: #07040a; }
+.rlt-carte-boucle { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rlt-carte-texte { display: grid; gap: 10px; justify-items: start; min-width: 0; }
+.rlt-carte-nom { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(26px, 4.4vw, 50px); line-height: 1.04; color: var(--blanc); text-shadow: 0 0 30px rgba(var(--cr), 0.6); overflow-wrap: anywhere; }
+.rlt-puces { display: flex; flex-wrap: wrap; gap: 8px; }
+.rlt-puces span { padding: 4px 11px 3px; border-radius: 999px; border: 1.5px solid var(--ligne); font-family: var(--fort); font-weight: 800; font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brume); }
+.rlt-puces span.c { border-color: var(--c); color: var(--c); background: rgba(var(--cr), 0.12); }
+.rlt-carte-relique { margin: 0; font-family: var(--fort); font-weight: 800; font-size: 16px; color: var(--brume); }
+.rlt-carte-relique strong { color: var(--blanc); }
+.rlt-attaques { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 6px; width: 100%; }
+.rlt-attaques li { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--ligne-douce); background: rgba(0, 0, 0, 0.28); color: var(--terne); }
+.rlt-attaque-quand { font-family: var(--fort); font-weight: 800; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.rlt-attaques strong { font-family: var(--fort); font-weight: 800; font-size: 14.5px; color: var(--brume); }
+.rlt-attaques em { font-style: normal; font-size: 11.5px; }
+.rlt-attaques li.acquis { border-color: rgba(var(--cr), 0.6); background: rgba(var(--cr), 0.12); color: var(--c); }
+.rlt-attaques li.acquis strong { color: var(--blanc); }
+.rlt-carte-battle { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--brume); }
+.rlt-carte-battle strong { display: block; font-family: var(--fort); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--blanc); }
+.rlt-carte-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--terne); }
+.rlt-carte .rlt-actions { justify-content: flex-start; margin-top: 4px; }
+@media (max-height: 520px) {
+  .rlt-scene { padding-top: 8px; }
+  .rlt-sur { display: none; }
+  .rlt-titre { font-size: 17px; }
+  .rlt-zone { width: min(98vw, 72vh); width: min(98vw, 72dvh); }
+  .rlt-bas { min-height: 28px; }
+  .rlt-etiquette { font-size: 15px; }
+}
+@media (max-width: 760px) {
+  .rlt-carte { place-items: start center; }
+  .rlt-carte-cadre { grid-template-columns: minmax(0, 1fr); }
+  .rlt-carte-vue { width: min(100%, 40vh); justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rlt-rayons, .rlt-eclair.boum { animation: none; }
+  .rlt-nom.claque { animation: none; opacity: 1; }
+  .rlt-carte-cadre { transition: none; }
 }

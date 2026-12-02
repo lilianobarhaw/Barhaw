@@ -4872,7 +4872,7 @@
   // la photo d'un pirate (les faux pirates des battles d'essai et de la démo ont un portrait inventé)
   const brPortrait = (p) => (Number.isInteger(p?.portrait) ? `/img/battle/portraits/${String(p.portrait).padStart(2, "0")}.png` : "");
   const photoPirate = (p) => (p?.avatar ? photoAffiche(p.avatar) : brPortrait(p));
-  const EMOJIS_BR = { fruit: "😈", duel: "⚔️", trahison: "🗡️", alliance: "🤝", bete: "🦑", absurde: "🐟", piege: "🪤", maree: "🌊", coffre: "💰", esquive: "💨", rhum: "" };
+  const EMOJIS_BR = { fruit: "😈", tech: "🥋", duel: "⚔️", trahison: "🗡️", alliance: "🤝", bete: "🦑", absurde: "🐟", piege: "🪤", maree: "🌊", coffre: "💰", esquive: "💨", rhum: "" };
   const brPetit = () => Math.min(window.innerWidth, window.innerHeight) < 700;
   // les bruitages de la battle : ceux du site (rien si le son est coupé)
   const BR_SONS = {
@@ -9320,8 +9320,13 @@
   // donnees.fruits ; ce qui est au membre vient de l'action « fruits ». Toute la partie est dessinée par js/fruits.js,
   // chargé à son approche. Actions : « fruits », « fruit-main » { apparition }, « fruit-manger », « fruit-entrainer »,
   // « fruit-rendre ».
-  const frt = { vue: null, charge: false, moi: null, demande: 0 };
+  // LES TECHNIQUES (le bot : lib/techniques.js) sont sur la même page : avant le fruit, chaque pirate reçoit une technique
+  // à la roulette (js/roulette.js, chargé par js/fruits.js). Ce que tout le monde voit est dans donnees.techniques ; ce
+  // qui est au membre vient de l'action « techniques ». Actions : « techniques », « technique-piocher » (la roulette),
+  // « technique-vue » (il l'a vue s'arrêter), « technique-entrainer ». Tant que le bot n'en parle pas, la page n'en montre rien.
+  const frt = { vue: null, charge: false, moi: null, tech: null, demande: 0 };
   const frtInfos = () => (donnees?.fruits && typeof donnees.fruits === "object" && Array.isArray(donnees.fruits.catalogue) ? donnees.fruits : null);
+  const frtTech = () => (donnees?.techniques && typeof donnees.techniques === "object" && Array.isArray(donnees.techniques.catalogue) ? donnees.techniques : null);
   async function agirFruits(action, extra = {}) {
     let d = {};
     try {
@@ -9329,8 +9334,11 @@
       d = await r.json().catch(() => ({}));
       if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
     } catch { d = { erreur: "reseau", texte: "Impossible de joindre le bot. Vérifie ta connexion." }; }
+    const technique = String(action).startsWith("technique");
     if (d.fruits) frt.moi = d.fruits;
-    if (d.public && donnees) donnees.fruits = d.public; // ce qui a changé pour tout le monde (une main tendue, un fruit mangé)
+    if (technique && d.techniques) frt.tech = d.techniques;
+    // ce qui a changé pour tout le monde (une main tendue, un fruit mangé ; une technique tirée à la roulette)
+    if (d.public && donnees) { if (technique) donnees.techniques = d.public; else donnees.fruits = d.public; }
     rendreFruits();
     return d;
   }
@@ -9342,12 +9350,18 @@
     const lien = document.querySelector('a[data-lien="fruits"]');
     if (lien) lien.hidden = section.hidden;
     if (!s || section.hidden) return;
+    const phrase = $("fruits-sous-tech");
+    if (phrase) phrase.hidden = !frtTech();
     if (!frt.charge) {
       frt.charge = true;
       const charger3 = async () => {
         try {
           const m = await import("/js/fruits.js");
-          frt.vue = m.creerFruits(z, { el, agir: agirFruits, son: jouerSon, sonActif, connexion: "/api/auth/login", rafraichir: () => charger(), revoir: () => agirFruits("fruits") });
+          frt.vue = m.creerFruits(z, {
+            el, agir: agirFruits, son: jouerSon, sonActif, connexion: "/api/auth/login", rafraichir: () => charger(), revoir: () => agirFruits("fruits"),
+            // (pour la roulette : ses bruitages chargés d'avance, et le bouton des sons du site qu'on peut allumer de là)
+            precharger: prechargerSons, allumerSon: $("sons") ? () => { if (!sonActif()) $("sons")?.click(); } : null,
+          });
           rendreFruits();
         } catch { frt.charge = false; }
       };
@@ -9357,9 +9371,9 @@
       } else charger3();
     }
     // ce qui est au membre : demandé au bot à l'arrivée, puis toutes les 5 minutes
-    if (moi?.connecte && (!frt.demande || Date.now() - frt.demande > 300_000)) { frt.demande = Date.now(); agirFruits("fruits"); }
-    if (!moi?.connecte) frt.moi = null;
-    frt.vue?.rendre({ infos: s, moi: frt.moi, connecte: Boolean(moi?.connecte) });
+    if (moi?.connecte && (!frt.demande || Date.now() - frt.demande > 300_000)) { frt.demande = Date.now(); agirFruits("fruits"); if (frtTech()) agirFruits("techniques"); }
+    if (!moi?.connecte) { frt.moi = null; frt.tech = null; }
+    frt.vue?.rendre({ infos: s, moi: frt.moi, connecte: Boolean(moi?.connecte), techniques: frtTech(), maTech: frt.tech });
   }
 
   // ---------- LE SITE SECRET (VF 1.0) : « La Rature » ----------

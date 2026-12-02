@@ -392,6 +392,11 @@ FRUITS = {
     ],
 }
 
+# les lots 6 à 8 et les reliques des techniques
+from sons_nouveaux import NOUVEAUX
+FRUITS.update(NOUVEAUX)
+
+
 def fabriquer(fruit, sortie):
     couches = COMMUN + FRUITS[fruit]
     cmd = ["ffmpeg", "-y", "-v", "error"]

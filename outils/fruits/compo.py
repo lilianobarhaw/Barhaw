@@ -22,6 +22,10 @@ AJUST = {                   # (décalage x, décalage y, échelle) pour que chaq
     "dragon": (0, -6, 1.0), "amour": (0, -4, 1.0), "fantome": (0, -34, 1.0), "leopard": (0, -4, 1.0), "bulles": (0, -6, 1.0), "glissant": (0, -6, 1.0),
     # lot 5
     "chant": (0, -4, 1.02), "repulsion": (0, -6, 1.05), "magnetisme": (0, -8, 1.0), "girafe": (0, 2, 1.0), "cire": (0, -2, 1.0), "glouton": (0, -6, 1.0),
+    # les reliques des techniques (des objets plus petits que les fruits : on les approche)
+    "observation": (0, -4, 1.12), "clima": (0, -4, 1.30), "cyborg": (0, -4, 1.12), "karate": (0, -4, 1.12), "okama": (0, -4, 1.32), "tir": (0, -4, 1.18),
+    "armement": (0, -4, 1.12), "electro": (0, -4, 1.10), "jambe": (0, -4, 1.16), "rois": (0, -8, 1.30), "rumble": (0, -6, 1.25),
+    "rokushiki": (0, -4, 1.10), "sabres": (0, -10, 1.06),
 }
 
 
@@ -181,7 +185,7 @@ def placer(fr, fruit, bob=0.0, echelle=1.0, dx=0.0):
 
 EXPO = {"mochi": (0.78, 1.25), "fumee": (0.86, 1.15), "cire": (0.8, 1.22), "repulsion": (0.82, 1.2), "amour": (0.82, 1.2), "dragon": (0.88, 1.12),
         "leopard": (0.84, 1.18), "glissant": (0.86, 1.15), "chant": (0.8, 1.22), "girafe": (0.84, 1.18),
-        "fantome": (0.88, 1.12), "bulles": (0.9, 1.1)}   # (les fruits très clairs : un peu moins de lumière, un peu plus de contraste)
+        "fantome": (0.88, 1.12), "bulles": (0.9, 1.1), "loup": (0.84, 1.18), "papier": (0.85, 1.16)}   # (les fruits très clairs : un peu moins de lumière, un peu plus de contraste)
 
 
 def image_tour(fruit, i):
