@@ -21,8 +21,8 @@ body{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:"M
 .et{letter-spacing:.06em;margin-right:8px}
 #l0{top:44px;left:54px;right:54px;display:flex;justify-content:space-between;font-weight:700;font-size:21px;letter-spacing:.34em;color:rgba(255,255,255,.62);text-align:left}
 </style></head><body>
-<div class="c" id="l0"><span>BARHAW · FRUITS DU DÉMON</span><span>N° VAR_NUM</span></div>
-<div class="c" id="l1">FRUIT DU DÉMON · VAR_TYPE</div>
+<div class="c" id="l0"><span>VAR_ENTETE</span><span>VAR_NUM</span></div>
+<div class="c" id="l1">VAR_GENRE · VAR_TYPE</div>
 <div class="c" id="l2">VAR_NOM</div>
 <div class="c" id="l3"><span class="type">VAR_POUVOIR</span><span class="pt"></span><span class="rarete"><span class="et">VAR_ETOILES</span>VAR_RARETE</span></div>
 </body></html>"""
@@ -33,8 +33,12 @@ with sync_playwright() as p:
         F = FRUITS[cle]; R = RARETES[F["rarete"]]
         h = PAGE
         nom = F["nom"].upper()
-        for a, b in (("VAR_CLAIR", R["clair"]), ("VAR_COULEUR", R["couleur"]), ("VAR_LUEUR", R["lueur"]), ("VAR_TAILLE", str(84 if len(nom) <= 12 else 70 if len(nom) <= 16 else 60 if len(nom) <= 20 else 50 if len(nom) <= 23 else 42 if len(nom) <= 27 else 36)),
-                     ("VAR_NOM", nom), ("VAR_TYPE", F["type"].upper()), ("VAR_POUVOIR", F["pouvoir"]), ("VAR_ETOILES", "★" * R["rang"]), ("VAR_RARETE", R["nom"].upper()), ("VAR_NUM", f"{F['numero']:03d}")):
+        tech = F.get("genre") == "technique"
+        for a, b in (("VAR_CLAIR", R["clair"]), ("VAR_COULEUR", R["couleur"]), ("VAR_LUEUR", R["lueur"]),
+                     ("VAR_TAILLE", str(84 if len(nom) <= 12 else 70 if len(nom) <= 16 else 60 if len(nom) <= 20 else 50 if len(nom) <= 23 else 42 if len(nom) <= 27 else 36 if len(nom) <= 33 else 31)),
+                     ("VAR_NOM", nom), ("VAR_TYPE", F["type"].upper()), ("VAR_POUVOIR", F["pouvoir"]), ("VAR_ETOILES", ("✦" if R["rang"] >= 5 else "") if tech else "★" * R["rang"]), ("VAR_RARETE", R["nom"].upper()),
+                     ("VAR_ENTETE", "BARHAW · TECHNIQUES" if tech else "BARHAW · FRUITS DU DÉMON"), ("VAR_GENRE", "TECHNIQUE" if tech else "FRUIT DU DÉMON"),
+                     ("VAR_NUM", f"RELIQUE {F['numero']:02d} / 13" if tech else f"N° {F['numero']:03d}")):
             h = h.replace(a, b)
         # (servie comme une page du faux site : les polices ne se chargent que depuis la même adresse)
         page.unroute("http://127.0.0.1:8124/__titre.html")

@@ -73,6 +73,40 @@ AUTRES = {
     "girafe": [("poussiere", (0.75, 0.62, 0.36))],
     "cire": [("braises", (1.0, 0.60, 0.20), (1.0, 0.86, 0.50), 0.6, 0.4)],
     "glouton": [("spirale",)],
+    # lot 6
+    "loup": [("neige", (0.85, 0.95, 1.2), 0.9), ("fumee", (0.30, 0.36, 0.46), 0.3)],
+    "jouet": [("petales", (1.2, 0.55, 0.30)), ("paillettes", (1.3, 0.95, 0.40))],
+    "serpent": [("fumee", (0.05, 0.14, 0.06), 0.6), ("paillettes", (0.6, 1.2, 0.5))],
+    "lame": [("etincelles",), ("paillettes", (1.1, 1.2, 1.4))],
+    "axolotl": [("bulles", (1.25, 0.85, 1.0))],
+    "pinceau": [("fumee", (0.01, 0.01, 0.015), 0.5), ("paillettes", (1.3, 1.0, 0.45))],
+    # lot 7
+    "or": [("neige", (1.3, 1.0, 0.35), 0.8), ("paillettes", (1.4, 1.05, 0.4))],
+    "vampire": [("fumee", (0.06, 0.0, 0.02), 0.7), ("braises", (1.0, 0.10, 0.15), (1.0, 0.30, 0.30), 0.6, 0.3)],
+    "humain": [("braises", (1.0, 0.85, 0.5), (1.0, 1.0, 0.8), 0.5, 0.4), ("paillettes", (1.3, 1.05, 0.6))],
+    "papier": [("petales", (1.2, 1.1, 0.9))],
+    "couture": [("fils", (1.2, 1.2, 1.35)), ("paillettes", (1.1, 1.0, 1.3))],
+    "bison": [("poussiere", (0.70, 0.55, 0.38)), ("fumee", (0.30, 0.26, 0.22), 0.3)],
+    # lot 8
+    "assemblage": [("etincelles",), ("fumee", (0.50, 0.50, 0.52), 0.35)],
+    "nue": [("fumee", (0.02, 0.01, 0.04), 0.9), ("etincelles",)],
+    "ame": [("braises", (0.30, 0.60, 1.0), (0.80, 0.95, 1.0), 0.7, 0.5), ("paillettes", (1.2, 1.0, 0.5))],
+    "clone": [("bulles", (0.6, 1.2, 1.0))],
+    "vision": [("paillettes", (1.3, 1.0, 0.5))],
+    # les reliques des techniques
+    "observation": [("paillettes", (1.1, 1.2, 1.4))],
+    "armement": [("etincelles",), ("fumee", (0.05, 0.01, 0.01), 0.4)],
+    "rois": [("etincelles",), ("fumee", (0.06, 0.0, 0.01), 0.7), ("braises", (1.0, 0.08, 0.10), (1.0, 0.35, 0.30), 0.6, 0.35)],
+    "rokushiki": [("poussiere", (0.60, 0.62, 0.70))],
+    "sabres": [("paillettes", (1.1, 1.2, 1.4)), ("poussiere", (0.55, 0.58, 0.66))],
+    "jambe": [("braises", (1.0, 0.35, 0.08), (1.0, 0.60, 0.20), 0.9, 0.6), ("fumee", (0.20, 0.20, 0.20), 0.4)],
+    "karate": [("bulles", (0.7, 1.0, 1.3))],
+    "cyborg": [("fumee", (0.50, 0.50, 0.55), 0.4), ("etincelles",)],
+    "rumble": [("paillettes", (1.3, 0.95, 0.4))],
+    "electro": [("etincelles",), ("paillettes", (0.7, 1.0, 1.4))],
+    "tir": [("paillettes", (0.7, 1.3, 0.6)), ("petales", (0.5, 1.1, 0.45))],
+    "clima": [("neige", (0.8, 0.95, 1.2), 0.4), ("etincelles",)],
+    "okama": [("petales", (1.2, 0.6, 0.85)), ("paillettes", (1.3, 0.8, 1.0))],
 }
 
 
