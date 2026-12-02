@@ -14,6 +14,14 @@ ECH_FRUIT = 1300.0 / 1493.33  # les images du tour (840) → la taille du fruit 
 AJUST = {                   # (décalage x, décalage y, échelle) pour que chaque fruit flotte au même endroit
     "feu": (0, -26, 0.94), "foudre": (0, -52, 0.93), "explosion": (-10, 4, 0.96), "caoutchouc": (0, -8, 1.12),
     "tenebres": (-6, -4, 1.07), "seisme": (0, -22, 1.0), "glace": (0, -10, 1.0), "magma": (0, -10, 1.0), "lumiere": (0, -10, 1.0),
+    # lot 2
+    "operation": (0, -8, 1.0), "sable": (0, -6, 1.12), "resurrection": (0, -6, 1.12), "fil": (-14, -6, 1.0), "eclosion": (0, -4, 1.15), "decoupage": (0, -8, 1.0),
+    # lot 3
+    "phenix": (0, -6, 1.06), "mochi": (0, -4, 1.04), "fumee": (0, -8, 1.0), "ombre": (63, -6, 1.05), "imitation": (0, -6, 1.04), "poids": (0, 0, 1.06),
+    # lot 4
+    "dragon": (0, -6, 1.0), "amour": (0, -4, 1.0), "fantome": (0, -34, 1.0), "leopard": (0, -4, 1.0), "bulles": (0, -6, 1.0), "glissant": (0, -6, 1.0),
+    # lot 5
+    "chant": (0, -4, 1.02), "repulsion": (0, -6, 1.05), "magnetisme": (0, -8, 1.0), "girafe": (0, 2, 1.0), "cire": (0, -2, 1.0), "glouton": (0, -6, 1.0),
 }
 
 
@@ -171,8 +179,17 @@ def placer(fr, fruit, bob=0.0, echelle=1.0, dx=0.0):
     return cv2.warpAffine(pre, M, (L, L), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
 
+EXPO = {"mochi": (0.78, 1.25), "fumee": (0.86, 1.15), "cire": (0.8, 1.22), "repulsion": (0.82, 1.2), "amour": (0.82, 1.2), "dragon": (0.88, 1.12),
+        "leopard": (0.84, 1.18), "glissant": (0.86, 1.15), "chant": (0.8, 1.22), "girafe": (0.84, 1.18),
+        "fantome": (0.88, 1.12), "bulles": (0.9, 1.1)}   # (les fruits très clairs : un peu moins de lumière, un peu plus de contraste)
+
+
 def image_tour(fruit, i):
-    return np.asarray(Image.open(f"images/{fruit}/{i % 96:03d}.png").convert("RGBA"), np.float32) / 255.0
+    im = np.asarray(Image.open(f"images/{fruit}/{i % 96:03d}.png").convert("RGBA"), np.float32) / 255.0
+    if fruit in EXPO:
+        k, g = EXPO[fruit]
+        im[..., :3] = k * im[..., :3] ** g
+    return im
 
 
 if __name__ == "__main__":

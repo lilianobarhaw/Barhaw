@@ -33,7 +33,7 @@ with sync_playwright() as p:
         F = FRUITS[cle]; R = RARETES[F["rarete"]]
         h = PAGE
         nom = F["nom"].upper()
-        for a, b in (("VAR_CLAIR", R["clair"]), ("VAR_COULEUR", R["couleur"]), ("VAR_LUEUR", R["lueur"]), ("VAR_TAILLE", str(84 if len(nom) <= 12 else 70 if len(nom) <= 16 else 60 if len(nom) <= 20 else 50)),
+        for a, b in (("VAR_CLAIR", R["clair"]), ("VAR_COULEUR", R["couleur"]), ("VAR_LUEUR", R["lueur"]), ("VAR_TAILLE", str(84 if len(nom) <= 12 else 70 if len(nom) <= 16 else 60 if len(nom) <= 20 else 50 if len(nom) <= 23 else 42 if len(nom) <= 27 else 36)),
                      ("VAR_NOM", nom), ("VAR_TYPE", F["type"].upper()), ("VAR_POUVOIR", F["pouvoir"]), ("VAR_ETOILES", "★" * R["rang"]), ("VAR_RARETE", R["nom"].upper()), ("VAR_NUM", f"{F['numero']:03d}")):
             h = h.replace(a, b)
         # (servie comme une page du faux site : les polices ne se chargent que depuis la même adresse)
