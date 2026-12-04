@@ -1077,6 +1077,8 @@ export function creerWanted3D(toileGL, { zone = toileGL.parentElement, petit = f
     else {
       try { image = await chargerImage(photo(d.avatar)); } catch { image = silhouette(); }
     }
+    // (le découpage de la photo prend un dixième de seconde : au premier moment de calme du navigateur, pas en plein défilement)
+    await new Promise((ok) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => ok(), { timeout: 800 }) : setTimeout(ok, 0)));
     if (arrete || !x.vivante) return;
     const n = petit ? 96 : N;
     let analyse;
