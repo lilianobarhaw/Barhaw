@@ -2166,9 +2166,9 @@ vec3 brLumieres() {
   (async () => {
     for (const nom of ["poing", "statue", "dragon"]) {
       try {
-        const r = await fetch(`/modeles/battle/attaques/${nom}.glb`);
-        if (!r.ok) continue;
-        const buf = await r.arrayBuffer();
+        // (la version .glbz, le même fichier en gzip, deux fois plus légère ; sinon le .glb)
+        let buf;
+        try { buf = await telechargerGLB(`/modeles/battle/attaques/${nom}.glb`); } catch { continue; }
         const dv = new DataView(buf);
         if (dv.getUint32(0, true) !== 0x46546c67) continue;
         const lj = dv.getUint32(12, true);
