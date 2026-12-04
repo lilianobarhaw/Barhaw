@@ -73,6 +73,8 @@
   let messageActions = null; // { texte, erreur, jusqua } : reste affiché un moment, même après un rafraîchissement
 
   // ---------- petits outils ----------
+  // faire quelque chose au premier moment de calme du navigateur (au plus tard après 0,8 s) ; tout de suite sans cet outil
+  const auRepos = (f) => (window.requestIdleCallback ? requestIdleCallback(() => f(), { timeout: 800 }) : setTimeout(f, 0));
   const $ = (id) => document.getElementById(id);
   function el(tag, attrs = {}, ...enfants) {
     const e = document.createElement(tag);
@@ -4583,7 +4585,9 @@
         if (!x.isIntersecting) continue;
         W3D.proches.add(x.target);
         W3D.approche.unobserve(x.target);
-        for (const [nom, args] of [...W3D.attente]) if (x.target.contains(args[1])) { W3D.attente.delete(nom); poser3D(...args); }
+        // (au premier moment de calme du navigateur, pas au milieu d'une image du défilement)
+        const partie = x.target;
+        auRepos(() => { for (const [nom, args] of [...W3D.attente]) if (partie.contains(args[1])) { W3D.attente.delete(nom); poser3D(...args); } });
       }
     }, { rootMargin: "1600px 0px" });
     W3D.approche.observe(partie);
