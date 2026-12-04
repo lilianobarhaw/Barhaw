@@ -6,6 +6,7 @@
 // peut évoluer) et l'atelier (un seul rendu partagé, qui dessine les vignettes du Bestiaire et l'image pour Discord).
 // three.js r170 (licence MIT, © three.js authors) est rangé à côté : la page n'accepte que ses propres scripts.
 import * as THREE from "./three-r170.module.min.js";
+import { creerRegulateur } from "./regulateur-3d.js";
 
 THREE.ColorManagement.enabled = false; // comme le reste du site : les couleurs telles quelles
 const ENCRE = 0x12050d;
@@ -2212,13 +2213,15 @@ function gerbe(scene, { n = 16, couleurs = ["#ffffff"], origine, vitesse = 3, ha
 }
 
 // ---------- la vue d'une créature : « fiche » (on la tourne, elle évolue) ou « sauvage » (sur l'eau, le filet)
-export function creerVueCreature(canvas, { espece = "piquebulle", nacree = false, mode = "fiche", reduit = false, vide = false, surEvenement = () => {} } = {}) {
+export function creerVueCreature(canvas, { espece = "piquebulle", nacree = false, mode = "fiche", reduit = false, vide = false, surEvenement = () => {}, fluide = false } = {}) {
   const sauvage = mode === "sauvage";
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.setPixelRatio(ratio);
   renderer.setClearColor(0x000000, 0);
+  // fluide : moins de pixels si l'appareil n'arrive plus à suivre (regulateur-3d.js)
+  const regul = fluide ? creerRegulateur(renderer, () => renderer.setSize(canvas.clientWidth || 320, canvas.clientHeight || 240, false)) : null;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
   eclairer(scene);
@@ -2363,6 +2366,7 @@ export function creerVueCreature(canvas, { espece = "piquebulle", nacree = false
       scene.position.set((Math.random() - 0.5) * a * 0.3, (Math.random() - 0.5) * a * 0.2, 0);
     }
     renderer.render(scene, camera);
+    regul?.image(ms);
     raf = requestAnimationFrame(boucle);
   }
   function demarrer() { if (!raf && actif && visible && !document.hidden) { derniere = 0; raf = requestAnimationFrame(boucle); } }

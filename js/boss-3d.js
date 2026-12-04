@@ -6,6 +6,7 @@
 // téléphone : matières et lumière cuites dans Blender) ; s'il manque, celui d'avant.
 import * as THREE from "./three-r170.module.min.js";
 import { lireGLB, sceneGLB, habiller } from "./grandline-3d.js";
+import { creerRegulateur } from "./regulateur-3d.js";
 
 // les couleurs et les effets de chaque boss (les yeux : par rapport à la tête, en coordonnées du site)
 const BOSS_3D = {
@@ -59,7 +60,7 @@ const runes = (couleur) => texture((g, s) => {
   }
 }, 512);
 
-export function creerBoss3D(canvas, { boss: id = "morghast", modeles = "/modeles/boss/", niveau5 = false } = {}) {
+export function creerBoss3D(canvas, { boss: id = "morghast", modeles = "/modeles/boss/", niveau5 = false, fluide = false } = {}) {
   if (!BOSS_3D[id]) id = "morghast";
   const C = BOSS_3D[id];
   const modele = `${modeles}${id}.glb`;
@@ -221,9 +222,12 @@ export function creerBoss3D(canvas, { boss: id = "morghast", modeles = "/modeles
   redimensionner();
   const obs = new ResizeObserver(redimensionner);
   obs.observe(canvas);
+  // fluide : moins de pixels si l'appareil n'arrive plus à suivre (regulateur-3d.js)
+  const regul = fluide ? creerRegulateur(rendu, redimensionner) : null;
 
   function image(now) {
     raf = enPause ? 0 : requestAnimationFrame(image);
+    regul?.image(now);
     const dt = Math.min(0.05, (now - avant) / 1000);
     avant = now;
     t += dt;

@@ -8608,7 +8608,7 @@
     const toile = $("bl-toile");
     try {
       const { creerBoss3D } = await import("/js/boss-3d.js");
-      BL.rendu = creerBoss3D(toile, { boss: BL.boss || "morghast", niveau5: niveau5() }); // la VF 1.0 : les boss du niveau 5
+      BL.rendu = creerBoss3D(toile, { boss: BL.boss || "morghast", niveau5: niveau5(), fluide: true }); // la VF 1.0 : les boss du niveau 5
       toile.addEventListener("boss-pret", () => $("bl-scene").classList.add("bl-3d"), { once: true });
       if (BL.etat) BL.rendu.etat(BL.etat);
       const c = BL.d?.combat;
@@ -9012,7 +9012,7 @@
     const R = w ? crRarete(e) : null;
     // la vue 3D : créée une fois ; quand une autre créature surgit, elle sort de l'eau
     if (cr.mod && !cr.vueSauvage) {
-      cr.vueSauvage = cr.mod.creerVueCreature(ui.toile, { espece: w?.espece || "piquebulle", nacree: Boolean(w?.nacree), mode: "sauvage", vide: !w, reduit: reduit.matches, surEvenement: evenementCreature });
+      cr.vueSauvage = cr.mod.creerVueCreature(ui.toile, { espece: w?.espece || "piquebulle", nacree: Boolean(w?.nacree), mode: "sauvage", vide: !w, fluide: true, reduit: reduit.matches, surEvenement: evenementCreature });
       cr.sauvageVue = w ? w.id : "";
     } else if (cr.vueSauvage && !w && cr.sauvageVue && !cr.occupe) {
       // elle repart au large
@@ -9311,7 +9311,7 @@
     if (!nacreeOk) cr.nacree = false;
     ui.fNacree.setAttribute("aria-pressed", cr.nacree ? "true" : "false");
     ui.fNacree.textContent = cr.nacree ? "✨ Nacrée" : "✨ Voir la nacrée";
-    if (!cr.vueFiche) cr.vueFiche = cr.mod.creerVueCreature(ui.fToile, { espece: id, nacree: cr.nacree, mode: "fiche", reduit: reduit.matches, surEvenement: evenementCreature });
+    if (!cr.vueFiche) cr.vueFiche = cr.mod.creerVueCreature(ui.fToile, { espece: id, nacree: cr.nacree, mode: "fiche", fluide: true, reduit: reduit.matches, surEvenement: evenementCreature });
     else if (!cr.occupe && (cr.vueFiche.espece() !== id || cr.vueFicheNacree !== cr.nacree)) cr.vueFiche.changer(id, { nacree: cr.nacree });
     cr.vueFicheNacree = cr.nacree;
     ui.fiche.classList.toggle("nacree", cr.nacree);
@@ -10947,7 +10947,7 @@
           zone.classList.add("en-3d");
           const etiquettes = new Map();
           const rendu = creerGuerre3D(toile, {
-            iles: places, navires: naviresGuerre(places), reduit: reduit.matches, leger: appareilLeger(),
+            iles: places, navires: naviresGuerre(places), reduit: reduit.matches, leger: appareilLeger(), fluide: true,
             surIle: (id) => choisirIleGuerre(id), surSurvol: (id) => survolGuerre(id),
             placer: (liste) => placerEtiquettesGuerre(liste, etiquettes),
           });
