@@ -4571,7 +4571,24 @@
 
   // --- les affiches en 3D (js/wanted-3d.js) : posées par-dessus les affiches de la page, qui restent là sans WebGL ---
   // Une seule toile par panneau, gardée d'un rendu à l'autre (on la déplace dans le nouveau contenu, sans refaire de 3D).
-  const W3D = { mod: null, vues: new Map(), echec: false, observe: null };
+  const W3D = { mod: null, vues: new Map(), echec: false, observe: null, attente: new Map(), approche: null, proches: new WeakSet() };
+  // Une affiche 3D ne se fabrique qu'en approchant de sa partie (deux écrans avant que la partie arrive) : la Chasse et
+  // la Battle Royale sont en bas de la page, three.js et la 3D ne coûtent donc rien au chargement. D'ici là, les
+  // affiches de la page sont déjà là ; la 3D se pose dessus quand elle est prête, comme avant.
+  function procheDe3D(panneau) {
+    const partie = panneau.closest("section") || panneau;
+    if (W3D.proches.has(partie) || !("IntersectionObserver" in window)) return true;
+    W3D.approche ||= new IntersectionObserver((liste) => {
+      for (const x of liste) {
+        if (!x.isIntersecting) continue;
+        W3D.proches.add(x.target);
+        W3D.approche.unobserve(x.target);
+        for (const [nom, args] of [...W3D.attente]) if (x.target.contains(args[1])) { W3D.attente.delete(nom); poser3D(...args); }
+      }
+    }, { rootMargin: "1600px 0px" });
+    W3D.approche.observe(partie);
+    return false;
+  }
   // les photos Discord passent par le site : la 3D a besoin de lire leurs pixels (pour découper la personne)
   const photoAffiche = (u) => {
     const m = String(u || "").match(/^https:\/\/cdn\.discordapp\.com\/((?:guilds\/\d{5,25}\/users\/\d{5,25}\/)?avatars\/(?:\d{5,25}\/)?(?:a_)?[0-9a-f]{32}|embed\/avatars\/\d)\.(?:png|webp|jpg|jpeg|gif)(?:\?size=\d{1,4})?$/);
@@ -4589,10 +4606,13 @@
   }
   async function poser3D(nom, panneau, conteneur, entrees, options = {}) {
     if (W3D.echec || !panneau) return;
+    W3D.attente.delete(nom);
     let v = W3D.vues.get(nom);
+    // (pas encore près de l'écran : on garde la dernière demande, elle sera faite en approchant)
+    if (!v && entrees.length && conteneur && !procheDe3D(panneau)) { W3D.attente.set(nom, [nom, panneau, conteneur, entrees, options]); return; }
     if (!entrees.length || !conteneur) {
       panneau.classList.remove("w3d-pret");
-      if (v) { v.actif = false; v.rendu?.placer([]); v.rendu?.pause(true); v.toile.remove(); v.conteneur = null; }
+      if (v) { v.actif = false; v.suivant = null; v.rendu?.placer([]); v.rendu?.pause(true); v.toile.remove(); v.conteneur = null; }
       return;
     }
     if (!v) {
@@ -4608,7 +4628,7 @@
       }
       v.toile.addEventListener("wanted-son", (e) => sonAffiche(e.detail));
       prechargerSons(["carte", "br-tampon", "br-score", "pop", "souffle"]);
-      v.toile.addEventListener("wanted-pret", () => panneau.classList.toggle("w3d-pret", Boolean(v.conteneur && v.rendu.pretes())));
+      v.toile.addEventListener("wanted-pret", () => panneau.classList.toggle("w3d-pret", Boolean(v.conteneur?.isConnected && v.rendu.pretes())));
       v.toile.addEventListener("wanted-perdu", () => {
         W3D.echec = true;
         for (const x of W3D.vues.values()) { x.panneau.classList.remove("w3d-pret"); x.toile.remove(); try { x.rendu.arreter(); } catch {} }
@@ -4622,9 +4642,12 @@
         document.addEventListener("visibilitychange", () => { for (const x of W3D.vues.values()) x.rendu?.pause(!x.actif || !x.visible || document.hidden); });
       }
       W3D.observe?.observe(panneau);
+      // pendant que la 3D se préparait, la partie a pu être refaite : on prend la dernière demande (sinon la toile irait
+      // dans l'ancien contenu, déjà retiré de la page, et les affiches resteraient vides)
+      if (v.suivant) { [conteneur, entrees] = v.suivant; v.suivant = null; }
       if (!v.actif) { v.rendu.pause(true); return; } // (pendant le chargement, on n'en a plus voulu : la toile attend la prochaine fois)
     }
-    if (!v.rendu) return;
+    if (!v.rendu) { v.suivant = [conteneur, entrees]; v.actif = true; return; } // (la 3D se prépare encore : elle prendra celle-ci)
     v.actif = true;
     if (v.conteneur !== conteneur) {
       conteneur.append(v.toile);
@@ -10427,8 +10450,23 @@
   // les animations (js/bahriot-anim.js) : chargées seulement si l'appareil ne demande pas moins d'animations
   let animBr = null, animBrCharge = false, bahriotSig = "", bahriotFete = null;
   function animBahriotPret() { return Boolean(animBr); }
+  // (elles se chargent en approchant de la partie, deux écrans avant environ : rien ne tourne pour elles au chargement)
+  let bahriotProche = !("IntersectionObserver" in window), bahriotGuet = null;
   async function chargerAnimBahriot() {
     if (animBrCharge || reduit.matches) return;
+    if (!bahriotProche) {
+      const section = $("bahriot");
+      if (section && !bahriotGuet) {
+        bahriotGuet = new IntersectionObserver(([e]) => {
+          if (!e.isIntersecting) return;
+          bahriotGuet.disconnect();
+          bahriotProche = true;
+          chargerAnimBahriot();
+        }, { rootMargin: "1600px 0px" });
+        bahriotGuet.observe(section);
+      }
+      return;
+    }
     animBrCharge = true;
     try {
       const { creerAnimBahriot } = await import("/js/bahriot-anim.js");
@@ -10461,7 +10499,21 @@
     return { cle: "fini", titre: "Le podium", libelle: s.prochaine ? "Prochaine édition dans" : "", cible: s.prochaine?.debut || 0 };
   }
   // un compte à rebours en tuiles (jours, heures, minutes, secondes)
+  // à zéro, on redemande l'état de la semaine tout de suite : les animations le font ; tant qu'elles ne sont pas
+  // chargées (la partie est loin, ou l'appareil demande moins d'animations), c'est ce minuteur
+  const zerosBahriot = new Map();
+  function zeroBahriot(cible) {
+    const reste = cible - Date.now();
+    if (zerosBahriot.has(cible) || reste <= 0 || reste > 2 ** 31 - 1) return;
+    zerosBahriot.set(cible, setTimeout(() => {
+      if (animBr) return; // (elles sont arrivées entre-temps : c'est elles qui s'en chargent)
+      bahriotSig = "";
+      charger();
+      setTimeout(charger, 25_000);
+    }, reste + 300));
+  }
   function compteBahriot(cible, libelle) {
+    zeroBahriot(cible);
     const r = Math.max(0, cible - Date.now());
     const j = Math.floor(r / 86_400_000), h = Math.floor(r / 3_600_000) % 24, m = Math.floor(r / 60_000) % 60, sec = Math.floor(r / 1000) % 60;
     const groupe = (v, u, nom) => el("span", { class: "br-groupe", "data-u": u, hidden: u === "j" && !v },
