@@ -9256,11 +9256,25 @@
     }
     if (v4Ouverte()) cases.push(caseRaturee()); // le site secret : la marque III, une 31e case rayée
     vider(ui.grille, ...cases);
-    if (cr.atelier) {
-      for (const c of ui.grille.querySelectorAll("canvas.cr-vignette")) {
+    if (cr.atelier) dessinerVignettesCreatures([...ui.grille.querySelectorAll("canvas.cr-vignette")]);
+  }
+  // les vignettes du Bestiaire : quelques-unes par image (6 ms au plus, une au moins), pas la trentaine d'un coup, qui
+  // figeait la page juste avant d'arriver sur les Créatures
+  let vignettesAFaire = [], vignettesImage = 0;
+  function dessinerVignettesCreatures(liste) {
+    vignettesAFaire = liste;
+    if (vignettesImage) return;
+    const pas = () => {
+      vignettesImage = 0;
+      const fin = performance.now() + 6;
+      while (vignettesAFaire.length && performance.now() < fin) {
+        const c = vignettesAFaire.shift();
+        if (!c.isConnected || !cr.atelier) continue;
         try { cr.atelier.dessiner(c.getContext("2d"), c.dataset.espece, { silhouette: c.dataset.silhouette === "1", angle: -0.5, t: 1.2 }); } catch { /* une case vide */ }
       }
-    }
+      if (vignettesAFaire.length) vignettesImage = requestAnimationFrame(pas);
+    };
+    vignettesImage = requestAnimationFrame(pas);
   }
 
   // ---------- la fiche : la créature en grand (on la tourne au doigt), ce qu'elle est, son évolution ----------

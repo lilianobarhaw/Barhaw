@@ -7,6 +7,7 @@
 import * as THREE from "./three-r170.module.min.js";
 // le jour et la nuit, les lanternes, les feux d'artifice, l'arène des défis, la Baleine étoilée… (V4)
 import { creerFete } from "./grandline-fete.js";
+import { creerCadence } from "./regulateur-3d.js";
 
 THREE.ColorManagement.enabled = false;
 
@@ -4852,8 +4853,10 @@ export function creerGrandLine3D(canvas, { positions, couche, surIle = () => {},
   let lenteur = 0.016;
   let prochainReglage = 0;
   const pRoute = new THREE.Vector3();
+  const cadence = creerCadence(); // (au plus ~60 images par seconde, même sur un écran rapide : regulateur-3d.js)
   function image(maintenant) {
     if (!marche) return;
+    if (!cadence(maintenant)) { requestAnimationFrame(image); return; }
     images++;
     requestAnimationFrame(image);
     const ecoule = (maintenant - dernier) / 1000;

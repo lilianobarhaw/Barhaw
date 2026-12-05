@@ -6,7 +6,7 @@
 // peut évoluer) et l'atelier (un seul rendu partagé, qui dessine les vignettes du Bestiaire et l'image pour Discord).
 // three.js r170 (licence MIT, © three.js authors) est rangé à côté : la page n'accepte que ses propres scripts.
 import * as THREE from "./three-r170.module.min.js";
-import { creerRegulateur } from "./regulateur-3d.js";
+import { creerRegulateur, creerCadence } from "./regulateur-3d.js";
 
 THREE.ColorManagement.enabled = false; // comme le reste du site : les couleurs telles quelles
 const ENCRE = 0x12050d;
@@ -2331,9 +2331,11 @@ export function creerVueCreature(canvas, { espece = "piquebulle", nacree = false
     canvas.addEventListener("pointerup", lacher);
     canvas.addEventListener("pointercancel", lacher);
   }
+  const cadence = creerCadence(); // (au plus ~60 images par seconde, même sur un écran rapide)
   function boucle(ms) {
     raf = 0;
     if (!actif || !visible || document.hidden) return;
+    if (!cadence(ms)) { raf = requestAnimationFrame(boucle); return; }
     const dt = Math.min(0.05, derniere ? (ms - derniere) / 1000 : 0.016) * (reduit ? 0.5 : 1);
     derniere = ms;
     horloge += dt;
