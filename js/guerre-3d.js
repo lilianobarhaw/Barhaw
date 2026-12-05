@@ -5,7 +5,7 @@
 // une île, et où sont les îles à l'écran (les étiquettes sont en HTML, dans site.js). Tout est inventé.
 // three.js r170 (licence MIT, © three.js authors) est rangé à côté : la page n'accepte que ses propres scripts.
 import * as THREE from "./three-r170.module.min.js";
-import { creerRegulateur } from "./regulateur-3d.js";
+import { creerRegulateur, creerCadence } from "./regulateur-3d.js";
 import { lireGLB, sceneGLB, habiller, animateurs, themeNavire, toile, pastille, materiauMer, roseDesVents, temps5, eclairage5 } from "./grandline-3d.js";
 
 const W = 236; // la feuille (la même que GRAND LINE)
@@ -704,9 +704,11 @@ export function creerGuerre3D(canvas, { iles = [], navires = [], surIle = () => 
   // fluide : moins de pixels si l'appareil n'arrive plus à suivre (regulateur-3d.js) ; pas avec moins d'animations
   // (des images sautées exprès y passeraient pour de la lenteur)
   const regul = fluide && !reduit ? creerRegulateur(renderer, () => taille(L, Hc)) : null;
+  const cadence = creerCadence(); // (au plus ~60 images par seconde, même sur un écran rapide)
   function boucle(t) {
     if (!enMarche || detruit) return;
     raf = requestAnimationFrame(boucle);
+    if (!cadence(t)) return;
     if (reduit && !aDessiner && !bataille && !effets.length) return;
     dessiner(t);
     regul?.image(t);

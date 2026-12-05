@@ -28,6 +28,7 @@
 //   rhum, alliance, maree, feu, victoire, et fr-<fruit> pour les pouvoirs des fruits)
 //   couche : un calque (div) au-dessus de la toile, pour les étiquettes (noms, gains qui s'envolent)
 import * as THREE from "./three-r170.module.min.js";
+import { creerCadence, preparer3D } from "./regulateur-3d.js";
 
 // Les couleurs : d'autres modules du site coupent la gestion des couleurs de three.js pour toute la page (ColorManagement,
 // partagé par tous). Selon l'ordre de chargement, les mêmes couleurs sortaient alors délavées. Ici, chaque couleur écrite
@@ -85,6 +86,9 @@ function defiltrerGLB(g, bin) {
   }
 }
 function accesseurGLB(g, bin, i, brut = false) {
+  // (déjà préparé par l'ouvrier, glb-ouvrier.js : on le prend tel quel)
+  const pret = g.__pre?.get(i);
+  if (pret) return brut ? pret.x : pret;
   const a = g.accessors[i];
   const v = g.bufferViews[a.bufferView];
   const T = TYPES_GLB[a.componentType];
@@ -133,13 +137,50 @@ async function lireImage(url) {
   const adresse = await new Promise((ok, non) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => non(new Error(`${url} : illisible`)); l.readAsDataURL(blob); });
   return new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => non(new Error(`${url} : image refusée`)); i.src = adresse; });
 }
+// Le décodage de l'île se fait dans un ouvrier (glb-ouvrier.js), loin du fil principal : avant, la page se figeait
+// une demi-seconde pendant ce travail, pile quand on descendait vers la Battle Royale. Sans ouvrier (vieux navigateur,
+// erreur), battle-3d.js le fait lui-même, comme avant.
+let ouvrierGLB = null, numeroGLB = 0;
+const attentesGLB = new Map();
+function lireGLBAPart(url) {
+  try {
+    if (typeof Worker !== "function") throw new Error("pas d'ouvrier");
+    if (!ouvrierGLB) {
+      ouvrierGLB = new Worker(new URL("./glb-ouvrier.js", import.meta.url));
+      ouvrierGLB.onmessage = (e) => {
+        const a = attentesGLB.get(e.data?.id);
+        if (!a) return;
+        attentesGLB.delete(e.data.id);
+        if (e.data.erreur) a.non(new Error(e.data.erreur)); else a.ok(e.data);
+      };
+      ouvrierGLB.onerror = () => {
+        for (const a of attentesGLB.values()) a.non(new Error("ouvrier en panne"));
+        attentesGLB.clear();
+        ouvrierGLB?.terminate();
+        ouvrierGLB = null;
+      };
+    }
+    const id = ++numeroGLB;
+    return new Promise((ok, non) => { attentesGLB.set(id, { ok, non }); ouvrierGLB.postMessage({ id, url }); });
+  } catch (e) {
+    return Promise.reject(e);
+  }
+}
+
 // Va chercher l'île (la version légère sur un petit écran). Renvoie de quoi la poser (à passer à creerBattle3D : { ile }),
 // ou null si elle ne vient pas à temps : le site dessinera alors l'île lui-même.
 export async function chargerIle({ petit = false, modeles = "/modeles/battle/", attente = 15000 } = {}) {
   const nom = `ile-battle-v5${petit ? "-leger" : ""}`;
   try {
     const lecture = (async () => {
-      const [buf, image] = await Promise.all([telechargerGLB(`${modeles}${nom}.glb`), lireImage(`${modeles}${nom}.webp`)]);
+      const photo = lireImage(`${modeles}${nom}.webp`);
+      photo.catch(() => {});
+      try {
+        const { g, pre } = await lireGLBAPart(`${modeles}${nom}.glb`);
+        g.__pre = new Map(pre);
+        return { g, bin: null, image: await photo };
+      } catch { /* sans ouvrier : le travail se fait ici */ }
+      const [buf, image] = await Promise.all([telechargerGLB(`${modeles}${nom}.glb`), photo]);
       const dv = new DataView(buf);
       if (dv.getUint32(0, true) !== 0x46546c67) throw new Error("pas un .glb");
       const lj = dv.getUint32(12, true);
@@ -277,6 +318,7 @@ function dessinerAffichette(c, { nom, prime, image, top, mort, vies = 0 }) {
 }
 
 export function creerBattle3D(canvas, { couche = null, petit = false, reduit = false, photo = (u) => u, surPirate = () => {}, son = () => {}, ile = null, cinema: surCinema = () => {} } = {}) {
+  let programmesPrets = false; // (les programmes de la carte graphique, préparés en tâche de fond : voir plus bas)
   let graine = 987654;
   const alea = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: !petit, alpha: false, powerPreference: "high-performance" });
@@ -2086,17 +2128,24 @@ vec3 brLumieres() {
       const r = await fetch("/img/battle/effets/effets.json");
       if (!r.ok) return;
       PL.info = (await r.json()).planches || null;
-      const chargeur = new THREE.TextureLoader();
+      // chaque atlas est décodé par le navigateur hors du fil principal (img.decode), puis envoyé à la carte graphique
+      // au premier moment de calme, un par un : avant, les sept arrivaient presque ensemble, décodés et envoyés d'un
+      // bloc, et la page se figeait pendant qu'on descendait vers la Battle Royale
       for (const [nom, p] of Object.entries(PL.info || {})) {
-        chargeur.load(petit ? p.petit : p.fichier, (t) => {
-          if (arrete) { t.dispose(); return; }
-          t.colorSpace = THREE.SRGBColorSpace;
-          t.generateMipmaps = false;
-          t.minFilter = t.magFilter = THREE.LinearFilter;
-          t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-          try { rendu.initTexture(t); } catch {} // (envoyée tout de suite à la carte graphique, et gardée : pas d'à-coup au premier coup)
-          PL.tex.set(nom, t);
-        }, undefined, () => {});
+        const img = new Image();
+        img.decoding = "async";
+        img.src = petit ? p.petit : p.fichier;
+        try { await img.decode(); } catch { continue; }
+        await new Promise((ok) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => ok(), { timeout: 1000 }) : setTimeout(ok, 60)));
+        if (arrete) return;
+        const t = new THREE.Texture(img);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.generateMipmaps = false;
+        t.minFilter = t.magFilter = THREE.LinearFilter;
+        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        t.needsUpdate = true;
+        try { rendu.initTexture(t); } catch {} // (envoyée à la carte graphique dès maintenant, et gardée : pas d'à-coup au premier coup)
+        PL.tex.set(nom, t);
       }
     } catch {}
   })();
@@ -4606,6 +4655,7 @@ float brBruit(vec3 p) {
   const tailleTampon = new THREE.Vector2();
   function passer(mat, vers) { quad.material = mat; rendu.setRenderTarget(vers); rendu.render(quadScene, quadCam); }
   function rendre() {
+    if (!programmesPrets) return;
     const e = impactActuel();
     if (e) voileEcran.visible = false; // (l'impact frame reste pure : pas d'éclair coloré par-dessus)
     if (!post) {
@@ -4675,7 +4725,9 @@ float brBruit(vec3 p) {
     rendre();
   }
   let avant = performance.now();
+  const cadence = creerCadence(); // (au plus ~60 images par seconde, même sur un écran rapide : regulateur-3d.js)
   function image(maintenant) {
+    if (!cadence(maintenant)) { raf = enPause ? 0 : requestAnimationFrame(image); return; }
     const dt = Math.max(0, Math.min(0.1, (maintenant - avant) / 1000));
     avant = maintenant;
     dessiner(dt);
@@ -4699,6 +4751,15 @@ float brBruit(vec3 p) {
   const ro = typeof ResizeObserver === "function" ? new ResizeObserver(redimensionner) : null;
   ro?.observe(canvas);
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); canvas.dispatchEvent(new CustomEvent("battle-perdu")); });
+  // les programmes de la carte graphique : préparés en tâche de fond avant le premier dessin (regulateur-3d.js). En
+  // attendant (au plus 1,5 s, pendant que la scène est encore sous l'écran), rien n'est dessiné.
+  {
+    const avantCM = THREE.ColorManagement.enabled;
+    THREE.ColorManagement.enabled = true; // (comme pour dessiner : rendreJuste)
+    const prets = preparer3D(rendu, scene, camera);
+    THREE.ColorManagement.enabled = avantCM;
+    prets.then(() => { programmesPrets = true; if (enPause && !arrete) dessiner(0); });
+  }
   redimensionner();
   return {
     etat, focus, pause, redimensionner,

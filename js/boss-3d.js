@@ -6,7 +6,7 @@
 // téléphone : matières et lumière cuites dans Blender) ; s'il manque, celui d'avant.
 import * as THREE from "./three-r170.module.min.js";
 import { lireGLB, sceneGLB, habiller } from "./grandline-3d.js";
-import { creerRegulateur } from "./regulateur-3d.js";
+import { creerRegulateur, creerCadence, preparer3D } from "./regulateur-3d.js";
 
 // les couleurs et les effets de chaque boss (les yeux : par rapport à la tête, en coordonnées du site)
 const BOSS_3D = {
@@ -192,9 +192,12 @@ export function creerBoss3D(canvas, { boss: id = "morghast", modeles = "/modeles
       else if (n.startsWith("boss_bras")) parties.bras.push(o);
       else if (n.startsWith("boss_tentacule")) parties.tentacules.push(o);
     });
-    boss.add(racine);
-    pret = true;
-    canvas.dispatchEvent(new CustomEvent("boss-pret"));
+    // ses programmes de carte graphique d'abord, en tâche de fond (regulateur-3d.js) : il arrive sans figer la page
+    return preparer3D(rendu, racine, camera, { cible: scene }).then(() => {
+      boss.add(racine);
+      pret = true;
+      canvas.dispatchEvent(new CustomEvent("boss-pret"));
+    });
   }).catch((e) => canvas.dispatchEvent(new CustomEvent("boss-erreur", { detail: e })));
 
   let etat = "dort";
@@ -225,8 +228,10 @@ export function creerBoss3D(canvas, { boss: id = "morghast", modeles = "/modeles
   // fluide : moins de pixels si l'appareil n'arrive plus à suivre (regulateur-3d.js)
   const regul = fluide ? creerRegulateur(rendu, redimensionner) : null;
 
+  const cadence = creerCadence(); // (au plus ~60 images par seconde, même sur un écran rapide)
   function image(now) {
     raf = enPause ? 0 : requestAnimationFrame(image);
+    if (!cadence(now)) return;
     regul?.image(now);
     const dt = Math.min(0.05, (now - avant) / 1000);
     avant = now;

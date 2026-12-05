@@ -23,6 +23,7 @@
 //   la toile prévient la page : « wanted-pret », « wanted-perdu », et « wanted-son » (detail : pose, tampon, prime, cache,
 //   coucou, tombe, gagne) pour les bruitages
 import * as THREE from "./three-r170.module.min.js";
+import { creerCadence, preparer3D } from "./regulateur-3d.js";
 
 // Les couleurs : d'autres modules du site coupent la gestion des couleurs de three.js pour toute la page (ColorManagement,
 // partagé par tous). Selon l'ordre de chargement, les mêmes couleurs sortaient alors délavées. Ici, chaque couleur écrite
@@ -349,6 +350,15 @@ function dessinerPapier(L, d, R = RANGS[1], { trou = true } = {}) {
   return { papier: c, metal: masque };
 }
 // le relief du papier (les fibres et les plis), pour la lumière rasante
+// (le relief du papier est le même pour toutes les affiches : fabriqué une fois par taille)
+const reliefs = new Map();
+function reliefCommun(L) {
+  if (!reliefs.has(L)) reliefs.set(L, reliefPapier(L));
+  return reliefs.get(L);
+}
+// attendre un moment de calme du navigateur : le gros travail d'une affiche est coupé en morceaux, chacun dans un
+// moment où la page ne bouge pas (et pas tout d'un bloc pendant qu'on descend)
+const auCalme = () => new Promise((ok) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => ok(), { timeout: 800 }) : setTimeout(ok, 0)));
 function reliefPapier(L) {
   const H = Math.round(L * RATIO);
   const c = toile(L, H);
@@ -1054,6 +1064,7 @@ export function creerWanted3D(toileGL, { zone = toileGL.parentElement, petit = f
     const d = x.d;
     const L = petit ? 512 : 768;
     await polices();
+    await auCalme();
     if (arrete || !x.vivante) return;
     const R = x.a.rang;
     if (d.decor && !x.decor) { x.decor = creerDecor(); caler(x); }
@@ -1061,7 +1072,7 @@ export function creerWanted3D(toileGL, { zone = toileGL.parentElement, petit = f
     const mp = x.a.mats.matPapier;
     const anciennes = [mp.map, mp.normalMap, mp.emissiveMap];
     mp.map = texture(papier);
-    mp.normalMap = texture(reliefPapier(petit ? 160 : 256), false);
+    mp.normalMap = texture(reliefCommun(petit ? 160 : 256), false);
     mp.normalScale = new THREE.Vector2(0.55, 0.55);
     mp.emissiveMap = metal ? texture(metal) : null;
     mp.emissive = C(metal ? R.eclat : 0x000000);
@@ -1071,18 +1082,28 @@ export function creerWanted3D(toileGL, { zone = toileGL.parentElement, petit = f
     dessinerPrime(x.a.cPrime, x.primeAffichee, d.inconnu, R);
     x.a.texPrime.needsUpdate = true;
     if (d.tampon && TAMPONS[d.tampon]) poserTampon(x, d.tampon);
+    // les programmes de la carte graphique de l'affiche habillée, préparés en tâche de fond (regulateur-3d.js)
+    {
+      const avantCM = THREE.ColorManagement.enabled;
+      THREE.ColorManagement.enabled = true; // (comme pour dessiner : rendreJuste)
+      preparer3D(rendu, x.a.pivot, camera, { cible: scene });
+      THREE.ColorManagement.enabled = avantCM;
+    }
     // la photo
     let image = null;
     if (d.inconnu || !d.avatar) image = silhouette();
     else {
       try { image = await chargerImage(photo(d.avatar)); } catch { image = silhouette(); }
     }
-    // (le découpage de la photo prend un dixième de seconde : au premier moment de calme du navigateur, pas en plein défilement)
-    await new Promise((ok) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => ok(), { timeout: 800 }) : setTimeout(ok, 0)));
+    // (le découpage de la photo prend un dixième de seconde : au premier moment de calme du navigateur, pas en plein
+    // défilement ; puis la photo posée, dans un autre moment de calme)
+    await auCalme();
     if (arrete || !x.vivante) return;
     const n = petit ? 96 : N;
     let analyse;
     try { analyse = decouper(pixels(image, n), n); } catch { analyse = null; }
+    await auCalme();
+    if (arrete || !x.vivante) return;
     poserPhoto(x, image, analyse, n);
     x.pret = true;
     toileGL.dispatchEvent(new CustomEvent("wanted-pret"));
@@ -1512,7 +1533,9 @@ export function creerWanted3D(toileGL, { zone = toileGL.parentElement, petit = f
     rendreJuste(rendu, scene, camera);
   }
   let avant = performance.now();
+  const cadence = creerCadence(); // (au plus ~60 images par seconde, même sur un écran rapide : regulateur-3d.js)
   function image(maintenant) {
+    if (!cadence(maintenant)) { raf = enPause ? 0 : requestAnimationFrame(image); return; }
     const dt = (maintenant - avant) / 1000;
     avant = maintenant;
     dessiner(Math.max(0, Math.min(dt, 0.1)));

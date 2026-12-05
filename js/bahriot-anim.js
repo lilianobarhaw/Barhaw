@@ -19,6 +19,8 @@
 //     roulement + cymbale + fanfare + foule pour le podium, la carte et des paillettes pour le lot.
 // Rien ne tourne quand le bandeau n'est pas à l'écran ou que l'onglet est caché ; moins de particules sur téléphone.
 
+import { creerCadence } from "./regulateur-3d.js";
+
 const PALETTES = {
   bientot: ["#9b4dff", "#5fd0d8", "#ff8fcb"],
   inscriptions: ["#ff4f9a", "#9b4dff", "#ffd36b"],
@@ -48,6 +50,7 @@ const ecrireSession = (cle, v) => { try { sessionStorage.setItem(cle, v); } catc
 const couleursDe = (style) => [/--c1:\s*([^;]+)/.exec(style || "")?.[1], /--c2:\s*([^;]+)/.exec(style || "")?.[1]].filter(Boolean).map((c) => c.trim());
 
 export function creerAnimBahriot({ zero = null, son = null } = {}) {
+  const cadence = creerCadence(); // (le bandeau : au plus ~60 images par seconde, même sur un écran rapide)
   // les bruitages (Artlist, son/br-*.m4a) : joués par site.js, seulement si les sons du site sont allumés ;
   // « ecart » : pas deux fois le même son en moins de tant de millisecondes
   const dernierSon = new Map();
@@ -204,6 +207,7 @@ export function creerAnimBahriot({ zero = null, son = null } = {}) {
   }
   function image(t) {
     raf = 0;
+    if (!cadence(t)) { boucle(); return; }
     const dt = Math.min(0.05, (t - avantT) / 1000);
     avantT = t;
     dessiner(t, dt);
