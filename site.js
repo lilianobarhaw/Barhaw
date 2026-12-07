@@ -752,9 +752,9 @@
   // Web Audio : les boucles (la mer, les musiques) ont 0,5 s de marge de chaque côté et se rejouent sans blanc.
   const SON = { actif: false, ctx: null, maitre: null, tampons: new Map(), chargements: new Map(), boucles: {}, musiqueSite: null };
   // le volume général des sons du site : bruitages et musiques de la banque Artlist, cris de la Battle Royale, musique du
-  // boss du live. 0,72 : un peu moins fort qu'avant (environ 3 dB en dessous). La musique « Oden Store » (qui a son propre
-  // réglage), la voix du récit de GRAND LINE et les vidéos ne passent pas par là.
-  const SON_VOLUME = 0.72;
+  // boss du live. 0,5 : la moitié du volume d'origine (environ 6 dB en dessous). La musique « Oden Store » (qui a son
+  // propre réglage), la voix du récit de GRAND LINE et les vidéos ne passent pas par là.
+  const SON_VOLUME = 0.5;
   const SON_BOUCLES = { "rt-drone": 24, mer: 24, "jeu-quiz": 20, "jeu-memory": 18.2944, "jeu-course": 23.2798, "jeu-rumble": 26.1818, "jeu-docteur": 19.6018 };
   const SON_NIVEAUX = { pop: 0.5, souffle: 0.45, clic: 0.55, taiko: 0.85, impact: 0.9, carte: 0.75, paire: 0.6, "quiz-bon": 0.65, "quiz-faux": 0.55, saut: 0.4, tonneau: 0.7, cloche: 0.7, potion: 0.5, soin: 0.55, victoire: 0.65,
     "br-tic": 0.39, "br-boum": 0.61, "br-onde": 0.38, "br-charge": 0.45, "br-score": 0.26, "br-monte": 0.47, "br-tampon": 0.92,
