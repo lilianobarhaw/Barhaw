@@ -751,6 +751,10 @@
   // Les fichiers : son/*.m4a (AAC, de la banque Artlist), chargés un par un, la première fois qu'on en a besoin.
   // Web Audio : les boucles (la mer, les musiques) ont 0,5 s de marge de chaque côté et se rejouent sans blanc.
   const SON = { actif: false, ctx: null, maitre: null, tampons: new Map(), chargements: new Map(), boucles: {}, musiqueSite: null };
+  // le volume général des sons du site : bruitages et musiques de la banque Artlist, cris de la Battle Royale, musique du
+  // boss du live. 0,72 : un peu moins fort qu'avant (environ 3 dB en dessous). La musique « Oden Store » (qui a son propre
+  // réglage), la voix du récit de GRAND LINE et les vidéos ne passent pas par là.
+  const SON_VOLUME = 0.72;
   const SON_BOUCLES = { "rt-drone": 24, mer: 24, "jeu-quiz": 20, "jeu-memory": 18.2944, "jeu-course": 23.2798, "jeu-rumble": 26.1818, "jeu-docteur": 19.6018 };
   const SON_NIVEAUX = { pop: 0.5, souffle: 0.45, clic: 0.55, taiko: 0.85, impact: 0.9, carte: 0.75, paire: 0.6, "quiz-bon": 0.65, "quiz-faux": 0.55, saut: 0.4, tonneau: 0.7, cloche: 0.7, potion: 0.5, soin: 0.55, victoire: 0.65,
     "br-tic": 0.39, "br-boum": 0.61, "br-onde": 0.38, "br-charge": 0.45, "br-score": 0.26, "br-monte": 0.47, "br-tampon": 0.92,
@@ -771,7 +775,7 @@
       if (!Ctx) return null;
       SON.ctx = new Ctx();
       SON.maitre = SON.ctx.createGain();
-      SON.maitre.gain.value = 0.9;
+      SON.maitre.gain.value = 0.9 * SON_VOLUME;
       // (un limiteur à la sortie : quand plusieurs gros sons tombent ensemble, ils ne saturent pas)
       let sortie = SON.ctx.destination;
       try {
@@ -5095,7 +5099,7 @@
       const t0 = performance.now();
       BRM.fondu = setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / 2500);
-        try { el.volume = k; } catch {}
+        try { el.volume = k * SON_VOLUME; } catch {}
         if (k >= 1) clearInterval(BRM.fondu);
       }, 80);
     }).catch(() => { if (jeton === BRM.jeton) BRM.cle = ""; });
@@ -8342,16 +8346,17 @@
   const blFmt = (n) => Math.max(0, Math.round(Number(n) || 0)).toLocaleString("fr-FR");
   const blMaintenant = () => Date.now() + BL.decal;
   const BL_SOURCES = { chat: "💬 chat", frappe: "🗡️ !frappe", lurk: "📺 live", discord: "💜 Discord", site: "⚔️ site", jeux: "🎮 jeux" };
+  const BL_VOLUME = 0.5 * SON_VOLUME; // (la musique du combat)
   // la musique de la victoire (une fois, quand la commu a battu le boss) : elle prend le relais de la musique du combat
   function blVictoire(jouer) {
     if (!jouer) { if (BL.victoire) { BL.victoire.pause(); BL.victoire.currentTime = 0; } return; }
     if (BL.coupe) return;
-    if (!BL.victoire) { BL.victoire = new Audio("/musique/boss-victoire.mp3"); BL.victoire.volume = 0.55; BL.victoire.preload = "none"; }
+    if (!BL.victoire) { BL.victoire = new Audio("/musique/boss-victoire.mp3"); BL.victoire.volume = 0.55 * SON_VOLUME; BL.victoire.preload = "none"; }
     try { BL.victoire.currentTime = 0; } catch {}
     BL.victoire.play().catch(() => {});
   }
   function blSon(jouer, { debut = false, fondu = false, victoire = false } = {}) {
-    if (!BL.son) { BL.son = new Audio("/musique/boss-live.mp3"); BL.son.loop = true; BL.son.volume = 0.5; BL.son.preload = "none"; BL.son.addEventListener("play", () => { finMusiqueJeu(0.4); brMusiqueCouper(0.4); }); }
+    if (!BL.son) { BL.son = new Audio("/musique/boss-live.mp3"); BL.son.loop = true; BL.son.volume = BL_VOLUME; BL.son.preload = "none"; BL.son.addEventListener("play", () => { finMusiqueJeu(0.4); brMusiqueCouper(0.4); }); }
     const b = $("bl-son");
     clearInterval(BL.fondu);
     if (jouer) blVictoire(false);
@@ -8359,13 +8364,13 @@
       // la fin du combat : la musique baisse doucement, repart au début pour le prochain boss ; si la commu a gagné, la musique de la victoire suit
       BL.fondu = setInterval(() => {
         BL.son.volume = Math.max(0, BL.son.volume - 0.05);
-        if (BL.son.volume <= 0.01) { clearInterval(BL.fondu); BL.son.pause(); BL.son.currentTime = 0; BL.son.volume = 0.5; if (victoire) blVictoire(true); }
+        if (BL.son.volume <= 0.01) { clearInterval(BL.fondu); BL.son.pause(); BL.son.currentTime = 0; BL.son.volume = BL_VOLUME; if (victoire) blVictoire(true); }
       }, 150);
       if (b) { b.textContent = "🔇 Musique"; b.setAttribute("aria-pressed", "false"); }
       return;
     }
     if (fondu && victoire) blVictoire(true);
-    BL.son.volume = 0.5;
+    BL.son.volume = BL_VOLUME;
     if (debut) { try { BL.son.currentTime = 0; } catch {} }
     if (jouer) {
       BL.son.play().then(() => { b?.classList.remove("bl-appel-son"); if (b) { b.textContent = "🔊 Musique"; b.setAttribute("aria-pressed", "true"); } })
