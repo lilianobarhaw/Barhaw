@@ -5384,22 +5384,23 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 
 /* ---- l'arbre à chats de Nala et Simba (les chats de Liliano), sur les côtés des grands écrans (js/arbre-chats.js) */
 .arbres-chats { position: absolute; top: 0; left: 0; width: 100%; height: 0; pointer-events: none; z-index: 3; }
-.arbre-chats { position: absolute; top: 0; width: 200px; pointer-events: none; }
-.arbre-gauche { left: calc(var(--marge, 200px) / 2 - 100px); }
-.arbre-droite { right: calc(var(--marge, 200px) / 2 - 100px); }
+.arbres-chats { --e: var(--echelle, 1); }
+.arbre-chats { position: absolute; top: 0; width: calc(200px * var(--e)); pointer-events: none; }
+.arbre-gauche { left: calc(var(--marge, 200px) / 2 - 100px * var(--e)); }
+.arbre-droite { right: calc(var(--marge, 200px) / 2 - 100px * var(--e)); }
 .arbre-poteau {
-  position: absolute; left: 50%; width: 44px; transform: translateX(-50%);
-  background: url(/img/chats/arbre-poteau.webp) center top / 44px auto repeat-y;
+  position: absolute; left: 50%; width: calc(44px * var(--e)); transform: translateX(-50%);
+  background: url(/img/chats/arbre-poteau.webp) center top / calc(44px * var(--e)) auto repeat-y;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
 }
 .arbre-plateforme {
-  position: absolute; left: 50%; width: 176px; aspect-ratio: 3.009;
+  position: absolute; left: 50%; width: calc(176px * var(--e)); aspect-ratio: 3.009;
   transform: translate(calc(-50% + var(--dx, 0px)), -37.9%); /* le milieu du dessus de la plateforme tombe sur sa ligne */
   background: url(/img/chats/arbre-plateforme.webp) center / contain no-repeat;
   filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5));
 }
 .arbre-chat {
-  position: absolute; top: 0; left: 50%; width: 196px; padding: 0; margin: 0; border: 0; background: none;
+  position: absolute; top: 0; left: 50%; width: calc(196px * var(--e, 1)); padding: 0; margin: 0; border: 0; background: none;
   cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent;
 }
 .arbre-chat img {
@@ -5428,5 +5429,30 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
   15% { opacity: 1; }
   to { transform: translate(calc(-50% + var(--x, 0px)), -90px) scale(1.1); opacity: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .arbre-chat.atterrit img, .arbre-coeur { animation: none; opacity: 0; } }
-@media print { .arbres-chats { display: none; } }
+
+/* dans le coin de l'écran (tablette, petit ordi, téléphone) : les deux chats sur une plateforme, ou un seul perché sur la barre du bas */
+.coin-chats { position: fixed; right: max(10px, env(safe-area-inset-right, 0px)); bottom: 12px; z-index: 29; width: 190px; height: 110px; pointer-events: none; }
+.coin-plateforme {
+  position: absolute; right: 0; bottom: 0; width: 180px; aspect-ratio: 3.009;
+  background: url(/img/chats/arbre-plateforme.webp) center / contain no-repeat;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5));
+}
+.coin-chats .arbre-chat { top: auto; left: auto; bottom: 0; width: 108px; transform: none; }
+/* les pieds sur le dessus de la plateforme (62 % de sa hauteur de 60 px) ; l'image dépasse sous les pieds (≈ 10 px) */
+.coin-chats .coin-nala { right: 76px; bottom: calc(37px - 10px); z-index: 1; }
+.coin-chats .coin-simba { right: -2px; bottom: calc(37px - 10px); z-index: 2; }
+.coin-chats.tel { width: 110px; height: 110px; }
+.coin-chats.tel .coin-plateforme { width: 116px; }
+.coin-chats.tel .arbre-chat { width: 100px; right: 6px; bottom: calc(24px - 10px); }
+.coin-chats.perche .arbre-chat { bottom: -10px; }
+.coin-chats .arbre-chat.bond img { animation: coin-bond 0.5s cubic-bezier(.3, .7, .4, 1); }
+@keyframes coin-bond { 0% { transform: translateY(0) scale(1.06, 0.92); } 40% { transform: translateY(-26px) scale(0.96, 1.05); } 75% { transform: translateY(0) scale(1.07, 0.92); } 100% { transform: none; } }
+.coin-cacher {
+  position: absolute; top: -6px; right: 0; z-index: 3; width: 26px; height: 26px; padding: 0; border-radius: 50%;
+  border: 1.5px solid rgba(255, 140, 210, 0.55); background: rgba(20, 12, 36, 0.85); color: #fff; font: 800 16px/1 sans-serif;
+  cursor: pointer; pointer-events: auto; opacity: 0.55; transition: opacity 0.2s;
+}
+.coin-chats:hover .coin-cacher, .coin-cacher:focus-visible { opacity: 1; }
+.coin-chats.tel .coin-cacher { top: -4px; right: -2px; width: 24px; height: 24px; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .arbre-chat.atterrit img, .arbre-chat.bond img, .arbre-coeur { animation: none; opacity: 0; } }
+@media print { .arbres-chats, .coins-chats { display: none; } }

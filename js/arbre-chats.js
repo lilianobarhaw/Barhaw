@@ -1,124 +1,81 @@
-// L'arbre à chats de Nala et Simba (les chats de Liliano, mascottes de Barhaw).
-// Sur les grands écrans, un arbre à chats court tout le long de la page, à gauche (Nala) et à droite (Simba).
-// Les chats suivent le visiteur : quand il descend ou remonte la page, ils sautent de plateforme en plateforme
-// pour rester près de ce qu'il lit. Ils regardent la souris, s'endorment si personne ne bouge, sursautent
-// quand on clique ailleurs, et ronronnent quand on les caresse (un clic sur eux). Rien n'est envoyé au serveur :
-// le nombre de caresses reste dans ce navigateur.
+// Nala et Simba, les chats de Liliano (mascottes de Barhaw), sur le site.
+//
+// Deux façons de les montrer, selon la place :
+//  - « arbres » : s'il y a de la place sur les côtés (grand écran, Mac…), un arbre à chats court tout le long de
+//    la page, à gauche (Nala) et à droite (Simba). L'arbre rapetisse un peu sur les écrans moins larges. Les chats
+//    sautent de plateforme en plateforme pour suivre le visiteur quand il descend ou remonte la page.
+//  - « coin » : sur tablette, petit ordi et téléphone, ils s'installent en bas à droite de l'écran (les deux sur une
+//    plateforme ; sur téléphone un seul, perché sur la barre du bas). Une petite croix permet de les cacher 3 jours.
+// Dans les deux cas : ils regardent le doigt ou la souris, s'endorment si personne ne bouge, sursautent quand on
+// revient ou quand on défile vite, et ronronnent quand on les caresse (un clic ou un toucher). Rien n'est envoyé
+// au serveur : le nombre de caresses et la croix restent dans ce navigateur.
 
 const IMG = "/img/chats/";
-const ECART = 560;          // entre deux plateformes (px)
-const LARGEUR_MIN = 190;    // la marge sur le côté qu'il faut pour afficher l'arbre
-const BRAS = 44;            // de combien la plateforme dépasse du poteau (une fois à gauche, une fois à droite)
+const ECART = 560;          // entre deux plateformes de l'arbre (px)
+const BRAS = 44;            // de combien la plateforme dépasse du poteau (à taille normale)
+const MARGE_ARBRE = 118;    // la marge sur le côté qu'il faut au minimum pour l'arbre (sinon : le coin)
 const DODO_APRES = 25_000;  // sans rien faire -> dodo
 const SAUT_MS = 430;
 
 const CHATS = {
-  nala: { cote: "gauche", nom: "Nala", decalage: 0, pieds: 0.893, largeur: 150, phrases: ["Prrr…", "Mrrp !", "Encore !", "Miaou ♥"] },
-  simba: { cote: "droite", nom: "Simba", decalage: ECART / 2, pieds: 0.896, largeur: 150, phrases: ["Prrrr…", "Mrrraow.", "…ok, encore une.", "Miaou."] },
+  nala: { cote: "gauche", nom: "Nala", decalage: 0, pieds: 0.893, phrases: ["Prrr…", "Mrrp !", "Encore !", "Miaou ♥"] },
+  simba: { cote: "droite", nom: "Simba", decalage: ECART / 2, pieds: 0.896, phrases: ["Prrrr…", "Mrrraow.", "…ok, encore une.", "Miaou."] },
 };
-const POSES = ["face", "gauche", "droite", "dodo", "content", "choc"];
 
 const reduit = matchMedia("(prefers-reduced-motion: reduce)");
+let mode = null;
 let racine = null;
-let arbres = {};
+let chats = {};
 let derniereActivite = Date.now();
 let sourisX = null;
 let sourisY = null;
 let raf = 0;
+let echelle = 1;
+let dernierY = window.scrollY;
+let dernierT = performance.now();
 
-function caresses(nom) {
-  try { return Number(localStorage.getItem("barhaw-caresses-" + nom)) || 0; } catch { return 0; }
-}
-function caresser(nom) {
-  const n = caresses(nom) + 1;
-  try { localStorage.setItem("barhaw-caresses-" + nom, String(n)); } catch { /* navigation privée */ }
-  return n;
-}
+const stocker = (k, v) => { try { localStorage.setItem(k, v); } catch { /* navigation privée */ } };
+const lire = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const caresses = (nom) => Number(lire("barhaw-caresses-" + nom)) || 0;
+const caches = () => Date.now() - (Number(lire("barhaw-chats-caches")) || 0) < 3 * 24 * 3600 * 1000;
 
 function hauteurPage() {
   return Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
 }
-
 function marge() {
   const main = document.querySelector("main");
   const l = main ? main.getBoundingClientRect().width : 1180;
   return (window.innerWidth - l) / 2;
 }
 
-function creerArbre(nom) {
+// ---------------------------------------------------------------- un chat (commun aux deux façons)
+function creerChat(nom, parent, poses) {
   const c = CHATS[nom];
-  const el = document.createElement("div");
-  el.className = "arbre-chats arbre-" + c.cote;
-  el.setAttribute("aria-hidden", "false");
-  const poteau = document.createElement("div");
-  poteau.className = "arbre-poteau";
-  el.append(poteau);
-  const chat = document.createElement("button");
-  chat.type = "button";
-  chat.className = "arbre-chat";
-  chat.setAttribute("aria-label", "Caresser " + c.nom);
+  const bouton = document.createElement("button");
+  bouton.type = "button";
+  bouton.className = "arbre-chat";
+  bouton.setAttribute("aria-label", "Caresser " + c.nom);
+  const n = caresses(nom);
+  if (n) bouton.title = `${c.nom} : ${n} caresse${n > 1 ? "s" : ""} de ta part`;
   const img = document.createElement("img");
   img.alt = "";
   img.decoding = "async";
   img.draggable = false;
   img.src = IMG + nom + "-face.webp";
-  chat.append(img);
+  bouton.append(img);
   const bulle = document.createElement("span");
   bulle.className = "arbre-bulle";
-  chat.append(bulle);
-  el.append(chat);
-  racine.append(el);
-  // précharger les autres poses
-  for (const p of POSES) { const i = new Image(); i.src = IMG + nom + "-" + p + ".webp"; }
-  const a = { nom, c, el, poteau, chat, img, bulle, plateformes: [], ici: 0, y: 0, etat: "face", saute: false, timerEtat: 0, timerBulle: 0 };
-  chat.addEventListener("click", (e) => { e.stopPropagation(); quandCaresse(a); });
+  bouton.append(bulle);
+  parent.append(bouton);
+  for (const p of poses) { const i = new Image(); i.src = IMG + nom + "-" + p + ".webp"; }
+  const a = { nom, c, chat: bouton, img, bulle, etat: "face", saute: false, timerEtat: 0, timerBulle: 0, plateformes: [], ici: 0, x: 0, y: 0 };
+  bouton.addEventListener("click", (e) => { e.stopPropagation(); quandCaresse(a); });
   return a;
-}
-
-function poser(a) {
-  const h = hauteurPage();
-  a.el.style.height = h + "px";
-  for (const p of a.plateformes) p.remove();
-  a.plateformes = [];
-  const debut = 300 + a.c.decalage;
-  let i = 0;
-  for (let y = debut; y < h - 160; y += ECART) {
-    const p = document.createElement("div");
-    p.className = "arbre-plateforme";
-    p.style.top = y + "px";
-    const dx = (i % 2 ? 1 : -1) * BRAS * (a.c.cote === "gauche" ? 1 : -1);
-    p.style.setProperty("--dx", dx + "px");
-    p.dataset.dx = String(dx);
-    a.el.insertBefore(p, a.chat);
-    a.plateformes.push(p);
-    i++;
-  }
-  const n = a.plateformes.length;
-  if (!n) return;
-  a.poteau.style.top = (debut - 6) + "px";
-  a.poteau.style.height = Math.max(0, h - debut - 10) + "px";
-  a.ici = Math.min(a.ici, n - 1);
-  placer(a, yPlateforme(a, a.ici), xPlateforme(a, a.ici));
-}
-
-function xPlateforme(a, i) {
-  const p = a.plateformes[i];
-  return p ? Number(p.dataset.dx) || 0 : 0;
-}
-
-function yPlateforme(a, i) {
-  const p = a.plateformes[i];
-  return p ? parseFloat(p.style.top) : 0;
-}
-
-function placer(a, y, x = a.x || 0) {
-  a.y = y;
-  a.x = x;
-  a.chat.style.transform = `translate(calc(-50% + ${x}px), calc(${y}px - ${a.c.pieds * 100}%))`;
 }
 
 function pose(a, nouvelle, duree = 0) {
   clearTimeout(a.timerEtat);
+  if ((nouvelle === "gauche" || nouvelle === "droite") && !a.tourne) nouvelle = "face";
   if (a.etat !== nouvelle) {
     a.etat = nouvelle;
     a.img.src = IMG + a.nom + "-" + nouvelle + ".webp";
@@ -136,14 +93,86 @@ function dire(a, texte, ms = 1800) {
 function regarder(a, force = false) {
   if (a.saute) return;
   if (!force && (a.etat === "content" || a.etat === "choc")) return;
-  if (Date.now() - derniereActivite > DODO_APRES) { if (a.etat !== "dodo") { pose(a, "dodo"); dire(a, "Zzz…", 4000); } return; }
+  if (Date.now() - derniereActivite > DODO_APRES) {
+    if (a.etat !== "dodo") { pose(a, "dodo"); dire(a, "Zzz…", 4000); }
+    return;
+  }
   if (sourisX == null) { pose(a, "face"); return; }
   const r = a.chat.getBoundingClientRect();
-  const cx = r.left + r.width / 2;
-  const dx = sourisX - cx;
+  const dx = sourisX - (r.left + r.width / 2);
   const dy = sourisY - (r.top + r.height * 0.3);
-  if (Math.hypot(dx, dy) < 90) pose(a, "face");
+  if (Math.hypot(dx, dy) < 90 * echelle) pose(a, "face");
   else pose(a, dx < -40 ? "gauche" : dx > 40 ? "droite" : "face");
+}
+
+function quandCaresse(a) {
+  derniereActivite = Date.now();
+  const n = caresses(a.nom) + 1;
+  stocker("barhaw-caresses-" + a.nom, String(n));
+  pose(a, "content", 1600);
+  const phrase = a.c.phrases[Math.floor(Math.random() * a.c.phrases.length)];
+  dire(a, n % 10 === 0 ? `${n} caresses ♥` : phrase);
+  a.chat.title = `${a.c.nom} : ${n} caresse${n > 1 ? "s" : ""} de ta part`;
+  if (reduit.matches) return;
+  for (let i = 0; i < 5; i++) {
+    const c = document.createElement("span");
+    c.className = "arbre-coeur";
+    c.textContent = "♥";
+    c.style.setProperty("--x", (Math.random() * 80 - 40).toFixed(0) + "px");
+    c.style.setProperty("--d", (i * 90) + "ms");
+    a.chat.append(c);
+    setTimeout(() => c.remove(), 1400 + i * 90);
+  }
+}
+
+// ---------------------------------------------------------------- les arbres sur les côtés
+function creerArbre(nom) {
+  const c = CHATS[nom];
+  const el = document.createElement("div");
+  el.className = "arbre-chats arbre-" + c.cote;
+  const poteau = document.createElement("div");
+  poteau.className = "arbre-poteau";
+  el.append(poteau);
+  racine.append(el);
+  const a = creerChat(nom, el, ["gauche", "droite", "dodo", "content", "choc"]);
+  a.tourne = true;
+  a.el = el;
+  a.poteau = poteau;
+  return a;
+}
+
+function poserArbre(a) {
+  const h = hauteurPage();
+  a.el.style.height = h + "px";
+  for (const p of a.plateformes) p.remove();
+  a.plateformes = [];
+  const debut = 300 + a.c.decalage;
+  let i = 0;
+  for (let y = debut; y < h - 160; y += ECART) {
+    const p = document.createElement("div");
+    p.className = "arbre-plateforme";
+    p.style.top = y + "px";
+    const dx = (i % 2 ? 1 : -1) * BRAS * echelle * (a.c.cote === "gauche" ? 1 : -1);
+    p.style.setProperty("--dx", dx + "px");
+    p.dataset.dx = String(dx);
+    a.el.insertBefore(p, a.chat);
+    a.plateformes.push(p);
+    i++;
+  }
+  if (!a.plateformes.length) return;
+  a.poteau.style.top = (debut - 6) + "px";
+  a.poteau.style.height = Math.max(0, h - debut - 10) + "px";
+  a.ici = Math.min(a.ici, a.plateformes.length - 1);
+  placer(a, yPlateforme(a, a.ici), xPlateforme(a, a.ici));
+}
+
+const yPlateforme = (a, i) => (a.plateformes[i] ? parseFloat(a.plateformes[i].style.top) : 0);
+const xPlateforme = (a, i) => (a.plateformes[i] ? Number(a.plateformes[i].dataset.dx) || 0 : 0);
+
+function placer(a, y, x = a.x || 0) {
+  a.y = y;
+  a.x = x;
+  a.chat.style.transform = `translate(calc(-50% + ${x}px), calc(${y}px - ${a.c.pieds * 100}%))`;
 }
 
 function cible(a) {
@@ -171,19 +200,17 @@ function sauter(a) {
   if (reduit.matches) { placer(a, arrivee, x1); regarder(a, true); setTimeout(() => sauter(a), 60); return; }
   a.saute = true;
   pose(a, x1 < x0 ? "gauche" : "droite");
-  a.chat.classList.add("en-saut");
   const t0 = performance.now();
-  const loin = Math.abs(but - a.ici) > 2;   // il a du chemin : il se dépêche
+  const loin = Math.abs(but - a.ici) > 2;
   const duree = loin ? SAUT_MS * 0.6 : SAUT_MS;
   const etape = (t) => {
     const k = Math.min(1, (t - t0) / duree);
     const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-    const bosse = Math.sin(Math.PI * k) * (pas > 0 ? 60 : 110);
+    const bosse = Math.sin(Math.PI * k) * (pas > 0 ? 60 : 110) * echelle;
     placer(a, depart + (arrivee - depart) * e - bosse, x0 + (x1 - x0) * e);
     a.chat.style.setProperty("--ecrase", k > 0.85 ? String(1 - (1 - k) * 0.9) : "1");
     if (k < 1) { requestAnimationFrame(etape); return; }
     a.saute = false;
-    a.chat.classList.remove("en-saut");
     a.chat.classList.add("atterrit");
     setTimeout(() => a.chat.classList.remove("atterrit"), 260);
     if (cible(a) !== a.ici) setTimeout(() => sauter(a), loin ? 30 : 90);
@@ -192,50 +219,133 @@ function sauter(a) {
   requestAnimationFrame(etape);
 }
 
-function quandCaresse(a) {
-  derniereActivite = Date.now();
-  const n = caresser(a.nom);
-  pose(a, "content", 1600);
-  const phrase = a.c.phrases[Math.floor(Math.random() * a.c.phrases.length)];
-  dire(a, n % 10 === 0 ? `${n} caresses ♥` : phrase);
-  a.chat.title = `${a.c.nom} : ${n} caresse${n > 1 ? "s" : ""} de ta part`;
-  if (reduit.matches) return;
-  for (let i = 0; i < 5; i++) {
-    const c = document.createElement("span");
-    c.className = "arbre-coeur";
-    c.textContent = "♥";
-    c.style.setProperty("--x", (Math.random() * 80 - 40).toFixed(0) + "px");
-    c.style.setProperty("--d", (i * 90) + "ms");
-    a.chat.append(c);
-    setTimeout(() => c.remove(), 1400 + i * 90);
+// ---------------------------------------------------------------- le coin de l'écran (tablette, petit ordi, téléphone)
+function barreDuBas() {
+  const nav = document.querySelector(".nav.vf");
+  if (!nav) return null;
+  const s = getComputedStyle(nav);
+  if (s.position !== "fixed" || s.display === "none") return null;
+  return nav.getBoundingClientRect();
+}
+
+function creerCoin() {
+  const tel = window.innerWidth < 700;
+  const el = document.createElement("div");
+  el.className = "coin-chats" + (tel ? " tel" : "");
+  racine.append(el);
+  if (tel && barreDuBas()) {
+    el.classList.add("perche");
+  } else {
+    const p = document.createElement("div");
+    p.className = "coin-plateforme";
+    el.append(p);
+  }
+  const noms = tel ? [Math.random() < 0.5 ? "nala" : "simba"] : ["nala", "simba"];
+  const res = {};
+  for (const nom of noms) {
+    const a = creerChat(nom, el, ["gauche", "droite", "dodo", "content", "choc"]);
+    a.tourne = true;
+    a.chat.classList.add("coin-" + nom);
+    res[nom] = a;
+  }
+  const croix = document.createElement("button");
+  croix.type = "button";
+  croix.className = "coin-cacher";
+  croix.setAttribute("aria-label", noms.length > 1 ? "Cacher Nala et Simba" : "Cacher " + CHATS[noms[0]].nom);
+  croix.title = "Les cacher pendant 3 jours";
+  croix.textContent = "×";
+  croix.addEventListener("click", (e) => {
+    e.stopPropagation();
+    stocker("barhaw-chats-caches", String(Date.now()));
+    enlever();
+  });
+  el.append(croix);
+  return res;
+}
+
+function placerCoin() {
+  if (!racine || mode !== "coin") return;
+  const el = racine.firstElementChild;
+  if (!el) return;
+  let bas = 12;
+  const barre = barreDuBas();
+  if (barre && el.classList.contains("perche")) bas = window.innerHeight - barre.top - 3;
+  else if (barre) bas = window.innerHeight - barre.top + 8;
+  // ne pas cacher la bulle « en live » ni la fenêtre du live d'un pote, en bas à droite
+  for (const id of ["flottant-live", "pote-live"]) {
+    const x = document.getElementById(id);
+    if (!x || x.hidden || !x.offsetParent) continue;
+    const r = x.getBoundingClientRect();
+    if (r.height && r.right > window.innerWidth - 260) bas = Math.max(bas, window.innerHeight - r.top + 8);
+  }
+  el.style.bottom = bas + "px";
+}
+
+// ---------------------------------------------------------------- mise en place et écoute du visiteur
+function enlever() {
+  if (racine) racine.remove();
+  racine = null;
+  chats = {};
+  mode = null;
+}
+
+function miseEnPlace() {
+  if (caches()) { enlever(); return; }
+  const m = marge();
+  const voulu = m >= MARGE_ARBRE ? "arbres" : "coin";
+  const sorte = voulu + (window.innerWidth < 700 ? "-tel" : "");
+  if (racine && racine.dataset.sorte !== sorte) enlever();
+  if (!racine) {
+    racine = document.createElement("div");
+    racine.dataset.sorte = sorte;
+    mode = voulu;
+    racine.className = voulu === "arbres" ? "arbres-chats" : "coins-chats";
+    document.body.append(racine);
+    chats = voulu === "arbres" ? { nala: creerArbre("nala"), simba: creerArbre("simba") } : creerCoin();
+  }
+  if (mode === "arbres") {
+    echelle = Math.max(0.62, Math.min(1, m / 195));
+    racine.style.setProperty("--marge", m + "px");
+    racine.style.setProperty("--echelle", String(echelle));
+    for (const a of Object.values(chats)) poserArbre(a);
+    for (const a of Object.values(chats)) { a.ici = cible(a); placer(a, yPlateforme(a, a.ici), xPlateforme(a, a.ici)); regarder(a, true); }
+  } else {
+    echelle = 1;
+    placerCoin();
+    for (const a of Object.values(chats)) regarder(a, true);
   }
 }
 
 function quandOnBouge() {
   const dormait = Date.now() - derniereActivite > DODO_APRES;
   derniereActivite = Date.now();
-  if (dormait) for (const a of Object.values(arbres)) { pose(a, "choc", 700); dire(a, "!", 700); }
+  if (dormait) for (const a of Object.values(chats)) { pose(a, "choc", 700); dire(a, "!", 700); }
 }
 
 function boucle() {
   raf = 0;
-  for (const a of Object.values(arbres)) { sauter(a); regarder(a); }
-}
-function bientot() { if (!raf) raf = requestAnimationFrame(boucle); }
-
-function miseEnPlace() {
-  const assez = window.innerWidth >= 1560 && marge() >= LARGEUR_MIN;
-  if (!assez) { if (racine) { racine.remove(); racine = null; arbres = {}; } return; }
-  if (!racine) {
-    racine = document.createElement("div");
-    racine.className = "arbres-chats";
-    document.body.append(racine);
-    arbres = { nala: creerArbre("nala"), simba: creerArbre("simba") };
+  for (const a of Object.values(chats)) {
+    if (mode === "arbres") sauter(a);
+    regarder(a);
   }
-  const m = marge();
-  racine.style.setProperty("--marge", m + "px");
-  for (const a of Object.values(arbres)) poser(a);
-  for (const a of Object.values(arbres)) { a.ici = cible(a); placer(a, yPlateforme(a, a.ici), xPlateforme(a, a.ici)); regarder(a, true); }
+}
+const bientot = () => { if (!raf) raf = requestAnimationFrame(boucle); };
+
+function quandOnDefile() {
+  quandOnBouge();
+  const t = performance.now();
+  const v = Math.abs(window.scrollY - dernierY) / Math.max(1, t - dernierT);   // px par ms
+  dernierY = window.scrollY;
+  dernierT = t;
+  // dans le coin, ils ne peuvent pas suivre : quand on défile très vite, ils sursautent avec un petit bond
+  if (mode === "coin" && v > 3) {
+    for (const a of Object.values(chats)) {
+      if (a.etat === "choc") continue;
+      pose(a, "choc", 600);
+      if (!reduit.matches) { a.chat.classList.remove("bond"); void a.chat.offsetWidth; a.chat.classList.add("bond"); }
+    }
+  }
+  bientot();
 }
 
 export function demarrerArbreChats() {
@@ -247,18 +357,24 @@ export function demarrerArbreChats() {
     let dernier = hauteurPage();
     new ResizeObserver(() => { const h = hauteurPage(); if (Math.abs(h - dernier) > 80) { dernier = h; plusTard(); } }).observe(document.body);
   }
-  window.addEventListener("scroll", () => { quandOnBouge(); bientot(); }, { passive: true });
+  window.addEventListener("scroll", quandOnDefile, { passive: true });
   window.addEventListener("pointermove", (e) => { sourisX = e.clientX; sourisY = e.clientY; quandOnBouge(); bientot(); }, { passive: true });
+  window.addEventListener("pointerdown", (e) => { sourisX = e.clientX; sourisY = e.clientY; }, { passive: true });
   window.addEventListener("keydown", () => { quandOnBouge(); bientot(); }, { passive: true });
   let dernierSursaut = 0;
   document.addEventListener("click", (e) => {
     quandOnBouge();
-    if (!racine || e.target.closest?.(".arbre-chat")) return;
+    if (!racine || e.target.closest?.(".arbre-chat, .coin-cacher")) return;
     // un clic ailleurs sur la page : un des chats sursaute (pas trop souvent)
     if (Date.now() - dernierSursaut < 6000 || Math.random() < 0.5) return;
     dernierSursaut = Date.now();
-    const a = e.clientX < window.innerWidth / 2 ? arbres.nala : arbres.simba;
+    const liste = Object.values(chats);
+    const a = liste.length > 1 ? (e.clientX < window.innerWidth / 2 ? chats.nala : chats.simba) : liste[0];
     if (a && !a.saute) pose(a, "choc", 650);
   });
-  setInterval(() => { if (racine) for (const a of Object.values(arbres)) regarder(a); }, 2000);
+  setInterval(() => {
+    if (!racine) return;
+    if (mode === "coin") placerCoin();
+    for (const a of Object.values(chats)) regarder(a);
+  }, 2000);
 }
