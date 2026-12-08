@@ -1289,7 +1289,8 @@ vec3 brLumieres() {
   }).map(([k, [r, g, b]]) => [k, new THREE.Color(r, g, b)]));
   // un point au-dessus de l'affiche d'un pirate (marge : de combien au-dessus de son bord), ou devant son milieu
   const auDessus = (p, marge = 1.5) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + 8.4 * p.echelle + marge, p.groupe.position.z);
-  const auMilieu = (p) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + 6 * p.echelle, p.groupe.position.z);
+  // (avec sa figurine : la hauteur de son visage, pas celle de l'ancienne affiche ; les films d'attaque cadrent là)
+  const auMilieu = (p) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + (p.figure ? 4.2 : 6) * p.echelle, p.groupe.position.z);
 
   // ---------- les événements du round : chacun son animation ----------
   // le tonneau de rhum : il descend du ciel en parachute, à côté du pirate
