@@ -40,7 +40,9 @@ const caresses = (nom) => Number(lire("barhaw-caresses-" + nom)) || 0;
 const caches = () => Date.now() - (Number(lire("barhaw-chats-caches")) || 0) < 3 * 24 * 3600 * 1000;
 
 function hauteurPage() {
-  return Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+  // le contenu seul : les arbres (en position absolue) ne comptent pas, sinon ils empêchent la page de raccourcir
+  // et laissent un grand vide tout en bas
+  return Math.max(document.body.offsetHeight, document.documentElement.offsetHeight);
 }
 function marge() {
   const main = document.querySelector("main");
@@ -302,6 +304,7 @@ function miseEnPlace() {
     racine.className = voulu === "arbres" ? "arbres-chats" : "coins-chats";
     document.body.append(racine);
     chats = voulu === "arbres" ? { nala: creerArbre("nala"), simba: creerArbre("simba") } : creerCoin();
+    racine.classList.toggle("absents", enSalle);
   }
   if (mode === "arbres") {
     echelle = Math.max(0.62, Math.min(1, m / 195));
@@ -348,8 +351,19 @@ function quandOnDefile() {
   bientot();
 }
 
+let enSalle = false;
+function surveillerSalle() {
+  const salle = document.getElementById("chats-jeu");
+  if (!salle || !("IntersectionObserver" in window)) return;
+  new IntersectionObserver((e) => {
+    enSalle = e.some((x) => x.isIntersecting);
+    if (racine) racine.classList.toggle("absents", enSalle);
+  }, { threshold: 0.25 }).observe(salle);
+}
+
 export function demarrerArbreChats() {
   miseEnPlace();
+  surveillerSalle();
   let attente = 0;
   const plusTard = () => { clearTimeout(attente); attente = setTimeout(miseEnPlace, 250); };
   window.addEventListener("resize", plusTard, { passive: true });

@@ -5456,3 +5456,83 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 .coin-chats.tel .coin-cacher { top: -4px; right: -2px; width: 24px; height: 24px; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .arbre-chat.atterrit img, .arbre-chat.bond img, .arbre-coeur { animation: none; opacity: 0; } }
 @media print { .arbres-chats, .coins-chats { display: none; } }
+
+/* ---- le coin de Nala et Simba : la salle de jeu des chats, tout en bas (js/chats-jeu.js) */
+.coins-chats, .arbres-chats { transition: opacity 0.4s; }
+.coins-chats.absents, .arbres-chats.absents { opacity: 0; pointer-events: none; }
+.coins-chats.absents *, .arbres-chats.absents * { pointer-events: none !important; }
+.cj-intro { max-width: 640px; margin: -6px 0 18px; color: var(--texte-doux, #cdb9d8); }
+.cj-zone { display: grid; gap: 12px; }
+.cj-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cj-outil {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 14px; cursor: pointer;
+  font: 800 15px/1 var(--fort); color: #fff; background: var(--nuit); border: 2px solid var(--violet); box-shadow: 3px 3px 0 var(--ombre);
+  transition: transform 0.15s var(--doux), background 0.15s;
+}
+.cj-outil:hover { transform: translate(-1px, -1px); }
+.cj-outil[aria-pressed="true"] { background: linear-gradient(90deg, #8c3cff, var(--rose)); border-color: #ffd0e6; }
+.cj-icone { width: 18px; height: 18px; border-radius: 50%; display: inline-block; }
+.cj-icone-point { background: radial-gradient(circle, #fff 0 18%, #ff2a3d 32%, rgba(255, 42, 61, 0.25) 62%, transparent 70%); }
+.cj-icone-pelote { background: repeating-linear-gradient(35deg, #ff5fa8 0 3px, #ffd0e6 3px 4px); border: 1.5px solid #b02a6b; }
+.cj-icone-croquette { border-radius: 40%; background: radial-gradient(circle at 35% 35%, #d8925a, #8a4b22); width: 14px; height: 12px; }
+.cj-compteurs { margin: 0 0 0 auto; font-size: 13px; color: var(--texte-doux, #cdb9d8); }
+.cj-salle {
+  position: relative; height: clamp(300px, 38vw, 440px); overflow: hidden; border-radius: 22px; user-select: none;
+  border: 2.5px solid var(--encre); box-shadow: 6px 7px 0 var(--ombre), 0 0 40px rgba(155, 77, 255, 0.25);
+  background: #1d0f2c; cursor: pointer; touch-action: manipulation;
+}
+.cj-salle.mode-laser { cursor: none; touch-action: none; }
+.cj-mur {
+  position: absolute; inset: 0 0 24% 0;
+  background:
+    radial-gradient(ellipse at 50% 110%, rgba(255, 79, 154, 0.28), transparent 60%),
+    radial-gradient(circle at 18% 30%, rgba(155, 77, 255, 0.25), transparent 40%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 64px),
+    linear-gradient(180deg, #2a1442, #3a1a52);
+}
+.cj-sol {
+  position: absolute; inset: 76% 0 0 0;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.45), transparent 30%),
+    repeating-linear-gradient(90deg, #6d4529 0 118px, #5a381f 118px 120px, #7a4c2d 120px 238px, #4e301c 238px 240px);
+  border-top: 2px solid #2a160c;
+}
+.cj-arbre { position: absolute; right: 6%; bottom: 20%; width: 120px; height: 72%; pointer-events: none; }
+.cj-poteau { position: absolute; left: 50%; bottom: 0; top: 10%; width: 34px; transform: translateX(-50%); background: url(/img/chats/arbre-poteau.webp) center top / 34px auto repeat-y; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)); }
+.cj-plateau { position: absolute; left: 50%; width: 130px; aspect-ratio: 3.009; transform: translate(-50%, -37.9%); background: url(/img/chats/arbre-plateforme.webp) center / contain no-repeat; }
+.cj-plateau-haut { top: 10%; margin-left: -20px; }
+.cj-plateau-bas { top: 52%; margin-left: 22px; }
+.cj-coussin { position: absolute; left: 8%; bottom: 17%; width: 170px; aspect-ratio: 3.009; background: url(/img/chats/arbre-plateforme.webp) center / contain no-repeat; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.45)); opacity: 0.9; pointer-events: none; }
+.cj-aide { position: absolute; left: 14px; top: 12px; right: 14px; font-size: 13px; color: rgba(255, 255, 255, 0.75); pointer-events: none; }
+.cj-chat {
+  position: absolute; bottom: 14%; width: clamp(110px, 15vw, 160px); padding: 0; border: 0; background: none; cursor: pointer;
+  transform: translateX(-50%); -webkit-tap-highlight-color: transparent; z-index: 2;
+}
+.cj-chat img { width: 100%; display: block; transform: translateY(10.6%); transform-origin: 50% 90%; pointer-events: none; filter: drop-shadow(0 0 10px rgba(176, 120, 255, 0.35)); }
+.cj-chat.marche img { animation: cj-trot 0.32s ease-in-out infinite; }
+.cj-chat.bondit img { animation: cj-bond 0.5s cubic-bezier(.3, .7, .4, 1); }
+@keyframes cj-trot { 0%, 100% { transform: translateY(10.6%) rotate(0); } 50% { transform: translateY(2%) rotate(-3deg); } }
+@keyframes cj-bond { 0% { transform: translateY(10.6%) scale(1.08, 0.9); } 40% { transform: translateY(-22%) scale(0.95, 1.06); } 80% { transform: translateY(10.6%) scale(1.08, 0.9); } 100% { transform: translateY(10.6%); } }
+.cj-chat .arbre-bulle { top: 4px; }
+.cj-chat:focus-visible { outline: 2px solid #ff7ac8; outline-offset: 2px; border-radius: 14px; }
+.cj-laser {
+  position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none; z-index: 3;
+  background: radial-gradient(circle, #fff 0 20%, #ff2a3d 38%, rgba(255, 42, 61, 0.3) 62%, transparent 72%);
+  box-shadow: 0 0 14px 4px rgba(255, 42, 61, 0.55);
+}
+.cj-pelote { position: absolute; bottom: 15%; width: 34px; height: 34px; z-index: 3; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45)); }
+.cj-pelote svg { width: 100%; height: 100%; display: block; }
+.cj-croquette {
+  position: absolute; bottom: 15.5%; width: 14px; height: 11px; margin-left: -7px; border-radius: 40%; z-index: 1; pointer-events: none;
+  background: radial-gradient(circle at 35% 35%, #d8925a, #8a4b22); box-shadow: 0 2px 2px rgba(0, 0, 0, 0.4);
+  animation: cj-tombe 0.45s cubic-bezier(.5, 0, .9, .6) both;
+}
+.cj-croquette.mangee { transition: opacity 0.3s, transform 0.3s; opacity: 0; transform: scale(0.3); }
+@keyframes cj-tombe { from { transform: translateY(var(--depart, -120px)); opacity: 0; } 25% { opacity: 1; } to { transform: none; } }
+@media (max-width: 700px) {
+  .cj-compteurs { margin: 0; width: 100%; }
+  .cj-arbre { right: 2%; width: 90px; }
+  .cj-plateau { width: 96px; }
+  .cj-coussin { width: 120px; left: 4%; }
+}
+@media (prefers-reduced-motion: reduce) { .cj-chat.marche img, .cj-chat.bondit img, .cj-croquette { animation: none; } }

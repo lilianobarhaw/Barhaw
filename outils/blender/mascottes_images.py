@@ -38,8 +38,21 @@ for chat in ("nala", "simba"):
     pieds = (y_sol - y0) / (y1 - y0)
     H = 320
     W = round((x1 - x0) * H / (y1 - y0))
+    def ombre_douce(c):
+        """L'ombre au sol (semi-transparente) s'efface en ovale : pas de bord droit coupé par le cadrage."""
+        a = np.asarray(c).astype(np.float32)
+        h, w = a.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        cx = w / 2
+        y_sol = pieds * h
+        f = 1 - np.clip((((xx - cx) / (w * 0.44)) ** 2 + ((yy - y_sol) / (h * 0.09)) ** 2 - 0.35) / 0.65, 0, 1)
+        bas = yy > y_sol - h * 0.06
+        ombre = (a[:, :, 3] < 245) & bas
+        a[:, :, 3] = np.where(ombre, a[:, :, 3] * f, a[:, :, 3])
+        return Image.fromarray(a.astype(np.uint8), "RGBA")
+
     for k, im in ims.items():
-        c = im.crop((x0, y0, x1, y1)).resize((W, H), Image.LANCZOS)
+        c = ombre_douce(im.crop((x0, y0, x1, y1))).resize((W, H), Image.LANCZOS)
         c.save(os.path.join(dst, f"{chat}-{k}.webp"), "WEBP", quality=86, method=6)
     infos[chat] = dict(pieds=round(pieds, 3), rapport=round(W / H, 3))
     # l'image « merch » : le chat seul, grand, fond transparent
