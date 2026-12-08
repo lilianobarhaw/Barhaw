@@ -1,8 +1,10 @@
 // La Battle Royale de GRAND LINE sur le site : « L'Île sans retour » en 3D, en direct.
 //   • l'île (inventée) : un volcan qui fume et crache des braises, la lave, la jungle, les palmiers, les épaves, la mer
 //     qui monte à chaque marée (elle rétrécit l'île), le ciel d'orage au coucher du soleil
-//   • les pirates : chacun est une petite affiche WANTED plantée sur un piquet, avec sa photo et sa prime, là où le bot
-//     l'a placé (les mêmes places que sur l'image du Discord) ; la tête de liste a une couronne et un cadre doré
+//   • les pirates : chacun est sa figurine 3D (« Crée ton pirate », js/pirate-3d.js ; un pirate au hasard, toujours le même,
+//     pour qui n'a pas encore fait le sien), avec au-dessus une petite affiche WANTED (sa photo, sa prime), là où le bot
+//     l'a placé (les mêmes places que sur l'image du Discord) ; la tête de liste a une couronne et un cadre doré. En
+//     attendant que sa figurine soit prête (elles se font une par une, au calme), c'est l'affiche sur son piquet
 //   • la vie autour : des mouettes, des navires à l'ancre (une lanterne à la poupe), des torches que la marée éteint,
 //     des lucioles dans la jungle, des îles au loin dans la brume
 //   • le duel du round : pendant le suspense, les deux pirates viennent se faire face dans un cercle de lumière (bleu
@@ -21,7 +23,7 @@
 //   • avant la battle : l'île tourne doucement, avec les affiches des têtes d'affiche et celle du dernier survivant
 // creerBattle3D(toile, { couche, petit, reduit, photo, surPirate, son, ile }) → { etat(d), focus(k), pause(oui), vitesse(v), redimensionner(), arreter() }
 //   ile : l'île faite dans Blender (ce que renvoie chargerIle()) ; sans elle, le site dessine l'île lui-même
-//   d : { mode: "attente" | "direct", maree, round, pirates: [{ k, nom, avatar, portrait, prime, x, y, vivant, top, vies, mort, fruit }],
+//   d : { mode: "attente" | "direct", maree, round, pirates: [{ k, nom, avatar, portrait, prime, x, y, vivant, top, vies, mort, fruit, fig }],
 //         suspense: { a, b } | null, dernier: { round, fil, duel } | null, fete: k du survivant | null,
 //         rythme: le temps (s) pour jouer les événements d'un round (7 par défaut) }
 //   son(nom) : la page joue le bruitage si elle veut (suspense, choc, tombe, plouf, envol, bete, piege, epee, coffre,
@@ -29,6 +31,12 @@
 //   couche : un calque (div) au-dessus de la toile, pour les étiquettes (noms, gains qui s'envolent)
 import * as THREE from "./three-r170.module.min.js";
 import { creerCadence, preparer3D } from "./regulateur-3d.js";
+
+// les figurines (« Crée ton pirate ») : leurs modules arrivent après l'île ; les créatures seulement s'il y a un compagnon
+let modFig = null, chargeFig = null, modCr = null, chargeCr = null;
+const chargerFigurines = () => (chargeFig ||= Promise.all([import("./pirate-3d.js"), import("./pirate-code.js")]).then(([a, b]) => (modFig = { ...a, ...b })).catch(() => null));
+const chargerCompagnons = () => (chargeCr ||= import("./creatures-3d.js").then((m) => (modCr = m)).catch(() => null));
+const FIG_K = 3.0; // la figurine (haute d'environ 2) à l'échelle de l'île : à peu près la hauteur de l'ancienne affiche
 
 // Les couleurs : d'autres modules du site coupent la gestion des couleurs de three.js pour toute la page (ColorManagement,
 // partagé par tous). Selon l'ordre de chargement, les mêmes couleurs sortaient alors délavées. Ici, chaque couleur écrite
@@ -318,6 +326,7 @@ function dessinerAffichette(c, { nom, prime, image, top, mort, vies = 0 }) {
 }
 
 export function creerBattle3D(canvas, { couche = null, petit = false, reduit = false, photo = (u) => u, surPirate = () => {}, son = () => {}, ile = null, cinema: surCinema = () => {} } = {}) {
+  chargerFigurines(); // (les figurines se chargent pendant que l'île se prépare)
   let programmesPrets = false; // (les programmes de la carte graphique, préparés en tâche de fond : voir plus bas)
   let graine = 987654;
   const alea = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
@@ -1011,8 +1020,12 @@ vec3 brLumieres() {
     tombe.visible = false;
     groupe.add(tombe);
     scene.add(groupe);
+    // la figurine : à côté de l'affiche, au pied du pirate (elle suit l'affiche : elle se tourne, saute, s'écrase, tombe)
+    const fig = new THREE.Group();
+    groupe.add(fig);
     const p = {
       k: d.k, d, c, tex, groupe, tete, affiche, aura, couronne, tombe, fruit, fruitLueur, fruitId: "", image: null, photo: null, pos: { x: 0, z: 0 }, cible: { x: 0, z: 0 },
+      piquet, fig, figure: null, figCode: "", figMats: [], hit: null, fruitY: 4.75,
       etat: "debout", anim: null, phase: Math.random() * 9, echelle: 1,
       // aTomber : il est éliminé, mais il reste debout jusqu'à ce que son événement soit joué ; fige : il ne bouge plus (tombé)
       // saut, elan, trajet : un petit saut, une charge vers quelqu'un, le bond quand il change de place ; arene : sa place de duel
@@ -1023,7 +1036,78 @@ vec3 brLumieres() {
     redessiner(p);
     chargerPhoto(p);
     poserFruit(p);
+    demanderFigure(p);
     return p;
+  }
+  // ---------- les figurines : faites une par une, quand le navigateur est au calme ----------
+  const fileFig = [];
+  let figEnCours = false;
+  const codeVoulu = (p) => (modFig ? (p.d.fig && modFig.decoder(p.d.fig) ? p.d.fig : modFig.coder(modFig.pirateAuHasard(`${p.d.nom || ""}#${p.d.portrait ?? ""}`))) : "");
+  function demanderFigure(p) {
+    if (arrete) return;
+    if (!modFig) { chargerFigurines().then(() => { if (modFig && pirates.get(p.k) === p) demanderFigure(p); }); return; }
+    if (codeVoulu(p) === p.figCode || fileFig.includes(p)) return;
+    fileFig.push(p);
+    figSuivante();
+  }
+  function figSuivante() {
+    if (figEnCours || !fileFig.length || arrete) return;
+    figEnCours = true;
+    const repos = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 600 }) : (f) => setTimeout(f, 30);
+    repos(async () => {
+      const p = fileFig.shift();
+      try {
+        if (p && pirates.get(p.k) === p) {
+          const code = codeVoulu(p), choix = modFig.decoder(code);
+          if (choix?.compagnon && !modCr) await chargerCompagnons();
+          const f = modFig.creerFigurine(choix, { qualite: petit || pirates.size > 30 ? "loin" : "ile", lueur: 0.16, creature: modCr ? (e) => modCr.creerCreature(e) : null });
+          poserFigure(p, f, code);
+        }
+      } catch (e) { console.warn("[battle] figurine", e); }
+      figEnCours = false;
+      figSuivante();
+    });
+  }
+  function poserFigure(p, f, code) {
+    if (p.figure) { p.fig.remove(p.figure); p.figure.userData.liberer?.(); }
+    p.figure = f;
+    p.figCode = code;
+    f.scale.setScalar(FIG_K);
+    f.rotation.y = 0.3; // un peu de trois quarts : on voit qu'elle est en 3D
+    f.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    p.fig.add(f);
+    p.figMats = [];
+    f.traverse((o) => { if (o.isMesh && o.material?.emissive) p.figMats.push(o.material); });
+    // la zone où l'on clique (invisible) : toute la figurine
+    const haut = (f.userData.haut || 2) * FIG_K;
+    if (!p.hit) {
+      p.hit = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ visible: false }));
+      p.fig.add(p.hit);
+    }
+    p.hit.scale.set(3.4, haut, 2.4);
+    p.hit.position.y = haut / 2;
+    // l'affiche devient une petite pancarte au-dessus de la tête ; la lueur, la couronne et le fruit suivent
+    p.piquet.visible = false;
+    const yA = haut - 3.6 + 1.25; // (dans le repère de l'affiche, posée 3,6 plus haut)
+    p.affiche.scale.setScalar(0.46);
+    p.affiche.position.y = yA;
+    p.aura.position.set(0, haut * 0.5 - 3.6, -2.6);
+    p.aura.scale.set(haut * 1.45, haut * 1.75, 1);
+    p.couronne.position.y = yA + 1.9;
+    p.fruitY = yA + 0.55;
+    p.fruit.position.set(1.35, p.fruitY, 0.12);
+    p.fruitLueur.position.set(1.35, p.fruitY, 0.08);
+  }
+  // la figurine suit l'affiche (tournée vers la caméra, ses sauts, ses écrasements, ses secousses, sa chute)
+  function suivreFigures(t) {
+    for (const p of pirates.values()) {
+      if (!p.figure) continue;
+      p.fig.visible = p.tete.visible;
+      p.fig.rotation.set(0, p.tete.rotation.y, p.tete.rotation.z * 0.5);
+      p.fig.scale.copy(p.tete.scale);
+      p.fig.position.set(p.tete.position.x, 0, p.tete.position.z);
+      p.figure.userData.animer?.(t);
+    }
   }
   // le fruit du démon d'un pirate (son image arrive une fois pour toutes les affiches)
   const texFruits = new Map();
@@ -2099,10 +2183,12 @@ vec3 brLumieres() {
   function teinter(p, couleur, duree, force = 1.2) {
     if (!p) return;
     const m = p.affiche.material, c0 = m.color.clone(), e0 = m.emissive.clone(), i0 = m.emissiveIntensity;
+    const figs = p.figMats.slice(), noir = new THREE.Color(0, 0, 0);
     effet(duree, (u) => {
       const k = u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85;
       m.emissive.copy(e0).lerp(couleur, k); m.emissiveIntensity = i0 + (force - i0) * k;
-    }, () => { m.color.copy(c0); m.emissive.copy(e0); m.emissiveIntensity = i0; });
+      for (const x of figs) x.emissive.copy(noir).lerp(couleur, k * 0.55);
+    }, () => { m.color.copy(c0); m.emissive.copy(e0); m.emissiveIntensity = i0; for (const x of figs) x.emissive.copy(noir); });
   }
   // l'affiche est secouée (la foudre, les coups)
   function secouer(p, duree, force = 0.5) {
@@ -4205,13 +4291,15 @@ float brBruit(vec3 p) {
       }
       if (avant.avatar !== x.avatar || avant.portrait !== x.portrait) chargerPhoto(p);
       if (avant.fruit !== x.fruit || avant.tech !== x.tech) poserFruit(p);
+      if (avant.fig !== x.fig || avant.nom !== x.nom) demanderFigure(p);
       if (avant.top !== x.top || avant.prime !== x.prime || avant.vivant !== x.vivant || avant.nom !== x.nom || avant.vies !== x.vies) redessiner(p);
       p.couronne.visible = Boolean(x.top && x.vivant);
     }
     for (const [k, p] of pirates) if (!vus.has(k)) {
       if (combat && (combat.a === p || combat.b === p)) finirCombat();
       if (fete?.p === p) fete = null;
-      scene.remove(p.groupe); p.tex.dispose(); pirates.delete(k); etiquettes.get(k)?.remove(); etiquettes.delete(k);
+      scene.remove(p.groupe); p.tex.dispose(); p.figure?.userData.liberer?.(); p.hit?.geometry.dispose(); pirates.delete(k); etiquettes.get(k)?.remove(); etiquettes.delete(k);
+      const i = fileFig.indexOf(p); if (i >= 0) fileFig.splice(i, 1);
     }
     // la marée monte : une grande vague part de l'île
     if (niveauCible > dernierNiveau && anime) { anneau(0, 0, new THREE.Color(0.55, 0.8, 1), R * 1.9, 2.6, niveauCible + 0.5); son("maree"); }
@@ -4262,13 +4350,14 @@ float brBruit(vec3 p) {
   }
   function poserTombe(p) {
     p.tete.visible = false;
-    p.groupe.children[0].visible = false;
+    p.fig.visible = false;
+    p.piquet.visible = false;
     p.tombe.visible = true;
   }
   function relever(p) {
     p.etat = "debout"; p.fige = false; p.anim = null; p.aTomber = null; p.vite = 0; p.arene = null;
     p.tete.visible = true;
-    p.groupe.children[0].visible = true;
+    p.piquet.visible = !p.figure;
     p.tombe.visible = false;
     p.groupe.rotation.set(0, 0, 0);
     p.tete.rotation.set(0, 0, 0);
@@ -4311,10 +4400,10 @@ float brBruit(vec3 p) {
     // un clic sur une affiche : on choisit ce pirate (pour le tonneau de rhum)
     const r = canvas.getBoundingClientRect();
     raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const cibles = [...pirates.values()].filter((p) => p.etat === "debout").map((p) => p.affiche);
+    const cibles = [...pirates.values()].filter((p) => p.etat === "debout").flatMap((p) => (p.hit ? [p.affiche, p.hit] : [p.affiche]));
     const t = raycaster.intersectObjects(cibles)[0];
     if (t) {
-      const p = [...pirates.values()].find((x) => x.affiche === t.object);
+      const p = [...pirates.values()].find((x) => x.affiche === t.object || x.hit === t.object);
       if (p) surPirate(p.k);
     }
   });
@@ -4533,7 +4622,7 @@ float brBruit(vec3 p) {
         p.aura.material.opacity += ((enDuel || enFete ? 0.95 : p.d.top ? 0.6 : 0) - p.aura.material.opacity) * Math.min(1, dt * 4);
         if (p.fruitId) {
           const f = reduit ? 0 : Math.sin(t * 2.2 + p.phase);
-          p.fruit.position.y = 4.75 + f * 0.16;
+          p.fruit.position.y = p.fruitY + f * 0.16;
           p.fruitLueur.position.y = p.fruit.position.y;
           p.fruitLueur.material.opacity = p.fruit.visible ? (p.fruitRelique ? 0.26 : 0.5) + 0.2 * f * (p.fruitRelique ? 0.5 : 1) : 0;
         }
@@ -4656,6 +4745,7 @@ float brBruit(vec3 p) {
   function passer(mat, vers) { quad.material = mat; rendu.setRenderTarget(vers); rendu.render(quadScene, quadCam); }
   function rendre() {
     if (!programmesPrets) return;
+    suivreFigures(horloge);
     const e = impactActuel();
     if (e) voileEcran.visible = false; // (l'impact frame reste pure : pas d'éclair coloré par-dessus)
     if (!post) {
@@ -4770,6 +4860,8 @@ float brBruit(vec3 p) {
     arreter() {
       arrete = true;
       pause(true);
+      fileFig.length = 0;
+      for (const p of pirates.values()) { p.figure?.userData.liberer?.(); p.hit?.geometry.dispose(); }
       ro?.disconnect();
       for (const e of etiquettes.values()) e.remove();
       for (const f of flottants) f.e.remove();
