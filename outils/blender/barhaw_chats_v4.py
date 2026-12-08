@@ -1,0 +1,1936 @@
+# Les mascottes Barhaw : Nala et Simba, les deux chats de Liliano, en style « film d'animation »
+# (grosse tête, gros yeux, fourrure poil par poil, rendu Cycles). Faits d'après ses photos :
+#   Nala  : noire, tache blanche sous le menton, grande bavette blanche, pattes avant et chaussettes arrière blanches,
+#           yeux vert olive ; boucle d'oreille en or et collier avec une pièce.
+#   Simba : noir, menton blanc, bavette en V, petite bande jusqu'au losange blanc du ventre, doigts blancs,
+#           yeux ambre à demi fermés (l'air malin), le bout de la langue qui dépasse ; petit tricorne.
+#
+# Version 4 : fourrure en deux couches (duvet + jarres) avec mèches et poils rebelles, yeux en couches (iris creusé
+# sous une cornée transparente), doigts, truffe texturée, et un vrai décor de film (coffre au trésor, brume, lumières floues).
+#
+#   blender --background --factory-startup --python barhaw_chats_v4.py -- <dossier de sortie> <travail> [<travail> ...]
+#   travaux : scene:apercu | scene:final | sprite:<chat>:<expression>:<angle> | arbre:poteau | arbre:plateforme
+import bpy, bmesh, math, os, sys, json, time, random
+import numpy as np
+from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.normpath(os.path.join(ICI, "..", "pirates")))
+import barhaw_pirates_v4 as B
+
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+SORTIE = ARGS[0] if ARGS else os.path.join(ICI, "rendus")
+TRAVAUX = ARGS[1:] or ["scene:apercu"]
+os.makedirs(SORTIE, exist_ok=True)
+Q = dict(voxel=0.0065, poils=1.0, rayon=1.0, touffes=260)   # la qualité (réglée pour chaque travail)
+TAU = 2 * math.pi
+Z = Vector((0.0, 0.0, 1.0))
+random.seed(11)
+RNG = np.random.default_rng(11)
+T0 = time.time()
+INFO = {"etapes": []}
+
+
+def note(txt):
+    INFO["etapes"].append(f"{time.time() - T0:7.1f}s {txt}")
+    print(INFO["etapes"][-1], flush=True)
+
+
+# ---------------------------------------------------------------- petits outils
+def lisse(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def entre(x, a, b):
+    return lisse((x - a) / (b - a))
+
+
+def nlisse(x, a, b):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+lin = B.lin
+
+
+def mix(a, b, t):
+    return tuple(a[i] * (1 - t) + b[i] * t for i in range(4))
+
+
+def normer(v):
+    n = np.linalg.norm(v, axis=-1, keepdims=True)
+    return v / np.maximum(n, 1e-9)
+
+
+def orienter(V, F, dehors):
+    vote = 0
+    pas = max(1, len(F) // 500)
+    for f in F[::pas]:
+        p0, p1, p2 = Vector(V[f[0]]), Vector(V[f[1]]), Vector(V[f[-1]])
+        n = (p1 - p0).cross(p2 - p0)
+        if n.length < 1e-12:
+            continue
+        c = (p0 + p1 + p2) / 3
+        vote += 1 if n.dot(dehors(c)) > 0 else -1
+    if vote < 0:
+        F = [tuple(reversed(f)) for f in F]
+    return F
+
+
+def creer(nom, V, F, matiere, parent=None, couleurs=None, sub=1, lisse_=True, epais=0.0, decal=1.0, ombre=True):
+    me = bpy.data.meshes.new(nom)
+    me.from_pydata([tuple(v) for v in V], [], [tuple(f) for f in F])
+    me.update()
+    if couleurs is not None:
+        at = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+        at.data.foreach_set("color", [c for col in couleurs for c in col])
+    if lisse_:
+        try:
+            me.shade_smooth()
+        except Exception:
+            me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    ob = bpy.data.objects.new(nom, me)
+    B.COLL.objects.link(ob)
+    ob.parent = parent
+    if matiere is not None:
+        me.materials.append(matiere)
+    if epais:
+        s = ob.modifiers.new("epaisseur", "SOLIDIFY")
+        s.thickness = epais
+        s.offset = decal
+    if sub:
+        s = ob.modifiers.new("lisse", "SUBSURF")
+        s.levels = 1
+        s.render_levels = sub
+    if not ombre:
+        ob.visible_shadow = False
+    return ob
+
+
+class Lot:
+    def __init__(self):
+        self.V, self.F = [], []
+
+    def ajouter(self, V, F):
+        o = len(self.V)
+        self.V += [tuple(v) for v in V]
+        self.F += [tuple(i + o for i in f) for f in F]
+
+
+def cadre_de(ez, ref=None):
+    ez = Vector(ez).normalized()
+    ref = Vector(ref) if ref is not None else (Vector((1, 0, 0)) if abs(ez.x) < 0.9 else Vector((0, 1, 0)))
+    ex = (ref - ez * ref.dot(ez)).normalized()
+    ey = ez.cross(ex).normalized()
+    return ex, ey, ez
+
+
+def tour(profil, n, cadre, o, centre=None):
+    ex, ey, ez = cadre
+    V, F = [], []
+    debut = 1 if profil[0][0] == 0 else 0
+    fin = len(profil) - 1 if profil[-1][0] == 0 else len(profil)
+    if debut:
+        V.append(o + ez * profil[0][1])
+    corps = profil[debut:fin]
+    m = len(corps)
+    b0 = len(V)
+    for i in range(n):
+        a = TAU * i / n
+        for r, h in corps:
+            V.append(o + ex * (r * math.cos(a)) + ey * (r * math.sin(a)) + ez * h)
+    for i in range(n):
+        for j in range(m - 1):
+            a_ = b0 + i * m + j
+            b_ = b0 + ((i + 1) % n) * m + j
+            F.append((a_, b_, b_ + 1, a_ + 1))
+    if debut:
+        for i in range(n):
+            F.append((0, b0 + ((i + 1) % n) * m, b0 + i * m))
+    if fin < len(profil):
+        c = len(V)
+        V.append(o + ez * profil[-1][1])
+        for i in range(n):
+            F.append((c, b0 + i * m + m - 1, b0 + ((i + 1) % n) * m + m - 1))
+    if centre is not None:
+        F = orienter(V, F, lambda q: q - centre)
+    else:
+        F = orienter(V, F, lambda q: (q - o) - ez * (q - o).dot(ez))
+    return V, F
+
+
+def tore(c, axe, R, r, nr=14, nt=48, ech=(1.0, 1.0)):
+    e1, e2, a = cadre_de(axe)
+    V, F = [], []
+    for j in range(nr):
+        v = TAU * j / nr
+        for i in range(nt):
+            u = TAU * i / nt
+            V.append(c + (e1 * (math.cos(u) * ech[0]) + e2 * (math.sin(u) * ech[1])) * (R + r * math.cos(v)) + a * (r * math.sin(v)))
+    for j in range(nr):
+        for i in range(nt):
+            a_ = j * nt + i
+            b_ = ((j + 1) % nr) * nt + i
+            i2 = (i + 1) % nt
+            F.append((a_, j * nt + i2, ((j + 1) % nr) * nt + i2, b_))
+
+    def dehors(p):
+        q = p - c
+        plan = q - a * q.dot(a)
+        return p - (c + plan.normalized() * R)
+    return V, orienter(V, F, dehors)
+
+
+def catmull(ctrl, k=24):
+    ctrl = [Vector(c) for c in ctrl]
+    Q = [ctrl[0] * 2 - ctrl[1]] + list(ctrl) + [ctrl[-1] * 2 - ctrl[-2]]
+    out = []
+    for i in range(1, len(Q) - 2):
+        p0, p1, p2, p3 = Q[i - 1], Q[i], Q[i + 1], Q[i + 2]
+        for s in range(k):
+            t = s / k
+            out.append(0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    out.append(ctrl[-1].copy())
+    return out
+
+
+def reechantillonner(P, pas):
+    acc = [0.0]
+    for i in range(1, len(P)):
+        acc.append(acc[-1] + (P[i] - P[i - 1]).length)
+    L = acc[-1]
+    n = max(2, int(L / pas))
+    out, j = [], 0
+    for k in range(n + 1):
+        s = L * k / n
+        while j < len(P) - 2 and acc[j + 1] < s:
+            j += 1
+        seg = max(1e-9, acc[j + 1] - acc[j])
+        out.append(P[j].lerp(P[j + 1], (s - acc[j]) / seg))
+    return out, L
+
+
+def tube(P, rayons, n=16, normales=None, boucle=False, bouts=True):
+    m = len(P)
+    T = [(P[min(m - 1, i + 1)] - P[max(0, i - 1)]).normalized() for i in range(m)] if not boucle else \
+        [(P[(i + 1) % m] - P[i - 1]).normalized() for i in range(m)]
+    Ns = []
+    for i in range(m):
+        if normales is not None:
+            nn = Vector(normales[i])
+        elif i == 0:
+            nn = T[0].orthogonal()
+        else:
+            nn = Ns[-1]
+        nn = (nn - T[i] * nn.dot(T[i])).normalized()
+        Ns.append(nn)
+    V, F = [], []
+    for i in range(m):
+        Bv = T[i].cross(Ns[i])
+        for j in range(n):
+            a = TAU * j / n
+            V.append(P[i] + (Ns[i] * math.cos(a) + Bv * math.sin(a)) * rayons[i])
+    lignes = m if boucle else m - 1
+    for i in range(lignes):
+        for j in range(n):
+            a_ = i * n + j
+            b_ = ((i + 1) % m) * n + j
+            F.append((a_, i * n + (j + 1) % n, ((i + 1) % m) * n + (j + 1) % n, b_))
+    if bouts and not boucle:
+        for idx, sens in ((0, -1), (m - 1, 1)):
+            c = len(V)
+            V.append(P[idx] + T[idx] * sens * rayons[idx] * 0.7)
+            for j in range(n):
+                F.append((c, idx * n + (j + 1) % n, idx * n + j))
+    F = orienter(V, F, lambda p: p - min(P, key=lambda q: (q - p).length_squared))
+    return V, F
+
+
+def sphere_locale(R, nw=64, nh=40):
+    V = [Vector((0, 0, R))]
+    for j in range(1, nh):
+        th = math.pi * j / nh
+        for i in range(nw):
+            ph = TAU * i / nw
+            V.append(Vector((math.sin(th) * math.cos(ph), math.sin(th) * math.sin(ph), math.cos(th))) * R)
+    V.append(Vector((0, 0, -R)))
+    F = [(0, 1 + i, 1 + (i + 1) % nw) for i in range(nw)]
+    for j in range(nh - 2):
+        for i in range(nw):
+            a = 1 + j * nw + i
+            b = 1 + j * nw + (i + 1) % nw
+            F.append((a, a + nw, b + nw, b))
+    last = len(V) - 1
+    base = 1 + (nh - 2) * nw
+    F += [(last, base + (i + 1) % nw, base + i) for i in range(nw)]
+    return V, orienter(V, F, lambda q: q)
+
+
+def ellipsoide(c, r, rot=None, nw=40, nh=26):
+    V, F = sphere_locale(1.0, nw, nh)
+    M = rot if rot is not None else Matrix.Identity(3)
+    c = Vector(c)
+    return [c + M @ Vector((v.x * r[0], v.y * r[1], v.z * r[2])) for v in V], F
+
+
+def calotte_locale(R, axe, demi, nk=26, ni=72):
+    axe = Vector(axe).normalized()
+    b1 = axe.orthogonal().normalized()
+    b2 = axe.cross(b1).normalized()
+    V = [axe * R]
+    for k in range(1, nk + 1):
+        th = demi * k / nk
+        for i in range(ni):
+            ps = TAU * i / ni
+            V.append((axe * math.cos(th) + (b1 * math.cos(ps) + b2 * math.sin(ps)) * math.sin(th)) * R)
+    F = [(0, 1 + i, 1 + (i + 1) % ni) for i in range(ni)]
+    for k in range(nk - 1):
+        for i in range(ni):
+            a = 1 + k * ni + i
+            b = 1 + k * ni + (i + 1) % ni
+            F.append((a, a + ni, b + ni, b))
+    return V, orienter(V, F, lambda q: q)
+
+
+
+# ---------------------------------------------------------------- les matières
+def _m(nt, op, a, b, borne=False):
+    n = nt.nodes.new("ShaderNodeMath")
+    n.operation = op
+    n.use_clamp = borne
+    for i, v in enumerate((a, b)):
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            nt.links.new(v, n.inputs[i])
+    return n.outputs[0]
+
+
+def mat_peau_chat(nom):
+    m = bpy.data.materials.new(nom)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    at = nt.nodes.new("ShaderNodeAttribute")
+    at.attribute_name = "Col"
+    nt.links.new(at.outputs["Color"], b.inputs["Base Color"])
+    B._entree(b, ["Roughness"], 0.55)
+    B._entree(b, ["Subsurface Weight", "Subsurface"], 0.3)
+    if "Subsurface Radius" in b.inputs:
+        b.inputs["Subsurface Radius"].default_value = (1.0, 0.32, 0.25)
+    B._entree(b, ["Subsurface Scale"], 0.008)
+    return m
+
+
+def mat_poils(nom, noir=1.0, rougeur=0.1, rugosite=0.22, rousseur=0.3):
+    """Poils (Principled Hair) : « blanc » et « pointe » sont lus sur chaque point du poil."""
+    m = bpy.data.materials.new(nom)
+    m.use_nodes = True
+    nt = m.node_tree
+    N = nt.nodes
+    for n in list(N):
+        if n.type == "BSDF_PRINCIPLED":
+            N.remove(n)
+    out = [n for n in N if n.type == "OUTPUT_MATERIAL"][0]
+    h = N.new("ShaderNodeBsdfHairPrincipled")
+    try:
+        h.parametrization = "MELANIN"
+    except Exception:
+        pass
+    try:
+        h.model = "CHIANG"
+    except Exception:
+        pass
+    bl = N.new("ShaderNodeAttribute")
+    bl.attribute_name = "blanc"
+    po = N.new("ShaderNodeAttribute")
+    po.attribute_name = "pointe"
+    mel = B._carte(nt, bl.outputs["Fac"], 0.0, 1.0, noir, 0.03)
+    mel = _m(nt, "SUBTRACT", mel, _m(nt, "MULTIPLY", po.outputs["Fac"], 0.05), borne=True)
+    nt.links.new(mel, h.inputs["Melanin"])
+    nt.links.new(B._carte(nt, po.outputs["Fac"], 0.0, 1.0, rougeur, rougeur + rousseur), h.inputs["Melanin Redness"])
+    B._entree(h, ["Tint"], (1.0, 0.975, 0.955, 1.0))
+    B._entree(h, ["Roughness"], rugosite)
+    B._entree(h, ["Radial Roughness"], 0.3)
+    B._entree(h, ["Coat"], 0.1)
+    B._entree(h, ["Random Color"], 0.15)
+    B._entree(h, ["Random Roughness"], 0.25)
+    B._entree(h, ["IOR"], 1.45)
+    nt.links.new(h.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def mat_peluche(couleur):
+    m = bpy.data.materials.new("peluche-poils")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type == "BSDF_PRINCIPLED":
+            nt.nodes.remove(n)
+    out = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"][0]
+    h = nt.nodes.new("ShaderNodeBsdfHairPrincipled")
+    try:
+        h.parametrization = "COLOR"
+    except Exception:
+        pass
+    B._entree(h, ["Color"], lin(couleur))
+    B._entree(h, ["Roughness"], 0.5)
+    B._entree(h, ["Radial Roughness"], 0.6)
+    B._entree(h, ["Coat"], 0.0)
+    B._entree(h, ["Random Color"], 0.2)
+    nt.links.new(h.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def mat_moustaches():
+    m = bpy.data.materials.new("moustaches")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = lin("#f4f1ec")
+    B._entree(b, ["Roughness"], 0.22)
+    B._entree(b, ["Coat Weight", "Clearcoat"], 0.5)
+    B._entree(b, ["Subsurface Weight", "Subsurface"], 0.35)
+    B._entree(b, ["Subsurface Scale"], 0.003)
+    return m
+
+
+def mat_iris(nom, ri, rp, ex, arrets, lueur):
+    """Un iris de chat sur un disque creusé : fibres, cryptes, anneau sombre au bord, pupille en ellipse."""
+    m = bpy.data.materials.new(nom)
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    b = N["Principled BSDF"]
+    co = N.new("ShaderNodeTexCoord")
+    sep = N.new("ShaderNodeSeparateXYZ")
+    L.new(co.outputs["Object"], sep.inputs[0])
+    cb = N.new("ShaderNodeCombineXYZ")
+    L.new(sep.outputs["X"], cb.inputs["X"])
+    L.new(sep.outputs["Y"], cb.inputs["Y"])
+    ln = N.new("ShaderNodeVectorMath")
+    ln.operation = "LENGTH"
+    L.new(cb.outputs[0], ln.inputs[0])
+    rr = _m(nt, "DIVIDE", ln.outputs["Value"], ri)
+    cp = N.new("ShaderNodeCombineXYZ")
+    L.new(_m(nt, "DIVIDE", sep.outputs["X"], ex), cp.inputs["X"])
+    L.new(sep.outputs["Y"], cp.inputs["Y"])
+    lp = N.new("ShaderNodeVectorMath")
+    lp.operation = "LENGTH"
+    L.new(cp.outputs[0], lp.inputs[0])
+    rpup = _m(nt, "DIVIDE", lp.outputs["Value"], ri)
+    ang = _m(nt, "ARCTAN2", sep.outputs["Y"], sep.outputs["X"])
+    cf = N.new("ShaderNodeCombineXYZ")
+    L.new(_m(nt, "MULTIPLY", ang, 7.0), cf.inputs["X"])
+    L.new(_m(nt, "MULTIPLY", rr, 14.0), cf.inputs["Y"])
+    fibres = B._rampe(nt, B._bruit(nt, 1.6, 12, cf.outputs[0]), [(0.25, (0.5, 0.5, 0.5, 1)), (0.75, (1.0, 1.0, 1.0, 1))])
+    cg = N.new("ShaderNodeCombineXYZ")
+    L.new(_m(nt, "MULTIPLY", ang, 3.0), cg.inputs["X"])
+    L.new(_m(nt, "MULTIPLY", rr, 5.0), cg.inputs["Y"])
+    vo = N.new("ShaderNodeTexVoronoi")
+    vo.inputs["Scale"].default_value = 2.2
+    L.new(cg.outputs[0], vo.inputs["Vector"])
+    cryptes = B._carte(nt, vo.outputs["Distance"], 0.05, 0.25, 0.55, 1.0)
+    iris = B._rampe(nt, rr, [(p, lin(h)) for p, h in arrets])
+    mu = N.new("ShaderNodeVectorMath")
+    mu.operation = "MULTIPLY"
+    L.new(iris, mu.inputs[0])
+    L.new(fibres, mu.inputs[1])
+    col = mu.outputs[0]
+    col = B._melanger(nt, _m(nt, "MULTIPLY", _m(nt, "SUBTRACT", 1.0, cryptes), 0.8), col, (0.06, 0.04, 0.01, 1.0))
+    # le collier clair autour de la pupille
+    collier = _m(nt, "MULTIPLY", B._carte(nt, rpup, rp, rp + 0.07, 1.0, 0.0), B._carte(nt, rpup, rp - 0.01, rp + 0.01, 0.0, 1.0))
+    col = B._melanger(nt, _m(nt, "MULTIPLY", collier, 0.45), col, lin(arrets[0][1]))
+    pupille = B._carte(nt, rpup, rp - 0.015, rp + 0.012, 1.0, 0.0)
+    col = B._melanger(nt, pupille, col, (0.001, 0.001, 0.0015, 1.0))
+    L.new(col, b.inputs["Base Color"])
+    B._entree(b, ["Emission Color", "Emission"], lin(arrets[2][1]))
+    L.new(_m(nt, "MULTIPLY", _m(nt, "MULTIPLY", B._carte(nt, rr, 0.85, 1.0, 1.0, 0.0), _m(nt, "SUBTRACT", 1.0, pupille)), lueur),
+          b.inputs["Emission Strength"])
+    B._entree(b, ["Roughness"], 0.6)
+    B._entree(b, ["Specular IOR Level", "Specular"], 0.0)
+    co2 = N.new("ShaderNodeTexCoord")
+    bump = N.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.35
+    L.new(B._bruit(nt, 1.6, 12, cf.outputs[0]), bump.inputs["Height"])
+    L.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+def mat_oeil(nom, R, ri, rp, ex, arrets, lueur):
+    """L'iris remplit presque tout l'œil (comme chez les chats) ; la pupille est une ellipse (ex = largeur relative)."""
+    m = bpy.data.materials.new(nom)
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    b = N["Principled BSDF"]
+    co = N.new("ShaderNodeTexCoord")
+    sep = N.new("ShaderNodeSeparateXYZ")
+    L.new(co.outputs["Object"], sep.inputs[0])
+    cb = N.new("ShaderNodeCombineXYZ")
+    L.new(sep.outputs["X"], cb.inputs["X"])
+    L.new(sep.outputs["Y"], cb.inputs["Y"])
+    ln = N.new("ShaderNodeVectorMath")
+    ln.operation = "LENGTH"
+    L.new(cb.outputs[0], ln.inputs[0])
+    rr = _m(nt, "DIVIDE", ln.outputs["Value"], R)
+    cp = N.new("ShaderNodeCombineXYZ")
+    L.new(_m(nt, "DIVIDE", sep.outputs["X"], ex), cp.inputs["X"])
+    L.new(sep.outputs["Y"], cp.inputs["Y"])
+    lp = N.new("ShaderNodeVectorMath")
+    lp.operation = "LENGTH"
+    L.new(cp.outputs[0], lp.inputs[0])
+    rpup = _m(nt, "DIVIDE", lp.outputs["Value"], R)
+    ang = _m(nt, "ARCTAN2", sep.outputs["Y"], sep.outputs["X"])
+    cf = N.new("ShaderNodeCombineXYZ")
+    L.new(_m(nt, "MULTIPLY", ang, 6.0), cf.inputs["X"])
+    L.new(_m(nt, "MULTIPLY", rr, 11.0), cf.inputs["Y"])
+    fibres = B._rampe(nt, B._bruit(nt, 1.8, 10, cf.outputs[0]), [(0.28, (0.55, 0.55, 0.55, 1)), (0.72, (1.0, 1.0, 1.0, 1))])
+    taches = B._rampe(nt, B._bruit(nt, 9.0, 4, cf.outputs[0]), [(0.45, (1, 1, 1, 1)), (0.75, (0.7, 0.62, 0.45, 1))])
+    iris = B._rampe(nt, rr, [(p * ri, lin(h)) for p, h in arrets])
+    sc = N.new("ShaderNodeVectorMath")
+    sc.operation = "MULTIPLY"
+    L.new(iris, sc.inputs[0])
+    L.new(fibres, sc.inputs[1])
+    sc2 = N.new("ShaderNodeVectorMath")
+    sc2.operation = "MULTIPLY"
+    L.new(sc.outputs[0], sc2.inputs[0])
+    L.new(taches, sc2.inputs[1])
+    col = sc2.outputs[0]
+    pupille = B._carte(nt, rpup, rp - 0.025, rp + 0.015, 1.0, 0.0)
+    col = B._melanger(nt, pupille, col, (0.002, 0.002, 0.003, 1.0))
+    devant = B._carte(nt, sep.outputs["Z"], 0.05 * R, 0.25 * R, 0.0, 1.0)
+    col = B._melanger(nt, devant, (0.02, 0.018, 0.012, 1.0), col)
+    L.new(col, b.inputs["Base Color"])
+    B._entree(b, ["Emission Color", "Emission"], lin(arrets[len(arrets) // 2][1]))
+    L.new(_m(nt, "MULTIPLY", _m(nt, "MULTIPLY", devant, _m(nt, "SUBTRACT", 1.0, pupille)), lueur), b.inputs["Emission Strength"])
+    B._entree(b, ["Roughness"], 0.45)
+    B._entree(b, ["Specular IOR Level", "Specular"], 0.0)
+    return m
+
+
+def mat_cornee():
+    m = bpy.data.materials.new("cornee")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (1, 1, 1, 1)
+    B._entree(b, ["Transmission Weight", "Transmission"], 1.0)
+    B._entree(b, ["Roughness"], 0.0)
+    B._entree(b, ["IOR"], 1.3)
+    return m
+
+
+def mat_simple(nom, couleur, rough=0.5, sss=0.0, coat=0.0, bosses=0.0, echelle=400, metal=0.0, lumiere=0.0, verre=False):
+    m = bpy.data.materials.new(nom)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = lin(couleur)
+    B._entree(b, ["Roughness"], rough)
+    B._entree(b, ["Metallic"], metal)
+    if sss:
+        B._entree(b, ["Subsurface Weight", "Subsurface"], sss)
+        B._entree(b, ["Subsurface Scale"], 0.01)
+    if coat:
+        B._entree(b, ["Coat Weight", "Clearcoat"], coat)
+    if verre:
+        B._entree(b, ["Transmission Weight", "Transmission"], 1.0)
+        B._entree(b, ["IOR"], 1.76)
+    if lumiere:
+        B._entree(b, ["Emission Color", "Emission"], lin(couleur))
+        B._entree(b, ["Emission Strength"], lumiere)
+    if bosses:
+        co = nt.nodes.new("ShaderNodeTexCoord")
+        vo = nt.nodes.new("ShaderNodeTexVoronoi")
+        vo.inputs["Scale"].default_value = echelle
+        nt.links.new(co.outputs["Object"], vo.inputs["Vector"])
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = bosses
+        nt.links.new(vo.outputs["Distance"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+def mat_plancher():
+    """Le plancher du pont : planches décalées, joints sombres, veines du bois."""
+    m = bpy.data.materials.new("plancher")
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    b = N["Principled BSDF"]
+    co = N.new("ShaderNodeTexCoord")
+    br = N.new("ShaderNodeTexBrick")
+    br.offset = 0.37
+    br.inputs["Scale"].default_value = 1.0
+    br.inputs["Mortar Size"].default_value = 0.006
+    br.inputs["Brick Width"].default_value = 1.7
+    br.inputs["Row Height"].default_value = 0.2
+    br.inputs["Color1"].default_value = lin("#6d4529")
+    br.inputs["Color2"].default_value = lin("#4e301c")
+    br.inputs["Mortar"].default_value = lin("#120a06")
+    br.inputs["Bias"].default_value = 0.0
+    L.new(co.outputs["Object"], br.inputs["Vector"])
+    wv = N.new("ShaderNodeTexWave")
+    wv.wave_type = "BANDS"
+    wv.bands_direction = "X"
+    wv.inputs["Scale"].default_value = 6
+    wv.inputs["Distortion"].default_value = 10
+    wv.inputs["Detail"].default_value = 6
+    L.new(co.outputs["Object"], wv.inputs["Vector"])
+    veines = B._carte(nt, wv.outputs["Fac"], 0.0, 1.0, 0.72, 1.12)
+    col = _echelle_v(nt, br.outputs["Color"], veines)
+    L.new(col, b.inputs["Base Color"])
+    B._entree(b, ["Roughness"], 0.55)
+    L.new(B._carte(nt, B._bruit(nt, 3, 4), 0.3, 0.7, 0.4, 0.7), b.inputs["Roughness"])
+    bump = N.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.4
+    ad = _m(nt, "ADD", _m(nt, "MULTIPLY", br.outputs["Fac"], 1.0), _m(nt, "MULTIPLY", wv.outputs["Fac"], 0.08))
+    L.new(ad, bump.inputs["Height"])
+    L.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+def _echelle_v(nt, col, fac):
+    sc = nt.nodes.new("ShaderNodeVectorMath")
+    sc.operation = "SCALE"
+    nt.links.new(col, sc.inputs[0])
+    if isinstance(fac, (int, float)):
+        sc.inputs["Scale"].default_value = fac
+    else:
+        nt.links.new(fac, sc.inputs["Scale"])
+    return sc.outputs["Vector"]
+
+
+def mat_sisal():
+    m = bpy.data.materials.new("sisal")
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    b = N["Principled BSDF"]
+    co = N.new("ShaderNodeTexCoord")
+    mp = N.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.0, 1.0, 9.0)
+    L.new(co.outputs["Object"], mp.inputs["Vector"])
+    nz = N.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 160
+    nz.inputs["Detail"].default_value = 12
+    L.new(mp.outputs["Vector"], nz.inputs["Vector"])
+    col = B._rampe(nt, nz.outputs["Fac"], [(0.3, lin("#8e7448")), (0.55, lin("#c9ad7b")), (0.75, lin("#e2cc9c"))])
+    L.new(col, b.inputs["Base Color"])
+    B._entree(b, ["Roughness"], 0.85)
+    B._entree(b, ["Sheen Weight", "Sheen"], 0.4)
+    bump = N.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.9
+    L.new(nz.outputs["Fac"], bump.inputs["Height"])
+    L.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+# ---------------------------------------------------------------- les poils (courbes)
+def courbes_poils(nom, pts, rayons, attrs, matiere, parent):
+    """pts (n, k, 3), rayons (n, k), attrs {nom: (n, k)} -> un objet « Curves » (ou maillage + nœuds si besoin)."""
+    n, k, _ = pts.shape
+    try:
+        crv = bpy.data.hair_curves.new(nom)
+        crv.add_curves([k] * n)
+        crv.attributes["position"].data.foreach_set("vector", pts.reshape(-1).astype(np.float32))
+        ra = crv.attributes.get("radius") or crv.attributes.new("radius", "FLOAT", "POINT")
+        ra.data.foreach_set("value", rayons.reshape(-1).astype(np.float32))
+        for an, av in attrs.items():
+            at = crv.attributes.new(an, "FLOAT", "POINT")
+            at.data.foreach_set("value", np.broadcast_to(av, (n, k)).reshape(-1).astype(np.float32))
+        crv.materials.append(matiere)
+        ob = bpy.data.objects.new(nom, crv)
+        B.COLL.objects.link(ob)
+        ob.parent = parent
+        INFO.setdefault("poils", []).append(f"{nom}: {n} courbes")
+        return ob
+    except Exception as e:
+        INFO.setdefault("poils", []).append(f"{nom}: maillage+noeuds ({e})")
+    me = bpy.data.meshes.new(nom)
+    me.vertices.add(n * k)
+    me.vertices.foreach_set("co", pts.reshape(-1).astype(np.float32))
+    idx = np.arange(n * k).reshape(n, k)
+    ed = np.stack([idx[:, :-1].reshape(-1), idx[:, 1:].reshape(-1)], axis=1)
+    me.edges.add(len(ed))
+    me.edges.foreach_set("vertices", ed.reshape(-1).astype(np.int32))
+    a1 = me.attributes.new("rayon", "FLOAT", "POINT")
+    a1.data.foreach_set("value", rayons.reshape(-1).astype(np.float32))
+    for an, av in attrs.items():
+        at = me.attributes.new(an, "FLOAT", "POINT")
+        at.data.foreach_set("value", np.broadcast_to(av, (n, k)).reshape(-1).astype(np.float32))
+    me.update()
+    ob = bpy.data.objects.new(nom, me)
+    B.COLL.objects.link(ob)
+    ob.parent = parent
+    ng = bpy.data.node_groups.new("poils", "GeometryNodeTree")
+    ng.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    gi = ng.nodes.new("NodeGroupInput")
+    go = ng.nodes.new("NodeGroupOutput")
+    mc = ng.nodes.new("GeometryNodeMeshToCurve")
+    sr = ng.nodes.new("GeometryNodeSetCurveRadius")
+    na = ng.nodes.new("GeometryNodeInputNamedAttribute")
+    na.data_type = "FLOAT"
+    na.inputs["Name"].default_value = "rayon"
+    sm = ng.nodes.new("GeometryNodeSetMaterial")
+    sm.inputs["Material"].default_value = matiere
+    ng.links.new(gi.outputs[0], mc.inputs["Mesh"])
+    ng.links.new(mc.outputs["Curve"], sr.inputs["Curve"])
+    ng.links.new(na.outputs["Attribute"], sr.inputs["Radius"])
+    ng.links.new(sr.outputs["Curve"], sm.inputs["Geometry"])
+    ng.links.new(sm.outputs["Geometry"], go.inputs[0])
+    md = ob.modifiers.new("poils", "NODES")
+    md.node_group = ng
+    me.materials.append(matiere)
+    return ob
+
+
+
+# ---------------------------------------------------------------- un chat
+PIVOT = Vector((0.0, -0.06, 0.8))
+
+
+def tete_mat(C):
+    return Matrix.Rotation(C.get("tourne", 0.0), 3, "Z") @ Matrix.Rotation(C.get("penche", 0.0), 3, "Y") @ Matrix.Rotation(C.get("leve", 0.0), 3, "X")
+
+
+def TT(C, p):
+    """Un point de la tête (dans la pose droite) -> sa place quand la tête penche."""
+    return PIVOT + tete_mat(C) @ (Vector(p) - PIVOT)
+
+
+def TD(C, d):
+    return tete_mat(C) @ Vector(d)
+
+
+def chat_parties(C):
+    """Les formes simples du chat : (nom, type, données, peigne, longueur, relevé)."""
+    sx_q = C["queue"]
+    tw = C["tete"]
+    Rt = tete_mat(C)
+    P = []
+    P.append(("tete", "e", (TT(C, (0, -0.08, 1.0)), (tw, 0.30, 0.29), Rt), "nez", 0.026, 0.3))
+    for s in (-1, 1):
+        P.append(("joue", "e", (TT(C, (s * 0.17, -0.165, 0.925)), (0.175, 0.16, 0.145), Rt), "joue", 0.06, 0.55))
+        P.append(("museau", "e", (TT(C, (s * 0.062, -0.325, 0.905)), (0.072, 0.058, 0.058), Rt), "nez", 0.011, 0.2))
+    P.append(("museau", "e", (TT(C, (0, -0.305, 0.85)), (0.058, 0.05, 0.04), Rt), "nez", 0.012, 0.2))
+    P.append(("front", "e", (TT(C, (0, -0.19, 1.085)), (0.2, 0.14, 0.13), Rt), "nez", 0.018, 0.25))
+    P.append(("museau", "c", (TT(C, (0, -0.27, 1.03)), TT(C, (0, -0.355, 0.955)), 0.034, 0.03), "nez", 0.01, 0.2))
+    for s in (-1, 1):
+        base = TT(C, (s * 0.18, -0.03, 1.18))
+        pointe = TT(C, (s * 0.28, 0.01, C["oreille"]))
+        P.append(("oreille", "o", (base, pointe, s, Rt), "oreille", 0.011, 0.15))
+    P.append(("cou", "e", ((0, -0.04, 0.79), (0.2, 0.2, 0.16)), "bas", 0.055, 0.5))
+    P.append(("poitrail", "e", ((0, -0.12, 0.6), (0.22, 0.17, 0.25)), "bas", 0.066, 0.55))
+    P.append(("corps", "e", ((0, 0.06, 0.52), (0.3, 0.31, 0.4)), "dos", 0.044, 0.3))
+    for s in (-1, 1):
+        P.append(("cuisse", "e", ((s * 0.19, 0.14, 0.22), (0.17, 0.27, 0.21)), "dos", 0.042, 0.3))
+        P.append(("patte", "c", ((s * 0.112, -0.12, 0.52), (s * 0.108, -0.22, 0.095), 0.078, 0.064), "bas", 0.024, 0.25))
+        P.append(("pied", "e", ((s * 0.108, -0.275, 0.05), (0.08, 0.1, 0.054)), "avant", 0.016, 0.25))
+        P.append(("pied-arr", "e", ((s * 0.25, -0.06, 0.042), (0.066, 0.14, 0.043)), "avant", 0.016, 0.25))
+        for k in range(4):   # les doigts
+            P.append(("doigt", "e", ((s * 0.108 + (k - 1.5) * 0.031, -0.352, 0.032), (0.021, 0.027, 0.028)), "avant", 0.013, 0.2))
+        for k in range(3):
+            P.append(("doigt", "e", ((s * 0.25 + (k - 1) * 0.03, -0.195, 0.027), (0.02, 0.025, 0.025)), "avant", 0.013, 0.2))
+    q = [(0, 0.36, 0.14), (0.18, 0.37, 0.06), (0.34, 0.2, 0.052), (0.38, -0.04, 0.052), (0.33, -0.22, 0.056), (0.24, -0.33, 0.075), (0.2, -0.38, 0.11)]
+    q = [Vector((x * sx_q, y, z)) for x, y, z in q]
+    P.append(("queue", "q", (q, 0.062, 0.045), "queue", 0.05, 0.45))
+    return P
+
+
+def maillage_partie(p):
+    nom, typ, d = p[0], p[1], p[2]
+    if typ == "e":
+        return ellipsoide(d[0], d[1], d[2] if len(d) > 2 else None, nw=44, nh=28)
+    if typ == "c":
+        a, b, ra, rb = Vector(d[0]), Vector(d[1]), d[2], d[3]
+        lot = Lot()
+        P = [a.lerp(b, i / 12) for i in range(13)]
+        lot.ajouter(*tube(P, [ra + (rb - ra) * i / 12 for i in range(13)], 24))
+        lot.ajouter(*ellipsoide(a, (ra, ra, ra), nw=24, nh=14))
+        lot.ajouter(*ellipsoide(b, (rb, rb, rb), nw=24, nh=14))
+        return lot.V, lot.F
+    if typ == "q":
+        ctrl, r0, r1 = d
+        P, _ = reechantillonner(catmull(ctrl, 16), 0.02)
+        n = len(P)
+        lot = Lot()
+        lot.ajouter(*tube(P, [r0 + (r1 - r0) * i / (n - 1) for i in range(n)], 24))
+        lot.ajouter(*ellipsoide(P[-1], (r1, r1, r1), nw=20, nh=12))
+        return lot.V, lot.F
+    if typ == "o":
+        base, pointe, s, Rt = d
+        axe = (pointe - base).normalized()
+        devant = Rt @ Vector((s * 0.3, -1.0, 0.0))
+        devant = (devant - axe * devant.dot(axe)).normalized()
+        larg = axe.cross(devant).normalized()
+        V, F = [], []
+        nk, na = 24, 32
+        for k in range(nk + 1):
+            t = k / nk
+            c = base.lerp(pointe, t)
+            hw = 0.105 * (1 - t) ** 0.85 + 0.004
+            hd = 0.04 * (1 - t) ** 0.7 + 0.004
+            for j in range(na):
+                a = TAU * j / na
+                x = math.cos(a) * hw
+                y = math.sin(a) * hd
+                if y < 0:   # l'avant de l'oreille : creux
+                    y = math.sin(a) * hd * 0.25 + (1 - math.cos(a) ** 2) * hd * 0.3
+                V.append(c + larg * x - devant * y)
+        for k in range(nk):
+            for j in range(na):
+                a = k * na + j
+                b = k * na + (j + 1) % na
+                F.append((a, b, b + na, a + na))
+        for idx in (0, nk):
+            c = len(V)
+            V.append(base if idx == 0 else pointe + axe * 0.004)
+            for j in range(na):
+                F.append((c, idx * na + j, idx * na + (j + 1) % na) if idx == nk else (c, idx * na + (j + 1) % na, idx * na + j))
+        ctr = base.lerp(pointe, 0.3)
+        return V, orienter(V, F, lambda q: q - ctr)
+    raise ValueError(typ)
+
+
+def distances(parts, P):
+    """Pour chaque point (n, 3) : la distance (approchée) à chaque partie -> (n, nb parties)."""
+    D = []
+    for p in parts:
+        typ, d = p[1], p[2]
+        if typ == "e":
+            c, r = np.array(tuple(d[0])), np.array(d[1])
+            Q = P - c
+            if len(d) > 2:
+                Q = Q @ np.array([list(row) for row in d[2]])
+            D.append((np.linalg.norm(Q / r, axis=1) - 1) * min(r))
+        elif typ in ("c", "o"):
+            if typ == "c":
+                a, b, ra, rb = np.array(d[0]), np.array(d[1]), d[2], d[3]
+            else:
+                a, b, ra, rb = np.array(d[0]), np.array(d[1]), 0.06, 0.01
+            ab = b - a
+            t = np.clip(((P - a) @ ab) / (ab @ ab), 0, 1)
+            q = a + t[:, None] * ab
+            D.append(np.linalg.norm(P - q, axis=1) - (ra + (rb - ra) * t))
+        else:
+            ctrl, r0, r1 = d
+            Q = np.array([tuple(v) for v in reechantillonner(catmull(ctrl, 8), 0.03)[0]])
+            best = np.full(len(P), 9.0)
+            for i in range(len(Q) - 1):
+                a, b = Q[i], Q[i + 1]
+                ab = b - a
+                t = np.clip(((P - a) @ ab) / max(1e-9, ab @ ab), 0, 1)
+                q = a + t[:, None] * ab
+                best = np.minimum(best, np.linalg.norm(P - q, axis=1) - (r0 + (r1 - r0) * i / (len(Q) - 1)))
+            D.append(best)
+    return np.stack(D, axis=1)
+
+
+def peigne(C, p, P, Nn):
+    """Le sens du poil pour une partie."""
+    nom, typ, d, sorte = p[0], p[1], p[2], p[3]
+    n = len(P)
+    if sorte == "nez":
+        v = P - np.array(tuple(TT(C, (0.0, -0.4, 0.965))))
+        v[:, 2] -= 0.15 * np.linalg.norm(v, axis=1)
+        return normer(v)
+    if sorte == "joue":
+        v = P - np.array(tuple(TT(C, (0.0, -0.38, 0.95))))
+        v[:, 2] -= 0.55 * np.linalg.norm(v, axis=1)
+        return normer(v)
+    if sorte == "oreille":
+        base, pointe, s = d[:3]
+        a = np.array(tuple((pointe - base).normalized()))
+        return np.tile(a, (n, 1))
+    if sorte == "bas":
+        return np.tile(np.array([0.0, 0.08, -1.0]), (n, 1))
+    if sorte == "dos":
+        return np.tile(np.array([0.0, 0.45, -1.0]), (n, 1))
+    if sorte == "avant":
+        return np.tile(np.array([0.0, -1.0, -0.35]), (n, 1))
+    if sorte == "queue":
+        ctrl = d[0]
+        Q = np.array([tuple(v) for v in reechantillonner(catmull(ctrl, 8), 0.03)[0]])
+        i = np.zeros(n, np.int64)
+        for d0 in range(0, n, 20000):
+            dif = P[d0:d0 + 20000, None, :] - Q[None, :, :]
+            i[d0:d0 + 20000] = np.argmin((dif ** 2).sum(axis=2), axis=1)
+        i = np.clip(i, 0, len(Q) - 2)
+        return normer(Q[i + 1] - Q[i])
+    return np.tile(np.array([0.0, 0.0, -1.0]), (n, 1))
+
+
+def masque_blanc(C, P):
+    """Les taches blanches (d'après les photos) : > 0 dans le blanc."""
+    Rt = np.array([list(row) for row in tete_mat(C)])
+    piv = np.array(tuple(PIVOT))
+    Ph = (P - piv) @ Rt + piv
+    w = nlisse(P[:, 2], 0.76, 0.84)[:, None]
+    P = P * (1 - w) + Ph * w
+    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+    ax = np.abs(x)
+    if C["nom"] == "nala":
+        c, r = np.array([0, -0.33, 0.832]), np.array([0.052, 0.085, 0.05])
+        s1 = 1 - np.linalg.norm((P - c) / r, axis=1)
+        w = 0.08 + 0.13 * np.exp(-((z - 0.64) / 0.16) ** 2)
+        s2 = np.minimum.reduce([w - ax, (-y - 0.02) * 0.6, z - 0.38, 0.87 - z])
+        Pa = np.stack([ax, y, z], axis=1)
+        s3 = (1 - np.linalg.norm((Pa - np.array([0.105, -0.262, 0.06])) / np.array([0.088, 0.115, 0.09]), axis=1)) * 0.06
+        s4 = (1 - np.linalg.norm((Pa - np.array([0.25, -0.07, 0.045])) / np.array([0.085, 0.165, 0.07]), axis=1)) * 0.06
+        return np.maximum.reduce([s1 * 0.06, s2, s3, s4])
+    c, r = np.array([0, -0.33, 0.838]), np.array([0.042, 0.075, 0.045])
+    s1 = 1 - np.linalg.norm((P - c) / r, axis=1)
+    w = 0.03 + 0.12 * nlisse(z, 0.56, 0.74) - 0.07 * nlisse(z, 0.78, 0.87)
+    s2 = np.minimum.reduce([w - ax, (-y - 0.02) * 0.6, z - 0.56, 0.87 - z])
+    s3 = np.minimum.reduce([0.022 - ax, (-y - 0.02) * 0.6, z - 0.33, 0.6 - z])
+    s4 = np.minimum.reduce([1 - (ax / 0.065 + np.abs(z - 0.3) / 0.1), (-y - 0.02) * 0.6]) * 0.05
+    Pa = np.stack([ax, y, z], axis=1)
+    s5 = (1 - np.linalg.norm((Pa - np.array([0.105, -0.335, 0.03])) / np.array([0.075, 0.05, 0.045]), axis=1)) * 0.05
+    return np.maximum.reduce([s1 * 0.05, s2, s3, s4, s5])
+
+
+
+EXPRESSIONS = {
+    # paupière du haut (degrés, None = ouverte), paupière du bas, pupille (rayon relatif, largeur), tête baissée
+    "ouvert": dict(),
+    "dodo": dict(haut=96, bas=66, leve=-0.1),
+    "content": dict(haut=76, bas=60, bas_axe=0.45),
+    "choc": dict(haut=None, pupille=(0.3, 1.0), leve=0.05),
+}
+
+
+def sphere_trouee(R, th0, nw=72, nh=44):
+    """Une sphère sans sa calotte avant (autour de +Z) : le blanc de l'œil, ouvert devant pour l'iris."""
+    V, F = [], []
+    rings = []
+    for j in range(nh + 1):
+        th = th0 + (math.pi - th0) * j / nh
+        if j == nh:
+            rings.append([len(V)])
+            V.append(Vector((0, 0, -R)))
+            break
+        r = []
+        for i in range(nw):
+            ph = TAU * i / nw
+            r.append(len(V))
+            V.append(Vector((math.sin(th) * math.cos(ph), math.sin(th) * math.sin(ph), math.cos(th))) * R)
+        rings.append(r)
+    for j in range(nh - 1):
+        for i in range(nw):
+            F.append((rings[j][i], rings[j + 1][i], rings[j + 1][(i + 1) % nw], rings[j][(i + 1) % nw]))
+    last = rings[nh][0]
+    for i in range(nw):
+        F.append((rings[nh - 1][i], last, rings[nh - 1][(i + 1) % nw]))
+    return V, orienter(V, F, lambda q: q)
+
+
+def disque_iris(ri, z0, creux, nr=24, na=96):
+    V = [Vector((0, 0, z0 - creux))]
+    for j in range(1, nr + 1):
+        r = ri * j / nr
+        z = z0 - creux * (1 - (r / ri) ** 2)
+        for i in range(na):
+            a = TAU * i / na
+            V.append(Vector((r * math.cos(a), r * math.sin(a), z)))
+    F = [(0, 1 + i, 1 + (i + 1) % na) for i in range(na)]
+    for j in range(nr - 1):
+        for i in range(na):
+            a = 1 + j * na + i
+            b = 1 + j * na + (i + 1) % na
+            F.append((a, a + na, b + na, b))
+    return V, orienter(V, F, lambda q: Vector((0, 0, 1)))
+
+
+def construire_chat(C, cam_monde):
+    note(f"{C['nom']} : formes")
+    E = dict(EXPRESSIONS.get(C.get("expr", "ouvert"), {}))
+    if "leve" in E:
+        C = dict(C, leve=C.get("leve", 0.0) + E["leve"])
+    cadre = bpy.data.objects.new(C["nom"], None)
+    B.COLL.objects.link(cadre)
+    M = Matrix.Translation((C["x"], C.get("y", 0.0), 0.0)) @ Matrix.Rotation(C["rot"], 4, "Z")
+    cadre.matrix_world = M
+    cam = M.inverted() @ cam_monde
+    parts = chat_parties(C)
+    lot = Lot()
+    for p in parts:
+        lot.ajouter(*maillage_partie(p))
+    tmp = creer("union", lot.V, lot.F, None, sub=0)
+    rm = tmp.modifiers.new("refonte", "REMESH")
+    rm.mode = "VOXEL"
+    rm.voxel_size = Q["voxel"]
+    rm.adaptivity = 0.0
+    sm = tmp.modifiers.new("doux", "SMOOTH")
+    sm.factor = 0.7
+    sm.iterations = 10
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
+    bpy.data.objects.remove(tmp, do_unlink=True)
+    me.name = C["nom"] + "-peau"
+    nv = len(me.vertices)
+    co = np.empty(nv * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3).astype(np.float64)
+    nr = np.empty(nv * 3, np.float32)
+    try:
+        me.vertex_normals.foreach_get("vector", nr)
+    except Exception:
+        me.vertices.foreach_get("normal", nr)
+    nr = nr.reshape(-1, 3).astype(np.float64)
+    me.calc_loop_triangles()
+    tri = np.empty(len(me.loop_triangles) * 3, np.int32)
+    me.loop_triangles.foreach_get("vertices", tri)
+    tri = tri.reshape(-1, 3)
+    note(f"{C['nom']} : peau {nv} points")
+
+    def dans_oreille(P, Nn):
+        res = np.zeros(len(P), bool)
+        for p in parts:
+            if p[1] == "o":
+                base, pointe, s, Rt_ = p[2]
+                aa, bb = np.array(tuple(base)), np.array(tuple(pointe))
+                ab = bb - aa
+                t = np.clip(((P - aa) @ ab) / (ab @ ab), 0, 1)
+                q = aa + t[:, None] * ab
+                pres = np.linalg.norm(P - q, axis=1) < 0.075 * (1 - t) + 0.02
+                devant = np.array(tuple(Rt_ @ Vector((s * 0.3, -1.0, 0.0))))
+                devant /= np.linalg.norm(devant)
+                res |= pres & (Nn @ devant > 0.3) & (t > 0.08)
+        return res
+
+    # la couleur de la peau (sous les poils) ; l'intérieur des oreilles rose sombre
+    blanc_v = np.clip(0.5 + masque_blanc(C, co) / 0.01, 0, 1)
+    noir, rose = np.array(lin("#0b0909")), np.array(lin("#c9aea8"))
+    cols = noir[None, :] * (1 - blanc_v[:, None]) + rose[None, :] * blanc_v[:, None]
+    cols[dans_oreille(co, nr)] = np.array(lin("#2f2326"))
+    at = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    at.data.foreach_set("color", cols.reshape(-1).astype(np.float32))
+    try:
+        me.shade_smooth()
+    except Exception:
+        pass
+    me.materials.append(mat_peau_chat("peau-" + C["nom"]))
+    peau = bpy.data.objects.new(me.name, me)
+    B.COLL.objects.link(peau)
+    peau.parent = cadre
+    bvh = BVHTree.FromPolygons([tuple(v) for v in co], [tuple(t) for t in tri])
+
+    def sur_peau(p, decal=0.0):
+        loc, nrm, _, _ = bvh.find_nearest(Vector(p))
+        return loc + nrm * decal, nrm
+
+    # ---- les yeux : blanc ouvert devant, iris creusé, cornée transparente, contour noir, paupières
+    note(f"{C['nom']} : yeux, nez, bouche")
+    R = 0.1
+    th0 = math.acos(0.6)
+    ri = R * math.sin(th0)
+    yeux = []
+    rp, ex = E.get("pupille", (C["pupille"], C["pupille_x"]))
+    m_iris = mat_oeil("oeil-" + C["nom"] + C.get("expr", ""), R, 0.93, rp, ex, C["iris"], 0.35)
+    m_blanc = mat_simple("blanc-oeil", "#9c9280", rough=0.5, sss=0.2)
+    m_cornee = mat_cornee()
+    m_bord = mat_simple("bord-oeil", "#030202", rough=0.42)
+    m_paup = mat_simple("paupiere", "#0a0808", rough=0.85)
+    paupieres = []
+    haut_dem = E.get("haut", C.get("paupiere")) if "haut" in E else C.get("paupiere")
+    def ouverture(Ec, f, sv, u):
+        """Le bord de l'œil : là où la peau le recouvre (on part de l'axe f et on s'éloigne)."""
+        Pc = []
+        for i in range(96):
+            ph = TAU * i / 96
+            q = None
+            for k in range(0, 90):
+                th = math.radians(1.2 * k)
+                q = Ec + (sv * (math.cos(ph) * math.sin(th)) + u * (math.sin(ph) * math.sin(th)) + f * math.cos(th)) * R
+                loc, nrm, _, _ = bvh.find_nearest(q)
+                if (q - loc).dot(nrm) < 0:
+                    break
+            Pc.append(Ec + (q - Ec).normalized() * (R + 0.003))
+        return Pc
+
+    def repere(f):
+        haut = TD(C, Z)
+        u = (haut - f * f.dot(haut)).normalized()
+        return u.cross(f).normalized(), u
+
+    for s in (-1, 1):
+        Ec = TT(C, (s * 0.135, -0.272, 1.03))
+        f0 = (cam - Ec).normalized()
+        sv0, u0 = repere(f0)
+        Pc = ouverture(Ec, f0, sv0, u0)
+        # l'iris bien au milieu de l'ouverture (sinon on voit le blanc d'un côté), en regardant un peu la caméra
+        milieu = sum(Pc, Vector((0, 0, 0))) / len(Pc)
+        f = ((milieu - Ec).normalized() * 0.86 + f0 * 0.14).normalized()
+        sv, u = repere(f)
+        Mo = Matrix(((sv.x, u.x, f.x, Ec.x), (sv.y, u.y, f.y, Ec.y), (sv.z, u.z, f.z, Ec.z), (0, 0, 0, 1)))
+        V, F = sphere_locale(R, 96, 60)
+        ob = creer("oeil", V, F, m_iris, cadre, sub=1)
+        ob.matrix_basis = Mo
+        V, F = calotte_locale(R * 1.03, (0, 0, 1), math.radians(70), 30, 96)
+        ob = creer("cornee", V, F, m_cornee, cadre, sub=1, ombre=False)
+        ob.matrix_basis = Mo
+        Pc = ouverture(Ec, f, sv, u)
+        V, F = tube(Pc, [0.0052] * len(Pc), 10, boucle=True)
+        creer("contour", V, F, m_bord, cadre, sub=1)
+        if haut_dem:
+            tau = s * 0.1
+            axe_l = Vector((math.sin(tau), math.cos(tau), 0.25)).normalized()
+            V, F = calotte_locale(R * 1.035, axe_l, math.radians(haut_dem))
+            ob = creer("paupiere", V, F, m_paup, cadre, sub=2, epais=0.008)
+            ob.matrix_basis = Mo
+            paupieres.append((V, F, axe_l, Mo.copy(), R * 1.035 + 0.008))
+            if C.get("expr") == "dodo":
+                # la petite ligne de l'œil fermé
+                b1 = axe_l.orthogonal().normalized()
+                b2 = axe_l.cross(b1).normalized()
+                dm = math.radians(haut_dem)
+                bord = []
+                for i in range(240):
+                    ps = TAU * i / 240
+                    d_ = (axe_l * math.cos(dm) + (b1 * math.cos(ps) + b2 * math.sin(ps)) * math.sin(dm)).normalized()
+                    bord.append(d_)
+                devant = [d_.z > 0.3 for d_ in bord]
+                if not all(devant) and any(devant):
+                    k0 = next(i for i in range(240) if not devant[i - 1] and devant[i])
+                    arc = []
+                    for j in range(240):
+                        i = (k0 + j) % 240
+                        if not devant[i]:
+                            break
+                        arc.append(bord[i])
+                    if len(arc) > 4:
+                        Pl = [(Mo @ (d_ * (R * 1.035 + 0.011)).to_4d()).to_3d() for d_ in arc]
+                        ray = [0.0016 + 0.0022 * math.sin(math.pi * j / (len(Pl) - 1)) for j in range(len(Pl))]
+                        Vl_, Fl_ = tube(Pl, ray, 10)
+                        creer("ligne-dodo", Vl_, Fl_, m_bord, cadre, sub=1)
+        if E.get("bas"):
+            axe_l = Vector((-s * 0.12, -1.0, E.get("bas_axe", 0.15))).normalized()
+            V, F = calotte_locale(R * 1.032, axe_l, math.radians(E["bas"]))
+            ob = creer("paupiere-bas", V, F, m_paup, cadre, sub=2, epais=0.008)
+            ob.matrix_basis = Mo
+            paupieres.append((V, F, axe_l, Mo.copy(), R * 1.032 + 0.008))
+        yeux.append((Ec, f))
+    # ---- la truffe (texture en petits pavés) et les narines
+    nc = TT(C, (0, -0.392, 0.962))
+    p_nez, n_nez = sur_peau(nc, 0.0)
+    V, F = sphere_locale(1.0, 48, 30)
+    Vn = []
+    for v in V:
+        larg = 0.03 + 0.017 * (v.z + 1) / 2
+        creux = 0.003 * math.exp(-((v.x) / 0.18) ** 2) * (1 if v.z < 0 else 0)
+        Vn.append(Vector((v.x * larg, v.y * 0.026 + creux, v.z * 0.025)))
+    fn = n_nez
+    hz = TD(C, Z)
+    un = (hz - fn * fn.dot(hz)).normalized()
+    sn = un.cross(fn).normalized()
+    Mn = Matrix(((sn.x, -fn.x, un.x, 0), (sn.y, -fn.y, un.y, 0), (sn.z, -fn.z, un.z, 0), (0, 0, 0, 1)))
+    Vn = [p_nez + n_nez * 0.012 + (Mn @ v.to_4d()).to_3d() for v in Vn]
+    creer("nez", Vn, orienter(Vn, F, lambda q: q - (p_nez + n_nez * 0.012)),
+          mat_simple("truffe", "#1a1415", rough=0.36, coat=0.3, bosses=0.6, echelle=260), cadre, sub=1)
+    for s in (-1, 1):
+        V, F = ellipsoide(p_nez + n_nez * 0.034 + sn * (s * 0.0155) - un * 0.009, (0.0078, 0.006, 0.005), nw=16, nh=10)
+        creer("narine", V, F, mat_simple("narine", "#020202", rough=0.8), cadre, sub=1)
+    # ---- la bouche (un petit ω) et la langue
+    m_bouche = mat_simple("bouche", "#040303", rough=0.6)
+    traits = [[(0, -0.392, 0.938), (0, -0.39, 0.92), (0, -0.385, 0.905)]]
+    for s in (-1, 1):
+        traits.append([(0, -0.385, 0.905), (s * 0.018, -0.383, 0.897), (s * 0.038, -0.376, 0.9), (s * 0.052, -0.366, 0.907)])
+    for tr in traits:
+        P = [sur_peau(TT(C, p), 0.002)[0] for p in tr]
+        P, _ = reechantillonner(catmull(P, 8), 0.003)
+        V, F = tube(P, [0.0034] * len(P), 10)
+        creer("bouche", V, F, m_bouche, cadre, sub=0)
+    if C.get("langue"):
+        pl, nl = sur_peau(TT(C, (0.006, -0.383, 0.89)), 0.0)
+        V, F = ellipsoide(pl + nl * 0.012 - TD(C, Z) * 0.014, (0.02, 0.011, 0.017), tete_mat(C), nw=24, nh=16)
+        creer("langue", V, F, mat_simple("langue", "#ef8aa0", rough=0.25, sss=0.4, coat=0.5), cadre, sub=1)
+
+    # ---- la fourrure : un duvet serré + des jarres plus longues, en mèches, et quelques poils rebelles
+    note(f"{C['nom']} : fourrure")
+    a = co[tri[:, 0]]
+    b = co[tri[:, 1]]
+    c = co[tri[:, 2]]
+    aire = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    poids = aire.copy()
+    cen = (a + b + c) / 3
+    poids[(cen[:, 2] > 0.8) & (cen[:, 1] < -0.12)] *= 2.2
+    poids /= poids.sum()
+    bouche_c = np.array(tuple(TT(C, (0, -0.385, 0.9))))
+    Ls = np.array([p[4] for p in parts])
+    lifts = np.array([p[5] for p in parts])
+
+    def couche(n, kL, dlift, r0, frisure, meches, graine, rebelles=0.0):
+        rng = np.random.default_rng(graine)
+        idx = rng.choice(len(tri), n, p=poids)
+        r1 = np.sqrt(rng.random(n))
+        r2 = rng.random(n)
+        wa, wb, wc = 1 - r1, r1 * (1 - r2), r1 * r2
+        P = a[idx] * wa[:, None] + b[idx] * wb[:, None] + c[idx] * wc[:, None]
+        Nn = normer(nr[tri[idx, 0]] * wa[:, None] + nr[tri[idx, 1]] * wb[:, None] + nr[tri[idx, 2]] * wc[:, None])
+        garder = P[:, 2] > 0.012
+        Lfac = np.ones(n)
+        for Ec, f in yeux:
+            d = np.linalg.norm(P - np.array(tuple(Ec)), axis=1)
+            garder &= d > R * 1.06
+            Lfac *= 0.22 + 0.78 * nlisse(d, R * 1.06, R * 1.8)
+        dn = np.linalg.norm(P - np.array(tuple(p_nez)), axis=1)
+        garder &= dn > 0.03
+        Lfac *= 0.3 + 0.7 * nlisse(dn, 0.03, 0.075)
+        db = np.linalg.norm(P - bouche_c, axis=1)
+        garder &= db > (0.03 if C.get("langue") else 0.0)
+        Lfac *= 0.4 + 0.6 * nlisse(db, 0.03, 0.06)
+        for zone in C.get("zones", []):
+            if zone[0] == "cache":
+                d = np.linalg.norm((P - np.array(tuple(TT(C, zone[1])))) * np.array(zone[3]), axis=1)
+                garder &= d > zone[2]
+            elif zone[0] == "anneau":
+                c0, nz = np.array(zone[1]), np.array(zone[2]) / np.linalg.norm(zone[2])
+                dpl = np.abs((P - c0) @ nz)
+                Lfac *= zone[4] + (1 - zone[4]) * nlisse(dpl, zone[3], zone[3] * 2.2)
+            elif zone[0] == "court":
+                d = np.linalg.norm((P - np.array(tuple(TT(C, zone[1])))) * np.array(zone[3]), axis=1)
+                Lfac *= zone[4] + (1 - zone[4]) * nlisse(d, zone[2], zone[2] * 1.4)
+        garder &= ~dans_oreille(P, Nn)
+        P, Nn, Lfac = P[garder], Nn[garder], Lfac[garder]
+        n = len(P)
+        D = distances(parts, P)
+        W = np.exp(-(D - D.min(axis=1, keepdims=True)) / 0.02)
+        W /= W.sum(axis=1, keepdims=True)
+        Vp = np.zeros_like(P)
+        for i, p in enumerate(parts):
+            Vp += W[:, i:i + 1] * peigne(C, p, P, Nn)
+        L = (W @ Ls) * Lfac * C.get("duvet", 1.18) * kL * (0.75 + 0.5 * rng.random(n))
+        lift = np.clip(W @ lifts + dlift, 0.05, 0.9)
+        T = Vp - Nn * (Vp * Nn).sum(axis=1, keepdims=True)
+        tl = np.linalg.norm(T, axis=1)
+        alt = np.cross(Nn, np.array([0.0, 0.0, 1.0]))
+        T = np.where(tl[:, None] > 1e-4, T / np.maximum(tl, 1e-9)[:, None], normer(alt + 1e-6))
+        if rebelles:
+            fou = rng.random(n) < rebelles
+            L[fou] *= 1.9
+            T[fou] = normer(T[fou] + rng.normal(size=(fou.sum(), 3)) * 0.9)
+            lift[fou] = 0.6
+        blanc = np.clip(0.5 + (masque_blanc(C, P) + rng.normal(0, 0.006, n)) / 0.008, 0, 1)
+        K = 7
+        d0 = normer(Nn * lift[:, None] + T * (1 - lift[:, None]))
+        gr = np.array([0.0, 0.0, -1.0])
+        jit = rng.normal(size=P.shape) * 0.3
+        jit -= Nn * (jit * Nn).sum(axis=1, keepdims=True)
+        pts = np.zeros((n, K, 3))
+        pos = P + Nn * 0.0006
+        pts[:, 0] = pos
+        seg = L / (K - 1)
+        for k in range(1, K):
+            s_ = k / (K - 1)
+            d = normer(d0 * (1 - s_) + (T * 0.85 + gr * 0.12 + jit * 0.35) * s_)
+            pos = pos + d * seg[:, None] + rng.normal(size=P.shape) * (frisure * seg * s_)[:, None]
+            pts[:, k] = pos
+        if meches:
+            cle = np.floor(P / 0.012).astype(np.int64)
+            h = cle[:, 0] * 73856093 ^ cle[:, 1] * 19349663 ^ cle[:, 2] * 83492791
+            _, inv = np.unique(h, return_inverse=True)
+            inv = inv.reshape(-1)
+            somme = np.zeros((inv.max() + 1, 3))
+            np.add.at(somme, inv, pts[:, -1])
+            nb = np.bincount(inv).astype(np.float64)
+            moy = somme / nb[:, None]
+            tire = (moy[inv] - pts[:, -1]) * (meches * nlisse(L, 0.016, 0.05))[:, None]
+            for k in range(1, K):
+                s_ = k / (K - 1)
+                pts[:, k] += tire * s_ * s_
+        ray = np.outer(np.ones(n), np.linspace(1.0, 0.14, K)) * r0
+        pointe = np.outer(np.ones(n), np.linspace(0.0, 1.0, K))
+        return pts, ray, np.repeat(blanc[:, None], K, axis=1), pointe
+
+    N0 = int(C["poils"] * Q["poils"])
+    rk = Q["rayon"]
+    c1 = couche(N0, 0.78, 0.18, 0.00085 * rk, 0.10, 0.25, 1)
+    c2 = couche(int(N0 * 0.42), 1.22, 0.0, 0.0012 * rk, 0.05, 0.5, 2, rebelles=0.006)
+    pts = np.concatenate([c1[0], c2[0]])
+    ray = np.concatenate([c1[1], c2[1]])
+    bl = np.concatenate([c1[2], c2[2]])
+    po = np.concatenate([c1[3], c2[3]])
+    courbes_poils(C["nom"] + "-fourrure", pts, ray, {"blanc": bl, "pointe": po}, mat_poils("poils-" + C["nom"]), cadre)
+    INFO[C["nom"] + "_poils"] = int(len(pts))
+    del c1, c2, pts, ray, bl, po
+    # ---- des poils courts sur les paupières (sinon on dirait des billes noires), couchés vers le bord
+    if paupieres:
+        tous = []
+        rng = np.random.default_rng(31)
+        for V, F, axe_l, Mo_, rayon in paupieres:
+            Vl = np.array([tuple(v.normalized() * rayon) for v in V])
+            T_ = []
+            for f_ in F:
+                for k in range(1, len(f_) - 1):
+                    T_.append((f_[0], f_[k], f_[k + 1]))
+            T_ = np.array(T_)
+            A_, B_, C_ = Vl[T_[:, 0]], Vl[T_[:, 1]], Vl[T_[:, 2]]
+            ar = 0.5 * np.linalg.norm(np.cross(B_ - A_, C_ - A_), axis=1)
+            n = 9000 if Q["poils"] >= 1 else 2500
+            idx = rng.choice(len(T_), n, p=ar / ar.sum())
+            r1 = np.sqrt(rng.random(n))
+            r2 = rng.random(n)
+            q = A_[idx] * (1 - r1)[:, None] + B_[idx] * (r1 * (1 - r2))[:, None] + C_[idx] * (r1 * r2)[:, None]
+            nq = normer(q)
+            ax = np.array(tuple(axe_l))
+            vers = -(ax - nq * (nq @ ax)[:, None])
+            vers = normer(vers + rng.normal(size=vers.shape) * 0.15)
+            L = rng.uniform(0.008, 0.015, n)
+            pts_ = np.zeros((n, 5, 3))
+            for k in range(5):
+                t_ = k / 4
+                pts_[:, k] = q * (1 + 0.0004) + (vers * (0.85 + 0.1 * t_) + nq * 0.22 * (1 - t_)) * (L * t_)[:, None]
+            M3 = np.array([list(Mo_[i][:3]) for i in range(3)])
+            tr = np.array([Mo_[i][3] for i in range(3)])
+            tous.append(pts_ @ M3.T + tr)
+        lp = np.concatenate(tous)
+        n = len(lp)
+        courbes_poils(C["nom"] + "-paupieres", lp, np.outer(np.ones(n), np.linspace(0.0008, 0.00015, 5)),
+                      {"blanc": np.zeros((n, 1)), "pointe": np.outer(np.ones(n), np.linspace(0, 1, 5))}, mat_poils("poils-paup-" + C["nom"]), cadre)
+
+    # ---- les moustaches et les poils au-dessus des yeux
+    note(f"{C['nom']} : moustaches")
+    brins = []
+    rnd = random.Random(5 + len(C["nom"]))
+    for s in (-1, 1):
+        for rang in range(3):
+            for j in range(4 + (rang == 1)):
+                cible = TT(C, (s * (0.045 + 0.024 * j), -0.352 + 0.012 * j, 0.928 - 0.02 * rang))
+                racine, nn = sur_peau(cible, 0.0)
+                dir0 = TD(C, Vector((s * 1.0, -0.5 + 0.12 * j, 0.22 - 0.16 * rang + rnd.uniform(-0.05, 0.05)))).normalized()
+                long_ = C["moustache"] * rnd.uniform(0.82, 1.08) * (1.05 - 0.12 * abs(rang - 1))
+                pts_m = []
+                p = racine.copy()
+                d = dir0
+                for k in range(16):
+                    pts_m.append(p.copy())
+                    d = (d + Vector((0, 0.05, -0.06 - 0.02 * rang))).normalized()
+                    p = p + d * (long_ / 15)
+                brins.append(pts_m)
+        for j in range(3):
+            cible = TT(C, (s * (0.1 + 0.035 * j), -0.29 + 0.03 * j, 1.14 + 0.012 * j))
+            racine, nn = sur_peau(cible, 0.0)
+            d = TD(C, Vector((s * 0.55, -0.55, 0.65)) + Vector((s * 0.2 * j, 0.1 * j, 0))).normalized()
+            pts_m = []
+            p = racine.copy()
+            for k in range(16):
+                pts_m.append(p.copy())
+                d = (d + Vector((s * 0.03, 0.02, -0.03))).normalized()
+                p = p + d * (0.17 / 15)
+            brins.append(pts_m)
+        # les poils des joues, longs et fins, qui partent vers l'arrière
+        for j in range(5):
+            cible = TT(C, (s * (0.2 + 0.03 * j), -0.2 + 0.02 * j, 0.95 - 0.03 * j))
+            racine, nn = sur_peau(cible, 0.0)
+            d = TD(C, Vector((s * 0.9, 0.4, -0.2))).normalized()
+            pts_m = []
+            p = racine.copy()
+            for k in range(16):
+                pts_m.append(p.copy())
+                d = (d + Vector((0, 0.03, -0.05))).normalized()
+                p = p + d * (0.1 / 15)
+            brins.append(pts_m)
+    pm = np.array([[tuple(v) for v in b_] for b_ in brins])
+    rm_ = np.outer(np.ones(len(brins)), np.linspace(0.0028, 0.0004, 16))
+    courbes_poils(C["nom"] + "-moustaches", pm, rm_, {}, mat_moustaches(), cadre)
+    # ---- les touffes dans les oreilles et sur leur bord
+    touffes = []
+    for p in parts:
+        if p[1] != "o":
+            continue
+        base, pointe, s, Rt_ = p[2]
+        axe = (pointe - base).normalized()
+        devant = Rt_ @ Vector((s * 0.3, -1.0, 0.0))
+        devant = (devant - axe * devant.dot(axe)).normalized()
+        larg = axe.cross(devant).normalized()
+        for i in range(Q["touffes"]):
+            t = rnd.uniform(0.05, 0.6)
+            x = rnd.uniform(-0.75, 0.75) * (0.1 * (1 - t))
+            racine, nn = sur_peau(base.lerp(pointe, t) + larg * x + devant * 0.05, 0.0)
+            d = (axe * 0.9 + devant * 0.55 + larg * (x * 4)).normalized()
+            long_ = rnd.uniform(0.035, 0.08)
+            q = []
+            pp = racine.copy()
+            for k in range(7):
+                q.append(pp.copy())
+                d = (d + Vector((0, 0, -0.04)) + Vector((rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05), 0))).normalized()
+                pp = pp + d * (long_ / 6)
+            touffes.append(q)
+        # (pas de pinceau au bout de l'oreille : ce ne sont pas des lynx)
+        for i in range(0):
+            racine, nn = sur_peau(pointe - axe * rnd.uniform(0.0, 0.02), 0.0)
+            d = (axe + Vector((rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3), 0))).normalized()
+            q = []
+            pp = racine.copy()
+            for k in range(7):
+                q.append(pp.copy())
+                pp = pp + d * (0.035 / 6)
+            touffes.append(q)
+    pt = np.array([[tuple(v) for v in b_] for b_ in touffes])
+    courbes_poils(C["nom"] + "-touffes", pt, np.outer(np.ones(len(touffes)), np.linspace(0.0008, 0.00015, 7)),
+                  {"blanc": np.full((len(touffes), 1), 0.72), "pointe": np.outer(np.ones(len(touffes)), np.linspace(0, 1, 7))},
+                  mat_poils("touffes", noir=0.4, rougeur=0.35), cadre)
+    # ---- les accessoires
+    note(f"{C['nom']} : accessoires")
+    for acc in C.get("accessoires", []):
+        if acc == "boucle":
+            base, pointe = TT(C, (-0.18, -0.03, 1.18)), TT(C, (-0.28, 0.01, C["oreille"]))
+            axe = (pointe - base).normalized()
+            devant = TD(C, Vector((-0.3, -1.0, 0.0)))
+            devant = (devant - axe * devant.dot(axe)).normalized()
+            larg = axe.cross(devant).normalized()
+            if larg.x > 0:
+                larg = -larg
+            t = 0.35
+            trou = base.lerp(pointe, t) + larg * (0.105 * (1 - t) ** 0.85 - 0.01)
+            Vt, Ft = tore(trou - Z * 0.03, devant.cross(Z).normalized(), 0.03, 0.0058)
+            creer("boucle", Vt, Ft, B.mat("#f4c24f", "laiton"), cadre, sub=1)
+        elif acc == "collier":
+            c0 = Vector((0, -0.045, 0.775))
+            axe = Vector((0, -0.42, 1.0)).normalized()
+            Pc = []
+            e1, e2, _ = cadre_de(axe, Vector((1, 0, 0)))
+            for i in range(96):
+                uu = TAU * i / 96
+                dirc = e1 * math.cos(uu) + e2 * math.sin(uu)
+                surf, nn = sur_peau(c0 + dirc * 0.3, 0.0)
+                Pc.append(surf + nn * 0.034)
+            V, F = tube(Pc, [0.016] * len(Pc), 12, boucle=True)
+            creer("collier", V, F, mat_simple("cuir-rouge", "#a3203d", rough=0.42, coat=0.2, bosses=0.08, echelle=120), cadre, sub=1)
+            devant = min(Pc, key=lambda q: q.y)
+            V, F = tore(devant - Z * 0.02, Vector((1, 0, 0)), 0.012, 0.003)
+            creer("anneau", V, F, B.mat("#f4c24f", "laiton"), cadre, sub=1)
+            pc = devant - Z * 0.065 - Vector((0, 0.012, 0))
+            prof = [(0.0, 0.006), (0.032, 0.006), (0.036, 0.0075), (0.044, 0.0075), (0.047, 0.004), (0.047, -0.004), (0.044, -0.0075),
+                    (0.036, -0.0075), (0.032, -0.006), (0.0, -0.006)]
+            V, F = tour(prof, 48, cadre_de(Vector((0, -1, 0.15)), Vector((1, 0, 0))), pc, centre=pc)
+            creer("piece", V, F, B.mat("#f2bd45", "laiton"), cadre, sub=1)
+        elif acc == "tricorne":
+            tricorne(cadre, TT(C, (0.01, -0.15, 1.275)), C)
+    return cadre
+
+
+def tricorne(cadre, centre, C):
+    feutre = B.mat("#211b2b", "feutre")
+    or_ = B.mat("#e0ad4a", "laiton")
+    rot = tete_mat(C) @ Matrix.Rotation(0.26, 3, "X") @ Matrix.Rotation(0.14, 3, "Y")
+    ex, ey, ez = rot @ Vector((1, 0, 0)), rot @ Vector((0, 1, 0)), rot @ Vector((0, 0, 1))
+    k = 1.0
+    V, F = tour([(0.0, 0.1), (0.045, 0.098), (0.075, 0.088), (0.092, 0.066), (0.098, 0.03), (0.1, -0.005)], 64, (ex, ey, ez), centre)
+    creer("calotte", V, F, feutre, cadre, sub=2)
+    Vb, ni, nr_ = [], 120, 14
+    bord = []
+    for i in range(ni):
+        th = TAU * i / ni
+        Rb = 0.15 + 0.03 * math.cos(3 * (th + math.pi / 2))
+        for j in range(nr_ + 1):
+            r = 0.085 + (Rb - 0.085) * j / nr_
+            t = (r - 0.085) / (Rb - 0.085)
+            zz = 0.085 * t ** 1.7 * (0.45 + 0.55 * (1 - math.cos(3 * (th + math.pi / 2))) / 2)
+            p = centre + ex * (r * math.cos(th)) + ey * (r * math.sin(th)) + ez * (zz - 0.004)
+            Vb.append(p)
+            if j == nr_:
+                bord.append(p)
+    Fb = []
+    for i in range(ni):
+        for j in range(nr_):
+            a = i * (nr_ + 1) + j
+            b = ((i + 1) % ni) * (nr_ + 1) + j
+            Fb.append((a, b, b + 1, a + 1))
+    Fb = orienter(Vb, Fb, lambda q: ez)
+    creer("bord", Vb, Fb, feutre, cadre, sub=1, epais=0.009, decal=0.0)
+    V, F = tube(bord, [0.0065] * len(bord), 10, boucle=True)
+    creer("galon", V, F, or_, cadre, sub=1)
+
+
+# ---------------------------------------------------------------- le socle, le trésor, la scène
+
+# ---------------------------------------------------------------- le décor : pièces, coffre, lanternes, brume, lumières
+def modele_piece():
+    prof = [(0.0, 0.0066), (0.046, 0.0066), (0.049, 0.0058), (0.053, 0.0052), (0.057, 0.0056), (0.06, 0.0074), (0.068, 0.0076), (0.0715, 0.0068),
+            (0.073, 0.0045), (0.073, -0.0045), (0.0715, -0.0068), (0.068, -0.0076), (0.06, -0.0074), (0.057, -0.0056), (0.053, -0.0052),
+            (0.049, -0.0058), (0.046, -0.0066), (0.0, -0.0066)]
+    V, F = tour(prof, 48, (Vector((1, 0, 0)), Vector((0, 1, 0)), Z), Vector((0, 0, 0)), centre=Vector((0, 0, 0)))
+    ob = creer("piece-modele", V, F, mat_simple("or", "#f0b93e", rough=0.22, metal=1.0, bosses=0.05, echelle=90), sub=0)
+    ob.hide_render = True
+    return ob.data
+
+
+def poser_piece(me, p, rot, parent=None):
+    ob = bpy.data.objects.new("piece", me)
+    B.COLL.objects.link(ob)
+    ob.parent = parent
+    ob.matrix_basis = Matrix.Translation(p) @ rot
+    return ob
+
+
+def gemme(p, r, couleur, parent=None):
+    V, F = sphere_locale(1.0, 7, 5)
+    rr = random.uniform(0.85, 1.15)
+    V = [p + Vector((v.x * r, v.y * r * rr, v.z * r * 0.8)) for v in V]
+    F = orienter(V, F, lambda q: q - p)
+    creer("gemme", V, F, mat_simple("gemme" + couleur, couleur, rough=0.02, verre=True, lumiere=1.2), parent, sub=0, lisse_=False)
+
+
+def boite(nom, centre, taille, matiere, parent=None, rot=None, biseau=0.006):
+    sx, sy, sz = taille[0] / 2, taille[1] / 2, taille[2] / 2
+    V = [Vector((x, y, z)) for x in (-sx, sx) for y in (-sy, sy) for z in (-sz, sz)]
+    R_ = rot if rot is not None else Matrix.Identity(3)
+    V = [Vector(centre) + R_ @ v for v in V]
+    F = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    F = orienter(V, F, lambda q: q - Vector(centre))
+    ob = creer(nom, V, F, matiere, parent, sub=0, lisse_=False)
+    if biseau:
+        b = ob.modifiers.new("biseau", "BEVEL")
+        b.width = biseau
+        b.segments = 2
+    return ob
+
+
+def coffre(origine, angle):
+    """Un coffre au trésor ouvert, plein de pièces, avec des gemmes et une petite couronne (inventés)."""
+    g = bpy.data.objects.new("coffre", None)
+    B.COLL.objects.link(g)
+    g.matrix_world = Matrix.Translation(origine) @ Matrix.Rotation(angle, 4, "Z")
+    Wd, Dp, H = 0.9, 0.5, 0.36
+    bois = [B.mat(c, "planche") for c in ("#6e4529", "#5d3a22", "#7a4c2d", "#664027")]
+    fer = mat_simple("fer-coffre", "#2a2526", rough=0.45, metal=0.85, bosses=0.15, echelle=60)
+    laiton = mat_simple("laiton-coffre", "#c99a3c", rough=0.3, metal=1.0)
+    n = 4
+    for i in range(n):
+        h = H / n
+        z = h * (i + 0.5)
+        for y in (-Dp / 2 + 0.015, Dp / 2 - 0.015):
+            boite("planche", (0, y, z), (Wd, 0.03, h - 0.006), bois[(i + (y > 0)) % 4], g)
+        for x in (-Wd / 2 + 0.015, Wd / 2 - 0.015):
+            boite("planche", (x, 0, z), (0.03, Dp - 0.06, h - 0.006), bois[(i + 1) % 4], g)
+    boite("fond", (0, 0, 0.015), (Wd - 0.04, Dp - 0.04, 0.03), bois[0], g)
+    for x in (-0.3, 0.3):
+        boite("bande", (x, -Dp / 2 - 0.004, H / 2), (0.06, 0.008, H + 0.01), fer, g)
+        boite("bande", (x, Dp / 2 + 0.004, H / 2), (0.06, 0.008, H + 0.01), fer, g)
+        for z in (0.05, H / 2, H - 0.05):
+            for y in (-Dp / 2 - 0.01, Dp / 2 + 0.01):
+                V, F = ellipsoide((x, y, z), (0.009, 0.006, 0.009), nw=12, nh=8)
+                creer("rivet", V, F, laiton, g, sub=0)
+    for x in (-Wd / 2, Wd / 2):
+        for y in (-Dp / 2, Dp / 2):
+            boite("coin", (x, y, H / 2), (0.05, 0.05, H + 0.012), fer, g)
+    boite("serrure", (0, -Dp / 2 - 0.012, H - 0.07), (0.1, 0.014, 0.12), laiton, g)
+    V, F = ellipsoide((0, -Dp / 2 - 0.02, H - 0.075), (0.012, 0.004, 0.02), nw=12, nh=8)
+    creer("trou", V, F, mat_simple("noir", "#050505", rough=0.9), g, sub=0)
+    # le couvercle bombé, ouvert vers l'arrière
+    piv = Vector((0, Dp / 2, H))
+    rot = Matrix.Rotation(-1.95, 3, "X")
+    Vc, Fc = [], []
+    na, nx = 24, 2
+    for i in range(na + 1):
+        a = math.pi * i / na
+        for xx in (-Wd / 2, Wd / 2):
+            p = Vector((xx, -Dp / 2 + Dp / 2 * (1 - math.cos(a)), math.sin(a) * Dp * 0.5))
+            Vc.append(piv + rot @ (p - Vector((0, Dp / 2, 0))))
+    for i in range(na):
+        Fc.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+    ob = creer("couvercle", Vc, Fc, bois[2], g, sub=0, epais=0.03, decal=0.0)
+    for x in (-0.3, 0.3):
+        P = []
+        for i in range(na + 1):
+            a = math.pi * i / na
+            p = Vector((x, -Dp / 2 + Dp / 2 * (1 - math.cos(a)), math.sin(a) * Dp * 0.5 + 0.018))
+            P.append(piv + rot @ (p - Vector((0, Dp / 2, 0))))
+        V, F = tube(P, [0.012] * len(P), 8)
+        creer("bande-couvercle", V, F, fer, g, sub=0)
+    # le tas de pièces
+    me = modele_piece()
+    rnd = random.Random(3)
+    for i in range(420):
+        x = rnd.uniform(-0.4, 0.4)
+        y = rnd.uniform(-0.2, 0.2)
+        dome = 1 - (x / 0.44) ** 2 - (y / 0.24) ** 2
+        if dome < 0:
+            continue
+        z = H * 0.78 + 0.13 * dome * rnd.uniform(0.85, 1.0)
+        r_ = Matrix.Rotation(rnd.uniform(0, TAU), 4, "Z") @ Matrix.Rotation(rnd.uniform(-0.7, 0.7), 4, "X")
+        poser_piece(me, Vector((x, y, z)), r_, g)
+    for i in range(60):
+        a = rnd.uniform(-1.2, 1.2)
+        r = rnd.uniform(0.0, 0.45)
+        x = rnd.uniform(-0.42, 0.42)
+        y = -Dp / 2 - 0.03 - r * 0.6
+        incl = rnd.uniform(0, 0.12)
+        poser_piece(me, Vector((x, y, 0.0076 + 0.06 * math.sin(incl))), Matrix.Rotation(rnd.uniform(0, TAU), 4, "Z") @ Matrix.Rotation(incl, 4, "X"), g)
+    for i, (x, y, coul) in enumerate(((-0.2, -0.05, "#e0115f"), (0.12, 0.08, "#14c47a"), (0.25, -0.1, "#2b6cff"), (-0.05, 0.12, "#a04cff"),
+                                      (0.32, 0.05, "#ff8a1e"), (-0.32, 0.02, "#14c47a"))):
+        dome = 1 - (x / 0.44) ** 2 - (y / 0.24) ** 2
+        gemme(Vector((x, y, H * 0.78 + 0.13 * dome + 0.02)), rnd.uniform(0.022, 0.032), coul, g)
+    # la couronne
+    cz = H * 0.78 + 0.13 * 0.85 + 0.005
+    cc = Vector((-0.05, -0.02, cz))
+    V, F = tour([(0.085, 0.0), (0.088, 0.0), (0.09, 0.05), (0.086, 0.05), (0.084, 0.0)], 64, cadre_de(Vector((0.15, 0.1, 1.0))), cc)
+    creer("couronne", V, F, laiton, g, sub=1)
+    ax, ay, az = cadre_de(Vector((0.15, 0.1, 1.0)))
+    for k in range(6):
+        a = TAU * k / 6
+        base_ = cc + (ax * math.cos(a) + ay * math.sin(a)) * 0.087 + az * 0.045
+        V, F = tour([(0.0, 0.0), (0.02, 0.0), (0.0, 0.06)], 16, (ax, ay, az), base_)
+        creer("pointe", V, F, laiton, g, sub=0)
+        V, F = ellipsoide(base_ + az * 0.062, (0.009, 0.009, 0.009), nw=12, nh=8)
+        creer("perle", V, F, mat_simple("perle", "#f6efe6", rough=0.15, coat=0.6, sss=0.2), g, sub=0)
+        gemme(cc + (ax * math.cos(a + 0.5) + ay * math.sin(a + 0.5)) * 0.092 + az * 0.025, 0.011, ("#e0115f", "#2b6cff", "#14c47a")[k % 3], g)
+    li = bpy.data.lights.new("lueur-or", "POINT")
+    li.energy = 45
+    li.shadow_soft_size = 0.15
+    li.color = (1.0, 0.74, 0.32)
+    ob = bpy.data.objects.new("lueur-or", li)
+    B.COLL.objects.link(ob)
+    ob.parent = g
+    ob.location = (0, -0.05, H + 0.22)
+    return g
+
+
+def lanterne_sol(p, k=1.25):
+    fer = mat_simple("fer-lanterne", "#2c262d", rough=0.4, metal=0.8)
+    laiton = mat_simple("laiton-lanterne", "#d9a441", rough=0.3, metal=1.0)
+    cad = (Vector((1, 0, 0)), Vector((0, 1, 0)), Z)
+    o = Vector((p[0], p[1], 0))
+    zt = 0.31 * k
+    V, F = tour([(0.0, 0.0), (0.094 * k, 0.0), (0.094 * k, 0.03 * k), (0.088 * k, 0.034 * k), (0.0, 0.034 * k)], 48, cad, o, centre=o + Z * 0.017 * k)
+    creer("base-lanterne", V, F, fer, sub=1)
+    for z_, R_ in ((0.036 * k, 0.082 * k), (0.215 * k, 0.08 * k)):
+        V, F = tore(o + Z * z_, Z, R_, 0.0095 * k, 12, 56)
+        creer("cerclage", V, F, laiton, sub=1)
+    V, F = tour([(0.0, 0.036 * k), (0.068 * k, 0.036 * k), (0.068 * k, 0.212 * k), (0.0, 0.212 * k)], 48, cad, o, centre=o + Z * 0.12 * k)
+    creer("verre", V, F, mat_simple("verre-lanterne", "#fff3df", rough=0.02, verre=True), sub=0, ombre=False)
+    lot = Lot()
+    for i in range(4):
+        a = TAU * i / 4 + 0.6
+        pb = o + Vector((math.cos(a), math.sin(a), 0)) * 0.079 * k
+        lot.ajouter(*tube([pb + Z * 0.036 * k, pb + Z * 0.215 * k], [0.0075 * k, 0.0075 * k], 10))
+    creer("montants", lot.V, lot.F, fer, sub=1)
+    V, F = tour([(0.0, 0.284 * k), (0.03 * k, 0.274 * k), (0.07 * k, 0.248 * k), (0.088 * k, 0.24 * k), (0.088 * k, 0.218 * k), (0.0, 0.218 * k)],
+                48, cad, o, centre=o + Z * 0.25 * k)
+    creer("chapeau-lanterne", V, F, fer, sub=1)
+    V, F = tore(o + Z * (zt + 0.02 * k), Vector((1, 0, 0)), 0.04 * k, 0.008 * k)
+    creer("anse", V, F, fer, sub=1)
+    V, F = tour([(0.0, 0.036 * k), (0.024 * k, 0.036 * k), (0.026 * k, 0.1 * k), (0.022 * k, 0.108 * k), (0.0, 0.108 * k)], 32, cad, o, centre=o + Z * 0.07 * k)
+    creer("bougie", V, F, mat_simple("cire", "#f3e6c8", rough=0.5, sss=0.4), sub=1)
+    V, F = tour([(0.0, 0.112 * k), (0.012 * k, 0.122 * k), (0.013 * k, 0.138 * k), (0.007 * k, 0.154 * k), (0.0, 0.168 * k)], 24, cad, o, centre=o + Z * 0.14 * k)
+    creer("flamme", V, F, mat_simple("flamme", "#ffb347", lumiere=30.0), sub=1, ombre=False)
+    li = bpy.data.lights.new("bougie", "POINT")
+    li.energy = 35
+    li.shadow_soft_size = 0.02
+    li.color = (1.0, 0.66, 0.34)
+    ob = bpy.data.objects.new("bougie", li)
+    B.COLL.objects.link(ob)
+    ob.location = o + Z * 0.14 * k
+
+
+def brume(centre, taille, densite):
+    V = [Vector(centre) + Vector((x * taille[0] / 2, y * taille[1] / 2, z * taille[2] / 2)) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+    F = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    m = bpy.data.materials.new("brume")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type == "BSDF_PRINCIPLED":
+            nt.nodes.remove(n)
+    out = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"][0]
+    v = nt.nodes.new("ShaderNodeVolumePrincipled")
+    v.inputs["Color"].default_value = lin("#d9ccff")
+    v.inputs["Density"].default_value = densite
+    v.inputs["Anisotropy"].default_value = 0.45
+    nt.links.new(v.outputs[0], out.inputs["Volume"])
+    ob = creer("brume", V, orienter(V, F, lambda q: q - Vector(centre)), m, sub=0, lisse_=False)
+    ob.visible_shadow = False
+    return ob
+
+
+def lumieres_flottantes(n, zone, rayons, couleurs, force, eviter=(), graine=1, ombre=False):
+    rnd = random.Random(graine)
+    mats = {c: mat_simple("lumiere" + c + str(force), c, lumiere=force) for c in couleurs}
+    lots = {c: Lot() for c in couleurs}
+    k = 0
+    while k < n:
+        p = Vector((rnd.uniform(*zone[0]), rnd.uniform(*zone[1]), rnd.uniform(*zone[2])))
+        if any((p - Vector(e[0])).length < e[1] for e in eviter):
+            continue
+        r = rnd.uniform(*rayons)
+        c = rnd.choice(couleurs)
+        lots[c].ajouter(*ellipsoide(p, (r, r, r), nw=10, nh=6))
+        k += 1
+    for c, lot in lots.items():
+        if lot.V:
+            ob = creer("lumieres", lot.V, lot.F, mats[c], sub=0)
+            ob.visible_shadow = ombre
+            ob.visible_diffuse = False
+
+
+def fond_sombre(couleur="#140b24", force=1.0):
+    """La caméra voit un fond sombre ; l'éclairage garde le studio."""
+    w = bpy.context.scene.world
+    nt = w.node_tree
+    out = [n for n in nt.nodes if n.type == "OUTPUT_WORLD"][0]
+    lien = out.inputs["Surface"].links[0]
+    studio = lien.from_socket
+    bg2 = nt.nodes.new("ShaderNodeBackground")
+    bg2.inputs["Color"].default_value = lin(couleur)
+    bg2.inputs["Strength"].default_value = force
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mx = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0])
+    nt.links.new(studio, mx.inputs[1])
+    nt.links.new(bg2.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], out.inputs["Surface"])
+
+
+def projecteur(nom, p, cible, energie, angle, couleur, taille=0.3):
+    li = bpy.data.lights.new(nom, "SPOT")
+    li.energy = energie
+    li.spot_size = angle
+    li.spot_blend = 0.7
+    li.shadow_soft_size = taille
+    li.color = couleur
+    ob = bpy.data.objects.new(nom, li)
+    B.COLL.objects.link(ob)
+    ob.location = p
+    ob.rotation_mode = "QUATERNION"
+    ob.rotation_quaternion = (Vector(cible) - Vector(p)).to_track_quat("-Z", "Y")
+    return ob
+
+
+def camera(pos, cible, L, H, fov_h, focus=None, fstop=2.4, ortho=None):
+    sc = bpy.context.scene
+    cd = bpy.data.cameras.new("cam")
+    if ortho:
+        cd.type = "ORTHO"
+        cd.ortho_scale = ortho
+    cd.sensor_fit = "HORIZONTAL"
+    cd.sensor_width = 36
+    cd.lens = 18 / math.tan(math.radians(fov_h / 2))
+    ob = bpy.data.objects.new("cam", cd)
+    B.COLL.objects.link(ob)
+    ob.location = pos
+    ob.rotation_mode = "QUATERNION"
+    ob.rotation_quaternion = (Vector(cible) - Vector(pos)).to_track_quat("-Z", "Y")
+    if focus is not None:
+        cd.dof.use_dof = True
+        cd.dof.focus_distance = (Vector(focus) - Vector(pos)).length
+        cd.dof.aperture_fstop = fstop
+    sc.camera = ob
+    sc.render.resolution_x, sc.render.resolution_y = L, H
+    sc.render.resolution_percentage = 100
+    return ob
+
+
+CHATS = {
+    "nala": dict(nom="nala", x=-0.64, y=0.02, rot=0.22, tete=0.358, oreille=1.46, queue=-1, pupille=0.62, pupille_x=0.78, moustache=0.42,
+                 penche=0.17, tourne=0.06, leve=-0.05,
+                 iris=[(0.0, "#efe070"), (0.38, "#d9c64c"), (0.55, "#b3ac3f"), (0.75, "#7f852f"), (0.9, "#4d5216"), (0.97, "#1c1d07"), (1.0, "#0d0d03")],
+                 poils=380000, accessoires=("boucle", "collier"),
+                 zones=[("anneau", (0, -0.045, 0.775), (0, -0.42, 1.0), 0.03, 0.4)]),
+    "simba": dict(nom="simba", x=0.66, y=0.04, rot=-0.24, tete=0.338, oreille=1.5, queue=1, pupille=0.5, pupille_x=0.56, moustache=0.38,
+                  penche=-0.09, tourne=-0.05, leve=0.04,
+                  iris=[(0.0, "#ffe377"), (0.38, "#f7c443"), (0.55, "#e5a62a"), (0.75, "#c0871e"), (0.9, "#7b520f"), (0.97, "#2a1a04"), (1.0, "#120a02")],
+                  paupiere=56, langue=True, poils=370000, accessoires=("tricorne",),
+                  zones=[("cache", (0.01, -0.15, 1.28), 0.085, (1.0, 1.0, 1.6)), ("court", (0.01, -0.15, 1.28), 0.16, (1.0, 1.0, 2.5), 0.4)]),
+}
+
+
+def scene_film(final):
+    """L'image principale : les deux chats devant un coffre au trésor, brume et lumières floues."""
+    sc = B.scene_neuve()
+    Q.update(voxel=0.0058 if final else 0.009, poils=1.3 if final else 0.2, rayon=1.0 if final else 1.6, touffes=280 if final else 100)
+    cam_pos = Vector((0.0, -4.35, 0.98))
+    cible = Vector((0.0, 0.1, 0.8))
+    for nom in ("nala", "simba"):
+        construire_chat(dict(CHATS[nom]), cam_pos)
+    note("décor")
+    sol = creer("sol", [(-6, -5, 0), (6, -5, 0), (6, 9, 0), (-6, 9, 0)], [(0, 1, 2, 3)], mat_plancher(), sub=0, lisse_=False)
+    coffre(Vector((0.02, 0.85, 0.0)), 0.05)
+    me = modele_piece()
+    rnd = random.Random(9)
+    poses = []
+    for cx, cy, h in ((0.0, -0.55, 6), (-1.25, -0.35, 4), (1.3, -0.3, 3), (-0.3, 0.45, 2), (0.35, 0.42, 5)):
+        for k in range(h):
+            j = Vector((rnd.uniform(-0.007, 0.007), rnd.uniform(-0.007, 0.007), 0))
+            poser_piece(me, Vector((cx, cy, 0.0076 + 0.0153 * k)) + j, Matrix.Rotation(rnd.uniform(0, TAU), 4, "Z") @ Matrix.Rotation(rnd.uniform(-0.03, 0.03), 4, "X"))
+        poses.append((cx, cy))
+    n, essais = 0, 0
+    while n < 70 and essais < 6000:
+        essais += 1
+        x, y = rnd.uniform(-2.0, 2.0), rnd.uniform(-1.3, 0.6)
+        if any(math.hypot((x - c["x"]) / 0.62, (y - c["y"]) / 0.55) < 1.0 for c in CHATS.values()):
+            continue
+        if any(math.hypot(x - px, y - py) < 0.15 for px, py in poses):
+            continue
+        poses.append((x, y))
+        incl = rnd.uniform(0, 0.08)
+        poser_piece(me, Vector((x, y, 0.0076 + 0.07 * math.sin(incl))), Matrix.Rotation(rnd.uniform(0, TAU), 4, "Z") @ Matrix.Rotation(incl, 4, "X"))
+        n += 1
+    for x, y, coul in ((-0.95, -0.6, "#e0115f"), (1.05, -0.75, "#2b6cff"), (0.25, -0.9, "#14c47a"), (-0.4, -1.0, "#a04cff")):
+        gemme(Vector((x, y, 0.02)), 0.028, coul)
+    lanterne_sol((-1.55, 0.45))
+    lanterne_sol((1.6, 0.5))
+    note("lumières")
+    B.studio3(0.0, 0.85, 1.2, sol_z=-10)
+    for nm in ("dessus",):
+        if nm in bpy.data.objects:
+            bpy.data.objects[nm].data.energy *= 0.5
+    projecteur("aura-violet", (-0.9, 2.6, 2.4), (-0.64, 0.0, 1.0), 2600, math.radians(38), (0.6, 0.42, 1.0))
+    projecteur("aura-rose", (0.95, 2.6, 2.4), (0.66, 0.0, 1.0), 2600, math.radians(38), (1.0, 0.42, 0.75))
+    B.lampe("reflet", (0.2, -3.6, 1.7), (0.0, 0.0, 1.0), 70, 0.7, (1.0, 1.0, 1.0))
+    fond_sombre("#120a20", 1.0)
+    brume((0, 1.4, 1.6), (7.0, 6.0, 3.2), 0.016 if final else 0.012)
+    eviter = [((c["x"], c["y"], 0.9), 0.62) for c in CHATS.values()]
+    lumieres_flottantes(80, ((-1.9, 1.9), (-1.0, 1.6), (0.3, 2.0)), (0.0018, 0.0042),
+                        ("#ffd27a", "#ffb0dc", "#c9b2ff"), 14.0, eviter, 1)
+    lumieres_flottantes(26, ((-6, 6), (5.0, 8.5), (0.4, 3.0)), (0.04, 0.08), ("#ffb86b", "#ffa0cf", "#b292ff"), 4.0, (), 2)
+    focus = Vector((0.0, -0.26, 1.03))
+    if final:
+        camera(cam_pos, cible, 2400, 1600, 38.0, focus, 2.4)
+        sc.cycles.samples = 256
+    else:
+        camera(cam_pos, cible, 1050, 700, 38.0, focus, 2.4)
+        sc.cycles.samples = 48
+    sc.render.film_transparent = False
+    sc.cycles.volume_bounces = 1
+    return f"film-{'final' if final else 'apercu'}.png"
+
+
+def scene_sprite(nom, expr, angle, taille=900):
+    """Un chat seul, fond transparent, pour le site et les emotes."""
+    sc = B.scene_neuve()
+    Q.update(voxel=0.0062, poils=1.0, rayon=1.0, touffes=240)
+    cam_pos = Vector((0.0, -6.2, 1.05))
+    C = dict(CHATS[nom], x=0.0, y=0.0, expr=expr)
+    C["rot"] = {"face": 0.0, "gauche": -0.62, "droite": 0.62}.get(angle, 0.0)
+    C["tourne"] = C.get("tourne", 0.0) + {"gauche": -0.18, "droite": 0.18}.get(angle, 0.0)
+    construire_chat(C, cam_pos)
+    B.studio3(0.0, 0.85, 1.0, sol_z=0.0)
+    projecteur("aura-violet", (-1.4, 2.4, 2.4), (0.0, 0.0, 1.0), 1400, math.radians(40), (0.62, 0.45, 1.0))
+    projecteur("aura-rose", (1.4, 2.4, 2.4), (0.0, 0.0, 1.0), 1400, math.radians(40), (1.0, 0.45, 0.78))
+    B.lampe("reflet", (0.2, -5.0, 1.9), (0.0, 0.0, 1.0), 80, 0.7, (1.0, 1.0, 1.0))
+    camera(cam_pos, Vector((0.0, 0.0, 0.74)), taille, taille, 17.5)
+    sc.cycles.samples = 160
+    sc.render.film_transparent = True
+    return f"sprite-{nom}-{expr}-{angle}.png"
+
+
+def scene_arbre(piece):
+    """Les morceaux de l'arbre à chats du site : un poteau en sisal (raccordable en hauteur) et une plateforme en peluche."""
+    sc = B.scene_neuve()
+    sc.render.film_transparent = True
+    soleil = bpy.data.lights.new("soleil", "SUN")
+    soleil.energy = 3.2
+    soleil.angle = math.radians(8)
+    ob = bpy.data.objects.new("soleil", soleil)
+    B.COLL.objects.link(ob)
+    ob.rotation_euler = (math.radians(70), 0, math.radians(-35))
+    for nm, rot, e, col in (("contre-rose", (math.radians(80), 0, math.radians(150)), 0.9, (1.0, 0.55, 0.8)),
+                            ("contre-violet", (math.radians(80), 0, math.radians(-150)), 0.9, (0.7, 0.55, 1.0))):
+        li = bpy.data.lights.new(nm, "SUN")
+        li.energy = e
+        li.color = col
+        o = bpy.data.objects.new(nm, li)
+        B.COLL.objects.link(o)
+        o.rotation_euler = rot
+    if piece == "poteau":
+        Rp, h, pas = 0.11, 0.36, 0.024
+        V, F = tour([(0.0, -0.1), (Rp, -0.1), (Rp, h + 0.1), (0.0, h + 0.1)], 64, (Vector((1, 0, 0)), Vector((0, 1, 0)), Z), Vector((0, 0, 0)), centre=Vector((0, 0, h / 2)))
+        creer("ame", V, F, mat_simple("carton", "#6b5434", rough=0.9), sub=0)
+        P = []
+        tours = int((h + 0.2) / pas)
+        for i in range(tours * 48 + 1):
+            t = i / 48
+            a = TAU * t
+            P.append(Vector((math.cos(a) * (Rp + 0.012), math.sin(a) * (Rp + 0.012), -0.1 + pas * t)))
+        V, F = tube(P, [0.0125] * len(P), 16, bouts=False)
+        creer("corde", V, F, mat_sisal(), sub=1)
+        # les petites fibres qui dépassent
+        rnd = np.random.default_rng(4)
+        n = 9000
+        a = rnd.uniform(0, TAU, n)
+        z = rnd.uniform(-0.02, h + 0.02, n)
+        racine = np.stack([np.cos(a) * (Rp + 0.024), np.sin(a) * (Rp + 0.024), z], axis=1)
+        d = normer(np.stack([np.cos(a), np.sin(a), np.zeros(n)], axis=1) * 0.5 + rnd.normal(size=(n, 3)) * 0.6)
+        L = rnd.uniform(0.004, 0.014, n)
+        pts = np.stack([racine + d * (L * k / 3)[:, None] + rnd.normal(size=(n, 3)) * 0.0008 * k for k in range(4)], axis=1)
+        m = bpy.data.materials.new("fibres")
+        m.use_nodes = True
+        bb = m.node_tree.nodes["Principled BSDF"]
+        bb.inputs["Base Color"].default_value = lin("#d8c08e")
+        B._entree(bb, ["Roughness"], 0.8)
+        courbes_poils("fibres", pts, np.full((n, 4), 0.00025), {}, m, None)
+        camera(Vector((0, -5, h / 2)), Vector((0, 0, h / 2)), 300, 360, 10.0, ortho=0.3)
+        sc.cycles.samples = 128
+        return "arbre-poteau.png"
+    # la plateforme ronde en peluche grise (comme le vrai arbre à chats de Nala et Simba)
+    R_, ep = 0.42, 0.07
+    prof = [(0.0, ep), (R_ - 0.03, ep), (R_ - 0.008, ep - 0.006), (R_, ep - 0.03), (R_ - 0.004, 0.012), (R_ - 0.02, 0.0), (0.0, 0.0)]
+    V, F = tour(prof, 96, (Vector((1, 0, 0)), Vector((0, 1, 0)), Z), Vector((0, 0, 0)), centre=Vector((0, 0, ep / 2)))
+    creer("plateforme", V, F, mat_simple("peluche", "#6f6c69", rough=0.95), sub=1)
+    rnd = np.random.default_rng(6)
+    n = 260000
+    a = rnd.uniform(0, TAU, n)
+    r = R_ * np.sqrt(rnd.uniform(0, 1, n))
+    dessus = rnd.random(n) < 0.8
+    racine = np.where(dessus[:, None], np.stack([np.cos(a) * r, np.sin(a) * r, np.full(n, ep)], axis=1),
+                      np.stack([np.cos(a) * R_, np.sin(a) * R_, rnd.uniform(0.01, ep - 0.01, n)], axis=1))
+    nrm = np.where(dessus[:, None], np.array([[0, 0, 1.0]]), np.stack([np.cos(a), np.sin(a), np.zeros(n)], axis=1))
+    d = normer(nrm + rnd.normal(size=(n, 3)) * 0.55)
+    L = rnd.uniform(0.008, 0.016, n)
+    pts = np.stack([racine + d * (L * k / 4)[:, None] + rnd.normal(size=(n, 3)) * 0.0007 * k for k in range(5)], axis=1)
+    bl = np.repeat(rnd.uniform(0.45, 0.62, n)[:, None], 5, axis=1)
+    courbes_poils("peluche", pts, np.outer(np.ones(n), np.linspace(0.0007, 0.0002, 5)), {"blanc": bl, "pointe": np.outer(np.ones(n), np.linspace(0, 1, 5))},
+                  mat_peluche("#8a8784"), None)
+    camera(Vector((0, -6, 6 * math.tan(math.radians(14)))), Vector((0, 0, 0.03)), 600, 230, 10.0, ortho=0.92)
+    sc.cycles.samples = 128
+    return "arbre-plateforme.png"
+
+
+def nettoyer():
+    for coll in (bpy.data.hair_curves, bpy.data.meshes, bpy.data.materials, bpy.data.node_groups, bpy.data.lights, bpy.data.cameras, bpy.data.images):
+        for d in list(coll):
+            if d.users == 0:
+                try:
+                    coll.remove(d)
+                except Exception:
+                    pass
+
+
+def principal():
+    for travail in TRAVAUX:
+        t0 = time.time()
+        bout = travail.split(":")
+        try:
+            if bout[0] == "scene":
+                nom = scene_film(bout[1] == "final")
+            elif bout[0] == "sprite":
+                nom = scene_sprite(bout[1], bout[2], bout[3], int(bout[4]) if len(bout) > 4 else 900)
+            else:
+                nom = scene_arbre(bout[1])
+            sc = bpy.context.scene
+            try:
+                sc.cycles_curves.shape = "THICK"
+                sc.cycles_curves.subdivisions = 2
+            except Exception:
+                pass
+            sc.cycles.adaptive_threshold = 0.01
+            sc.cycles.max_bounces = 12
+            sc.cycles.transmission_bounces = 14
+            sc.render.filepath = os.path.join(SORTIE, nom)
+            note(f"rendu {nom}")
+            bpy.ops.render.render(write_still=True)
+            INFO.setdefault("fichiers", []).append([nom, round(time.time() - t0, 1)])
+        except Exception:
+            import traceback
+            INFO.setdefault("erreurs", []).append([travail, traceback.format_exc()[-3000:]])
+        note(f"fini {travail}")
+        with open(os.path.join(SORTIE, "bilan.json"), "w", encoding="utf-8") as f:
+            json.dump(INFO, f, ensure_ascii=False, indent=1)
+        nettoyer()
+
+
+principal()

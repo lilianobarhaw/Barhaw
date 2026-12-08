@@ -12381,6 +12381,19 @@
     chargerMesFideles();
   }
 
+  // l'arbre à chats de Nala et Simba : seulement sur les grands écrans (il faut de la place sur les côtés)
+  function arbreChats() {
+    const grand = matchMedia("(min-width: 1560px)");
+    let charge = false;
+    const essayer = () => {
+      if (charge || !grand.matches) return;
+      charge = true;
+      import("/js/arbre-chats.js").then((m) => m.demarrerArbreChats()).catch(() => { charge = false; });
+    };
+    essayer();
+    grand.addEventListener?.("change", essayer);
+  }
+
   function demarrer() {
     ciel();
     anciennesTailles();
@@ -12418,6 +12431,7 @@
     suivreGrandLine();
     suivreMer();
     suivreTrailerShow();
+    arbreChats();
     // la V4 : la classe v4 dès le départ (selon la date), puis à l'heure pile ; les liens directs vers un navire
     document.documentElement.classList.toggle("v4", v4Ouverte());
     const avantV4 = V4_OUVERTURE - Date.now();
