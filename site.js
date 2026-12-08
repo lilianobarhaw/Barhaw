@@ -12384,16 +12384,6 @@
   // Nala et Simba : l'arbre à chats sur les côtés quand il y a la place, sinon dans le coin de l'écran
   // (pas en mode « économie de données »)
   function arbreChats() {
-    // le coin de jeu, tout en bas : chargé quand on s'en approche
-    const salle = $("chats-jeu-zone");
-    if (salle && "IntersectionObserver" in window) {
-      const o = new IntersectionObserver((e) => {
-        if (!e.some((x) => x.isIntersecting)) return;
-        o.disconnect();
-        import("/js/chats-jeu.js").then((m) => m.ouvrirSalleChats(salle)).catch(() => {});
-      }, { rootMargin: "600px 0px" });
-      o.observe(salle);
-    }
     if (navigator.connection?.saveData) return;
     const go = () => import("/js/arbre-chats.js").then((m) => m.demarrerArbreChats()).catch(() => {});
     if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 2500 });

@@ -188,35 +188,85 @@ function cible(a) {
   return best;
 }
 
+// Un saut d'une plateforme à l'autre, comme un vrai chat :
+//  1. il regarde où il va (et se penche un peu au bord s'il descend),
+//  2. il se ramasse (il s'écrase, prend son élan),
+//  3. il s'envole : une vraie courbe de saut (une parabole), le corps s'étire au décollage et s'incline dans le sens du saut,
+//  4. il se réceptionne : il s'écrase en touchant, puis rebondit un peu avant de se rasseoir.
+// S'il a plusieurs plateformes à rattraper, il enchaîne plus vite (moins d'hésitation).
+const lisse = (t) => t * t * (3 - 2 * t);
+const vers = (a, b, t) => a + (b - a) * t;
+
+function forme(a, sx = 1, sy = 1, rot = 0) {
+  const s = a.img.style;
+  s.setProperty("--sx", sx.toFixed(3));
+  s.setProperty("--sy", sy.toFixed(3));
+  s.setProperty("--rot", rot.toFixed(2) + "deg");
+}
+
 function sauter(a) {
   if (a.saute || !a.plateformes.length) return;
   const but = cible(a);
   if (but === a.ici) return;
-  const pas = but > a.ici ? 1 : -1;
-  const depart = a.y;
+  const pas = but > a.ici ? 1 : -1;            // 1 : il descend, -1 : il monte
+  const y0 = a.y;
   const x0 = a.x || 0;
   const suivant = a.ici + pas;
-  const arrivee = yPlateforme(a, suivant);
+  const y1 = yPlateforme(a, suivant);
   const x1 = xPlateforme(a, suivant);
   a.ici = suivant;
-  if (reduit.matches) { placer(a, arrivee, x1); regarder(a, true); setTimeout(() => sauter(a), 60); return; }
+  if (reduit.matches) { placer(a, y1, x1); regarder(a, true); setTimeout(() => sauter(a), 60); return; }
   a.saute = true;
-  pose(a, x1 < x0 ? "gauche" : "droite");
+  const sens = Math.sign(x1 - x0) || 1;
+  pose(a, sens < 0 ? "gauche" : "droite");
+  const presse = Math.abs(but - a.ici) > 1 || a.enchaine;
+  // les durées (ms)
+  const tRegard = presse ? 60 : 220;
+  const tElan = presse ? 110 : 170;
+  const tVol = (pas > 0 ? 470 : 560) * (presse ? 0.82 : 1);
+  const tRecep = 300;
+  // la bosse de la parabole : en descendant, un tout petit bond avant de plonger ; en montant, il passe un peu
+  // au-dessus de la plateforme puis retombe dessus
+  const hauteur = Math.abs(y1 - y0) / (pas > 0 ? 3.2 : 2.4);
   const t0 = performance.now();
-  const loin = Math.abs(but - a.ici) > 2;
-  const duree = loin ? SAUT_MS * 0.6 : SAUT_MS;
   const etape = (t) => {
-    const k = Math.min(1, (t - t0) / duree);
-    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-    const bosse = Math.sin(Math.PI * k) * (pas > 0 ? 60 : 110) * echelle;
-    placer(a, depart + (arrivee - depart) * e - bosse, x0 + (x1 - x0) * e);
-    a.chat.style.setProperty("--ecrase", k > 0.85 ? String(1 - (1 - k) * 0.9) : "1");
-    if (k < 1) { requestAnimationFrame(etape); return; }
-    a.saute = false;
-    a.chat.classList.add("atterrit");
-    setTimeout(() => a.chat.classList.remove("atterrit"), 260);
-    if (cible(a) !== a.ici) setTimeout(() => sauter(a), loin ? 30 : 90);
-    else regarder(a, true);
+    let e = t - t0;
+    if (e < tRegard) {
+      // il regarde, et s'il descend il se penche au bord
+      const k = lisse(e / tRegard);
+      placer(a, y0, x0 + sens * 3 * k * (pas > 0 ? 1 : 0));
+      forme(a, 1, 1, sens * (pas > 0 ? 5 : 2) * k);
+    } else if ((e -= tRegard) < tElan) {
+      // il se ramasse
+      const k = lisse(e / tElan);
+      placer(a, y0 + 3 * k, x0 + sens * 3 * (pas > 0 ? 1 : 0));
+      forme(a, vers(1, 1.1, k), vers(1, 0.84, k), sens * vers(pas > 0 ? 5 : 2, -4, k));
+    } else if ((e -= tElan) < tVol) {
+      // il vole
+      const s = e / tVol;
+      const y = y0 + (y1 - y0) * s - 4 * hauteur * s * (1 - s);
+      const x = x0 + (x1 - x0) * s;
+      placer(a, y, x);
+      const vy = (y1 - y0) - 4 * hauteur * (1 - 2 * s);       // la pente de la courbe (vers le bas > 0)
+      const incline = Math.max(-16, Math.min(16, Math.atan2(vy, Math.abs(x1 - x0) * 6 + 200) * 57)) * sens;
+      const etire = s < 0.25 ? vers(0.84, 1.12, lisse(s / 0.25)) : s > 0.8 ? vers(1.12, 1.0, lisse((s - 0.8) / 0.2)) : vers(1.12, 1.04, (s - 0.25) / 0.55);
+      forme(a, 2 - etire, etire, incline);
+    } else if ((e -= tVol) < tRecep) {
+      // il se réceptionne : écrasé, puis un petit rebond amorti
+      const k = e / tRecep;
+      placer(a, y1, x1);
+      const ressort = Math.exp(-5 * k) * Math.cos(k * Math.PI * 2.4);
+      forme(a, 1 + 0.14 * ressort, 1 - 0.18 * ressort, 0);
+    } else {
+      placer(a, y1, x1);
+      forme(a);
+      a.saute = false;
+      a.enchaine = cible(a) !== a.ici;
+      if (a.enchaine) setTimeout(() => sauter(a), 40);
+      else regarder(a, true);
+      return;
+    }
+    requestAnimationFrame(etape);
   };
   requestAnimationFrame(etape);
 }
