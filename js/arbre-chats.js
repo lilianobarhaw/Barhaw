@@ -16,6 +16,10 @@ const BRAS = 44;            // de combien la plateforme dépasse du poteau (à t
 const MARGE_ARBRE = 118;    // la marge sur le côté qu'il faut au minimum pour l'arbre (sinon : le coin)
 const DODO_APRES = 25_000;  // sans rien faire -> dodo
 const SAUT_MS = 430;
+// Les poses de saut faites dans Blender (élan, montée, descente, réception) : pendant un saut, l'image de la pose se
+// met par-dessus le chat assis, au bon endroit (img/chats/sauts.json donne sa place). Tant qu'elles ne sont pas
+// rendues, ça reste à false et le saut se fait seulement en déformant l'image du chat assis.
+const IMAGES_DE_SAUT = false;
 
 const CHATS = {
   nala: { cote: "gauche", nom: "Nala", decalage: 0, pieds: 0.893, phrases: ["Prrr…", "Mrrp !", "Encore !", "Miaou ♥"] },
@@ -33,6 +37,7 @@ let raf = 0;
 let echelle = 1;
 let dernierY = window.scrollY;
 let dernierT = performance.now();
+let sauts = null;   // la place des images de saut, par chat (voir IMAGES_DE_SAUT)
 
 const stocker = (k, v) => { try { localStorage.setItem(k, v); } catch { /* navigation privée */ } };
 const lire = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -128,7 +133,45 @@ function quandCaresse(a) {
 }
 
 // ---------------------------------------------------------------- les arbres sur les côtés
+function chargerSauts() {
+  if (!IMAGES_DE_SAUT || sauts) return;
+  sauts = {};
+  fetch(IMG + "sauts.json")
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((j) => {
+      sauts = j || {};
+      for (const [nom, poses] of Object.entries(sauts)) {
+        for (const k of Object.keys(poses)) { const i = new Image(); i.src = IMG + nom + "-saut-" + k + ".webp"; }
+      }
+    })
+    .catch(() => { sauts = {}; });
+}
+
+function montrerSaut(a, nomPose, angle) {
+  const b = sauts && sauts[a.nom] && sauts[a.nom][nomPose + "-" + angle];
+  if (!b) { cacherSaut(a); return; }
+  if (!a.saut) {
+    a.saut = document.createElement("img");
+    a.saut.className = "arbre-saut";
+    a.saut.alt = "";
+    a.saut.decoding = "async";
+    a.saut.draggable = false;
+    a.chat.append(a.saut);
+  }
+  const src = IMG + a.nom + "-saut-" + nomPose + "-" + angle + ".webp";
+  if (a.saut.dataset.src !== src) {
+    a.saut.dataset.src = src;
+    a.saut.src = src;
+    a.saut.style.left = (b[0] * 100).toFixed(2) + "%";
+    a.saut.style.top = (b[1] * 100).toFixed(2) + "%";
+    a.saut.style.width = (b[2] * 100).toFixed(2) + "%";
+  }
+  a.chat.classList.add("en-saut");
+}
+const cacherSaut = (a) => a.chat.classList.remove("en-saut");
+
 function creerArbre(nom) {
+  chargerSauts();
   const c = CHATS[nom];
   const el = document.createElement("div");
   el.className = "arbre-chats arbre-" + c.cote;
@@ -198,7 +241,7 @@ const lisse = (t) => t * t * (3 - 2 * t);
 const vers = (a, b, t) => a + (b - a) * t;
 
 function forme(a, sx = 1, sy = 1, rot = 0) {
-  const s = a.img.style;
+  const s = a.chat.style;   // sur le bouton : l'image assise et l'image de saut se déforment pareil
   s.setProperty("--sx", sx.toFixed(3));
   s.setProperty("--sy", sy.toFixed(3));
   s.setProperty("--rot", rot.toFixed(2) + "deg");
@@ -218,7 +261,11 @@ function sauter(a) {
   if (reduit.matches) { placer(a, y1, x1); regarder(a, true); setTimeout(() => sauter(a), 60); return; }
   a.saute = true;
   const sens = Math.sign(x1 - x0) || 1;
-  pose(a, sens < 0 ? "gauche" : "droite");
+  const angle = sens < 0 ? "gauche" : "droite";
+  pose(a, angle);
+  // avec les vraies poses de Blender, la déformation se fait plus discrète (la pose fait déjà le travail)
+  const amp = sauts && sauts[a.nom] ? 0.35 : 1;
+  const f = (sx, sy, r) => forme(a, 1 + (sx - 1) * amp, 1 + (sy - 1) * amp, r * amp);
   const presse = Math.abs(but - a.ici) > 1 || a.enchaine;
   // les durées (ms)
   const tRegard = presse ? 60 : 220;
@@ -235,30 +282,34 @@ function sauter(a) {
       // il regarde, et s'il descend il se penche au bord
       const k = lisse(e / tRegard);
       placer(a, y0, x0 + sens * 3 * k * (pas > 0 ? 1 : 0));
-      forme(a, 1, 1, sens * (pas > 0 ? 5 : 2) * k);
+      f(1, 1, sens * (pas > 0 ? 5 : 2) * k);
     } else if ((e -= tRegard) < tElan) {
       // il se ramasse
       const k = lisse(e / tElan);
+      montrerSaut(a, "elan", angle);
       placer(a, y0 + 3 * k, x0 + sens * 3 * (pas > 0 ? 1 : 0));
-      forme(a, vers(1, 1.1, k), vers(1, 0.84, k), sens * vers(pas > 0 ? 5 : 2, -4, k));
+      f(vers(1, 1.1, k), vers(1, 0.84, k), sens * vers(pas > 0 ? 5 : 2, -4, k));
     } else if ((e -= tElan) < tVol) {
       // il vole
       const s = e / tVol;
+      montrerSaut(a, pas < 0 ? "monte" : "descend", angle);
       const y = y0 + (y1 - y0) * s - 4 * hauteur * s * (1 - s);
       const x = x0 + (x1 - x0) * s;
       placer(a, y, x);
       const vy = (y1 - y0) - 4 * hauteur * (1 - 2 * s);       // la pente de la courbe (vers le bas > 0)
       const incline = Math.max(-16, Math.min(16, Math.atan2(vy, Math.abs(x1 - x0) * 6 + 200) * 57)) * sens;
       const etire = s < 0.25 ? vers(0.84, 1.12, lisse(s / 0.25)) : s > 0.8 ? vers(1.12, 1.0, lisse((s - 0.8) / 0.2)) : vers(1.12, 1.04, (s - 0.25) / 0.55);
-      forme(a, 2 - etire, etire, incline);
+      f(2 - etire, etire, incline);
     } else if ((e -= tVol) < tRecep) {
       // il se réceptionne : écrasé, puis un petit rebond amorti
       const k = e / tRecep;
+      if (k < 0.6) montrerSaut(a, "recep", angle); else cacherSaut(a);
       placer(a, y1, x1);
       const ressort = Math.exp(-5 * k) * Math.cos(k * Math.PI * 2.4);
-      forme(a, 1 + 0.14 * ressort, 1 - 0.18 * ressort, 0);
+      f(1 + 0.14 * ressort, 1 - 0.18 * ressort, 0);
     } else {
       placer(a, y1, x1);
+      cacherSaut(a);
       forme(a);
       a.saute = false;
       a.enchaine = cible(a) !== a.ici;

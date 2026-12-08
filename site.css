@@ -5409,6 +5409,10 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
   filter: drop-shadow(0 0 10px rgba(176, 120, 255, 0.45)) drop-shadow(0 0 22px rgba(255, 92, 176, 0.25));
   transition: filter 0.3s;
 }
+/* les poses de saut (rendues dans Blender) : par-dessus le chat assis, pendant le saut seulement */
+.arbre-chat .arbre-saut { position: absolute; display: none; max-width: none; pointer-events: none; }
+.arbre-chat.en-saut > img:first-child { visibility: hidden; }
+.arbre-chat.en-saut .arbre-saut { display: block; }
 .arbre-chat:hover img { filter: drop-shadow(0 0 12px rgba(200, 150, 255, 0.7)) drop-shadow(0 0 26px rgba(255, 92, 176, 0.45)); }
 .arbre-chat:focus-visible { outline: 2px solid #ff7ac8; outline-offset: 4px; border-radius: 14px; }
 .arbre-bulle {
