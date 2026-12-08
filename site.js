@@ -403,13 +403,13 @@
   // sur ordinateur, une barre en bas de l'écran sur téléphone. Si la VF 1.0 se referme (le bot la retient), tout revient.
   const RUBRIQUES_VF = [
     { id: "live", nom: "Le Live", court: "Live", icone: "camera", liens: ["chaine", "boss-live", "mer", "barhaw-show", "evenements"] },
-    { id: "aventure", nom: "L'Aventure", court: "Aventure", icone: "bouteille", liens: ["grandline", "guerre", "creatures", "fruits", "chasse", "battle", "chopper"] },
+    { id: "aventure", nom: "L'Aventure", court: "Aventure", icone: "bouteille", liens: ["grandline", "guerre", "creatures", "fruits", "chasse", "pirate", "battle", "chopper"] },
     { id: "jeux", nom: "Les Jeux", court: "Jeux", icone: "borne", liens: ["jeux", "cartes", "faille"] },
     { id: "commu", nom: "La Commu", court: "Commu", icone: "chopes", liens: ["bahriot", "potes", "youtube", "discord"] },
   ];
   const LIENS_VF = {
     chaine: ["camera", "Le live, le tchat, le planning"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en mars"],
-    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], battle: ["epees", "L'Île sans retour, une fois par mois"],
+    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], pirate: ["epees", "Ta figurine 3D pour l'île"], battle: ["epees", "L'Île sans retour, une fois par mois"],
     chopper: ["gamelle", "La mascotte à faire vivre"], jeux: ["borne", "Les mini-jeux et leurs records"], cartes: ["coffre", "La collection de la commu"],
     faille: ["epees", "Les games de LoL entre potes"], bahriot: ["trophee", "Toute la flotte sur les jeux Riot"], potes: ["chopes", "Les streamers potes"], youtube: ["clap", "Les vidéos"], discord: ["cloche", "Rejoindre le serveur"],
   };
@@ -4868,6 +4868,49 @@
     setInterval(() => { if (chasseVue && !document.hidden) rafraichirChasse(); }, 20_000);
   }
 
+  // ---------- « Crée ton pirate » (VF 1.0) : la figurine 3D de chaque membre, celle qui se bat sur l'île ----------
+  // L'éditeur (js/pirate-editeur.js, avec three.js) se charge seulement en arrivant près de la partie. Le bot garde un petit
+  // code par membre (lib/pirates.js) ; un compagnon doit être dans son Bestiaire.
+  const PIR = { ed: null, charge: false, vu: false, connecte: null };
+  function rendrePirate() {
+    const section = $("pirate"), z = $("pirate-zone");
+    if (!section || !z) return;
+    const vf = document.documentElement.classList.contains("v4");
+    if (!vf) return;
+    if (!PIR.vu && "IntersectionObserver" in window) {
+      PIR.vu = true;
+      const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { o.disconnect(); chargerEditeurPirate(); } }, { rootMargin: "500px 0px" });
+      o.observe(section);
+    }
+    const c = Boolean(moi?.connecte);
+    if (PIR.ed && c !== PIR.connecte) { PIR.connecte = c; PIR.ed.maj(); }
+  }
+  async function chargerEditeurPirate() {
+    if (PIR.charge) return;
+    PIR.charge = true;
+    const z = $("pirate-zone");
+    try {
+      const { ouvrirEditeur } = await import("/js/pirate-editeur.js");
+      PIR.connecte = Boolean(moi?.connecte);
+      PIR.ed = ouvrirEditeur(z, {
+        connecte: () => Boolean(moi?.connecte),
+        connexion: "/api/auth/login",
+        reduit: reduit.matches,
+        agir: async (action, extra = {}) => {
+          try {
+            const r = await fetch("/api/chopper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
+            const d = await r.json().catch(() => ({}));
+            if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
+            return d;
+          } catch { return { erreur: "reseau", texte: "Impossible de joindre le bot. Vérifie ta connexion." }; }
+        },
+      });
+    } catch {
+      PIR.charge = false;
+      vider(z, el("p", { class: "pir-attente", text: "L'éditeur ne se charge pas sur cet appareil pour l'instant. Recharge la page pour réessayer." }));
+    }
+  }
+
   // ---------- La Battle Royale de GRAND LINE : « L'Île sans retour » (lib/battle.js du bot), en 3D sur le site ----------
   // Le dernier dimanche du mois, tous les avis de recherche sont lâchés sur une île ; le bot joue un round toutes les
   // 2 minutes. Le site montre l'île en 3D (js/battle-3d.js) : en direct pendant la battle (le duel du round avec les deux
@@ -5121,7 +5164,7 @@
     const liste = surv && !top.some((y) => y.nom === surv.nom) ? [{ ...surv }, ...top.slice(0, 9)] : top;
     return {
       mode: "attente", maree: 0, round: 0, suspense: null, dernier: null,
-      pirates: liste.map((y, k) => ({ k, nom: y.nom, avatar: y.avatar, prime: y.prime, x: BR_PLACES[k][0], y: BR_PLACES[k][1], vivant: true, top: surv ? y.nom === surv.nom : k === 0, vies: 1 })),
+      pirates: liste.map((y, k) => ({ k, nom: y.nom, avatar: y.avatar, prime: y.prime, fig: y.fig || null, x: BR_PLACES[k][0], y: BR_PLACES[k][1], vivant: true, top: surv ? y.nom === surv.nom : k === 0, vies: 1 })),
     };
   }
   async function brCharger3D() {
@@ -5528,7 +5571,7 @@
       rediff: true, essai: false, debut: R.cle, round: e.r, rounds: R.rounds || R.film.length - 1, maree: e.m, debout: debout.length, total: R.pirates.length,
       primeEnVie: debout.reduce((s, k) => s + (R.pirates[k].prime || 0), 0), totalPrimes: R.total || 0,
       pirates: R.pirates.map((p, k) => ({
-        k, nom: p.nom, avatar: p.avatar || "", portrait: p.portrait ?? null, prime: p.prime, x: e.p[k][0], y: e.p[k][1],
+        k, nom: p.nom, avatar: p.avatar || "", portrait: p.portrait ?? null, prime: p.prime, fig: p.fig || null, x: e.p[k][0], y: e.p[k][1],
         vivant: Boolean(e.p[k][2]), vies: e.p[k][3] || 1, top: k === tete, kills: 0, mort: e.p[k][2] ? null : R.morts.get(k) || { round: e.r, cause: "duel" },
         fruit: R.film[0]?.fruits?.[k] || null,
       })),
@@ -9924,6 +9967,7 @@
     rendreBahriot();
     rendreGuerre();
     rendreCreatures();
+    rendrePirate();
     rendreFruits();
     rendreRature();
     rendreMer();
@@ -12326,6 +12370,7 @@
     rendreGuerre();
     merDemande = 0;
     rendreMer();
+    rendrePirate();
     if (moi?.connecte) agir("etat");
     chargerMesCartes();
     chargerMesJeux();
