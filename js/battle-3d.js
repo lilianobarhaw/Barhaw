@@ -4137,6 +4137,8 @@ float brBruit(vec3 p) {
     scene.add(cercle);
     combat = { a: pa, b: pb, mx, mz, axe: { x: ax, z: az }, sep, phase: "face", t0: horloge, res: null, tag: "", cercle, prochaine: 0, etapes: 0 };
     focusCible = viser(pa, pb);
+    // les figurines : la caméra descend un peu, pour voir les visages sous les chapeaux (pas seulement les bords)
+    if (pa.figure || pb.figure) { focusCible.angle = 0.3; focusCible.haut = 9; }
     focusJusqua = Infinity;
   }
   function finirCombat() {
