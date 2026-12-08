@@ -12381,17 +12381,13 @@
     chargerMesFideles();
   }
 
-  // l'arbre à chats de Nala et Simba : seulement sur les grands écrans (il faut de la place sur les côtés)
+  // Nala et Simba : l'arbre à chats sur les côtés quand il y a la place, sinon dans le coin de l'écran
+  // (pas en mode « économie de données »)
   function arbreChats() {
-    const grand = matchMedia("(min-width: 1560px)");
-    let charge = false;
-    const essayer = () => {
-      if (charge || !grand.matches) return;
-      charge = true;
-      import("/js/arbre-chats.js").then((m) => m.demarrerArbreChats()).catch(() => { charge = false; });
-    };
-    essayer();
-    grand.addEventListener?.("change", essayer);
+    if (navigator.connection?.saveData) return;
+    const go = () => import("/js/arbre-chats.js").then((m) => m.demarrerArbreChats()).catch(() => {});
+    if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 2500 });
+    else setTimeout(go, 1200);
   }
 
   function demarrer() {
