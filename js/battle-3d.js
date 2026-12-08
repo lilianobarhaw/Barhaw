@@ -1289,7 +1289,8 @@ vec3 brLumieres() {
   }).map(([k, [r, g, b]]) => [k, new THREE.Color(r, g, b)]));
   // un point au-dessus de l'affiche d'un pirate (marge : de combien au-dessus de son bord), ou devant son milieu
   const auDessus = (p, marge = 1.5) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + 8.4 * p.echelle + marge, p.groupe.position.z);
-  const auMilieu = (p) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + 6 * p.echelle, p.groupe.position.z);
+  // (avec sa figurine : la hauteur de son visage, pas celle de l'ancienne affiche ; les films d'attaque cadrent là)
+  const auMilieu = (p) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + (p.figure ? 4.2 : 6) * p.echelle, p.groupe.position.z);
 
   // ---------- les événements du round : chacun son animation ----------
   // le tonneau de rhum : il descend du ciel en parachute, à côté du pirate
@@ -4137,6 +4138,8 @@ float brBruit(vec3 p) {
     scene.add(cercle);
     combat = { a: pa, b: pb, mx, mz, axe: { x: ax, z: az }, sep, phase: "face", t0: horloge, res: null, tag: "", cercle, prochaine: 0, etapes: 0 };
     focusCible = viser(pa, pb);
+    // les figurines : la caméra descend un peu, pour voir les visages sous les chapeaux (pas seulement les bords)
+    if (pa.figure || pb.figure) { focusCible.angle = 0.3; focusCible.haut = 9; }
     focusJusqua = Infinity;
   }
   function finirCombat() {
