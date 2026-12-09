@@ -9,42 +9,13 @@
 //     par le bot.
 //   · Le VS du jour : le duel du jour sur le Discord, avec ses deux sons à écouter ici.
 // Rien n'est enregistré dans le navigateur sauf des réglages de confort (chaîne, code OBS, brouillon, où en est la régie).
+// Le code commun aux jeux live (outils, lecteur Spotify, chat Twitch, page OBS) : js/jeux-commun.js.
 
 import { creerEcran, pochette } from "/js/sons-ecran.js";
-
-// ---------- petits outils ----------
-const $ = (id) => document.getElementById(id);
-function el(tag, attrs = {}, ...enfants) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (v === null || v === undefined || v === false) continue;
-    if (k === "class") e.className = v;
-    else if (k === "text") e.textContent = v;
-    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
-    else e.setAttribute(k, v === true ? "" : String(v));
-  }
-  for (const c of enfants.flat()) if (c !== null && c !== undefined && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  return e;
-}
-const vider = (e, ...enfants) => { e.replaceChildren(...enfants.flat().filter(Boolean)); return e; };
-const nombre = (n) => (Number(n) || 0).toLocaleString("fr-FR");
-const pluriel = (n, mot, pl = `${mot}s`) => `${nombre(n)} ${n > 1 ? pl : mot}`;
-const lienSur = (u) => (/^https:\/\/[^\s<>"]+$/i.test(String(u || "")) ? String(u) : "");
-const garder = (cle, v) => { try { if (v === null) localStorage.removeItem(cle); else localStorage.setItem(cle, typeof v === "string" ? v : JSON.stringify(v)); } catch { /* navigation privée */ } };
-const relire = (cle, json = false) => { try { const v = localStorage.getItem(cle); return json ? JSON.parse(v || "null") : v; } catch { return null; } };
-const reduit = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-function delai(ms) { return new Promise((ok) => setTimeout(ok, ms)); }
-function avecDelai(ms) {
-  const c = new AbortController();
-  const t = setTimeout(() => c.abort(), ms);
-  return { signal: c.signal, fini: () => clearTimeout(t) };
-}
-const ilYaOuDans = (t) => {
-  const m = Math.round((Number(t) - Date.now()) / 60_000);
-  if (Math.abs(m) < 1) return "maintenant";
-  const txt = Math.abs(m) < 60 ? `${Math.abs(m)} min` : `${Math.round(Math.abs(m) / 60)} h`;
-  return m > 0 ? `dans ${txt}` : `il y a ${txt}`;
-};
+import {
+  $, el, vider, nombre, pluriel, lienSur, garder, relire, reduit, delai, avecDelai, ilYaOuDans, lire, toast,
+  lecture, jouer, arreter, boutonEcoute, ouvrirDirect,
+} from "/js/jeux-commun.js";
 
 // ---------- le tableau du tournoi (le même calcul que le bot, lib/tournoi-sons.js) ----------
 const TAILLES = [8, 16, 32, 64];
@@ -73,14 +44,6 @@ function decoder(code, n) {
 const melanger = (liste) => { const l = [...liste]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 
 // ---------- les demandes au site ----------
-async function lire(url) {
-  const d = avecDelai(12_000);
-  try {
-    const r = await fetch(url, { headers: { Accept: "application/json" }, signal: d.signal });
-    const j = await r.json().catch(() => ({}));
-    return r.ok ? j : { erreur: j.erreur || "reseau", texte: j.texte || "Le site ne répond pas, réessaie." };
-  } catch { return { erreur: "reseau", texte: "Impossible de joindre le site. Vérifie ta connexion." }; } finally { d.fini(); }
-}
 async function agir(action, extra = {}) {
   const d = avecDelai(15_000);
   try {
@@ -99,15 +62,6 @@ let pasMembre = false; // connecté, mais pas sur le Discord Barhaw
 let liste = null; // { tournois, vs, adresse }
 const tournois = new Map(); // id → le tournoi complet (sons, classement)
 const app = () => $("jl-app");
-
-function toast(texte, erreur = false) {
-  const z = $("jl-toast");
-  if (!z) return;
-  vider(z, el("p", { class: erreur ? "erreur" : "", text: texte }));
-  z.hidden = false;
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => { z.hidden = true; }, 4200);
-}
 
 // ---------- le compte (connexion Discord) ----------
 function rendreCompte() {
@@ -129,146 +83,6 @@ async function chargerMoi() {
     infos = r.ok ? r : null;
     pasMembre = r.erreur === "pas-membre";
   }
-}
-
-// ---------- le lecteur : celui de Spotify, en bas de l'écran, un son à la fois ----------
-// C'est le lecteur officiel de Spotify (son « API iFrame ») : la page lui dit quoi jouer et suit où il en est. Sans compte
-// Spotify dans ce navigateur, il joue un extrait de 30 s ; connecté à Spotify, souvent le son entier (c'est Spotify qui
-// décide). Le volume se règle dans le navigateur ou l'ordinateur : le lecteur de Spotify n'en propose pas.
-const uriDe = (son) => `spotify:track:${son.sp}`;
-const lecteur = { ctrl: null, uri: "", boite: null, aide: null, promesse: null, enPause: true, rangement: null };
-let lecture = null; // { cle, son, duree, surFin, surProgres, debut, demarre, saute, garde, secours, t0 }
-function chargerApiSpotify() {
-  if (chargerApiSpotify.p) return chargerApiSpotify.p;
-  chargerApiSpotify.p = new Promise((ok, ko) => {
-    const trop = setTimeout(() => ko(new Error("lent")), 15_000);
-    window.onSpotifyIframeApiReady = (api) => { clearTimeout(trop); ok(api); };
-    const s = document.createElement("script");
-    s.src = "https://open.spotify.com/embed/iframe-api/v1";
-    s.async = true;
-    s.onerror = () => { clearTimeout(trop); s.remove(); ko(new Error("bloqué")); };
-    document.head.append(s);
-  });
-  chargerApiSpotify.p.catch(() => { chargerApiSpotify.p = null; });
-  return chargerApiSpotify.p;
-}
-function boiteLecteur() {
-  if (lecteur.boite) return lecteur.boite;
-  lecteur.aide = el("p", { class: "jl-lecteur-aide", hidden: true, text: "Le son ne part pas ? Appuie sur ▶ dans le lecteur Spotify." });
-  lecteur.boite = el("aside", { class: "jl-lecteur", id: "jl-lecteur", "aria-label": "Le lecteur Spotify", hidden: true },
-    el("div", { class: "jl-lecteur-cadre" }, el("div", { class: "jl-lecteur-place" })),
-    el("button", { type: "button", class: "jl-lecteur-fermer", "aria-label": "Fermer le lecteur Spotify", title: "Fermer le lecteur", onclick: fermerLecteur, text: "✕" }),
-    lecteur.aide);
-  document.body.append(lecteur.boite);
-  return lecteur.boite;
-}
-function montrerLecteur(oui) {
-  boiteLecteur().hidden = !oui;
-  document.body.classList.toggle("jl-avec-lecteur", oui);
-}
-function fermerLecteur() { arreter(); montrerLecteur(false); }
-// le lecteur se range tout seul quand la page ne joue plus rien (sauf si on l'a lancé à la main dans le lecteur)
-function rangerPlusTard() {
-  clearTimeout(lecteur.rangement);
-  lecteur.rangement = setTimeout(() => { if (!lecture && lecteur.enPause && lecteur.boite && !lecteur.boite.hidden) montrerLecteur(false); }, 1500);
-}
-function controleur(uri) {
-  if (lecteur.promesse) return lecteur.promesse;
-  lecteur.promesse = chargerApiSpotify().then((api) => new Promise((ok) => {
-    const place = boiteLecteur().querySelector(".jl-lecteur-place");
-    lecteur.uri = uri;
-    api.createController(place, { uri, width: "100%", height: 80, theme: "dark" }, (ctrl) => {
-      lecteur.ctrl = ctrl;
-      ctrl.addListener("playback_update", (e) => { const d = e?.data ?? e; if (d) lecteur.enPause = Boolean(d.isPaused); suivreLecture(d); });
-      ctrl.addListener("error", () => { const l = lecture; if (!l) return; finir(l, false); toast("Spotify ne peut pas jouer ce son ici.", true); });
-      ok(ctrl);
-    });
-  }));
-  lecteur.promesse.catch(() => { lecteur.promesse = null; });
-  return lecteur.promesse;
-}
-function finir(l, complet, pause = false) {
-  if (lecture !== l) return;
-  lecture = null;
-  clearTimeout(l.garde);
-  clearTimeout(l.secours);
-  if (lecteur.aide) lecteur.aide.hidden = true;
-  if (pause) { lecteur.ctrl?.pause(); lecteur.enPause = true; }
-  rangerPlusTard();
-  l.surFin?.(complet);
-}
-function arreter() {
-  const l = lecture;
-  lecture = null;
-  if (l) { clearTimeout(l.garde); clearTimeout(l.secours); }
-  if (lecteur.aide) lecteur.aide.hidden = true;
-  if (lecteur.ctrl) { lecteur.ctrl.pause(); lecteur.enPause = true; }
-  rangerPlusTard();
-  l?.surFin?.(false);
-}
-// ce que dit le lecteur, plusieurs fois par seconde : { position, duration (ms), isPaused, isBuffering, playingURI }
-function suivreLecture(d) {
-  const l = lecture;
-  if (!l || !d || performance.now() - l.t0 < 400) return; // (les tout premiers messages peuvent dater d'avant l'ordre)
-  if (d.playingURI && d.playingURI !== uriDe(l.son)) return; // un message du son d'avant
-  const pos = Number(d.position) || 0;
-  const tot = Number(d.duration) || 0;
-  const enPause = Boolean(d.isPaused) && !d.isBuffering;
-  if (!l.demarre) {
-    if (d.isPaused || d.isBuffering || pos <= 0) return;
-    l.demarre = true;
-    clearTimeout(l.garde);
-    if (lecteur.aide) lecteur.aide.hidden = true;
-  }
-  // une écoute minutée (le mode auto) et Spotify joue le son entier : on saute l'intro (on part vers le tiers du son)
-  if (!l.saute) {
-    l.saute = true;
-    if (tot > 40_000) {
-      const depart = Math.round(Math.min(tot * 0.3, tot - (l.duree + 5) * 1000) / 1000);
-      if (depart >= 8) { l.debut = depart * 1000; lecteur.ctrl?.seek(depart); return; }
-    }
-  }
-  const ecoule = pos - l.debut;
-  l.surProgres?.(Math.max(0, Math.min(1, l.duree ? ecoule / (l.duree * 1000) : tot ? pos / tot : 0)));
-  if (l.duree && ecoule >= l.duree * 1000) finir(l, true, true);
-  else if (enPause) finir(l, pos === 0 || (tot > 0 && tot - pos < 1500)); // la fin du son, ou une pause dans le lecteur
-}
-// joue un son ; « duree » : s'arrête tout seul au bout de tant de secondes
-async function jouer(son, { cle, duree = 0, surFin = null, surProgres = null } = {}) {
-  if (lecture?.cle === cle) { arreter(); return false; }
-  arreter();
-  if (!/^[0-9A-Za-z]{22}$/.test(String(son?.sp || ""))) { surFin?.(false); return false; }
-  const l = { cle, son, duree, surFin, surProgres, debut: 0, demarre: false, saute: !duree, garde: null, secours: null, t0: performance.now() };
-  lecture = l;
-  const uri = uriDe(son);
-  let ctrl = null;
-  try { ctrl = await controleur(uri); } catch {
-    if (lecture === l) { lecture = null; surFin?.(false); }
-    toast("Le lecteur Spotify ne se charge pas : vérifie ta connexion (ou un bloqueur de pubs qui bloquerait Spotify).", true);
-    return false;
-  }
-  if (lecture !== l) return false;
-  montrerLecteur(true);
-  if (lecteur.uri === uri) ctrl.restart();
-  else { lecteur.uri = uri; ctrl.loadUri(uri); ctrl.play(); }
-  // si rien ne part (un navigateur qui bloque le son tant qu'on n'a pas touché le lecteur, un son sans extrait) : on le dit
-  l.garde = setTimeout(() => { if (lecture === l && !l.demarre && lecteur.aide) lecteur.aide.hidden = false; }, 4000);
-  if (duree) l.secours = setTimeout(() => finir(l, true, true), (duree + 15) * 1000);
-  return true;
-}
-// un bouton ▶ avec son anneau de progression
-function boutonEcoute(son, cle, { petit = false, duree = 0, surDebut = null, surFin = null } = {}) {
-  const anneau = el("i", { class: "jl-anneau" });
-  const b = el("button", { type: "button", class: `jl-ecoute${petit ? " petit" : ""}`, "aria-label": `Écouter « ${son.t} »`, title: "Écouter (lecteur Spotify)" }, anneau, el("span", { class: "jl-ecoute-icone", "aria-hidden": "true" }));
-  const fin = () => { b.classList.remove("joue"); anneau.style.setProperty("--p", "0"); };
-  b.addEventListener("click", async () => {
-    if (lecture?.cle === cle) { arreter(); return; }
-    b.classList.add("joue");
-    surDebut?.();
-    const ok = await jouer(son, { cle, duree, surProgres: (p) => anneau.style.setProperty("--p", String(p)), surFin: (x) => { fin(); surFin?.(x); } });
-    if (!ok && lecture?.cle !== cle) fin();
-  });
-  return b;
 }
 
 // ---------- les morceaux communs ----------
@@ -817,166 +631,6 @@ async function vueCreer() {
 // =====================================================================================================================
 // LA RÉGIE DU LIVE (pour tous les streameurs) : le chat Twitch vote, la page OBS montre l'écran
 // =====================================================================================================================
-// le chat Twitch de la chaîne, lu comme un spectateur sans compte (« justinfan ») : seuls « 1 » et « 2 » sont comptés
-function lireLigne(ligne) {
-  const m = { tags: {}, prefixe: "", commande: "", params: [] };
-  let i = 0;
-  const deTag = (v) => v.replace(/\\(.)?/g, (_, c) => ({ s: " ", ":": ";", "\\": "\\", r: "\r", n: "\n" })[c] ?? (c || ""));
-  if (ligne[0] === "@") {
-    const fin = ligne.indexOf(" ");
-    if (fin < 0) return m;
-    for (const p of ligne.slice(1, fin).split(";")) { const e = p.indexOf("="); m.tags[e < 0 ? p : p.slice(0, e)] = e < 0 ? "" : deTag(p.slice(e + 1)); }
-    i = fin + 1;
-  }
-  if (ligne[i] === ":") { const fin = ligne.indexOf(" ", i); if (fin < 0) return m; m.prefixe = ligne.slice(i + 1, fin); i = fin + 1; }
-  const reste = ligne.slice(i);
-  const deux = reste.indexOf(" :");
-  const morceaux = (deux >= 0 ? reste.slice(0, deux) : reste).split(" ").filter(Boolean);
-  m.commande = morceaux.shift() || "";
-  m.params = morceaux;
-  if (deux >= 0) m.params.push(reste.slice(deux + 2));
-  return m;
-}
-function creerChat({ surVote, surEtat }) {
-  let ws = null;
-  let chaine = "";
-  let essais = 0;
-  let minuteur = null;
-  let vu = 0;
-  let branche = false;
-  let messages = 0;
-  const signaler = () => surEtat?.({ chaine, branche, messages });
-  function debrancher() {
-    const s = ws;
-    ws = null;
-    branche = false;
-    if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(); } catch { /* déjà fermée */ } }
-  }
-  function ouvrir() {
-    clearTimeout(minuteur);
-    if (ws || !chaine) return;
-    let s = null;
-    try { s = new WebSocket("wss://irc-ws.chat.twitch.tv:443"); } catch { s = null; }
-    if (!s) { minuteur = setTimeout(ouvrir, 10_000); return; }
-    ws = s;
-    s.onopen = () => {
-      vu = Date.now();
-      s.send("CAP REQ :twitch.tv/tags twitch.tv/commands");
-      s.send("PASS SCHMOOPIIE");
-      s.send(`NICK justinfan${10_000 + Math.floor(Math.random() * 80_000)}`);
-      s.send(`JOIN #${chaine}`);
-    };
-    s.onmessage = (e) => {
-      vu = Date.now();
-      for (const ligne of String(e.data).split("\r\n")) {
-        if (!ligne) continue;
-        const m = lireLigne(ligne);
-        if (m.commande === "PING") { try { s.send(`PONG :${m.params[0] || "tmi.twitch.tv"}`); } catch { /* elle se ferme */ } }
-        else if (m.commande === "RECONNECT") { debrancher(); minuteur = setTimeout(ouvrir, 500); signaler(); }
-        else if (m.commande === "JOIN") { branche = true; essais = 0; signaler(); }
-        else if (m.commande === "PRIVMSG" && String(m.params[0] || "").toLowerCase() === `#${chaine}`) {
-          if (m.tags["source-room-id"] && m.tags["room-id"] && m.tags["source-room-id"] !== m.tags["room-id"]) continue; // un chat partagé
-          messages++;
-          const texte = String(m.params[1] || "").trim();
-          if (/^[12]$/.test(texte)) surVote?.(m.tags["user-id"] || m.prefixe.split("!")[0], Number(texte) - 1);
-          if (messages % 10 === 1) signaler();
-        }
-      }
-    };
-    s.onclose = () => {
-      if (ws !== s) return;
-      debrancher();
-      signaler();
-      essais++;
-      minuteur = setTimeout(ouvrir, Math.min(30_000, 1_000 * 2 ** Math.min(essais, 5)));
-    };
-  }
-  setInterval(() => { if (ws && ws.readyState === 1 && Date.now() - vu > 360_000) { debrancher(); ouvrir(); } }, 30_000);
-  return {
-    brancher(c) { chaine = String(c || "").toLowerCase().replace(/^[#@]/, "").replace(/[^a-z0-9_]/g, "").slice(0, 25); debrancher(); messages = 0; ouvrir(); signaler(); },
-    debrancher() { chaine = ""; clearTimeout(minuteur); debrancher(); signaler(); },
-    etat: () => ({ chaine, branche, messages }),
-  };
-}
-// le relais vers la page OBS : le serveur en direct du bot (chemin /sons), avec le code de la régie
-function creerRelais({ code, surPages, surEtat }) {
-  let ws = null;
-  let adresse = "";
-  let essais = 0;
-  let minuteur = null;
-  let branche = false;
-  let dernier = null;
-  let fini = false;
-  let vu = 0;
-  const signaler = () => surEtat?.({ adresse: Boolean(adresse), branche });
-  function debrancher() {
-    const s = ws;
-    ws = null;
-    branche = false;
-    if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(); } catch { /* déjà fermée */ } }
-  }
-  async function ouvrir() {
-    clearTimeout(minuteur);
-    if (ws || fini) return;
-    if (!adresse) {
-      const d = await lire("/api/public");
-      const x = d?.sons?.adresse;
-      adresse = typeof x === "string" && /^wss:\/\/[a-z0-9.-]+(:\d{1,5})?\/sons$/i.test(x) ? x : "";
-      signaler();
-      if (!adresse) { minuteur = setTimeout(ouvrir, 20_000); return; }
-    }
-    let s = null;
-    try { s = new WebSocket(adresse); } catch { s = null; }
-    if (!s) { minuteur = setTimeout(ouvrir, 15_000); return; }
-    ws = s;
-    s.onopen = () => {
-      vu = Date.now();
-      s.send(JSON.stringify({ k: "bonjour", role: "regie", code }));
-      branche = true;
-      essais = 0;
-      if (dernier) s.send(JSON.stringify({ k: "etat", e: dernier }));
-      signaler();
-    };
-    s.onmessage = (e) => {
-      vu = Date.now();
-      let m = null;
-      try { m = JSON.parse(e.data); } catch { return; }
-      if (m?.k === "pages") surPages?.(Number(m.n) || 0);
-    };
-    s.onclose = (e) => {
-      if (ws !== s) return;
-      debrancher();
-      signaler();
-      if (e?.code === 4001) { fini = true; surEtat?.({ adresse: true, branche: false, remplacee: true }); return; } // la régie a été rouverte ailleurs
-      essais++;
-      minuteur = setTimeout(ouvrir, Math.min(30_000, 1_500 * 2 ** Math.min(essais, 5)));
-    };
-  }
-  const ping = setInterval(() => {
-    if (!ws || ws.readyState !== 1) return;
-    if (Date.now() - vu > 50_000) { debrancher(); ouvrir(); return; }
-    try { ws.send(JSON.stringify({ k: "p", c: Date.now() })); } catch { /* elle se ferme */ }
-  }, 15_000);
-  ouvrir();
-  const envoyer = (m) => { if (ws?.readyState === 1) { try { ws.send(JSON.stringify(m)); } catch { /* elle se ferme */ } } };
-  return {
-    etat(e) { dernier = e; envoyer({ k: "etat", e }); },
-    votes(v) { if (dernier) dernier = { ...dernier, votes: v }; envoyer({ k: "votes", v }); },
-    fermer() { fini = true; clearInterval(ping); clearTimeout(minuteur); debrancher(); },
-  };
-}
-// le code de la régie : le même d'un live à l'autre (le lien OBS ne change pas), sauf si le streameur en demande un autre
-function codeRegie(nouveau = false) {
-  let c = relire("jl-code");
-  if (nouveau || !/^[A-Za-z0-9]{16,32}$/.test(c || "")) {
-    const a = new Uint8Array(16);
-    crypto.getRandomValues(a);
-    c = [...a].map((x) => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"[x % 57]).join("");
-    garder("jl-code", c);
-  }
-  return c;
-}
-
 async function vueRegie(id) {
   if (regieActive?.id === id) { regieActive.redessiner(); return; }
   if (regieActive) { regieActive.quitter(); regieActive = null; }
@@ -998,16 +652,15 @@ function creerRegie(t) {
   const votants = new Set();
   let finVote = null;
   let etapeAuto = null;
-  let relais = null;
-  let code = codeRegie();
-  const chat = creerChat({
-    surVote: (qui, cote) => {
-      if (R.phase !== "vote" || Date.now() > R.fin || votants.has(qui)) return;
-      votants.add(qui);
-      R.votes[cote]++;
+  // le chat Twitch (« 1 » ou « 2 », une voix par personne et par duel) et la page OBS
+  const direct = ouvrirDirect({
+    surMessage: ({ id, texte }) => {
+      if (!/^[12]$/.test(texte) || R.phase !== "vote" || Date.now() > R.fin || votants.has(id)) return;
+      votants.add(id);
+      R.votes[Number(texte) - 1]++;
       majVotes();
     },
-    surEtat: () => majStatut(),
+    surQuitter: () => { if (regieActive?.id === t.id) { const x = regieActive; regieActive = null; x.stopper(); aller("/jeu-live", true); toast("Le tournoi en live s'arrête : tu as lancé un autre jeu."); } },
   });
   // ---------- l'écran (le même que dans OBS) ----------
   const cadre = el("div", { class: "jl-ecran-cadre" });
@@ -1015,10 +668,6 @@ function creerRegie(t) {
   const ajuster = () => { const l = cadre.clientWidth; if (l) ecran.element.style.fontSize = `${l / 128}px`; };
   new ResizeObserver(ajuster).observe(cadre);
   // ---------- les commandes ----------
-  const statutChat = el("span", { class: "jl-statut" });
-  const statutObs = el("span", { class: "jl-statut" });
-  const champChaine = el("input", { class: "jl-champ", placeholder: "ta_chaine_twitch", value: relire("jl-chaine") || "", "aria-label": "Le nom de ta chaîne Twitch", autocomplete: "off", spellcheck: "false" });
-  const lienObs = el("input", { class: "jl-champ jl-lien-obs", readonly: true, "aria-label": "Le lien de ta page OBS" });
   const zoneDuel = el("div", { class: "jl-regie-duel" });
   const zoneVotes = el("div", { class: "jl-regie-votes", "aria-live": "polite" });
   const boutonAuto = el("button", { type: "button", class: "btn btn-contour btn-petit", "aria-pressed": "false" });
@@ -1027,23 +676,6 @@ function creerRegie(t) {
     s.addEventListener("change", () => surChange(Number(s.value)));
     return s;
   };
-  const majLienObs = () => { lienObs.value = `${location.origin}/obs?sons=${code}`; };
-  majLienObs();
-  function brancherChat() {
-    const c = champChaine.value.trim();
-    garder("jl-chaine", c);
-    if (c) chat.brancher(c); else chat.debrancher();
-  }
-  champChaine.addEventListener("change", brancherChat);
-  champChaine.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); brancherChat(); } });
-
-  function majStatut() {
-    const c = chat.etat();
-    statutChat.className = `jl-statut ${c.branche ? "ok" : c.chaine ? "attente" : ""}`;
-    statutChat.textContent = !c.chaine ? "Tape le nom de ta chaîne Twitch" : c.branche ? `Chat de #${c.chaine} branché${c.messages ? ` · ${pluriel(c.messages, "message")} lus` : ""}` : `Connexion au chat de #${c.chaine}…`;
-    statutObs.className = `jl-statut ${R.pages ? "ok" : ""}`;
-    statutObs.textContent = R.remplacee ? "Régie ouverte ailleurs : c'est l'autre qui commande l'écran OBS." : !R.relais ? "Branchement au bot…" : !R.relais.adresse ? "Le bot ne propose pas encore l'écran OBS" : R.pages ? `${pluriel(R.pages, "page OBS branchée", "pages OBS branchées")}` : R.relais.branche ? "Aucune page OBS branchée (mets le lien dans OBS)" : "Connexion au bot…";
-  }
 
   // ---------- ce que voient le chat et OBS ----------
   const mini = (s) => (s ? { t: s.t, a: s.a, i: s.i } : null);
@@ -1052,18 +684,18 @@ function creerRegie(t) {
     if (k >= n - 1) return { v: 1, titre: t.nom, n, phase: "fini", champion: mini(t.sons[R.g[n - 2]]) };
     const [a, b] = participants(n, R.g, k);
     const ou = ouEnEst(n, k);
-    return { v: 1, titre: t.nom, n, k, total: n - 1, tour: ou.tour, duel: ou.duel, duels: ou.duels, finale: ou.finale, phase: R.phase, a: mini(t.sons[a]), b: mini(t.sons[b]), votes: [...R.votes], reste: R.phase === "vote" ? Math.max(0, R.fin - Date.now()) : 0, duree: R.duree, lecture: R.lecture, gagnant: R.gagnant, chaine: chat.etat().chaine };
+    return { v: 1, titre: t.nom, n, k, total: n - 1, tour: ou.tour, duel: ou.duel, duels: ou.duels, finale: ou.finale, phase: R.phase, a: mini(t.sons[a]), b: mini(t.sons[b]), votes: [...R.votes], reste: R.phase === "vote" ? Math.max(0, R.fin - Date.now()) : 0, duree: R.duree, lecture: R.lecture, gagnant: R.gagnant, chaine: direct.chaine() };
   }
   function publier() {
     const e = etatEcran();
     ecran.maj(e);
-    relais?.etat(e);
+    direct.envoyer(e);
     garder("jl-regie", { t: t.id, g: encoder(R.g) });
   }
   let envoiVotes = null;
   function majVotes() {
     ecran.votes([...R.votes]);
-    if (!envoiVotes) envoiVotes = setTimeout(() => { envoiVotes = null; relais?.votes([...R.votes]); }, 220);
+    if (!envoiVotes) envoiVotes = setTimeout(() => { envoiVotes = null; direct.votes([...R.votes]); }, 220);
     dessinerVotes();
   }
 
@@ -1202,7 +834,6 @@ function creerRegie(t) {
     boutonAuto.textContent = R.auto ? "⏸ Mode auto : en marche" : "▶ Mode auto";
     boutonAuto.setAttribute("aria-pressed", String(R.auto));
     boutonAuto.classList.toggle("actif", R.auto);
-    majStatut();
   }
   function redessiner() {
     vider(app(),
@@ -1211,16 +842,8 @@ function creerRegie(t) {
       el("div", { class: "jl-regie" },
         el("div", { class: "jl-regie-ecran" }, cadre, el("p", { class: "jl-note", text: "Raccourcis : 1 et 2 pour écouter, V pour le vote, Entrée pour le duel suivant." })),
         el("div", { class: "jl-regie-cote" },
-          el("section", { class: "carte jl-rg-bloc" },
-            el("h3", { text: "1. Ton chat Twitch" }),
-            el("div", { class: "jl-ligne-champ" }, el("span", { class: "jl-diese", "aria-hidden": "true", text: "#" }), champChaine, el("button", { type: "button", class: "btn btn-contour btn-petit", onclick: brancherChat, text: "Brancher" })),
-            statutChat),
-          el("section", { class: "carte jl-rg-bloc" },
-            el("h3", { text: "2. L'écran dans OBS" }),
-            el("p", { class: "jl-sous", text: "Une source « Navigateur » en 1920 × 1080 avec ce lien. Il reste le même d'un live à l'autre." }),
-            el("div", { class: "jl-ligne-champ" }, lienObs, el("button", { type: "button", class: "btn btn-contour btn-petit", onclick: async () => { try { await navigator.clipboard.writeText(lienObs.value); toast("Lien OBS copié."); } catch { lienObs.select(); } }, text: "Copier" })),
-            statutObs,
-            el("button", { type: "button", class: "jl-lien", onclick: () => { if (!window.confirm("Un nouveau lien OBS ? L'ancien ne marchera plus : il faudra le changer dans OBS.")) return; code = codeRegie(true); majLienObs(); relais?.fermer(); brancherRelais(); }, text: "Changer de lien" })),
+          direct.blocChat,
+          direct.blocObs,
           el("section", { class: "carte jl-rg-bloc" },
             el("h3", { text: "3. Le duel" }),
             zoneDuel,
@@ -1233,20 +856,8 @@ function creerRegie(t) {
     dessiner();
   }
   boutonAuto.addEventListener("click", basculerAuto);
-  function brancherRelais() {
-    R.relais = { adresse: true, branche: false };
-    R.remplacee = false;
-    relais = creerRelais({
-      code,
-      surPages: (p) => { R.pages = p; majStatut(); },
-      surEtat: (x) => { R.relais = x; if (x.remplacee) R.remplacee = true; majStatut(); },
-    });
-    relais.etat(etatEcran());
-  }
-  brancherRelais();
   redessiner();
   publier();
-  if (champChaine.value.trim()) brancherChat();
   if (reprise?.t === t.id && R.g.length && R.g.length < n - 1) toast(`On reprend où tu en étais : duel ${R.g.length + 1}/${n - 1}. « Recommencer » pour repartir de zéro.`);
   return {
     id: t.id,
@@ -1256,14 +867,16 @@ function creerRegie(t) {
       else if (e.key === "v" || e.key === "V") { if (R.phase === "vote") fermerVote(); else ouvrirVote(); e.preventDefault(); }
       else if (e.key === "Enter") { suivant(); e.preventDefault(); }
     },
-    quitter() {
+    // un autre jeu a pris la main : on arrête tout, sans toucher au direct (déjà passé à l'autre jeu)
+    stopper() {
       clearTimeout(etapeAuto);
       clearTimeout(finVote);
       R.auto = false;
       arreter();
-      chat.debrancher();
-      relais?.etat(null);
-      setTimeout(() => relais?.fermer(), 300);
+    },
+    quitter() {
+      this.stopper();
+      direct.fermer();
     },
   };
 }

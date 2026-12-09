@@ -1,13 +1,14 @@
-/* L'onglet « Jeu live » (la page /jeu-live) : les jeux pour les lives, et le premier, le tournoi de sons (js/jeu-live.js).
-   Les mêmes pièces que le site (site.css : cartes, boutons, onglets, surtitres), et la D.A. manga : contours d'encre,
-   ombres franches, lignes de vitesse. L'écran du live (le duel tel que le voit le chat) est dans sons-ecran.css. */
+/* L'onglet « Jeu live » (la page /jeu-live) : les jeux pour les lives. Le tournoi de sons (js/jeu-live.js), le blind test
+   du chat (js/blindtest.js) et Devine le rang (js/rang.js). Les mêmes pièces que le site (site.css : cartes, boutons,
+   onglets, surtitres), et la D.A. manga : contours d'encre, ombres franches, lignes de vitesse. Les écrans du live (ce que
+   voit le chat) sont dans sons-ecran.css (le tournoi) et jeux-ecran.css (le blind test, Devine le rang). */
 .jl-page main { padding-bottom: 80px; }
 .jl-page .entete-section { margin-bottom: 26px; }
 .jl-haut-droite { display: flex; align-items: center; gap: 14px; }
 .jl-haut-droite .btn { white-space: nowrap; }
 
 /* ---------- les jeux de l'onglet ---------- */
-.jl-jeux { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; }
+.jl-jeux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .jl-jeu { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 22px 24px; overflow: hidden; }
 .jl-jeu::before {
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
@@ -35,6 +36,7 @@
 }
 .jl-etapes b { color: var(--blanc); }
 .jl-app { min-height: 320px; }
+#jl-bt-app, #jl-rang-app { min-height: 0; }
 .jl-attente, .jl-vide { margin: 30px 0; color: var(--terne); text-align: center; }
 .jl-sous { margin: 4px 0 0; color: var(--brume); font-size: 15px; }
 .jl-meta { margin: 6px 0 0; color: var(--terne); font-size: 13px; }
@@ -286,6 +288,85 @@ span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl
 .jl-rg-fini span { color: var(--terne); font-size: 13px; }
 .jl-rg-fini .btn { grid-column: 1 / -1; justify-self: start; }
 
+/* ---------- le blind test du chat (js/blindtest.js) ---------- */
+.jl-bt-depart { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.jl-bt-depart [hidden] { display: none !important; }
+.jl-bt-depart .btn-plein { margin-top: 14px; }
+.jl-bt-depart .btn[disabled] { opacity: 0.45; cursor: not-allowed; transform: none; }
+.jl-bt-tournois { display: block; width: 100%; margin-top: 10px; padding: 9px 10px; }
+.jl-bt-etat { margin: 10px 0 0; color: var(--brume); font-size: 14px; font-weight: 700; }
+.jl-bt-etat:empty { display: none; }
+.jl-bt-etat.ok { color: #9ff3c3; }
+.jl-bt-etat.ok::before { content: "✓ "; }
+.jl-bt-reglages { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 10px; font-size: 14px; font-weight: 700; color: var(--brume); }
+.jl-case { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--brume); }
+.jl-case input { width: 17px; height: 17px; accent-color: var(--rose); }
+.jl-bt-reponse { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px; margin-bottom: 10px; border-radius: 12px; background: var(--verre); border: 1.5px dashed var(--ligne); }
+.jl-bt-reponse small { color: var(--terne); font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.jl-bt-auto { margin-top: 12px; }
+.jl-bt-h4 { margin: 16px 0 8px; font-family: var(--fort); font-weight: 800; font-size: 12.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brume); }
+.jl-bt-classement { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.jl-bt-classement li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; background: var(--verre); font-size: 14px; }
+.jl-bt-classement li.jl-vide { display: block; padding: 8px 10px; color: var(--terne); text-align: left; }
+.jl-bt-classement .jl-rang { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; font-size: 13px; }
+.jl-bt-classement .place-1 .jl-rang { background: #ffcf5c; color: var(--encre); }
+.jl-bt-classement .place-2 .jl-rang { background: #d9dfee; color: var(--encre); }
+.jl-bt-classement .place-3 .jl-rang { background: #e3a06c; color: var(--encre); }
+.jl-bt-pseudo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.jl-bt-attention { color: #ffcf5c; }
+
+/* ---------- Devine le rang (js/rang.js) ---------- */
+.jl-rang-depart { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px; padding: 22px 24px; }
+.jl-rang-depart h3 { margin: 0 0 6px; font-family: var(--titre); font-weight: 400; font-size: 22px; }
+.jl-rang-badges { display: grid; grid-template-columns: repeat(5, auto); gap: 4px 6px; }
+.rg-badge.mini { --se-encre: #12050d; --se-titre: var(--titre); font-size: 5px; }
+.jl-rang-badges .rg-badge.mini { font-size: 4.4px; }
+.jl-rang-choix { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.jl-rang-bouton {
+  display: grid; justify-items: center; gap: 4px; padding: 8px 4px 7px; border-radius: 12px; cursor: pointer;
+  border: 2px solid var(--ligne); background: rgba(255, 255, 255, 0.04); color: var(--blanc); font: inherit; font-weight: 800; font-size: 11.5px; line-height: 1.1;
+  transition: border-color 0.15s, transform 0.15s, background 0.15s;
+}
+.jl-rang-bouton:hover, .jl-rang-bouton:focus-visible { border-color: var(--c, var(--rose)); background: rgba(255, 255, 255, 0.09); transform: translateY(-2px); }
+.jl-rang-bouton .rg-badge.mini { font-size: 4.2px; }
+.jl-rang-votes { display: grid; gap: 4px; margin-top: 14px; }
+.jl-rang-ligne { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr) 72px; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; color: var(--brume); }
+.jl-rang-ligne b { text-align: right; color: var(--blanc); font-size: 12px; }
+.jl-rang-ligne.vrai { color: #ffcf5c; }
+.jl-rang-ligne .jl-rg-barre { height: 10px; }
+.jl-rang-ligne .jl-rg-barre i { transition: width 0.4s var(--doux); }
+.jl-rang-pastille { width: 12px; height: 12px; border-radius: 4px; background: var(--c); border: 1.5px solid var(--encre); }
+.jl-rang-clip .jl-champ { margin: 2px 0 10px; }
+.jl-rang-clip label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; color: var(--brume); }
+.jl-rang-clip .jl-rg-actions .jl-sous { margin: 0; }
+.jl-rang-duree { margin-top: 12px; }
+.jl-rang-tire { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px; border-radius: 12px; background: var(--verre); border: 1.5px dashed var(--ligne); }
+.jl-rang-tire img { width: 128px; height: 72px; object-fit: cover; border-radius: 8px; border: 2px solid var(--encre); }
+.jl-rang-tire a { color: var(--violet-clair); font-size: 13px; font-weight: 800; }
+
+/* ---------- la banque de clips (Devine le rang) ---------- */
+.jl-rang-clips { margin-top: 18px; }
+.jl-banque { padding: 20px 22px; }
+.jl-banque-tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.jl-banque-tete h3 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: 22px; }
+.jl-banque > .jl-sous { margin: 8px 0 4px; }
+.jl-banque > .btn { margin-top: 12px; }
+.jl-banque-envoi { display: grid; gap: 10px; max-width: 760px; }
+.jl-banque-envoi .jl-etiquette { margin-bottom: 0; }
+.jl-banque-ligne { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.jl-banque-rang { padding: 10px; }
+.jl-banque-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.jl-banque-clip { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; background: var(--verre); }
+.jl-banque-mini img { display: block; width: 112px; height: 63px; object-fit: cover; border-radius: 8px; border: 2px solid var(--encre); }
+button.jl-banque-mini { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
+.jl-banque-play { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); border-radius: 8px; background: rgba(0, 0, 0, 0.25); transition: background 0.15s ease; }
+button.jl-banque-mini:hover .jl-banque-play, button.jl-banque-mini:focus-visible .jl-banque-play { background: rgba(0, 0, 0, 0.05); }
+.jl-banque-lecteur { grid-column: 1 / -1; display: grid; gap: 6px; justify-items: start; }
+.jl-banque-lecteur iframe { width: min(100%, 560px); aspect-ratio: 16 / 9; height: auto; border: 2px solid var(--encre); border-radius: 10px; background: #000; }
+.jl-banque-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.jl-banque-attente { margin: 14px 0 6px; padding: 12px 14px; border-radius: 14px; border: 2px solid rgba(255, 207, 92, 0.55); background: rgba(255, 207, 92, 0.06); }
+.jl-banque-attente .jl-etiquette { margin-top: 0; color: #ffcf5c; }
+
 /* ---------- les messages ---------- */
 .jl-toast { position: fixed; left: 50%; bottom: 22px; z-index: 90; translate: -50% 0; max-width: min(560px, calc(100vw - 30px)); }
 .jl-toast p { margin: 0; padding: 12px 18px; border-radius: 14px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre); box-shadow: 4px 4px 0 var(--violet); font-weight: 800; font-size: 14.5px; }
@@ -294,6 +375,7 @@ span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl
 /* ---------- petits écrans ---------- */
 @media (max-width: 1080px) {
   .jl-regie { grid-template-columns: minmax(0, 1fr); }
+  .jl-bt-depart { grid-template-columns: minmax(0, 1fr); }
   .jl-regie-ecran { position: static; }
   .jl-deux, .jl-creer { grid-template-columns: minmax(0, 1fr); }
 }
@@ -324,6 +406,14 @@ span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl
   .jl-barre-gauche .jl-champ { max-width: none; }
   .jl-astuce { display: none; }
   .jl-partie-cale { display: none; }
+  .jl-rang-depart { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .jl-rang-choix { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .jl-rang-bouton span { font-size: 10px; }
+  .jl-banque-ligne { grid-template-columns: minmax(0, 1fr); }
+  .jl-banque-clip { grid-template-columns: 88px minmax(0, 1fr); }
+  .jl-banque-mini img { width: 88px; height: 50px; }
+  .jl-banque-clip .rg-badge { display: none; }
+  .jl-banque-outils { grid-column: 1 / -1; justify-content: flex-start; }
   .jl-lecteur { left: 8px; bottom: 8px; width: calc(100vw - 16px); }
   .jl-lecteur-fermer { right: 6px; top: -15px; }
 }

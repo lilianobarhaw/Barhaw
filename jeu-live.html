@@ -33,8 +33,11 @@
 <script src="/site.js" defer></script>
 <script src="/appli/appli.js" defer></script>
 <link rel="stylesheet" href="/sons-ecran.css">
+<link rel="stylesheet" href="/jeux-ecran.css">
 <link rel="stylesheet" href="/jeu-live.css">
 <script type="module" src="/js/jeu-live.js"></script>
+<script type="module" src="/js/blindtest.js"></script>
+<script type="module" src="/js/rang.js"></script>
 </head>
 <body class="mentions jl-page">
 <canvas id="ciel" aria-hidden="true"></canvas>
@@ -69,6 +72,24 @@
         <span class="btn btn-plein btn-petit">Jouer</span>
       </div>
     </a>
+    <a class="carte survol jl-jeu" href="#jl-blindtest">
+      <span class="jl-jeu-icone" aria-hidden="true">♫</span>
+      <div>
+        <span class="etiquette live">Nouveau</span>
+        <h2>Le blind test du chat</h2>
+        <p>Un extrait passe : le premier qui tape le bon titre dans le chat gagne le point. Le classement du live s'affiche en direct.</p>
+        <span class="btn btn-plein btn-petit">Jouer</span>
+      </div>
+    </a>
+    <a class="carte survol jl-jeu" href="#jl-rang">
+      <span class="jl-jeu-icone" aria-hidden="true">◆</span>
+      <div>
+        <span class="etiquette live">Nouveau</span>
+        <h2>Devine le rang</h2>
+        <p>Un clip de League of Legends passe, ton chat vote le rang (de Fer à Challenger), puis le vrai rang se révèle. Les joueurs envoient leurs clips.</p>
+        <span class="btn btn-plein btn-petit">Jouer</span>
+      </div>
+    </a>
     <div class="carte jl-jeu bientot">
       <span class="jl-jeu-icone" aria-hidden="true">?</span>
       <div>
@@ -91,6 +112,36 @@
     </ol>
     <div class="jl-app" id="jl-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
     <p class="jl-note">Les sons se jouent dans le lecteur de Spotify : des extraits de 30 secondes, ou les sons entiers si tu es connecté à Spotify dans ton navigateur. Passer de la musique en live peut faire couper le son de ta rediff (VOD) sur Twitch : c'est le même risque que pour toute musique en live.</p>
+  </section>
+
+  <section class="jl-partie" id="jl-blindtest" aria-labelledby="jl-bt-titre-section">
+    <div class="entete-section">
+      <p class="surtitre revele">Jeu n° 2</p>
+      <h2 class="titre-section revele" id="jl-bt-titre-section">Le blind test <span class="degrade">du chat.</span></h2>
+      <p class="sous revele">Un extrait passe dans ton live : le premier qui tape le bon titre dans le chat gagne le point. Des indices arrivent pendant l'extrait, le classement du live s'affiche dans OBS, et il s'efface à la fin.</p>
+    </div>
+    <ol class="jl-etapes revele" aria-label="Le blind test, en trois étapes">
+      <li><b>Colle le lien d'une playlist Spotify</b> (ou choisis un tournoi du site).</li>
+      <li><b>Tape le nom de ta chaîne Twitch</b> et mets le lien dans OBS : le même que pour les autres jeux.</li>
+      <li><b>Lance</b> : les extraits passent, ton chat tape les titres, les points tombent.</li>
+    </ol>
+    <div class="jl-app" id="jl-bt-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
+    <p class="jl-note">Le blind test compare les messages du chat au titre, dans ton navigateur : rien n'est gardé. Ton propre message ne compte pas (tu vois la réponse).</p>
+  </section>
+
+  <section class="jl-partie" id="jl-rang" aria-labelledby="jl-rang-titre-section">
+    <div class="entete-section">
+      <p class="surtitre revele">Jeu n° 3 · League of Legends</p>
+      <h2 class="titre-section revele" id="jl-rang-titre-section">Devine <span class="degrade">le rang.</span></h2>
+      <p class="sous revele">Un clip de League of Legends passe dans ton live, ton chat tape le rang qu'il croit (fer, bronze, argent, or, plat, émeraude, diam, master, gm ou chall), puis le vrai rang se révèle. 2 points pour le bon rang, 1 à un rang près.</p>
+    </div>
+    <ol class="jl-etapes revele" aria-label="Devine le rang, en trois étapes">
+      <li><b>Ouvre la régie</b>, branche ton chat Twitch et mets le lien dans OBS.</li>
+      <li><b>Tire un clip de la banque</b> (envoyés par les joueurs, avec leur vrai rang) : il passe dans OBS. Ou passe le tien.</li>
+      <li><b>Le chat vote, puis tu révèles</b> : les meilleurs devins montent au classement du live.</li>
+    </ol>
+    <div class="jl-app" id="jl-rang-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
+    <div class="jl-rang-clips" id="jl-rang-clips"></div>
   </section>
 </main>
 

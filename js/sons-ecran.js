@@ -22,7 +22,7 @@ function el(balise, classe, ...enfants) {
   return n;
 }
 const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max);
-function anime(n, images, options) {
+export function anime(n, images, options) {
   if (!n || typeof n.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
   try { return n.animate(images, options); } catch { return null; }
 }
@@ -207,7 +207,7 @@ export function creerEcran(racine, { confettis = true } = {}) {
 }
 
 // des confettis aux couleurs du site (dans l'élément donné)
-function pluie(zone, n = 70) {
+export function pluie(zone, n = 70) {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   const couleurs = ["#ff4f9a", "#9b4dff", "#ffcf5c", "#ff8fcb", "#d1a6ff", "#ffffff"];
   const boite = el("div", "se-confettis");
