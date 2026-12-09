@@ -777,7 +777,7 @@ POSES_SAUT = {
         corps=dict(rot=1.25, dz=0.06),
         bassin=-0.15,
         buste=dict(rot=0.0, dz=0.02),
-        tete=dict(rot=-0.78),
+        tete=dict(rot=-1.0),
         avant=dict(angles=(-2.05, 0.18, 0.6), ecart=0.12),
         arriere=(0.98, -1.47, 2.11, 0.06),
         ventre=(0.96, 1.0, 1.08),
@@ -877,13 +877,13 @@ def poser_partie(p, OS):
     if typ == "e":
         rot = R @ (d[2] if len(d) > 2 else Matrix.Identity(3))
         d2 = (M @ Vector(d[0]), tuple(d[1]), rot)
-    elif typ == "c":
-        d2 = (M @ Vector(d[0]), M @ Vector(d[1]), d[2], d[3])
+    elif typ == "c":   # un 8e champ : l'os du deuxième bout (la colonne qui s'étire entre le bassin et le buste)
+        d2 = (M @ Vector(d[0]), OS[p[7] if len(p) > 7 else os_nom] @ Vector(d[1]), d[2], d[3])
     elif typ == "o":
         d2 = (M @ d[0], M @ d[1], d[2], R @ d[3])
     else:
         d2 = ([M @ Vector(v) for v in d[0]], d[1], d[2])
-    return (nom, typ, d2, sorte, L, lev, os_nom)
+    return (nom, typ, d2, sorte, L, lev, os_nom) + tuple(p[7:])
 
 
 def rot_os(C, p):
@@ -935,12 +935,7 @@ def chat_parties(C):
         P.append(("oreille", "o", (base, pointe, s, Rt), "oreille", 0.011, 0.15, "tete"))
     P.append(("cou", "e", ((0, -0.04, 0.79), (0.2, 0.2, 0.16)), "bas", 0.055, 0.5, "buste"))
     P.append(("poitrail", "e", ((0, -0.12, 0.6), (0.22, 0.17, 0.25)), "bas", 0.066, 0.55, "buste"))
-    if OS:
-        # le corps en deux (le bas suit le bassin, le haut suit le buste), un peu écrasé ou étiré selon la pose
-        vx, vy, vz = POSES_SAUT[C["pose"]].get("ventre", (1.0, 1.0, 1.0))
-        P.append(("corps", "e", ((0, 0.08, 0.4), (0.3 * vx, 0.31 * vy, 0.3 * vz)), "dos", 0.044, 0.3, "bassin"))
-        P.append(("corps", "e", ((0, 0.04, 0.64), (0.28 * vx, 0.29 * vy, 0.28 * vz)), "dos", 0.044, 0.3, "buste"))
-    else:
+    if not OS:
         P.append(("corps", "e", ((0, 0.06, 0.52), (0.3, 0.31, 0.4)), "dos", 0.044, 0.3, "bassin"))
     for s in (-1, 1):
         k = "-" if s < 0 else "+"
@@ -966,8 +961,29 @@ def chat_parties(C):
     q = [Vector((x * sx_q, y, z)) for x, y, z in q]
     P.append(("queue", "q", (q, 0.062, 0.045), "queue", 0.05, 0.45, "bassin"))
     if OS:
-        P = [poser_partie(p, OS) for p in P]
+        P = [poser_partie(p, OS) for p in P] + corps_souple(C, OS)
     return P
+
+
+def corps_souple(C, OS, n=12):
+    """Le corps dans une pose de saut : un tube lisse le long d'une colonne souple (une courbe qui part du bassin et
+    arrive au buste), avec l'épaisseur du corps assis. Pas de bourrelets quand il s'étire ou se plie."""
+    vx = POSES_SAUT[C["pose"]].get("ventre", (1.0, 1.0, 1.0))[0]
+    z0, z1 = 0.22, 0.82
+    P0 = OS["bassin"] @ Vector((0.0, 0.06, z0))
+    P3 = OS["buste"] @ Vector((0.0, 0.06, z1))
+    L = (P3 - P0).length
+    P1 = P0 + OS["bassin"].to_3x3() @ Vector((0.0, 0.0, L / 3))
+    P2 = P3 - OS["buste"].to_3x3() @ Vector((0.0, 0.0, L / 3))
+    pts, ray = [], []
+    for i in range(n):
+        t = i / (n - 1)
+        u = 1 - t
+        pts.append(P0 * u ** 3 + P1 * (3 * u * u * t) + P2 * (3 * u * t * t) + P3 * t ** 3)
+        z = z0 + (z1 - z0) * t   # l'épaisseur du corps assis à cette hauteur
+        ray.append(0.3 * vx * math.sqrt(max(0.1, 1 - ((z - 0.52) / 0.4) ** 2)))
+    return [("corps", "c", (pts[i], pts[i + 1], ray[i], ray[i + 1]), "dos", 0.044, 0.3, "bassin" if i < (n - 1) / 2 else "buste")
+            for i in range(n - 1)]
 
 
 def maillage_partie(p):
@@ -1177,23 +1193,12 @@ def disque_iris(ri, z0, creux, nr=24, na=96):
     return V, orienter(V, F, lambda q: Vector((0, 0, 1)))
 
 
-def construire_chat(C, cam_monde):
-    note(f"{C['nom']} : formes")
-    E = dict(EXPRESSIONS.get(C.get("expr", "ouvert"), {}))
-    if "leve" in E:
-        C = dict(C, leve=C.get("leve", 0.0) + E["leve"])
-    if C.get("pose"):
-        C = dict(C, _os=squelette(C))
-    cadre = bpy.data.objects.new(C["nom"], None)
-    B.COLL.objects.link(cadre)
-    M = Matrix.Translation((C["x"], C.get("y", 0.0), 0.0)) @ Matrix.Rotation(C["rot"], 4, "Z")
-    cadre.matrix_world = M
-    cam = M.inverted() @ cam_monde
-    parts = chat_parties(C)
+def fondre(parts, nom):
+    """Les formes simples fondues en une seule peau lisse : (maillage, points, normales, triangles)."""
     lot = Lot()
     for p in parts:
         lot.ajouter(*maillage_partie(p))
-    tmp = creer("union", lot.V, lot.F, None, sub=0)
+    tmp = creer(nom, lot.V, lot.F, None, sub=0)
     rm = tmp.modifiers.new("refonte", "REMESH")
     rm.mode = "VOXEL"
     rm.voxel_size = Q["voxel"]
@@ -1204,7 +1209,6 @@ def construire_chat(C, cam_monde):
     dg = bpy.context.evaluated_depsgraph_get()
     me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
     bpy.data.objects.remove(tmp, do_unlink=True)
-    me.name = C["nom"] + "-peau"
     nv = len(me.vertices)
     co = np.empty(nv * 3, np.float32)
     me.vertices.foreach_get("co", co)
@@ -1218,7 +1222,25 @@ def construire_chat(C, cam_monde):
     me.calc_loop_triangles()
     tri = np.empty(len(me.loop_triangles) * 3, np.int32)
     me.loop_triangles.foreach_get("vertices", tri)
-    tri = tri.reshape(-1, 3)
+    return me, co, nr, tri.reshape(-1, 3)
+
+
+def construire_chat(C, cam_monde):
+    note(f"{C['nom']} : formes")
+    E = dict(EXPRESSIONS.get(C.get("expr", "ouvert"), {}))
+    if "leve" in E:
+        C = dict(C, leve=C.get("leve", 0.0) + E["leve"])
+    if C.get("pose"):
+        C = dict(C, _os=squelette(C))
+    cadre = bpy.data.objects.new(C["nom"], None)
+    B.COLL.objects.link(cadre)
+    M = Matrix.Translation((C["x"], C.get("y", 0.0), 0.0)) @ Matrix.Rotation(C["rot"], 4, "Z")
+    cadre.matrix_world = M
+    cam = M.inverted() @ cam_monde
+    parts = chat_parties(C)
+    me, co, nr, tri = fondre(parts, "union")
+    me.name = C["nom"] + "-peau"
+    nv = len(co)
     co_r = au_repos(C, parts, co)   # la même peau, sur le chat assis (= co hors des poses de saut)
     note(f"{C['nom']} : peau {nv} points")
 
@@ -1628,19 +1650,31 @@ def construire_chat(C, cam_monde):
         elif acc == "collier":
             c0 = Vector((0, -0.045, 0.775))
             axe = Vector((0, -0.42, 1.0)).normalized()
-            if C.get("_os"):   # le cou suit le buste
-                c0 = C["_os"]["buste"] @ c0
-                axe = (C["_os"]["buste"].to_3x3() @ axe).normalized()
+            pres, Mb = sur_peau, None
+            if C.get("_os"):
+                # dans une pose de saut, le collier se fait sur le chat assis (là, il épouse bien le cou),
+                # puis il suit le buste : sinon il s'accroche aux pattes levées ou au dos
+                me0, co0, _, tri0 = fondre(chat_parties({k: v for k, v in C.items() if k != "_os"}), "union-assis")
+                bpy.data.meshes.remove(me0)
+                bvh0 = BVHTree.FromPolygons([tuple(v) for v in co0], [tuple(t) for t in tri0])
+
+                def pres(p, decal=0.0):
+                    loc, nrm, _, _ = bvh0.find_nearest(Vector(p))
+                    return loc + nrm * decal, nrm
+                Mb = C["_os"]["buste"]
             Pc = []
             e1, e2, _ = cadre_de(axe, Vector((1, 0, 0)))
             for i in range(96):
                 uu = TAU * i / 96
                 dirc = e1 * math.cos(uu) + e2 * math.sin(uu)
-                surf, nn = sur_peau(c0 + dirc * 0.3, 0.0)
+                surf, nn = pres(c0 + dirc * 0.3, 0.0)
                 Pc.append(surf + nn * 0.034)
+            devant = min(Pc, key=lambda q: q.y)
+            if Mb is not None:
+                Pc = [Mb @ q for q in Pc]
+                devant = Mb @ devant
             V, F = tube(Pc, [0.016] * len(Pc), 12, boucle=True)
             creer("collier", V, F, mat_simple("cuir-rouge", "#a3203d", rough=0.42, coat=0.2, bosses=0.08, echelle=120), cadre, sub=1)
-            devant = min(Pc, key=lambda q: q.y)
             V, F = tore(devant - Z * 0.02, Vector((1, 0, 0)), 0.012, 0.003)
             creer("anneau", V, F, B.mat("#f4c24f", "laiton"), cadre, sub=1)
             pc = devant - Z * 0.065 - Vector((0, 0.012, 0))
