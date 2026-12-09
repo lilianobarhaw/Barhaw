@@ -402,13 +402,13 @@
   // les mêmes liens (avec leurs pastilles « Live », compteurs…) sont rangés dans 4 rubriques : un menu déroulant en haut
   // sur ordinateur, une barre en bas de l'écran sur téléphone. Si la VF 1.0 se referme (le bot la retient), tout revient.
   const RUBRIQUES_VF = [
-    { id: "live", nom: "Le Live", court: "Live", icone: "camera", liens: ["chaine", "jeu-live", "boss-live", "mer", "barhaw-show", "evenements"] },
+    { id: "live", nom: "Le Live", court: "Live", icone: "camera", liens: ["chaine", "jeu-live", "boss-live", "barhaw-show", "evenements"] },
     { id: "aventure", nom: "L'Aventure", court: "Aventure", icone: "bouteille", liens: ["grandline", "guerre", "creatures", "fruits", "chasse", "pirate", "battle", "chopper"] },
-    { id: "jeux", nom: "Les Jeux", court: "Jeux", icone: "borne", liens: ["jeux", "cartes", "faille"] },
+    { id: "jeux", nom: "Les Jeux", court: "Jeux", icone: "borne", liens: ["jeux", "faille"] },
     { id: "commu", nom: "La Commu", court: "Commu", icone: "chopes", liens: ["bahriot", "potes", "youtube", "discord"] },
   ];
   const LIENS_VF = {
-    chaine: ["camera", "Le live, le tchat, le planning"], "jeu-live": ["borne", "Des jeux pour tous les streameurs"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en mars"],
+    chaine: ["camera", "Le live, le tchat, le planning"], "jeu-live": ["borne", "Des jeux pour tous les streameurs"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en avril"],
     evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], pirate: ["epees", "Ta figurine 3D pour l'île"], battle: ["epees", "L'Île sans retour, en live : ton chat se bat"],
     chopper: ["gamelle", "La mascotte à faire vivre"], jeux: ["borne", "Les mini-jeux et leurs records"], cartes: ["coffre", "La collection de la commu"],
     faille: ["epees", "Les games de LoL entre potes"], bahriot: ["trophee", "Toute la flotte sur les jeux Riot"], potes: ["chopes", "Les streamers potes"], youtube: ["clap", "Les vidéos"], discord: ["cloche", "Rejoindre le serveur"],
@@ -2741,6 +2741,11 @@
 
   // ---------- les cartes à collectionner ----------
   // Le tirage est fait par le bot (une carte par jour et par membre) : la page ne fait qu'afficher.
+  // LES CARTES DE LA COMMU sont retirées du site (9/12/2026) : leur partie reste dans la page, cachée, rien n'est demandé
+  // au bot, et le reste du site n'en parle plus (les éclats des jeux, la carte trophée du boss, les gains). Pour les
+  // remettre : CARTES_RETIREES = false, et enlever « hidden » sur leur partie et leur lien du menu (index.html), puis
+  // remettre « cartes » dans la rubrique Jeux (RUBRIQUES_VF).
+  const CARTES_RETIREES = true;
   let mesCartes = null; // l'album du membre connecté : { possede, nb, total, tirageDuJour, eclats, bonus, prochain, derniere, complet }
   let cartesPasMembre = false;
   let tirageEnCours = false;
@@ -2911,6 +2916,7 @@
   }
 
   async function chargerMesCartes() {
+    if (CARTES_RETIREES) return;
     if (!moi?.connecte) { mesCartes = null; rendreCartes(); return; }
     const { status, d } = await demanderCartes("cartes");
     if (status === 401) { moi = { connecte: false }; rendreCompte(); }
@@ -3076,6 +3082,7 @@
   }
 
   function rendreCartes(opts = {}) {
+    if (CARTES_RETIREES) return;
     rendreTirage(opts);
     rendreAlbum();
     rendreCollectionneurs();
@@ -3094,7 +3101,7 @@
       const d = await r.json().catch(() => ({ erreur: "Réponse illisible, réessaie." }));
       if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
       if (d.jeux) mesJeux = d.jeux;
-      if (d.cartes) { mesCartes = d.cartes; if (!$("tirage")?.querySelector(".retourne")) rendreTirage(); }
+      if (d.cartes && !CARTES_RETIREES) { mesCartes = d.cartes; if (!$("tirage")?.querySelector(".retourne")) rendreTirage(); }
       if (d.butin) recevoirButin(d.butin);
       return { status: r.status, d };
     } catch {
@@ -3121,12 +3128,13 @@
   // les petits messages de fin de partie : record, éclat
   const messagesFin = (f) => [
     f.record ? el("p", { class: "jeu-bravo", text: "Nouveau record du site !" }) : f.perso ? el("p", { class: "jeu-bravo", text: "Nouveau record perso !" }) : null,
-    f.eclat ? el("p", { class: "jeu-bravo", text: "+1 éclat pour tes cartes 💎" }) : null,
-    f.eclatPlafond ? el("p", { class: "note", text: `Tu as déjà gagné tes ${infosJeux()?.eclatsParJour || 2} éclats du jour avec les jeux.` }) : null,
+    f.eclat && !CARTES_RETIREES ? el("p", { class: "jeu-bravo", text: "+1 éclat pour tes cartes 💎" }) : null,
+    f.eclatPlafond && !CARTES_RETIREES ? el("p", { class: "note", text: `Tu as déjà gagné tes ${infosJeux()?.eclatsParJour || 2} éclats du jour avec les jeux.` }) : null,
     f.butin && (f.butin.degats || f.butin.berrys) ? el("p", { class: "jeu-butin", text: texteButin(f.butin) }) : null,
   ];
   const noteEclat = (jeu, seuil) => {
     if (!moi?.connecte) return "Connecte-toi avec Discord pour que ton score compte.";
+    if (CARTES_RETIREES) return `${seuil} = un bon score : il frappe le boss plus fort.`;
     if (mesJeux && mesJeux.eclatsDuJour >= (mesJeux.eclatsParJour || 2)) return "Éclats du jour déjà gagnés avec les jeux.";
     if (jeu?.eclatRecu) return "Éclat du jour déjà gagné avec ce jeu.";
     return `${seuil} = 1 éclat pour tes cartes.`;
@@ -3147,7 +3155,7 @@
     if (f.butin?.degats) gains.push(["⚔️", `−${nombre(f.butin.degats)} PV au boss de la semaine`]);
     if (f.butin?.berrys) gains.push(["฿", `+${berrys(f.butin.berrys)} sur ton avis de recherche`]);
     if (f.milles) gains.push(["⛵", `+${nombre(f.milles)} mille${f.milles > 1 ? "s" : ""} pour ton navire sur GRAND LINE`]);
-    if (f.eclat) gains.push(["💎", "+1 éclat pour tes cartes"]);
+    if (f.eclat && !CARTES_RETIREES) gains.push(["💎", "+1 éclat pour tes cartes"]);
     const rang = moi?.connecte ? (semaine || []).findIndex((x) => x.nom === moi.nom) + 1 : 0;
     return el("div", { class: "jeu-ecran jeu-fin-vf" },
       el("p", { class: "jeu-gros degrade", text: gros }),
@@ -3159,7 +3167,7 @@
         ? el("div", { class: "jeu-gains" },
           el("p", { class: "jeu-gains-titre", text: "Ce que ta partie a rapporté" }),
           gains.length ? el("ul", {}, gains.map(([i, t]) => el("li", {}, el("span", { "aria-hidden": "true", text: i }), el("span", { text: t })))) : el("p", { class: "note", text: "Rien cette fois : vise un meilleur score !" }),
-          f.eclatPlafond ? el("p", { class: "note", text: `Tes ${infosJeux()?.eclatsParJour || 2} éclats du jour sont déjà gagnés.` }) : null,
+          f.eclatPlafond && !CARTES_RETIREES ? el("p", { class: "note", text: `Tes ${infosJeux()?.eclatsParJour || 2} éclats du jour sont déjà gagnés.` }) : null,
           rang ? el("p", { class: "jeu-rang", text: `Tu es ${rang === 1 ? "1er" : `${rang}e`} du classement de la semaine` }) : null,
         )
         : el("a", { class: "btn btn-contour btn-petit", href: "/api/auth/login", text: "Se connecter avec Discord" }),
@@ -4433,7 +4441,7 @@
     if (b.etat !== "vivant") {
       return [
         el("p", { class: "boss-fini", text: b.etat === "vaincu" ? `Vaincu ! Coup final : ${b.coupFinal?.nom || "?"}.` : "Il s'est enfui…" }),
-        m?.trophee ? el("p", { class: "jeu-bravo", text: "🏆 Tu as gagné sa carte trophée : elle est dans ton album." }) : null,
+        m?.trophee && !CARTES_RETIREES ? el("p", { class: "jeu-bravo", text: "🏆 Tu as gagné sa carte trophée : elle est dans ton album." }) : null,
         el("p", { class: "note", text: "Le prochain boss arrive lundi à 0 h." }),
       ];
     }
@@ -4512,7 +4520,7 @@
           el("ul", { class: "boss-regles" },
             el("li", {}, el("span", { text: "L'attaque du jour (sur le site)" }), el("b", { text: `${(D.attaque || [8, 20]).join(" à ")} · critique ×3` })),
             el("li", {}, el("span", { text: "Une partie de jeu finie" }), el("b", { text: `${D.partie ?? 3} (+${D.bonScore ?? 5} bon score, +${D.recordSite ?? 15} record)` })),
-            el("li", {}, el("span", { text: "Ta carte du jour" }), el("b", { text: `${D.carte ?? 3} (+${D.legendaire ?? 12} légendaire)` })),
+            CARTES_RETIREES ? null : el("li", {}, el("span", { text: "Ta carte du jour" }), el("b", { text: `${D.carte ?? 3} (+${D.legendaire ?? 12} légendaire)` })),
             el("li", {}, el("span", { text: "Nourrir ou jouer avec Chopper" }), el("b", { text: String(D.chopper ?? 2) })),
             el("li", {}, el("span", { text: "Une bonne game de LoL (La Faille des potes)" }), el("b", { text: `${D.faille?.["S+"] ?? 15} (S+), ${D.faille?.S ?? 10} (S), ${D.faille?.A ?? 5} (A)` })),
             el("li", {}, el("span", { text: "Avec ton avis de recherche : un message sur le Discord" }), el("b", { text: `${D.message ?? 1} (15 par jour)` })),
@@ -4717,13 +4725,13 @@
     const l = [
       ["Un message sur le Discord", `${berrys(G.message ?? 500)} (${k(G.messageLive ?? 1000)} en live)`],
       ["Venir à un live", berrys(G.live ?? 30000)],
-      ["Une nouvelle carte", `${berrys(G.carteNouvelle ?? 10000)} (légendaire ${k(G.carteLegendaire ?? 50000)})`],
+      CARTES_RETIREES ? null : ["Une nouvelle carte", `${berrys(G.carteNouvelle ?? 10000)} (légendaire ${k(G.carteLegendaire ?? 50000)})`],
       ["Une partie de jeu", `${berrys(G.partie ?? 2000)} (record +${k(G.recordSite ?? 100000)})`],
       ["Une game de LoL notée S+ (La Faille)", `${berrys(G.failleSPlus ?? 40000)} (S ${k(G.failleS ?? 20000)}, A ${k(G.failleA ?? 8000)})`],
       ["Un dégât au boss", berrys(G.degat ?? 500)],
       ["Le boss vaincu", berrys(G.bossVaincu ?? 100000)],
     ];
-    return el("ul", { class: "wanted-gains" }, l.map(([a, b]) => el("li", {}, el("span", { text: a }), el("b", { text: b }))));
+    return el("ul", { class: "wanted-gains" }, l.filter(Boolean).map(([a, b]) => el("li", {}, el("span", { text: a }), el("b", { text: b }))));
   }
   function rendreWanted({ nouveau = false } = {}) {
     const z = $("wanted");
@@ -4753,7 +4761,7 @@
         el("div", { class: "wanted-apercu" }, affiche(pourLa3D)),
         el("div", { class: "wanted-infos" },
           el("h3", { text: "Crée ton avis de recherche" }),
-          el("p", { text: "Ta prime démarre à 50 000 ฿ (plus 10 000 par carte déjà dans ton album), puis elle monte avec :" }),
+          el("p", { text: CARTES_RETIREES ? "Ta prime démarre à 50 000 ฿, puis elle monte avec :" : "Ta prime démarre à 50 000 ฿ (plus 10 000 par carte déjà dans ton album), puis elle monte avec :" }),
           gainsListe(),
           el("p", { class: "note", text: "Le bot compte seulement qui écrit, il ne lit jamais tes messages. Ton pseudo, ta photo et ta prime s'affichent sur le site et sur le Discord. Tu peux retirer ton avis quand tu veux." }),
           el("button", { class: "btn btn-plein", type: "button", onclick: creerAvis, disabled: creationEnCours, text: creationEnCours ? "On imprime l'affiche…" : "📜 Créer mon avis de recherche" }),
@@ -5610,7 +5618,7 @@
     ["💬", "Un message sur le Discord", "message", "par minute"],
     ["🎙️", "Une minute en vocal à plusieurs", "vocal", "par personne"],
     ["🎮", "Une partie sur un jeu du site", "partie", ""],
-    ["🃏", "La carte du jour (légendaire : beaucoup plus)", "carte", ""],
+    // (🃏 la carte du jour : retirée avec les cartes de la commu, le 9/12/2026)
     ["🍖", "Nourrir ou jouer avec Chopper", "chopper", ""],
     ["⚔️", "L'attaque du jour contre le boss", "boss", ""],
     ["🎯", "Une game de LoL sur la Faille (S+ : 40)", "faille", "selon la note"],
@@ -9406,7 +9414,7 @@
     rendreChopper();
     rendreTournoi();
     rendreClassementJeu();
-    if (!tirageEnCours) { rendreAlbum(); rendreCollectionneurs(); if (!$("tirage")?.querySelector(".retourne")) rendreTirage(); }
+    if (!tirageEnCours && !CARTES_RETIREES) { rendreAlbum(); rendreCollectionneurs(); if (!$("tirage")?.querySelector(".retourne")) rendreTirage(); }
     rendreJeux();
     rendreChasse();
     rendreIle();
@@ -9552,7 +9560,8 @@
       el("p", { class: "note", text: `${nombre(f.relies || 0)} ${(f.relies || 0) > 1 ? "fidèles reliés" : "fidèle relié"} · seuls ceux qui ont relié leur Twitch apparaissent, avec leur pseudo Discord. Twitch ne compte que les viewers connectés au chat (connectés à leur compte, chat ouvert).` }),
     );
   }
-  // ---------- la VF 1.0 : LE BARHAW SHOW (mars 2027 ; d'abord prévu en février, décalé d'un mois le 3/12/2026) ----------
+  // ---------- la VF 1.0 : LE BARHAW SHOW (du 29 mars au 25 avril 2027 ; d'abord prévu en février, décalé d'un mois le
+  // 3/12/2026, puis encore d'un mois le 9/12/2026) ----------
   // 4 équipes de 5, chacune menée par un streameur qui joue aussi. 4 semaines : chaque semaine, un petit tournoi sur le jeu
   // d'une des équipes (elle joue « à domicile ») : les demi-finales le vendredi à 21 h, la finale et le match pour la 3e place
   // le samedi à 21 h. 10, 6, 3 et 1 points selon la place ; au bout du mois, le meilleur total gagne le Show.
@@ -9560,9 +9569,9 @@
   // { "1": [1er, 2e, 3e, 4e] (identifiants d'équipe) }, equipes: { kikso: { joueurs: [...] } } }) ; sans eux : le programme,
   // les équipes (4 joueurs à révéler chacune) et un classement à zéro. L'ordre des semaines et les soirs se changent ici :
   // le mois affiché (l'affiche, le surtitre de la partie, la ligne du menu) suit ces dates tout seul. Deux endroits ne
-  // suivent pas : la fin du trailer (videos/show-trailer-*, « MARS 2027 » est dans l'image) et, dans le bot, le dévoilement
+  // suivent pas : la fin du trailer (videos/show-trailer-*, « AVRIL 2027 » est dans l'image ; outils/show-trailer/LISEZMOI.md) et, dans le bot, le dévoilement
   // de la carte de la Guerre des commus, calé sur la finale du Show (lib/guerre.js : GUERRE.ouverture).
-  // (Les soirs sont écrits à l'heure d'hiver, +01:00 : à revoir si un soir passe après le dernier dimanche de mars.)
+  // (Les soirs sont écrits à l'heure d'été, +02:00 : elle commence le dimanche 28 mars 2027 ; un soir avant s'écrit en +01:00.)
   const SHOW = {
     titre: "Le Barhaw Show",
     points: [10, 6, 3, 1],
@@ -9573,26 +9582,28 @@
       { id: "moode", capitaine: "Moode", twitch: "m_oo_de", c1: "#2fc4a8", c2: "#1e5fd6", vif: "#3fdcbf" },
     ],
     semaines: [
-      { n: 1, equipe: "kikso", jeu: "VALORANT", mode: "5 contre 5", icone: "viseur", du: "2027-03-01", au: "2027-03-07", demies: "2027-03-05T21:00:00+01:00", finale: "2027-03-06T21:00:00+01:00" },
-      { n: 2, equipe: "veyzo", jeu: "Rainbow Six Siege", mode: "5 contre 5", icone: "bouclier", du: "2027-03-08", au: "2027-03-14", demies: "2027-03-12T21:00:00+01:00", finale: "2027-03-13T21:00:00+01:00" },
-      { n: 3, equipe: "moode", jeu: "Fortnite", mode: "Zone Wars, 5 contre 5", icone: "zone", du: "2027-03-15", au: "2027-03-21", demies: "2027-03-19T21:00:00+01:00", finale: "2027-03-20T21:00:00+01:00" },
-      { n: 4, equipe: "liliano", jeu: "League of Legends", mode: "5 contre 5", icone: "epees", du: "2027-03-22", au: "2027-03-28", demies: "2027-03-26T21:00:00+01:00", finale: "2027-03-27T21:00:00+01:00" },
+      { n: 1, equipe: "kikso", jeu: "VALORANT", mode: "5 contre 5", icone: "viseur", du: "2027-03-29", au: "2027-04-04", demies: "2027-04-02T21:00:00+02:00", finale: "2027-04-03T21:00:00+02:00" },
+      { n: 2, equipe: "veyzo", jeu: "Rainbow Six Siege", mode: "5 contre 5", icone: "bouclier", du: "2027-04-05", au: "2027-04-11", demies: "2027-04-09T21:00:00+02:00", finale: "2027-04-10T21:00:00+02:00" },
+      { n: 3, equipe: "moode", jeu: "Fortnite", mode: "Zone Wars, 5 contre 5", icone: "zone", du: "2027-04-12", au: "2027-04-18", demies: "2027-04-16T21:00:00+02:00", finale: "2027-04-17T21:00:00+02:00" },
+      { n: 4, equipe: "liliano", jeu: "League of Legends", mode: "5 contre 5", icone: "epees", du: "2027-04-19", au: "2027-04-25", demies: "2027-04-23T21:00:00+02:00", finale: "2027-04-24T21:00:00+02:00" },
     ],
   };
   const SOIR_SHOW = 4 * 3_600_000; // un soir de match dure environ 4 h
   const fmtSoir = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short" });
   const fmtMoisLong = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", month: "long" });
   const fmtMoisAn = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", month: "long", year: "numeric" });
-  const jourParis = (t) => new Date(t).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }); // « 2027-03-05 »
-  // le mois du Show, lu dans ses dates : « mars », « Mars 2027 »
+  const jourParis = (t) => new Date(t).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }); // « 2027-04-02 »
+  // le mois du Show, lu dans ses dates (le soir du premier match) : « avril », « Avril 2027 »
   const moisShow = (annee = false) => (annee ? majuscule(fmtMoisAn.format(new Date(ms(SHOW.semaines[0].demies)))) : fmtMoisLong.format(new Date(ms(SHOW.semaines[0].demies))));
   const equipeShow = (id) => SHOW.equipes.find((e) => e.id === id) || SHOW.equipes[0];
   const placeTexte = (p) => (p === 1 ? "1er" : `${p}e`);
   const ptsTexte = (n) => `${n} pt${n > 1 ? "s" : ""}`;
-  const soirShow = (t) => `${majuscule(fmtSoir.format(new Date(ms(t))))} · ${heure(ms(t))}`; // « Ven. 5 mars · 21 h »
+  const soirShow = (t) => `${majuscule(fmtSoir.format(new Date(ms(t))))} · ${heure(ms(t))}`; // « Ven. 2 avr. · 21 h »
   function periodeShow(w) {
     const j = (d) => { const n = Number(d.slice(8, 10)); return n === 1 ? "1er" : String(n); };
-    return `du ${j(w.du)} au ${j(w.au)} ${fmtMoisLong.format(new Date(`${w.au}T12:00:00+01:00`))}`;
+    const mois = (d) => fmtMoisLong.format(new Date(`${d}T12:00:00Z`));
+    // « du 5 au 11 avril », ou « du 29 mars au 4 avril » quand la semaine change de mois
+    return w.du.slice(0, 7) === w.au.slice(0, 7) ? `du ${j(w.du)} au ${j(w.au)} ${mois(w.au)}` : `du ${j(w.du)} ${mois(w.du)} au ${j(w.au)} ${mois(w.au)}`;
   }
   const styleEquipe = (e) => `--c1:${e.c1};--c2:${e.c2};--sh-vif:${e.vif};--sh-texte:${clair(e.c1) ? "#12050d" : "#fff"}`;
   const emblemeShow = (e, classe = "") => el("span", { class: `sh-embleme${classe ? ` ${classe}` : ""}`, style: styleEquipe(e), "aria-hidden": "true", text: e.capitaine[0] });
@@ -9646,7 +9657,7 @@
     if ([...(ev.aVenir || []), ...(ev.passes || [])].some((e) => /barhaw\s*show/i.test(String(e?.titre || "")))) return ev;
     const t = Date.now();
     const debut = ms(SHOW.semaines[0].demies);
-    const fin = ms(`${SHOW.semaines.at(-1).finale.slice(0, 10)}T00:00:00+01:00`);
+    const fin = ms(`${SHOW.semaines.at(-1).finale.slice(0, 10)}T00:00:00${SHOW.semaines.at(-1).finale.slice(19)}`); // minuit, heure de Paris
     const show = {
       id: "barhaw-show", type: "show", titre: SHOW.titre, debut, heure: true, fin, ancre: "barhaw-show",
       description: "4 équipes de 5 menées par Liliano, Kikso, Veyzo et Moode. Un jeu par semaine : VALORANT, Rainbow Six Siege, Fortnite (Zone Wars) et League of Legends. Une seule équipe gagne le Show.",
@@ -10319,8 +10330,8 @@
 
   // ---------- la VF 1.0 : la Guerre des commus (le bot compte : lib/guerre.js) ----------
   // Les commus de la flotte se disputent les îles de GRAND LINE, avec une bataille chaque soir à 21 h (saison 1 : du
-  // lundi 29 mars au dimanche 18 avril 2027 ; la carte se dévoile le samedi 27 mars, à la finale du Show ; ces dates
-  // viennent du bot, décalées d'un mois le 3/12/2026 avec le Barhaw Show). Avant : les dates et le compte à
+  // lundi 26 avril au dimanche 16 mai 2027 ; la carte se dévoile le samedi 24 avril, à la finale du Show ; ces dates
+  // viennent du bot, décalées d'un mois le 3/12/2026 puis le 9/12/2026, avec le Barhaw Show). Avant : les dates et le compte à
   // rebours. Ensuite : la carte (en 3D quand l'appareil suit, js/guerre-3d.js ; sinon en 2D, avec les images des îles),
   // le vote, ses troupes, les armées du jour, le journal des batailles. Jamais le pseudo d'un joueur : seulement les
   // commus, et ses propres troupes ; les votes de sa commu ne se voient que dans sa commu.
@@ -11171,6 +11182,10 @@
   const SONS_MER = ["br-tic", "br-cymbale", "pop", "impact", "victoire", "br-paillettes", "br-fanfare"];
   const tempsMer = (s) => { if (s === null || s === undefined) return "—"; const m = Math.floor(s / 60); const x = (s - m * 60).toFixed(2).replace(".", ","); return m ? `${m}:${x.padStart(5, "0")}` : `${x} s`; };
   const rangMer = (n) => (n === 1 ? "1er" : `${n}e`);
+  // LA MER EN DIRECT est retirée du site (9/12/2026) : sa partie reste dans la page, cachée, et rien n'est demandé au bot.
+  // Pour la remettre : MER_RETIREE = false, enlever « hidden » sur son lien du menu (index.html), remettre « mer » dans la
+  // rubrique Live (RUBRIQUES_VF), et la rallumer dans le bot (MER_RETIREE dans son bot.js).
+  const MER_RETIREE = true;
   function infosMer() {
     const pub = donnees?.mer || null;
     if (!pub && !maMer) return null;
@@ -11277,6 +11292,7 @@
   function rendreMer() {
     const section = $("mer"), z = $("mer-carte");
     if (!section || !z) return;
+    if (MER_RETIREE) { section.hidden = true; const p = $("pastille-mer"); if (p) p.hidden = true; return; }
     const m = infosMer();
     const vf = document.documentElement.classList.contains("v4");
     // avant la VF, le site public ne dit rien de la mer : Liliano (son aperçu) la demande au bot
@@ -11849,7 +11865,7 @@
     ileDemarrer();
     suivreFaille();
     suivreGrandLine();
-    suivreMer();
+    if (!MER_RETIREE) suivreMer();
     suivreTrailerShow();
     arbreChats();
     // la V4 : la classe v4 dès le départ (selon la date), puis à l'heure pile ; les liens directs vers un navire
