@@ -23,25 +23,36 @@ const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ
 const debutTour = (n, r) => n - n / 2 ** r;
 const nbTours = (n) => Math.round(Math.log2(n));
 function tourDe(n, k) { let r = 0; while (r < nbTours(n) - 1 && k >= debutTour(n, r + 1)) r++; return r; }
-function participants(n, g, k) {
+// « p » : le tirage de la partie (l'ordre des sons au premier tour, tiré au sort à chaque partie) ; sans tirage (les
+// parties d'avant), l'ordre de la liste
+function participants(n, g, k, p = null) {
   const r = tourDe(n, k);
   const i = k - debutTour(n, r);
-  if (r === 0) return [2 * i, 2 * i + 1];
+  if (r === 0) return p ? [p[2 * i], p[2 * i + 1]] : [2 * i, 2 * i + 1];
   const avant = debutTour(n, r - 1);
   return [g[avant + 2 * i], g[avant + 2 * i + 1]];
 }
 const NOMS_TOURS = { 2: "Finale", 4: "Demi-finales", 8: "Quarts de finale", 16: "Huitièmes de finale", 32: "Seizièmes de finale", 64: "Trente-deuxièmes de finale" };
 const nomTour = (n, r) => NOMS_TOURS[n / 2 ** r] || "Tour";
 function ouEnEst(n, k) { const r = tourDe(n, k); return { r, tour: nomTour(n, r), duel: k - debutTour(n, r) + 1, duels: n / 2 ** (r + 1), finale: k === n - 2 }; }
-const encoder = (g) => g.map((x) => ALPHABET[x]).join("");
-function decoder(code, n) {
-  if (typeof code !== "string" || !TAILLES.includes(n) || code.length !== n - 1) return null;
-  const g = [...code].map((c) => ALPHABET.indexOf(c));
-  if (g.some((x) => x < 0 || x >= n)) return null;
-  for (let k = 0; k < g.length; k++) { const [a, b] = participants(n, g, k); if (g[k] !== a && g[k] !== b) return null; }
-  return g;
-}
 const melanger = (liste) => { const l = [...liste]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+// le tirage d'une nouvelle partie : les sons dans un ordre au hasard (les duels changent à chaque partie)
+const tirer = (n) => (window.__tirageFixe ? [...Array(n).keys()] : melanger([...Array(n).keys()])); // (les essais le fixent)
+const estTirage = (p, n) => Array.isArray(p) && p.length === n && new Set(p).size === n && p.every((x) => Number.isInteger(x) && x >= 0 && x < n);
+const lireTirage = (code, n) => { const p = typeof code === "string" ? [...code].map((c) => ALPHABET.indexOf(c)) : null; return estTirage(p, n) ? p : null; };
+// une partie tient dans un petit code (c'est aussi le lien de partage) : le tirage (un caractère par son), puis un
+// caractère par duel (le gagnant). Les codes d'avant le tirage au sort (n - 1 caractères) gardent l'ordre de la liste.
+const encoder = (g, p = null) => (p ? p.map((x) => ALPHABET[x]).join("") : "") + g.map((x) => ALPHABET[x]).join("");
+function decoder(code, n) { // → { g, p } (p : null pour un code d'avant)
+  if (typeof code !== "string" || !TAILLES.includes(n)) return null;
+  let p = null;
+  let reste = code;
+  if (code.length === 2 * n - 1) { p = lireTirage(code.slice(0, n), n); if (!p) return null; reste = code.slice(n); } else if (code.length !== n - 1) return null;
+  const g = [...reste].map((c) => ALPHABET.indexOf(c));
+  if (g.some((x) => x < 0 || x >= n)) return null;
+  for (let k = 0; k < g.length; k++) { const [a, b] = participants(n, g, k, p); if (g[k] !== a && g[k] !== b) return null; }
+  return { g, p };
+}
 
 // ---------- les demandes au site ----------
 async function agir(action, extra = {}) {
@@ -292,20 +303,21 @@ async function choisirVs(t) {
 // =====================================================================================================================
 // LA PARTIE (seul) : les duels, puis le champion
 // =====================================================================================================================
-let partie = null; // { t, g: [] }
+let partie = null; // { t, g: [], p: le tirage }
+const nouvellePartie = (t) => ({ t, g: [], p: tirer(t.sons.length) });
 async function vuePartie(id) {
   attente();
   const t = await chargerTournoi(id);
   if (!t) { vider(app(), boutonRetour(), el("p", { class: "jl-vide", text: "Ce tournoi n'existe pas (ou plus)." })); return; }
-  if (!partie || partie.t.id !== t.id || partie.fini) partie = { t, g: [] };
+  if (!partie || partie.t.id !== t.id || partie.fini) partie = nouvellePartie(t);
   dessinerDuel();
 }
 function dessinerDuel() {
-  const { t, g } = partie;
+  const { t, g, p } = partie;
   const n = t.sons.length;
   const k = g.length;
   if (k >= n - 1) return finPartie();
-  const [ia, ib] = participants(n, g, k);
+  const [ia, ib] = participants(n, g, k, p);
   const a = t.sons[ia];
   const b = t.sons[ib];
   const ou = ouEnEst(n, k);
@@ -325,7 +337,14 @@ function dessinerDuel() {
       el("div", { class: "jl-duel-vs", "aria-hidden": "true" }, el("span", { text: "VS" })),
       cote(b, ib, "b", "→")),
     el("div", { class: "jl-partie-bas" },
-      k ? el("button", { type: "button", class: "jl-lien", onclick: () => { arreter(); partie.g.pop(); dessinerDuel(); }, text: "↶ Revenir au duel d'avant" }) : el("span"),
+      el("div", { class: "jl-partie-liens" },
+        k ? el("button", { type: "button", class: "jl-lien", onclick: () => { arreter(); partie.g.pop(); dessinerDuel(); }, text: "↶ Revenir au duel d'avant" }) : null,
+        el("button", { type: "button", class: "jl-lien", onclick: () => {
+          if (k && !window.confirm("Arrêter cette partie ? Tes duels seront perdus.")) return;
+          arreter();
+          partie = null;
+          aller(`/jeu-live?t=${encodeURIComponent(t.id)}`);
+        }, text: "✕ Arrêter la partie" })),
       el("p", { class: "jl-astuce", text: "Clavier : 1 et 2 pour écouter, ← et → pour garder." })));
 }
 function garderSon(i, cle) {
@@ -347,12 +366,12 @@ document.addEventListener("keydown", (e) => {
 });
 
 async function finPartie() {
-  const { t, g } = partie;
+  const { t, g, p } = partie;
   partie.fini = true;
-  const code = encoder(g);
+  const code = encoder(g, p);
   history.replaceState(null, "", `/jeu-live?t=${encodeURIComponent(t.id)}&r=${code}`);
   const note = el("p", { class: "jl-note-partie", text: moi?.connecte ? "Ta partie part au classement du peuple…" : "" });
-  dessinerResultat(t, g, { moiMeme: true, note });
+  dessinerResultat(t, g, { p, moiMeme: true, note });
   if (moi?.connecte) {
     const r = await agir("resultat", { tournoi: t.id, code });
     if (r.ok) {
@@ -367,14 +386,14 @@ async function finPartie() {
 }
 
 // le tableau complet : une colonne par tour
-function tableau(t, g) {
+function tableau(t, g, p = null) {
   const n = t.sons.length;
   const colonnes = [];
   for (let r = 0; r < nbTours(n); r++) {
     const duels = [];
     for (let k = debutTour(n, r); k < debutTour(n, r + 1); k++) {
       if (k >= g.length) break;
-      const [a, b] = participants(n, g, k);
+      const [a, b] = participants(n, g, k, p);
       duels.push(el("div", { class: "jl-tb-duel" }, [a, b].map((s) => el("div", { class: `jl-tb-son${g[k] === s ? " gagne" : ""}` }, imageSon(t.sons[s], 250, "jl-tb-image"), el("span", { text: t.sons[s].t })))));
     }
     colonnes.push(el("div", { class: "jl-tb-colonne" }, el("h4", { text: nomTour(n, r) }), el("div", { class: "jl-tb-duels" }, duels)));
@@ -383,10 +402,10 @@ function tableau(t, g) {
   colonnes.push(el("div", { class: "jl-tb-colonne champion" }, el("h4", { text: "Champion" }), el("div", { class: "jl-tb-duels" }, el("div", { class: "jl-tb-son gagne grand" }, imageSon(champion, 250, "jl-tb-image"), el("span", { text: champion.t })))));
   return el("div", { class: "jl-tableau", tabindex: "0", "aria-label": "Le tableau du tournoi" }, colonnes);
 }
-function dessinerResultat(t, g, { moiMeme = false, note = null } = {}) {
+function dessinerResultat(t, g, { p = null, moiMeme = false, note = null } = {}) {
   const n = t.sons.length;
   const champion = t.sons[g[n - 2]];
-  const lien = `${location.origin}/jeu-live?t=${encodeURIComponent(t.id)}&r=${encoder(g)}`;
+  const lien = `${location.origin}/jeu-live?t=${encodeURIComponent(t.id)}&r=${encoder(g, p)}`;
   const partager = async () => {
     const texte = `Mon champion du tournoi « ${t.nom} » : ${champion.t}${champion.a ? ` (${champion.a})` : ""}. Et toi ?`;
     try {
@@ -407,19 +426,19 @@ function dessinerResultat(t, g, { moiMeme = false, note = null } = {}) {
         note,
         el("div", { class: "jl-fiche-actions" },
           moiMeme ? el("button", { type: "button", class: "btn btn-plein", onclick: partager, text: "Partager" }) : null,
-          el("button", { type: "button", class: `btn ${moiMeme ? "btn-contour" : "btn-plein"}`, onclick: () => { partie = { t, g: [] }; aller(`/jeu-live?t=${encodeURIComponent(t.id)}&jouer=1`); }, text: moiMeme ? "Rejouer" : "▶ Joue à ton tour" }),
+          el("button", { type: "button", class: `btn ${moiMeme ? "btn-contour" : "btn-plein"}`, onclick: () => { partie = nouvellePartie(t); aller(`/jeu-live?t=${encodeURIComponent(t.id)}&jouer=1`); }, text: moiMeme ? "Rejouer" : "▶ Joue à ton tour" }),
           el("a", { class: "btn btn-contour", href: `/jeu-live?t=${encodeURIComponent(t.id)}`, onclick: (e) => { e.preventDefault(); aller(`/jeu-live?t=${encodeURIComponent(t.id)}`); }, text: "Le classement du peuple" })))),
     el("h3", { class: "jl-h3", text: "Le tableau" }),
-    tableau(t, g));
+    tableau(t, g, p));
   if (!reduit) pluie();
 }
 async function vuePartage(id, code) {
   attente();
   const t = await chargerTournoi(id);
-  const g = t ? decoder(code, t.sons.length) : null;
-  if (!t || !g) { vider(app(), boutonRetour(), el("p", { class: "jl-vide", text: "Cette partie n'existe pas (ou plus)." })); return; }
-  const mienne = partie?.t?.id === t.id && partie.fini && encoder(partie.g) === code;
-  dessinerResultat(t, g, { moiMeme: mienne });
+  const x = t ? decoder(code, t.sons.length) : null;
+  if (!t || !x) { vider(app(), boutonRetour(), el("p", { class: "jl-vide", text: "Cette partie n'existe pas (ou plus)." })); return; }
+  const mienne = partie?.t?.id === t.id && partie.fini && encoder(partie.g, partie.p) === code;
+  dessinerResultat(t, x.g, { p: x.p, moiMeme: mienne });
 }
 function pluie() {
   const boite = el("div", { class: "jl-confettis", "aria-hidden": "true" });
@@ -615,7 +634,7 @@ async function vueCreer() {
   aide();
   vider(app(),
     boutonRetour(),
-    titre("Créer un tournoi de sons", "Choisis la taille, ajoute les sons depuis Spotify (un son, ou tout un album, ou toute une playlist), et publie. Les sons s'affrontent dans l'ordre de la liste : « Mélanger » pour un tirage au sort."),
+    titre("Créer un tournoi de sons", "Choisis la taille, ajoute les sons depuis Spotify (un son, ou tout un album, ou toute une playlist), et publie. À chaque partie, les sons sont tirés au sort : les duels changent à chaque fois (l'ordre de la liste ne sert qu'au VS du jour sur Discord)."),
     el("div", { class: "jl-creer" },
       el("div", { class: "carte jl-creer-gauche" },
         el("label", { class: "jl-etiquette", text: "Nom" }), nom,
@@ -644,11 +663,15 @@ function creerRegie(t) {
   const n = t.sons.length;
   const reprise = relire("jl-regie", true);
   const R = {
-    g: [], phase: "ecoute", votes: [0, 0], fin: 0, lecture: null, gagnant: null,
+    g: [], p: tirer(n), phase: "ecoute", votes: [0, 0], fin: 0, lecture: null, gagnant: null,
     duree: Number(relire("jl-duree")) || 30, ecoute: Number(relire("jl-ecoute")) || 15, auto: false, pages: 0,
   };
-  const repris = reprise?.t === t.id ? decoderPartiel(reprise.g, n) : null;
-  if (repris) R.g = repris;
+  // la régie rechargée reprend la même partie (le même tirage) ; une partie d'avant le tirage au sort : l'ordre de la liste
+  if (reprise?.t === t.id) {
+    const p = reprise.p ? lireTirage(reprise.p, n) : null;
+    const repris = (!reprise.p || p) ? decoderPartiel(reprise.g, n, p) : null;
+    if (repris) { R.g = repris; R.p = p; }
+  }
   const votants = new Set();
   let finVote = null;
   let etapeAuto = null;
@@ -682,7 +705,7 @@ function creerRegie(t) {
   function etatEcran() {
     const k = R.g.length;
     if (k >= n - 1) return { v: 1, titre: t.nom, n, phase: "fini", champion: mini(t.sons[R.g[n - 2]]) };
-    const [a, b] = participants(n, R.g, k);
+    const [a, b] = participants(n, R.g, k, R.p);
     const ou = ouEnEst(n, k);
     return { v: 1, titre: t.nom, n, k, total: n - 1, tour: ou.tour, duel: ou.duel, duels: ou.duels, finale: ou.finale, phase: R.phase, a: mini(t.sons[a]), b: mini(t.sons[b]), votes: [...R.votes], reste: R.phase === "vote" ? Math.max(0, R.fin - Date.now()) : 0, duree: R.duree, lecture: R.lecture, gagnant: R.gagnant, chaine: direct.chaine() };
   }
@@ -690,7 +713,7 @@ function creerRegie(t) {
     const e = etatEcran();
     ecran.maj(e);
     direct.envoyer(e);
-    garder("jl-regie", { t: t.id, g: encoder(R.g) });
+    garder("jl-regie", { t: t.id, p: R.p ? encoder(R.p) : "", g: encoder(R.g) });
   }
   let envoiVotes = null;
   function majVotes() {
@@ -700,7 +723,7 @@ function creerRegie(t) {
   }
 
   // ---------- les gestes de la régie ----------
-  const duelActuel = () => { const [a, b] = participants(n, R.g, R.g.length); return [t.sons[a], t.sons[b]]; };
+  const duelActuel = () => { const [a, b] = participants(n, R.g, R.g.length, R.p); return [t.sons[a], t.sons[b]]; };
   async function ecouter(cote, { duree = 0 } = {}) {
     if (R.g.length >= n - 1) return false;
     const s = duelActuel()[cote];
@@ -743,7 +766,7 @@ function creerRegie(t) {
     clearTimeout(etapeAuto);
     if (R.phase !== "resultat" || R.gagnant === null || R.g.length >= n - 1) return;
     arreter();
-    const [a, b] = participants(n, R.g, R.g.length);
+    const [a, b] = participants(n, R.g, R.g.length, R.p);
     R.g.push(R.gagnant === 0 ? a : b);
     votants.clear();
     Object.assign(R, { phase: "ecoute", votes: [0, 0], fin: 0, gagnant: null, lecture: null });
@@ -763,14 +786,24 @@ function creerRegie(t) {
     dessiner();
   }
   function recommencer() {
-    if (R.g.length && !window.confirm("Recommencer le tournoi depuis le premier duel ?")) return;
+    if (R.g.length && R.g.length < n - 1 && !window.confirm("Recommencer le tournoi depuis le premier duel ? Les sons seront tirés au sort à nouveau.")) return;
     clearTimeout(etapeAuto);
     clearTimeout(finVote);
     arreter();
     votants.clear();
-    Object.assign(R, { g: [], phase: "ecoute", votes: [0, 0], fin: 0, gagnant: null, lecture: null });
+    Object.assign(R, { g: [], p: tirer(n), phase: "ecoute", votes: [0, 0], fin: 0, gagnant: null, lecture: null });
     publier();
     dessiner();
+  }
+  // arrêter le tournoi en plein milieu : le son s'arrête, la page OBS se vide, et on revient à la page du tournoi
+  function arreterTournoi() {
+    if (R.g.length && R.g.length < n - 1 && !window.confirm("Arrêter le tournoi ? La page OBS se vide, et la prochaine fois les sons seront tirés au sort à nouveau.")) return;
+    clearTimeout(etapeAuto);
+    clearTimeout(finVote);
+    R.auto = false;
+    arreter();
+    garder("jl-regie", null);
+    aller(`/jeu-live?t=${encodeURIComponent(t.id)}`);
   }
   // le mode auto : le son 1, le son 2, le vote, le résultat, le duel suivant
   async function tourAuto() {
@@ -852,7 +885,10 @@ function creerRegie(t) {
             el("div", { class: "jl-rg-reglages" },
               el("label", {}, "Vote ", selectDuree([15, 20, 30, 45, 60], R.duree, (v) => { R.duree = v; garder("jl-duree", String(v)); dessiner(); }, "Durée du vote")),
               el("label", {}, "Écoute (auto) ", selectDuree([10, 15, 20, 30], R.ecoute, (v) => { R.ecoute = v; garder("jl-ecoute", String(v)); }, "Durée d'écoute de chaque son en mode auto"))),
-            el("div", { class: "jl-rg-bas" }, boutonAuto, el("button", { type: "button", class: "jl-lien", onclick: recommencer, text: "Recommencer" }))))));
+            el("div", { class: "jl-rg-bas" }, boutonAuto,
+              el("div", { class: "jl-rg-liens" },
+                el("button", { type: "button", class: "jl-lien", onclick: recommencer, text: "Recommencer" }),
+                el("button", { type: "button", class: "jl-lien", onclick: arreterTournoi, text: "Arrêter le tournoi" })))))));
     ajuster();
     dessiner();
   }
@@ -882,10 +918,11 @@ function creerRegie(t) {
   };
 }
 // des gagnants déjà joués (la régie reprend après un rechargement)
-function decoderPartiel(code, n) {
+function decoderPartiel(code, n, p = null) {
   if (typeof code !== "string" || code.length >= n) return null;
   const g = [...code].map((c) => ALPHABET.indexOf(c));
-  for (let k = 0; k < g.length; k++) { const [a, b] = participants(n, g, k); if (g[k] !== a && g[k] !== b) return null; }
+  if (g.some((x) => x < 0 || x >= n)) return null;
+  for (let k = 0; k < g.length; k++) { const [a, b] = participants(n, g, k, p); if (g[k] !== a && g[k] !== b) return null; }
   return g;
 }
 
