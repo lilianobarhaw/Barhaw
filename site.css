@@ -5405,14 +5405,16 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 }
 .arbre-chat img {
   width: 100%; height: auto; display: block; user-select: none;
-  transform: scale(calc(2 - var(--ecrase, 1)), var(--ecrase, 1)); transform-origin: 50% 96%;
+  transform: rotate(var(--rot, 0deg)) scale(var(--sx, 1), var(--sy, 1)); transform-origin: 50% 90%;
   filter: drop-shadow(0 0 10px rgba(176, 120, 255, 0.45)) drop-shadow(0 0 22px rgba(255, 92, 176, 0.25));
   transition: filter 0.3s;
 }
+/* les poses de saut (rendues dans Blender) : par-dessus le chat assis, pendant le saut seulement */
+.arbre-chat .arbre-saut { position: absolute; display: none; max-width: none; pointer-events: none; }
+.arbre-chat.en-saut > img:first-child { visibility: hidden; }
+.arbre-chat.en-saut .arbre-saut { display: block; }
 .arbre-chat:hover img { filter: drop-shadow(0 0 12px rgba(200, 150, 255, 0.7)) drop-shadow(0 0 26px rgba(255, 92, 176, 0.45)); }
 .arbre-chat:focus-visible { outline: 2px solid #ff7ac8; outline-offset: 4px; border-radius: 14px; }
-.arbre-chat.atterrit img { animation: arbre-atterrir 0.26s ease-out; }
-@keyframes arbre-atterrir { 0% { transform: scale(1.1, 0.88); } 100% { transform: scale(1, 1); } }
 .arbre-bulle {
   position: absolute; left: 50%; top: 2px; transform: translate(-50%, -100%) scale(0.85); opacity: 0;
   padding: 6px 11px; border-radius: 14px; background: rgba(20, 12, 36, 0.92); color: #fff;
@@ -5456,3 +5458,4 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 .coin-chats.tel .coin-cacher { top: -4px; right: -2px; width: 24px; height: 24px; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .arbre-chat.atterrit img, .arbre-chat.bond img, .arbre-coeur { animation: none; opacity: 0; } }
 @media print { .arbres-chats, .coins-chats { display: none; } }
+
