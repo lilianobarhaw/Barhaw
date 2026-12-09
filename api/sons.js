@@ -1,5 +1,6 @@
-// Le tournoi de sons : le premier jeu de l'onglet « Jeu live » (la page /jeu-live, faite pour les streameurs). Les sons
-// sont ceux de Spotify : la page les fait écouter dans le lecteur officiel de Spotify.
+// Les jeux de l'onglet « Jeu live » (la page /jeu-live, faite pour les streameurs) : le tournoi de sons, et la banque de
+// clips de Devine le rang (dans le même fichier : l'offre Hobby de Vercel compte les fonctions de api/). Les sons sont
+// ceux de Spotify : la page les fait écouter dans le lecteur officiel de Spotify.
 //   GET  /api/sons                       → les tournois et le VS du jour du Discord (demandés au bot ; gardés 15 s par Vercel)
 //   GET  /api/sons?t=<id>                → un tournoi : ses sons et le classement du peuple
 //   GET  /api/sons?q=<recherche ou lien> → des sons Spotify. Un lien Spotify (un son, un album, une playlist publique) marche
@@ -9,6 +10,12 @@
 //   GET  /api/sons?capacites=1           → { recherche } : la recherche par nom est-elle branchée ?
 //   POST /api/sons { action, … }         → au nom du membre connecté avec Discord : moi, creer, supprimer, resultat ; pour
 //                                          Liliano : masquer, vedette, vs-choisir. « jouee » (une partie finie) sans compte.
+// Devine le rang (js/rang.js ; les clips sont gardés par le bot, lib/clips-rang.js) :
+//   GET  /api/sons?rang=1                → { total } : le nombre de clips validés dans la banque
+//   GET  /api/sons?rang=tirer&sauf=…     → un clip au hasard pour la régie d'un streameur, avec son vrai rang
+//   POST /api/sons { jeu: "rang", action } → au nom du compte Discord connecté (n'importe lequel) : moi, envoyer (un lien
+//                                          YouTube, le rang, le champion et le pseudo facultatifs, l'accord), retirer ;
+//                                          pour Liliano : valider
 // Spotify est lu ici : par ses pages publiques (celles du lecteur à intégrer et de l'oEmbed, sans clé), et par sa recherche
 // quand les clés sont là. Le bot ne reçoit d'un son que son numéro Spotify, son titre, son artiste et sa pochette.
 import { json, lireSession, memeSite } from "../lib/session.js";
@@ -139,8 +146,48 @@ function pourLeBot(d) {
   return c;
 }
 
+// ---------- Devine le rang : la banque de clips ----------
+const ACTIONS_RANG = new Set(["moi", "envoyer", "retirer", "valider"]);
+async function rangGET(p) {
+  try {
+    if (p.get("rang") === "tirer") {
+      const sauf = String(p.get("sauf") || "").split(",").filter((x) => ID.test(x)).slice(0, 300).join(",");
+      const r = await demanderBot(`/rang/tirer?sauf=${encodeURIComponent(sauf)}`, { delai: 5000 });
+      if (!r.ok) throw new Error(`le bot a répondu ${r.status}`);
+      return json(await r.json(), 200, { "Cache-Control": "no-store" });
+    }
+    const r = await demanderBot("/rang", { delai: 5000 });
+    if (!r.ok) throw new Error(`le bot a répondu ${r.status}`);
+    return json(await r.json(), 200, garder(60));
+  } catch {
+    return json({ horsLigne: true }, 200, { "Cache-Control": "no-store" });
+  }
+}
+async function rangPOST(req, d) {
+  const action = String(d?.action || "");
+  if (!ACTIONS_RANG.has(action)) return json({ erreur: "Action inconnue." }, 400);
+  const session = await lireSession(req);
+  if (!session) return json({ erreur: "connexion", texte: "Connecte-toi avec Discord." }, 401);
+  const corps = { action, id: String(session.id) };
+  if (typeof d.lien === "string") corps.lien = d.lien.trim().slice(0, 300);
+  if (Number.isInteger(d.rang)) corps.rang = d.rang;
+  if (typeof d.champion === "string") corps.champion = propre(d.champion, 20);
+  if (typeof d.pseudo === "string") corps.pseudo = propre(d.pseudo, 25);
+  if (d.accord === true) corps.accord = true;
+  if (typeof d.clip === "string" && ID.test(d.clip)) corps.clip = d.clip;
+  if (typeof d.oui === "boolean") corps.oui = d.oui;
+  try {
+    const r = await demanderBot("/rang", { methode: "POST", corps, delai: 8000 });
+    const rep = await r.json().catch(() => ({}));
+    return json(rep, r.status);
+  } catch {
+    return json({ erreur: "bot", texte: "Le bot ne répond pas pour l'instant, réessaie dans un moment." }, 503);
+  }
+}
+
 export async function GET(req) {
   const p = new URL(req.url).searchParams;
+  if (p.has("rang")) return rangGET(p);
   try {
     if (p.has("capacites")) { const c = cles(); return json({ recherche: Boolean(c.id && c.secret) }, 200, garder(60)); }
     if (p.has("q")) {
@@ -183,6 +230,7 @@ export async function POST(req) {
   if (texte.length > 30_000) return json({ erreur: "Demande trop longue." }, 413);
   let d;
   try { d = JSON.parse(texte); } catch { return json({ erreur: "Demande illisible." }, 400); }
+  if (d?.jeu === "rang") return rangPOST(req, d);
   const action = String(d?.action || "");
   if (!ACTIONS.has(action)) return json({ erreur: "Action inconnue." }, 400);
   const champs = pourLeBot(d || {});

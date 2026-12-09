@@ -1,11 +1,13 @@
-// LE TOURNOI DE SONS dans OBS : la page /obs?sons=<code>, une source navigateur rien que pour lui (obs.js la charge et
-// s'arrête là). Le code vient de la régie du streameur (la page /jeu-live, « Lancer en live ») : elle seule envoie l'écran,
-// par le serveur en direct du bot (wss://…/sons, l'adresse est dans /api/public). La page montre le duel, les votes du chat
-// qui montent, le temps qui reste, le gagnant, puis le champion (js/sons-ecran.js). Rien n'est gardé, aucun pseudo.
+// LES JEUX LIVE dans OBS : la page /obs?sons=<code>, une source navigateur rien que pour eux (obs.js la charge et s'arrête
+// là). Le code vient de la régie du streameur (la page /jeu-live) : elle seule envoie l'écran, par le serveur en direct du
+// bot (wss://…/sons, l'adresse est dans /api/public). Le même lien sert aux trois jeux ; la page montre celui que la régie
+// fait tourner : le tournoi de sons (js/sons-ecran.js), le blind test ou Devine le rang (js/jeux-ecran.js). Rien n'est
+// gardé ; les seuls pseudos affichés sont ceux du classement du live, envoyés par la régie.
 // Taille conseillée de la source : 1920 × 1080 (l'écran est en 16:9 et suit la taille de la source).
-// Réglages dans l'adresse : ?essai=sons (un tournoi d'exemple en boucle, sans le bot) · ?fond=oui (un fond sombre).
+// Réglages dans l'adresse : ?essai=sons, ?essai=blindtest ou ?essai=rang (un exemple en boucle, sans le bot) · ?fond=oui.
 
 import { creerEcran } from "/js/sons-ecran.js";
+import { creerEcranBlindtest, creerEcranRang } from "/js/jeux-ecran.js";
 
 const lire = async (adresse) => { try { const r = await fetch(adresse, { headers: { Accept: "application/json" }, cache: "no-store" }); return await r.json(); } catch { return null; } };
 const el = (balise, classe, ...enfants) => {
@@ -22,18 +24,69 @@ const DEMO = {
   b: { t: "Soleil de minuit", a: "Kora & Lune" },
 };
 
+// ?essai=blindtest : deux manches d'exemple (des pseudos et des sons inventés), puis le classement final
+const DEMO_BT = { titre: "Les sons de l'été", sons: [{ t: "Nuit sur la plage", a: "Les Mouettes" }, { t: "Soleil de minuit", a: "Kora & Lune" }] };
+const DEMO_PSEUDOS = ["Mouette_Rieuse", "CapitaineBulle", "Kiwi_42", "LunaTique", "Pixel_Pirate", "Zebulon", "MiaouMiaou", "Nuage_Rose"];
+// ?essai=rang : un clip, le vote du chat, puis la réponse
+
+const ESSAIS = ["sons", "blindtest", "rang"];
 export function demarrer({ scene, P }) {
-  const ESSAI = (P.get("essai") || "").toLowerCase() === "sons";
+  const ESSAI = ESSAIS.includes((P.get("essai") || "").toLowerCase()) ? (P.get("essai") || "").toLowerCase() : "";
   const CODE = /^[A-Za-z0-9]{10,32}$/.test(P.get("sons") || "") ? P.get("sons") : "";
   const DANS_OBS = Boolean(window.obsstudio);
-  const lien = document.createElement("link");
-  lien.rel = "stylesheet";
-  lien.href = "/sons-ecran.css";
-  document.head.append(lien);
+  for (const css of ["/sons-ecran.css", "/jeux-ecran.css"]) {
+    const lien = document.createElement("link");
+    lien.rel = "stylesheet";
+    lien.href = css;
+    document.head.append(lien);
+  }
   const boite = el("div", "sons-obs");
   scene.append(boite);
-  const ecran = creerEcran(boite);
+  // un seul écran à la fois : celui du jeu que la régie fait tourner
+  let jeu = "tournoi";
+  let ecran = creerEcran(boite);
+  function montrer(e) {
+    const j = e && typeof e === "object" && (e.jeu === "blindtest" || e.jeu === "rang") ? e.jeu : e && typeof e === "object" ? "tournoi" : jeu;
+    if (j !== jeu) {
+      boite.replaceChildren();
+      ecran = j === "blindtest" ? creerEcranBlindtest(boite) : j === "rang" ? creerEcranRang(boite) : creerEcran(boite);
+      jeu = j;
+    }
+    ecran.maj(e);
+  }
 
+  function demoBlindtest() {
+    const top = (n) => DEMO_PSEUDOS.slice(0, n).map((nom, i) => ({ nom, points: Math.max(1, 6 - i) }));
+    const base = { jeu: "blindtest", v: 1, titre: DEMO_BT.titre, total: 10, duree: 20 };
+    const pas = [
+      [0, { ...base, manche: 4, phase: "attente", top: top(5) }],
+      [1500, { ...base, manche: 4, phase: "ecoute", reste: 20000, indice: "", top: top(5) }],
+      [8200, { ...base, manche: 4, phase: "ecoute", reste: 13300, indice: "_ _ _ _   _ _ _ _   _ _   _ _ _ _ _ _", top: top(5) }],
+      [12000, { ...base, manche: 4, phase: "ecoute", reste: 9500, indice: "N _ _ _   S _ _ _   L _   P _ _ _ _ _", top: top(5) }],
+      [14500, { ...base, manche: 4, phase: "trouve", son: DEMO_BT.sons[0], gagnant: { nom: DEMO_PSEUDOS[2], temps: 13000 }, top: top(5).map((x) => (x.nom === DEMO_PSEUDOS[2] ? { ...x, points: x.points + 1, plus: 1 } : x)) }],
+      [21000, { ...base, manche: 5, phase: "ecoute", reste: 20000, indice: "", top: top(6) }],
+      [41000, { ...base, manche: 5, phase: "revele", son: DEMO_BT.sons[1], top: top(6) }],
+      [47000, { ...base, manche: 0, phase: "fini", top: top(8) }],
+    ];
+    for (const [t, e] of pas) setTimeout(() => montrer(e), t);
+    setTimeout(demoBlindtest, 56000);
+  }
+  function demoRang() {
+    const base = { jeu: "rang", v: 1, clip: 3, nom: "Le clip d'un viewer", duree: 30 };
+    const votes = [[0, 0, 1, 2, 3, 1, 0, 0, 0, 0], [1, 2, 4, 7, 9, 5, 2, 1, 0, 1], [1, 3, 6, 11, 15, 9, 4, 2, 1, 1], [2, 4, 8, 14, 19, 12, 5, 2, 1, 2]];
+    const top = [{ nom: DEMO_PSEUDOS[3], points: 9 }, { nom: DEMO_PSEUDOS[0], points: 7 }, { nom: DEMO_PSEUDOS[5], points: 6 }, { nom: DEMO_PSEUDOS[1], points: 4 }, { nom: DEMO_PSEUDOS[6], points: 3 }];
+    const pas = [
+      [0, { ...base, phase: "attente", votes: Array(10).fill(0), top }],
+      [2500, { ...base, phase: "vote", votes: votes[0], reste: 30000, top }],
+      [7000, { ...base, phase: "vote", votes: votes[1], reste: 25500, top }],
+      [13000, { ...base, phase: "vote", votes: votes[2], reste: 19500, top }],
+      [20000, { ...base, phase: "vote", votes: votes[3], reste: 12500, top }],
+      [32500, { ...base, phase: "ferme", votes: votes[3], top }],
+      [35000, { ...base, phase: "revele", votes: votes[3], vrai: 5, mediane: 4, trouve: { exacts: 12, proches: 33, total: 69 }, top: [{ nom: DEMO_PSEUDOS[3], points: 11, plus: 2 }, { nom: DEMO_PSEUDOS[0], points: 8, plus: 1 }, { nom: DEMO_PSEUDOS[5], points: 6 }, { nom: DEMO_PSEUDOS[1], points: 6, plus: 2 }, { nom: DEMO_PSEUDOS[6], points: 3 }] }],
+    ];
+    for (const [t, e] of pas) setTimeout(() => montrer(e), t);
+    setTimeout(demoRang, 44000);
+  }
   function demo() {
     const base = { v: 1, titre: DEMO.titre, n: 8, k: 4, total: 7, tour: "Demi-finales", duel: 1, duels: 2, a: DEMO.a, b: DEMO.b, duree: 20 };
     const pas = [
@@ -41,11 +94,11 @@ export function demarrer({ scene, P }) {
       [4000, { ...base, phase: "ecoute", lecture: 1, votes: [0, 0] }],
       [8000, { ...base, phase: "vote", votes: [0, 0], reste: 20000 }],
     ];
-    for (const [t, e] of pas) setTimeout(() => ecran.maj(e), t);
+    for (const [t, e] of pas) setTimeout(() => montrer(e), t);
     const votes = [[9000, [1, 0]], [10000, [3, 1]], [11500, [5, 4]], [13000, [8, 7]], [15000, [12, 9]], [17000, [15, 14]], [19000, [19, 16]], [21000, [24, 19]], [24000, [28, 21]], [26500, [31, 22]]];
-    for (const [t, v] of votes) setTimeout(() => ecran.votes(v), t);
-    setTimeout(() => ecran.maj({ ...base, phase: "resultat", votes: [31, 22], gagnant: 0 }), 28000);
-    setTimeout(() => ecran.maj({ v: 1, titre: DEMO.titre, n: 8, phase: "fini", champion: DEMO.a }), 33000);
+    for (const [t, v] of votes) setTimeout(() => ecran.votes?.(v), t);
+    setTimeout(() => montrer({ ...base, phase: "resultat", votes: [31, 22], gagnant: 0 }), 28000);
+    setTimeout(() => montrer({ v: 1, titre: DEMO.titre, n: 8, phase: "fini", champion: DEMO.a }), 33000);
     setTimeout(demo, 41000);
   }
 
@@ -87,8 +140,8 @@ export function demarrer({ scene, P }) {
       essais = 0;
       let m = null;
       try { m = JSON.parse(e.data); } catch { return; }
-      if (m?.k === "sons") { branche = true; recu = Boolean(m.e); ecran.maj(m.e); majAide(); }
-      else if (m?.k === "votes" && Array.isArray(m.v)) ecran.votes(m.v);
+      if (m?.k === "sons") { branche = true; recu = Boolean(m.e); montrer(m.e); majAide(); }
+      else if (m?.k === "votes" && Array.isArray(m.v) && jeu === "tournoi") ecran.votes(m.v);
     };
     s.onclose = (e) => {
       if (ws !== s) return;
@@ -110,29 +163,32 @@ export function demarrer({ scene, P }) {
   let aideMinuteur = null;
   function majAide() {
     if (!aideLigne) return;
-    const t = ESSAI ? "Essai : un duel d'exemple en boucle, sans le bot."
+    const t = ESSAI ? "Essai : un exemple en boucle, sans le bot."
       : !CODE ? "⚠️ Il manque le code de ta régie dans l'adresse : copie le lien OBS donné sur la page Jeu live."
         : !lu ? "Connexion au site…"
-          : !adresse ? "⏳ Le bot ne propose pas encore le tournoi de sons (sa mise à jour n'est pas installée)."
-            : branche ? (recu ? "✅ Branchée à ta régie : le duel s'affiche ici." : "✅ Branchée. Lance le tournoi depuis ta régie (page Jeu live) : il s'affichera ici.")
+          : !adresse ? "⏳ Le bot ne propose pas encore les jeux live (sa mise à jour n'est pas installée)."
+            : branche ? (recu ? "✅ Branchée à ta régie : le jeu s'affiche ici." : "✅ Branchée. Lance un jeu depuis ta régie (page Jeu live) : il s'affichera ici.")
               : "⏳ Connexion au bot…";
     if (aideLigne.textContent !== t) aideLigne.textContent = t;
   }
   function montrerAide() {
     if (DANS_OBS) return;
     if (!aide) {
-      const exemple = new URLSearchParams(location.search);
-      exemple.set("essai", "sons");
-      exemple.set("fond", "oui");
-      const lienEssai = el("a", "", "Voir un exemple");
-      lienEssai.href = `${location.pathname}?${exemple}`;
+      const exemple = (essai, texte) => {
+        const p = new URLSearchParams(location.search);
+        p.set("essai", essai);
+        p.set("fond", "oui");
+        const a = el("a", "", texte);
+        a.href = `${location.pathname}?${p}`;
+        return a;
+      };
       aideLigne = el("p", "aide-etat", "");
       aide = el("div", "aide",
-        el("b", "", "Le tournoi de sons pour OBS"),
-        el("p", "", "Ta régie (la page Jeu live du site) fait tourner le tournoi et lit les votes de ton chat ; cette page montre le duel à ton live."),
+        el("b", "", "Les jeux live pour OBS"),
+        el("p", "", "Ta régie (la page Jeu live du site) fait tourner le jeu et lit ton chat ; cette page montre le jeu à ton live. Le même lien sert au tournoi de sons, au blind test et à Devine le rang."),
         el("p", "", "Dans OBS : une nouvelle source « Navigateur » avec cette adresse, en 1920 × 1080. Le son, lui, sort du lecteur Spotify de ta régie (capture audio du bureau)."),
         aideLigne,
-        lienEssai);
+        el("p", "", "Des exemples : ", exemple("sons", "le tournoi"), " · ", exemple("blindtest", "le blind test"), " · ", exemple("rang", "Devine le rang")));
       document.body.append(aide);
       majAide();
     }
@@ -142,8 +198,10 @@ export function demarrer({ scene, P }) {
   }
   if (!DANS_OBS) for (const geste of ["pointermove", "pointerdown", "keydown"]) window.addEventListener(geste, montrerAide, { passive: true });
 
-  window.__obsSons = { etat: () => ({ essai: ESSAI, code: Boolean(CODE), adresse, lu, branche, recu }), maj: (e) => ecran.maj(e), votes: (v) => ecran.votes(v) };
+  window.__obsSons = { etat: () => ({ essai: ESSAI, code: Boolean(CODE), adresse, lu, branche, recu, jeu }), maj: (e) => montrer(e), votes: (v) => ecran.votes?.(v) };
 
-  if (ESSAI) demo();
+  if (ESSAI === "sons") demo();
+  else if (ESSAI === "blindtest") demoBlindtest();
+  else if (ESSAI === "rang") demoRang();
   else brancher();
 }

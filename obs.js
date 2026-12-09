@@ -29,8 +29,8 @@
 // directement sur Twitch : js/obs-chat.js), ?objectifs (l'objectif sub et l'objectif follow, envoyés par le bot :
 // js/obs-objectifs.js) et ?sondage (les sondages Twitch de la chaîne, envoyés par le bot : js/obs-sondage.js).
 // ?essai=chat, ?essai=objectifs et ?essai=sondage : une démo en boucle, pour placer la source.
-// LE TOURNOI DE SONS (l'onglet Jeu live du site) : ?sons=<code> (le lien donné par la régie du streameur, sur /jeu-live) :
-// le duel, les votes du chat et le champion, en 16:9 (js/obs-sons.js). ?essai=sons : un duel d'exemple en boucle.
+// LES JEUX LIVE (l'onglet Jeu live du site) : ?sons=<code> (le lien donné par la régie du streameur, sur /jeu-live) : le
+// tournoi de sons, le blind test ou Devine le rang, en 16:9 (js/obs-sons.js). ?essai=sons, blindtest ou rang : un exemple.
 // LA FÊTE : ?party (« !party » du streamer ou d'un modo dans le chat : 2 min de confettis et de lumières de boîte de nuit
 // par-dessus la cam ; js/obs-party.js). ?essai=party : une fête de 9 s toutes les 14 s.
 // LA PAGE DES EFFETS : ?effets (et l'ancienne adresse ?bonk), une seule source pour le BONK (une récompense de points de
@@ -77,8 +77,8 @@
     import("/js/obs-peur.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
     return;
   }
-  // LE TOURNOI DE SONS (l'onglet Jeu live) : l'écran du duel, envoyé par la régie du streameur (js/obs-sons.js)
-  if (P.has("sons") || ESSAI === "sons") {
+  // LES JEUX LIVE (l'onglet Jeu live) : l'écran du jeu, envoyé par la régie du streameur (js/obs-sons.js)
+  if (P.has("sons") || ["sons", "blindtest", "rang"].includes(ESSAI)) {
     document.documentElement.classList.add("w-sons");
     import("/js/obs-sons.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
     return;
