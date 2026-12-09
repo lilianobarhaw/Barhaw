@@ -130,7 +130,7 @@ export function demarrer({ scene, P }) {
       aide = el("div", "aide",
         el("b", "", "Le tournoi de sons pour OBS"),
         el("p", "", "Ta régie (la page Jeu live du site) fait tourner le tournoi et lit les votes de ton chat ; cette page montre le duel à ton live."),
-        el("p", "", "Dans OBS : une nouvelle source « Navigateur » avec cette adresse, en 1920 × 1080. Le son des extraits passe par ton navigateur (capture audio du bureau)."),
+        el("p", "", "Dans OBS : une nouvelle source « Navigateur » avec cette adresse, en 1920 × 1080. Le son, lui, sort du lecteur Spotify de ta régie (capture audio du bureau)."),
         aideLigne,
         lienEssai);
       document.body.append(aide);

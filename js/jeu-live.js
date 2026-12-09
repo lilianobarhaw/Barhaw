@@ -1,12 +1,14 @@
 // L'ONGLET « JEU LIVE » (la page /jeu-live) : des jeux pour les lives, pour tous les streameurs. Le premier : le TOURNOI DE SONS.
-//   · Jouer : 8, 16, 32 ou 64 sons, deux par deux, on écoute les deux extraits (30 s, Deezer) et on garde son préféré
-//     jusqu'au champion. Connecté avec Discord, sa partie compte dans le « classement du peuple » du tournoi.
-//   · Créer : les membres du Discord Barhaw (recherche Deezer, ou une playlist Deezer ou Spotify publique).
+//   · Jouer : 8, 16, 32 ou 64 sons, deux par deux, on écoute les deux sons (dans le lecteur de Spotify) et on garde son
+//     préféré jusqu'au champion. Connecté avec Discord, sa partie compte dans le « classement du peuple » du tournoi.
+//   · Créer : les membres du Discord Barhaw (un lien Spotify : un son, un album, une playlist ; ou la recherche par nom,
+//     si le site a ses clés Spotify).
 //   · En live (n'importe quel streameur) : la régie. La page lit elle-même le chat Twitch de sa chaîne (comme un spectateur,
 //     sans compte : 1 ou 2 pour voter, une voix par personne et par duel, rien n'est gardé), fait tourner le tournoi, joue les
-//     extraits (son navigateur, donc sa capture audio), et envoie l'écran à sa page OBS (/obs?sons=<code>) par le bot.
-//   · Le VS du jour : le duel du jour sur le Discord, avec ses extraits à écouter ici.
-// Rien n'est enregistré dans le navigateur sauf des réglages de confort (chaîne, code OBS, volume, brouillon, où en est la régie).
+//     sons (le lecteur Spotify de son navigateur, donc sa capture audio), et envoie l'écran à sa page OBS (/obs?sons=<code>)
+//     par le bot.
+//   · Le VS du jour : le duel du jour sur le Discord, avec ses deux sons à écouter ici.
+// Rien n'est enregistré dans le navigateur sauf des réglages de confort (chaîne, code OBS, brouillon, où en est la régie).
 
 import { creerEcran, pochette } from "/js/sons-ecran.js";
 
@@ -129,64 +131,135 @@ async function chargerMoi() {
   }
 }
 
-// ---------- le lecteur : un seul extrait à la fois ----------
-const audio = new Audio();
-audio.preload = "auto";
-audio.volume = Math.min(1, Math.max(0, Number(relire("jl-volume") ?? 0.8)));
-const extraits = new Map(); // numéro Deezer → { url, le }
-let lecture = null; // { cle, surFin, surProgres }
-async function lienExtrait(son) {
-  const c = extraits.get(son.d);
-  if (c && Date.now() - c.le < 8 * 60_000 && c.url) return c.url;
-  if (son.p && !c) { extraits.set(son.d, { url: son.p, le: Date.now() }); return son.p; }
-  await prechargerExtraits([son]);
-  return extraits.get(son.d)?.url || "";
+// ---------- le lecteur : celui de Spotify, en bas de l'écran, un son à la fois ----------
+// C'est le lecteur officiel de Spotify (son « API iFrame ») : la page lui dit quoi jouer et suit où il en est. Sans compte
+// Spotify dans ce navigateur, il joue un extrait de 30 s ; connecté à Spotify, souvent le son entier (c'est Spotify qui
+// décide). Le volume se règle dans le navigateur ou l'ordinateur : le lecteur de Spotify n'en propose pas.
+const uriDe = (son) => `spotify:track:${son.sp}`;
+const lecteur = { ctrl: null, uri: "", boite: null, aide: null, promesse: null, enPause: true, rangement: null };
+let lecture = null; // { cle, son, duree, surFin, surProgres, debut, demarre, saute, garde, secours, t0 }
+function chargerApiSpotify() {
+  if (chargerApiSpotify.p) return chargerApiSpotify.p;
+  chargerApiSpotify.p = new Promise((ok, ko) => {
+    const trop = setTimeout(() => ko(new Error("lent")), 15_000);
+    window.onSpotifyIframeApiReady = (api) => { clearTimeout(trop); ok(api); };
+    const s = document.createElement("script");
+    s.src = "https://open.spotify.com/embed/iframe-api/v1";
+    s.async = true;
+    s.onerror = () => { clearTimeout(trop); s.remove(); ko(new Error("bloqué")); };
+    document.head.append(s);
+  });
+  chargerApiSpotify.p.catch(() => { chargerApiSpotify.p = null; });
+  return chargerApiSpotify.p;
 }
-async function prechargerExtraits(liste) {
-  const manque = liste.filter((s) => s && !(extraits.has(s.d) && Date.now() - extraits.get(s.d).le < 8 * 60_000)).map((s) => s.d).slice(0, 4);
-  if (!manque.length) return;
-  const r = await lire(`/api/sons?extraits=${manque.join(",")}`);
-  for (const [d, url] of Object.entries(r?.extraits || {})) extraits.set(Number(d), { url: lienSur(url), le: Date.now() });
+function boiteLecteur() {
+  if (lecteur.boite) return lecteur.boite;
+  lecteur.aide = el("p", { class: "jl-lecteur-aide", hidden: true, text: "Le son ne part pas ? Appuie sur ▶ dans le lecteur Spotify." });
+  lecteur.boite = el("aside", { class: "jl-lecteur", id: "jl-lecteur", "aria-label": "Le lecteur Spotify", hidden: true },
+    el("div", { class: "jl-lecteur-cadre" }, el("div", { class: "jl-lecteur-place" })),
+    el("button", { type: "button", class: "jl-lecteur-fermer", "aria-label": "Fermer le lecteur Spotify", title: "Fermer le lecteur", onclick: fermerLecteur, text: "✕" }),
+    lecteur.aide);
+  document.body.append(lecteur.boite);
+  return lecteur.boite;
+}
+function montrerLecteur(oui) {
+  boiteLecteur().hidden = !oui;
+  document.body.classList.toggle("jl-avec-lecteur", oui);
+}
+function fermerLecteur() { arreter(); montrerLecteur(false); }
+// le lecteur se range tout seul quand la page ne joue plus rien (sauf si on l'a lancé à la main dans le lecteur)
+function rangerPlusTard() {
+  clearTimeout(lecteur.rangement);
+  lecteur.rangement = setTimeout(() => { if (!lecture && lecteur.enPause && lecteur.boite && !lecteur.boite.hidden) montrerLecteur(false); }, 1500);
+}
+function controleur(uri) {
+  if (lecteur.promesse) return lecteur.promesse;
+  lecteur.promesse = chargerApiSpotify().then((api) => new Promise((ok) => {
+    const place = boiteLecteur().querySelector(".jl-lecteur-place");
+    lecteur.uri = uri;
+    api.createController(place, { uri, width: "100%", height: 80, theme: "dark" }, (ctrl) => {
+      lecteur.ctrl = ctrl;
+      ctrl.addListener("playback_update", (e) => { const d = e?.data ?? e; if (d) lecteur.enPause = Boolean(d.isPaused); suivreLecture(d); });
+      ctrl.addListener("error", () => { const l = lecture; if (!l) return; finir(l, false); toast("Spotify ne peut pas jouer ce son ici.", true); });
+      ok(ctrl);
+    });
+  }));
+  lecteur.promesse.catch(() => { lecteur.promesse = null; });
+  return lecteur.promesse;
+}
+function finir(l, complet, pause = false) {
+  if (lecture !== l) return;
+  lecture = null;
+  clearTimeout(l.garde);
+  clearTimeout(l.secours);
+  if (lecteur.aide) lecteur.aide.hidden = true;
+  if (pause) { lecteur.ctrl?.pause(); lecteur.enPause = true; }
+  rangerPlusTard();
+  l.surFin?.(complet);
 }
 function arreter() {
   const l = lecture;
   lecture = null;
-  try { audio.pause(); } catch { /* rien */ }
-  if (l?.surFin) l.surFin(false);
+  if (l) { clearTimeout(l.garde); clearTimeout(l.secours); }
+  if (lecteur.aide) lecteur.aide.hidden = true;
+  if (lecteur.ctrl) { lecteur.ctrl.pause(); lecteur.enPause = true; }
+  rangerPlusTard();
+  l?.surFin?.(false);
 }
-// joue l'extrait d'un son ; « duree » : s'arrête tout seul au bout de tant de secondes
+// ce que dit le lecteur, plusieurs fois par seconde : { position, duration (ms), isPaused, isBuffering, playingURI }
+function suivreLecture(d) {
+  const l = lecture;
+  if (!l || !d || performance.now() - l.t0 < 400) return; // (les tout premiers messages peuvent dater d'avant l'ordre)
+  if (d.playingURI && d.playingURI !== uriDe(l.son)) return; // un message du son d'avant
+  const pos = Number(d.position) || 0;
+  const tot = Number(d.duration) || 0;
+  const enPause = Boolean(d.isPaused) && !d.isBuffering;
+  if (!l.demarre) {
+    if (d.isPaused || d.isBuffering || pos <= 0) return;
+    l.demarre = true;
+    clearTimeout(l.garde);
+    if (lecteur.aide) lecteur.aide.hidden = true;
+  }
+  // une écoute minutée (le mode auto) et Spotify joue le son entier : on saute l'intro (on part vers le tiers du son)
+  if (!l.saute) {
+    l.saute = true;
+    if (tot > 40_000) {
+      const depart = Math.round(Math.min(tot * 0.3, tot - (l.duree + 5) * 1000) / 1000);
+      if (depart >= 8) { l.debut = depart * 1000; lecteur.ctrl?.seek(depart); return; }
+    }
+  }
+  const ecoule = pos - l.debut;
+  l.surProgres?.(Math.max(0, Math.min(1, l.duree ? ecoule / (l.duree * 1000) : tot ? pos / tot : 0)));
+  if (l.duree && ecoule >= l.duree * 1000) finir(l, true, true);
+  else if (enPause) finir(l, pos === 0 || (tot > 0 && tot - pos < 1500)); // la fin du son, ou une pause dans le lecteur
+}
+// joue un son ; « duree » : s'arrête tout seul au bout de tant de secondes
 async function jouer(son, { cle, duree = 0, surFin = null, surProgres = null } = {}) {
   if (lecture?.cle === cle) { arreter(); return false; }
   arreter();
-  const moiLecture = { cle, surFin, surProgres, duree };
-  lecture = moiLecture;
-  const url = await lienExtrait(son);
-  if (lecture !== moiLecture) return false;
-  if (!url) { lecture = null; surFin?.(false); toast("Pas d'extrait pour ce son (Deezer ne le propose pas).", true); return false; }
-  audio.src = url;
-  try { audio.currentTime = 0; await audio.play(); } catch {
-    if (lecture === moiLecture) { lecture = null; surFin?.(false); }
-    toast("Le navigateur n'a pas voulu jouer l'extrait : clique encore une fois.", true);
+  if (!/^[0-9A-Za-z]{22}$/.test(String(son?.sp || ""))) { surFin?.(false); return false; }
+  const l = { cle, son, duree, surFin, surProgres, debut: 0, demarre: false, saute: !duree, garde: null, secours: null, t0: performance.now() };
+  lecture = l;
+  const uri = uriDe(son);
+  let ctrl = null;
+  try { ctrl = await controleur(uri); } catch {
+    if (lecture === l) { lecture = null; surFin?.(false); }
+    toast("Le lecteur Spotify ne se charge pas : vérifie ta connexion (ou un bloqueur de pubs qui bloquerait Spotify).", true);
     return false;
   }
+  if (lecture !== l) return false;
+  montrerLecteur(true);
+  if (lecteur.uri === uri) ctrl.restart();
+  else { lecteur.uri = uri; ctrl.loadUri(uri); ctrl.play(); }
+  // si rien ne part (un navigateur qui bloque le son tant qu'on n'a pas touché le lecteur, un son sans extrait) : on le dit
+  l.garde = setTimeout(() => { if (lecture === l && !l.demarre && lecteur.aide) lecteur.aide.hidden = false; }, 4000);
+  if (duree) l.secours = setTimeout(() => finir(l, true, true), (duree + 15) * 1000);
   return true;
-}
-audio.addEventListener("timeupdate", () => {
-  if (!lecture) return;
-  const total = lecture.duree || audio.duration || 30;
-  lecture.surProgres?.(Math.min(1, audio.currentTime / total));
-  if (lecture.duree && audio.currentTime >= lecture.duree) { const l = lecture; lecture = null; audio.pause(); l.surFin?.(true); }
-});
-audio.addEventListener("ended", () => { const l = lecture; lecture = null; l?.surFin?.(true); });
-function curseurVolume() {
-  const c = el("input", { type: "range", min: 0, max: 1, step: 0.05, value: audio.volume, class: "jl-volume", "aria-label": "Volume des extraits" });
-  c.addEventListener("input", () => { audio.volume = Number(c.value); garder("jl-volume", String(audio.volume)); });
-  return el("label", { class: "jl-volume-boite", title: "Volume des extraits" }, el("span", { "aria-hidden": "true", text: "🔊" }), c);
 }
 // un bouton ▶ avec son anneau de progression
 function boutonEcoute(son, cle, { petit = false, duree = 0, surDebut = null, surFin = null } = {}) {
   const anneau = el("i", { class: "jl-anneau" });
-  const b = el("button", { type: "button", class: `jl-ecoute${petit ? " petit" : ""}`, "aria-label": `Écouter « ${son.t} »`, title: "Écouter l'extrait" }, anneau, el("span", { class: "jl-ecoute-icone", "aria-hidden": "true" }));
+  const b = el("button", { type: "button", class: `jl-ecoute${petit ? " petit" : ""}`, "aria-label": `Écouter « ${son.t} »`, title: "Écouter (lecteur Spotify)" }, anneau, el("span", { class: "jl-ecoute-icone", "aria-hidden": "true" }));
   const fin = () => { b.classList.remove("joue"); anneau.style.setProperty("--p", "0"); };
   b.addEventListener("click", async () => {
     if (lecture?.cle === cle) { arreter(); return; }
@@ -304,7 +377,7 @@ function carteTournoi(t, cache = false) {
       el("a", { class: "btn btn-contour btn-petit", href: `/jeu-live?live=${encodeURIComponent(t.id)}`, onclick: (e) => { e.preventDefault(); aller(`/jeu-live?live=${encodeURIComponent(t.id)}`); }, text: "En live" })));
 }
 
-// le VS du jour du Discord : les deux extraits à écouter, le lien vers le sondage
+// le VS du jour du Discord : les deux sons à écouter, le lien vers le sondage
 function carteVs(vs) {
   if (!vs?.tournoi) return null;
   if (vs.champion) {
@@ -314,7 +387,7 @@ function carteVs(vs) {
   }
   if (!vs.a || !vs.b) return null;
   const cote = (s, cle, rond) => el("div", { class: `jl-vs-son ${cle}` },
-    el("div", { class: "jl-vs-image" }, imageSon(s, 250), boutonEcoute(s, `vs-${cle}-${s.d}`)),
+    el("div", { class: "jl-vs-image" }, imageSon(s, 250), boutonEcoute(s, `vs-${cle}-${s.sp}`)),
     el("div", { class: "jl-vs-textes" }, el("span", { class: "jl-vs-rond", "aria-hidden": "true", text: rond }), el("b", { text: s.t }), el("span", { text: s.a })));
   const sondage = vs.sondage;
   return el("section", { class: "carte jl-vs", id: "jl-vs", "aria-label": "Le VS du jour du Discord" },
@@ -386,7 +459,7 @@ async function vueTournoi(id) {
         t.champions?.length ? el("p", { class: "jl-discord-champ", text: `🏆 Champion du VS du jour sur Discord : « ${t.sons[t.champions[t.champions.length - 1].s]?.t} »` }) : null),
       el("section", { class: "carte jl-liste-sons", "aria-labelledby": "jl-sons-titre" },
         el("h3", { id: "jl-sons-titre", text: `Les ${t.n} sons` }),
-        el("ol", {}, t.sons.map((s, i) => el("li", {}, el("span", { class: "jl-rang", text: String(i + 1) }), imageSon(s, 250, "jl-mini"), el("div", { class: "jl-ligne-texte" }, el("b", { text: s.t }), el("span", { text: s.a })), boutonEcoute(s, `liste-${s.d}`, { petit: true })))))));
+        el("ol", {}, t.sons.map((s, i) => el("li", {}, el("span", { class: "jl-rang", text: String(i + 1) }), imageSon(s, 250, "jl-mini"), el("div", { class: "jl-ligne-texte" }, el("b", { text: s.t }), el("span", { text: s.a })), boutonEcoute(s, `liste-${s.sp}`, { petit: true })))))));
 }
 
 async function choisirVs(t) {
@@ -422,9 +495,6 @@ function dessinerDuel() {
   const a = t.sons[ia];
   const b = t.sons[ib];
   const ou = ouEnEst(n, k);
-  // les extraits du duel suivant (au 1er tour, on le connaît déjà)
-  prechargerExtraits([a, b]);
-  if (ou.r === 0 && k + 1 < n / 2) { const [x, y] = participants(n, g, k + 1); setTimeout(() => prechargerExtraits([t.sons[x], t.sons[y]]), 1500); }
   const cote = (s, i, cle, touche) => el("div", { class: `jl-duel-cote ${cle}` },
     el("div", { class: "jl-duel-image" }, imageSon(s, 500, "jl-duel-pochette"), boutonEcoute(s, `duel-${k}-${cle}`)),
     el("div", { class: "jl-duel-textes" }, el("b", { text: s.t }), el("span", { text: s.a })),
@@ -434,7 +504,7 @@ function dessinerDuel() {
     el("div", { class: "jl-partie-haut" },
       boutonRetour("← Le tournoi", `/jeu-live?t=${encodeURIComponent(t.id)}`),
       el("div", { class: "jl-partie-info" }, el("b", { text: t.nom }), el("span", { text: ou.finale ? "FINALE" : `${ou.tour} · duel ${ou.duel}/${ou.duels}` })),
-      curseurVolume()),
+      el("span", { class: "jl-partie-cale", "aria-hidden": "true" })),
     el("div", { class: "jl-progres", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(n - 1), "aria-valuenow": String(k), "aria-label": "Duels joués" }, el("i", { style: `width:${progres}%` })),
     el("div", { class: `jl-duel${ou.finale ? " finale" : ""}`, id: "jl-duel" },
       cote(a, ia, "a", "←"),
@@ -514,7 +584,7 @@ function dessinerResultat(t, g, { moiMeme = false, note = null } = {}) {
   vider(app(),
     boutonRetour("← Le tournoi", `/jeu-live?t=${encodeURIComponent(t.id)}`),
     el("div", { class: "carte jl-champion" },
-      el("div", { class: "jl-champion-image" }, el("div", { class: "jl-rayons", "aria-hidden": "true" }), imageSon(champion, 500, "jl-champion-pochette"), el("span", { class: "jl-couronne", "aria-hidden": "true", text: "♛" }), boutonEcoute(champion, `champion-${champion.d}`)),
+      el("div", { class: "jl-champion-image" }, el("div", { class: "jl-rayons", "aria-hidden": "true" }), imageSon(champion, 500, "jl-champion-pochette"), el("span", { class: "jl-couronne", "aria-hidden": "true", text: "♛" }), boutonEcoute(champion, `champion-${champion.sp}`)),
       el("div", { class: "jl-champion-texte" },
         el("p", { class: "surtitre", text: moiMeme ? "Ton champion" : "Le champion de cette partie" }),
         el("h2", { text: champion.t }),
@@ -552,10 +622,21 @@ function pluie() {
 }
 
 // =====================================================================================================================
-// CRÉER UN TOURNOI (les membres du Discord)
+// CRÉER UN TOURNOI (les membres du Discord) : les sons viennent de Spotify
 // =====================================================================================================================
-let brouillon = relire("jl-brouillon", true) || { nom: "", desc: "", taille: 16, sons: [] };
+const SP = /^[0-9A-Za-z]{22}$/;
+function nettoyerBrouillon(b) {
+  const d = b && typeof b === "object" ? b : {};
+  const taille = TAILLES.includes(d.taille) ? d.taille : 16;
+  // (un brouillon d'avant Spotify n'a pas de numéros Spotify : ses sons ne servent plus)
+  const sons = (Array.isArray(d.sons) ? d.sons : []).filter((s) => SP.test(String(s?.sp || "")) && s.t)
+    .map((s) => ({ sp: s.sp, t: String(s.t), a: String(s.a || ""), i: /^[0-9a-f]{40}$/.test(String(s.i || "")) ? s.i : "" }));
+  return { nom: String(d.nom || ""), desc: String(d.desc || ""), taille, sons: sons.slice(0, taille) };
+}
+let brouillon = nettoyerBrouillon(relire("jl-brouillon", true));
 const sauverBrouillon = () => garder("jl-brouillon", brouillon);
+let capacites = null; // { recherche } : la recherche par nom (les clés Spotify du site) est-elle branchée ?
+const estLienSpotify = (q) => /open\.spotify\.com\/|^spotify:|spotify\.link\//i.test(String(q || "").trim());
 async function vueCreer() {
   if (!moi) await chargerMoi();
   if (!moi?.connecte) {
@@ -576,6 +657,11 @@ async function vueCreer() {
     vider(app(), boutonRetour(), el("div", { class: "carte jl-invite" }, el("h2", { text: "Tu as déjà 10 tournois" }), el("p", { class: "jl-sous", text: "Retire-en un (sur sa page, bouton « Retirer ») pour en créer un autre." })));
     return;
   }
+  if (!capacites) {
+    attente();
+    const c = await lire("/api/sons?capacites=1");
+    capacites = { recherche: c?.recherche === true };
+  }
   const nom = el("input", { class: "jl-champ", maxlength: 60, placeholder: "Le nom du tournoi (ex. : Rap FR des années 2000)", value: brouillon.nom, "aria-label": "Le nom du tournoi" });
   const desc = el("input", { class: "jl-champ", maxlength: 200, placeholder: "Une phrase pour le présenter (facultatif)", value: brouillon.desc, "aria-label": "La description" });
   nom.addEventListener("input", () => { brouillon.nom = nom.value; sauverBrouillon(); majCompteur(); });
@@ -584,23 +670,24 @@ async function vueCreer() {
   const choisis = el("ol", { class: "jl-choisis" });
   const compteur = el("p", { class: "jl-compteur" });
   const publier = el("button", { type: "button", class: "btn btn-plein", text: "Publier le tournoi" });
+  const champ = el("input", {
+    type: "search", class: "jl-champ", autocomplete: "off", spellcheck: "false",
+    placeholder: capacites.recherche ? "Un titre, un artiste… ou un lien Spotify" : "Colle le lien Spotify d'un son, d'un album ou d'une playlist",
+    "aria-label": capacites.recherche ? "Chercher un son sur Spotify, ou coller un lien Spotify" : "Coller un lien Spotify",
+  });
+  const tete = el("div", { class: "jl-resultats-tete", hidden: true });
   const resultats = el("div", { class: "jl-resultats", "aria-live": "polite" });
-  const recherche = el("input", { type: "search", class: "jl-champ", placeholder: "Un titre, un artiste…", "aria-label": "Chercher un son sur Deezer" });
-  const lienPlaylist = el("input", { class: "jl-champ", placeholder: "Lien d'une playlist ou d'un album Deezer ou Spotify (public)", "aria-label": "Lien de playlist" });
-  const importer = el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Importer" });
-  const etatImport = el("p", { class: "jl-sous", "aria-live": "polite" });
+  const commentFaire = "Dans Spotify : « ⋯ » à côté d'un son, d'un album ou d'une playlist, puis « Partager » et « Copier le lien ».";
 
   function dessinerTailles() {
-    vider(tailles, TAILLES.map((n) => el("button", { type: "button", role: "radio", "aria-checked": String(brouillon.taille === n), class: `onglet${brouillon.taille === n ? " actif" : ""}`, onclick: () => { brouillon.taille = n; if (brouillon.sons.length > n) { brouillon.sons = brouillon.sons.slice(0, n); toast(`Les sons en trop (au-delà de ${n}) sont retirés.`); } sauverBrouillon(); dessinerTailles(); dessinerChoisis(); }, text: `${n} sons` })));
+    vider(tailles, TAILLES.map((n) => el("button", { type: "button", role: "radio", "aria-checked": String(brouillon.taille === n), class: `onglet${brouillon.taille === n ? " actif" : ""}`, onclick: () => { brouillon.taille = n; if (brouillon.sons.length > n) { brouillon.sons = brouillon.sons.slice(0, n); toast(`Les sons en trop (au-delà de ${n}) sont retirés.`); } sauverBrouillon(); dessinerTailles(); dessinerChoisis(); dessinerResultats(); }, text: `${n} sons` })));
   }
-  const deja = (d) => brouillon.sons.some((s) => s.d === d);
-  function ajouter(s) {
-    if (deja(s.d)) return false;
-    if (brouillon.sons.length >= brouillon.taille) { toast(`Le tournoi est plein (${brouillon.taille} sons). Retire un son ou choisis une taille plus grande.`, true); return false; }
-    brouillon.sons.push({ d: s.d, t: s.t, a: s.a, i: s.i, p: s.p || "" });
-    if (s.p) extraits.set(s.d, { url: s.p, le: Date.now() });
-    sauverBrouillon();
-    dessinerChoisis();
+  const deja = (sp) => brouillon.sons.some((s) => s.sp === sp);
+  function ajouter(s, seul = true) {
+    if (deja(s.sp)) return false;
+    if (brouillon.sons.length >= brouillon.taille) { if (seul) toast(`Le tournoi est plein (${brouillon.taille} sons). Retire un son ou choisis une taille plus grande.`, true); return false; }
+    brouillon.sons.push({ sp: s.sp, t: s.t, a: s.a || "", i: s.i || "" });
+    if (seul) { sauverBrouillon(); dessinerChoisis(); majTete(); }
     return true;
   }
   function majCompteur() {
@@ -611,79 +698,95 @@ async function vueCreer() {
     publier.title = publier.disabled ? (n !== brouillon.taille ? `Il manque ${brouillon.taille - n} son${brouillon.taille - n > 1 ? "s" : ""}.` : "Donne un nom au tournoi.") : "";
   }
   function dessinerChoisis() {
-    vider(choisis, brouillon.sons.map((s, i) => el("li", {},
+    vider(choisis, brouillon.sons.map((s, i) => el("li", { "data-sp": s.sp },
       el("span", { class: "jl-rang", text: String(i + 1) }),
       imageSon(s, 250, "jl-mini"),
       el("div", { class: "jl-ligne-texte" }, el("b", { text: s.t }), el("span", { text: s.a })),
-      boutonEcoute(s, `choisi-${s.d}`, { petit: true }),
-      el("button", { type: "button", class: "jl-retirer", "aria-label": `Retirer « ${s.t} »`, onclick: () => { brouillon.sons.splice(i, 1); sauverBrouillon(); dessinerChoisis(); dessinerResultats(derniers); }, text: "✕" }))));
-    if (!brouillon.sons.length) choisis.append(el("li", { class: "jl-vide" }, "Cherche des sons à droite, ou importe une playlist."));
+      boutonEcoute(s, `choisi-${s.sp}`, { petit: true }),
+      el("button", { type: "button", class: "jl-retirer", "aria-label": `Retirer « ${s.t} »`, onclick: () => { brouillon.sons.splice(i, 1); sauverBrouillon(); dessinerChoisis(); dessinerResultats(); }, text: "✕" }))));
+    if (!brouillon.sons.length) choisis.append(el("li", { class: "jl-vide" }, capacites.recherche ? "Cherche des sons sur Spotify, ou colle le lien d'une playlist." : "Ajoute des sons avec un lien Spotify : un son, un album ou une playlist."));
     majCompteur();
   }
-  let derniers = [];
-  function dessinerResultats(liste) {
-    derniers = liste;
-    vider(resultats, liste.map((s) => el("div", { class: "jl-resultat" },
+  // ce que Spotify a trouvé : une recherche, un son, ou tout un album ou toute une playlist
+  let derniers = { sons: [], nom: "", source: "" };
+  function majTete() {
+    const r = derniers;
+    if (r.source !== "album" && r.source !== "playlist") { vider(tete); tete.hidden = true; return; }
+    const place = brouillon.taille - brouillon.sons.length;
+    const nouveaux = r.sons.filter((s) => !deja(s.sp)).length;
+    vider(tete,
+      el("p", {}, el("b", { text: r.nom || (r.source === "album" ? "L'album" : "La playlist") }), el("span", { text: ` · ${pluriel(r.sons.length, "son")}` })),
+      el("button", { type: "button", class: "btn btn-plein btn-petit", disabled: !nouveaux || place <= 0 || undefined, onclick: toutAjouter, text: !nouveaux ? "Tout est ajouté" : place <= 0 ? "Le tournoi est plein" : `+ Tout ajouter (${Math.min(place, nouveaux)})` }));
+    tete.hidden = false;
+  }
+  function dessinerResultats(r = derniers) {
+    derniers = r;
+    majTete();
+    if (!r.sons.length) return;
+    vider(resultats, r.sons.map((s) => el("div", { class: "jl-resultat", "data-sp": s.sp },
       imageSon(s, 250, "jl-mini"),
       el("div", { class: "jl-ligne-texte" }, el("b", { text: s.t }), el("span", { text: s.a })),
-      boutonEcoute(s, `cherche-${s.d}`, { petit: true }),
-      el("button", { type: "button", class: `btn btn-petit ${deja(s.d) ? "btn-contour" : "btn-plein"}`, disabled: deja(s.d) || undefined, onclick: (e) => { if (ajouter(s)) { e.currentTarget.disabled = true; e.currentTarget.className = "btn btn-petit btn-contour"; e.currentTarget.textContent = "Ajouté"; } }, text: deja(s.d) ? "Ajouté" : "+ Ajouter" }))));
+      boutonEcoute(s, `cherche-${s.sp}`, { petit: true }),
+      el("button", { type: "button", class: `btn btn-petit ${deja(s.sp) ? "btn-contour" : "btn-plein"}`, disabled: deja(s.sp) || undefined, onclick: (e) => { if (ajouter(s)) { e.currentTarget.disabled = true; e.currentTarget.className = "btn btn-petit btn-contour"; e.currentTarget.textContent = "Ajouté"; } }, text: deja(s.sp) ? "Ajouté" : "+ Ajouter" }))));
   }
+  function toutAjouter() {
+    let n = 0;
+    for (const s of derniers.sons) { if (brouillon.sons.length >= brouillon.taille) break; if (ajouter(s, false)) n++; }
+    if (!brouillon.nom.trim() && derniers.nom) { brouillon.nom = derniers.nom; nom.value = derniers.nom; }
+    sauverBrouillon();
+    dessinerChoisis();
+    dessinerResultats();
+    toast(n ? `${pluriel(n, "son ajouté", "sons ajoutés")}${brouillon.sons.length >= brouillon.taille ? " : le tournoi est complet." : "."}` : "Rien de nouveau à ajouter.");
+  }
+  // une playlist ne donne pas les pochettes de ses sons : on les demande ensuite, 12 par 12
+  let jetonPochettes = 0;
+  async function completerPochettes(r) {
+    const j = ++jetonPochettes;
+    const vues = new Set();
+    for (;;) {
+      const ids = r.sons.filter((s) => !s.i && !vues.has(s.sp)).map((s) => s.sp).slice(0, 12);
+      if (!ids.length || j !== jetonPochettes || !resultats.isConnected) return;
+      ids.forEach((x) => vues.add(x));
+      const p = await lire(`/api/sons?pochettes=${ids.join(",")}`);
+      if (j !== jetonPochettes || p?.erreur) return;
+      const trouvees = p?.pochettes || {};
+      let change = false;
+      for (const s of [...r.sons, ...brouillon.sons]) {
+        const i = trouvees[s.sp];
+        if (s.i || !/^[0-9a-f]{40}$/.test(String(i || ""))) continue;
+        s.i = i;
+        change = true;
+        for (const z of [resultats, choisis]) z.querySelector(`[data-sp="${s.sp}"] .jl-mini`)?.replaceWith(imageSon(s, 250, "jl-mini"));
+      }
+      if (change) sauverBrouillon();
+    }
+  }
+  const aide = () => vider(resultats, el("p", { class: "jl-vide", text: capacites.recherche ? `Cherche un son par son titre ou son artiste, ou colle un lien Spotify. ${commentFaire}` : `Colle le lien Spotify d'un son, d'un album ou d'une playlist publique. ${commentFaire}` }));
   let jeton = 0;
   let minuteur = null;
-  recherche.addEventListener("input", () => {
+  async function chercher() {
     clearTimeout(minuteur);
-    const q = recherche.value.trim();
-    if (q.length < 2) { dessinerResultats([]); return; }
-    minuteur = setTimeout(async () => {
-      const j = ++jeton;
-      vider(resultats, el("p", { class: "jl-attente", text: "Recherche…" }));
-      const r = await lire(`/api/sons?q=${encodeURIComponent(q)}`);
-      if (j !== jeton) return;
-      if (r.erreur) { vider(resultats, el("p", { class: "jl-vide", text: r.texte })); return; }
-      if (!r.sons?.length) { vider(resultats, el("p", { class: "jl-vide", text: "Rien trouvé sur Deezer." })); return; }
-      dessinerResultats(r.sons);
-    }, 380);
-  });
-  importer.addEventListener("click", async () => {
-    const l = lienPlaylist.value.trim();
-    if (!l) return;
-    importer.disabled = true;
-    etatImport.textContent = "Lecture de la playlist…";
-    const r = await lire(`/api/sons?importer=${encodeURIComponent(l)}`);
-    if (r.erreur) { etatImport.textContent = r.texte; importer.disabled = false; return; }
-    let ajoutes = 0;
-    if (r.source === "deezer") {
-      for (const s of r.sons) { if (brouillon.sons.length >= brouillon.taille) break; if (ajouter(s)) ajoutes++; }
-      etatImport.textContent = `« ${r.nom} » : ${pluriel(ajoutes, "son ajouté", "sons ajoutés")}${r.sons.length > ajoutes ? ` (sur ${r.sons.length})` : ""}.`;
-    } else {
-      // Spotify : chaque titre est cherché sur Deezer, trois à la fois
-      const titres = r.titres || [];
-      let vus = 0;
-      let introuvables = 0;
-      const file = [...titres];
-      const travailleur = async () => {
-        while (file.length && brouillon.sons.length < brouillon.taille) {
-          const x = file.shift();
-          const q = `${x.a ? `artist:"${x.a}" ` : ""}track:"${x.t.replace(/"/g, "")}"`;
-          let rep = await lire(`/api/sons?q=${encodeURIComponent(q)}`);
-          if (!rep.sons?.length) rep = await lire(`/api/sons?q=${encodeURIComponent(`${x.a} ${x.t}`)}`);
-          vus++;
-          const s = rep.sons?.[0];
-          if (s && ajouter(s)) ajoutes++; else if (!s) introuvables++;
-          etatImport.textContent = `« ${r.nom} » : ${vus} / ${titres.length} titres cherchés sur Deezer…`;
-        }
-      };
-      await Promise.all([travailleur(), travailleur(), travailleur()]);
-      etatImport.textContent = `« ${r.nom} » : ${pluriel(ajoutes, "son ajouté", "sons ajoutés")}${introuvables ? `, ${introuvables} introuvable${introuvables > 1 ? "s" : ""} sur Deezer` : ""}.`;
-    }
-    if (!brouillon.nom.trim() && r.nom) { brouillon.nom = r.nom; nom.value = r.nom; sauverBrouillon(); majCompteur(); }
-    importer.disabled = false;
-  });
+    const q = champ.value.trim();
+    const j = ++jeton;
+    const lien = estLienSpotify(q);
+    if (!q || (!lien && q.length < 2)) { derniers = { sons: [], nom: "", source: "" }; majTete(); aide(); return; }
+    if (!lien && !capacites.recherche) { derniers = { sons: [], nom: "", source: "" }; majTete(); vider(resultats, el("p", { class: "jl-vide", text: `Ici, il faut un lien Spotify (la recherche par nom n'est pas branchée sur le site). ${commentFaire}` })); return; }
+    vider(resultats, el("p", { class: "jl-attente", text: lien ? "Lecture du lien Spotify…" : "Recherche sur Spotify…" }));
+    const r = await lire(`/api/sons?q=${encodeURIComponent(q)}`);
+    if (j !== jeton) return;
+    if (r.recherche === false) capacites.recherche = false;
+    if (r.erreur || r.recherche === false) { derniers = { sons: [], nom: "", source: "" }; majTete(); vider(resultats, el("p", { class: "jl-vide", text: r.texte || "Rien trouvé sur Spotify." })); return; }
+    const sons = (Array.isArray(r.sons) ? r.sons : []).filter((s) => SP.test(String(s?.sp || "")) && s.t);
+    if (!sons.length) { derniers = { sons: [], nom: "", source: "" }; majTete(); vider(resultats, el("p", { class: "jl-vide", text: "Rien trouvé sur Spotify." })); return; }
+    dessinerResultats({ sons, nom: String(r.nom || ""), source: String(r.source || "recherche") });
+    if (sons.some((s) => !s.i)) completerPochettes(derniers);
+  }
+  champ.addEventListener("input", () => { clearTimeout(minuteur); minuteur = setTimeout(chercher, estLienSpotify(champ.value) ? 60 : 420); });
+  champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); chercher(); } });
   publier.addEventListener("click", async () => {
     publier.disabled = true;
     publier.textContent = "Publication…";
-    const r = await agir("creer", { nom: brouillon.nom, desc: brouillon.desc, sons: brouillon.sons.map(({ d, t, a, i }) => ({ d, t, a, i })) });
+    const r = await agir("creer", { nom: brouillon.nom, desc: brouillon.desc, sons: brouillon.sons.map(({ sp, t, a, i }) => ({ sp, t, a, i })) });
     publier.textContent = "Publier le tournoi";
     if (!r.ok) { majCompteur(); toast(r.texte || "Le tournoi n'a pas pu être créé.", true); return; }
     brouillon = { nom: "", desc: "", taille: brouillon.taille, sons: [] };
@@ -695,21 +798,20 @@ async function vueCreer() {
   });
   dessinerTailles();
   dessinerChoisis();
+  aide();
   vider(app(),
     boutonRetour(),
-    titre("Créer un tournoi de sons", "Choisis la taille, ajoute les sons (cherche-les ou importe une playlist), et publie. Les sons s'affrontent dans l'ordre de la liste : « Mélanger » pour un tirage au sort."),
+    titre("Créer un tournoi de sons", "Choisis la taille, ajoute les sons depuis Spotify (un son, ou tout un album, ou toute une playlist), et publie. Les sons s'affrontent dans l'ordre de la liste : « Mélanger » pour un tirage au sort."),
     el("div", { class: "jl-creer" },
       el("div", { class: "carte jl-creer-gauche" },
         el("label", { class: "jl-etiquette", text: "Nom" }), nom,
         el("label", { class: "jl-etiquette", text: "Description" }), desc,
         el("span", { class: "jl-etiquette", text: "Taille" }), tailles,
-        el("div", { class: "jl-creer-liste-tete" }, compteur, el("button", { type: "button", class: "jl-lien", onclick: () => { brouillon.sons = melanger(brouillon.sons); sauverBrouillon(); dessinerChoisis(); }, text: "🔀 Mélanger" }), el("button", { type: "button", class: "jl-lien", onclick: () => { if (window.confirm("Vider la liste des sons ?")) { brouillon.sons = []; sauverBrouillon(); dessinerChoisis(); } }, text: "Vider" })),
+        el("div", { class: "jl-creer-liste-tete" }, compteur, el("button", { type: "button", class: "jl-lien", onclick: () => { brouillon.sons = melanger(brouillon.sons); sauverBrouillon(); dessinerChoisis(); }, text: "🔀 Mélanger" }), el("button", { type: "button", class: "jl-lien", onclick: () => { if (window.confirm("Vider la liste des sons ?")) { brouillon.sons = []; sauverBrouillon(); dessinerChoisis(); dessinerResultats(); } }, text: "Vider" })),
         choisis,
         publier),
       el("div", { class: "carte jl-creer-droite" },
-        el("span", { class: "jl-etiquette", text: "Chercher sur Deezer" }), recherche, resultats,
-        el("span", { class: "jl-etiquette", text: "Ou importer une playlist" }), el("div", { class: "jl-ligne-champ" }, lienPlaylist, importer), etatImport,
-        el("p", { class: "jl-note", text: "Les extraits de 30 s viennent de Deezer. Un son qui n'est pas sur Deezer ne peut pas entrer dans un tournoi." }))));
+        el("span", { class: "jl-etiquette", text: capacites.recherche ? "Chercher sur Spotify" : "Ajouter depuis Spotify" }), champ, tete, resultats)));
 }
 
 // =====================================================================================================================
@@ -1013,7 +1115,6 @@ function creerRegie(t) {
     R.g.push(R.gagnant === 0 ? a : b);
     votants.clear();
     Object.assign(R, { phase: "ecoute", votes: [0, 0], fin: 0, gagnant: null, lecture: null });
-    if (R.g.length < n - 1) prechargerExtraits(duelActuel());
     publier();
     dessiner();
     if (R.auto && R.g.length < n - 1) etapeAuto = setTimeout(tourAuto, 1500);
@@ -1106,7 +1207,7 @@ function creerRegie(t) {
   function redessiner() {
     vider(app(),
       boutonRetour("← Le tournoi", `/jeu-live?t=${encodeURIComponent(t.id)}`),
-      titre(`En live : « ${t.nom} »`, "Ton chat vote en tapant 1 ou 2. L'écran ci-dessous, c'est ce que montre ta page OBS. Le son des extraits sort de ce navigateur : vérifie que ta capture audio du bureau le prend."),
+      titre(`En live : « ${t.nom} »`, "Ton chat vote en tapant 1 ou 2. L'écran ci-dessous, c'est ce que montre ta page OBS. Les sons passent dans le lecteur Spotify de ce navigateur (en bas de l'écran) : vérifie que ta capture audio du bureau le prend."),
       el("div", { class: "jl-regie" },
         el("div", { class: "jl-regie-ecran" }, cadre, el("p", { class: "jl-note", text: "Raccourcis : 1 et 2 pour écouter, V pour le vote, Entrée pour le duel suivant." })),
         el("div", { class: "jl-regie-cote" },
@@ -1126,8 +1227,7 @@ function creerRegie(t) {
             zoneVotes,
             el("div", { class: "jl-rg-reglages" },
               el("label", {}, "Vote ", selectDuree([15, 20, 30, 45, 60], R.duree, (v) => { R.duree = v; garder("jl-duree", String(v)); dessiner(); }, "Durée du vote")),
-              el("label", {}, "Écoute (auto) ", selectDuree([10, 15, 20, 30], R.ecoute, (v) => { R.ecoute = v; garder("jl-ecoute", String(v)); }, "Durée d'écoute de chaque son en mode auto")),
-              curseurVolume()),
+              el("label", {}, "Écoute (auto) ", selectDuree([10, 15, 20, 30], R.ecoute, (v) => { R.ecoute = v; garder("jl-ecoute", String(v)); }, "Durée d'écoute de chaque son en mode auto"))),
             el("div", { class: "jl-rg-bas" }, boutonAuto, el("button", { type: "button", class: "jl-lien", onclick: recommencer, text: "Recommencer" }))))));
     ajuster();
     dessiner();
@@ -1147,7 +1247,6 @@ function creerRegie(t) {
   redessiner();
   publier();
   if (champChaine.value.trim()) brancherChat();
-  prechargerExtraits(R.g.length < n - 1 ? duelActuel() : []);
   if (reprise?.t === t.id && R.g.length && R.g.length < n - 1) toast(`On reprend où tu en étais : duel ${R.g.length + 1}/${n - 1}. « Recommencer » pour repartir de zéro.`);
   return {
     id: t.id,

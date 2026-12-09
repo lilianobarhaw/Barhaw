@@ -1,79 +1,125 @@
-// Le tournoi de sons : le premier jeu de l'onglet « Jeu live » (la page /jeu-live, faite pour les streameurs).
-//   GET  /api/sons                    → les tournois et le VS du jour du Discord (demandés au bot ; gardés 15 s par Vercel)
-//   GET  /api/sons?t=<id>             → un tournoi : ses sons et le classement du peuple
-//   GET  /api/sons?q=<recherche>      → chercher des sons sur Deezer (titre, artiste, pochette, extrait de 30 s)
-//   GET  /api/sons?extraits=<id,id>   → les extraits de ces sons (les liens de Deezer expirent : gardés 5 min)
-//   GET  /api/sons?importer=<lien>    → les titres d'une playlist (ou d'un album) Deezer ou Spotify publique
-//   POST /api/sons { action, … }      → au nom du membre connecté avec Discord : moi, creer, supprimer, resultat ; pour
-//                                       Liliano : masquer, vedette, vs-choisir. « jouee » (une partie finie) sans compte.
-// Deezer et Spotify sont lus ici, sans clé : la page ne leur parle jamais directement (sauf pour lire un extrait).
-// Le bot ne reçoit d'un son que son numéro Deezer, son titre, son artiste et sa pochette.
+// Le tournoi de sons : le premier jeu de l'onglet « Jeu live » (la page /jeu-live, faite pour les streameurs). Les sons
+// sont ceux de Spotify : la page les fait écouter dans le lecteur officiel de Spotify.
+//   GET  /api/sons                       → les tournois et le VS du jour du Discord (demandés au bot ; gardés 15 s par Vercel)
+//   GET  /api/sons?t=<id>                → un tournoi : ses sons et le classement du peuple
+//   GET  /api/sons?q=<recherche ou lien> → des sons Spotify. Un lien Spotify (un son, un album, une playlist publique) marche
+//                                          toujours ; la recherche par nom, seulement avec les clés Spotify du site
+//                                          (SPOTIFY_CLIENT_ID et SPOTIFY_CLIENT_SECRET dans Vercel, voir le README)
+//   GET  /api/sons?pochettes=<sp,sp,…>   → les pochettes de ces sons (une playlist ne les donne pas : on les demande ensuite)
+//   GET  /api/sons?capacites=1           → { recherche } : la recherche par nom est-elle branchée ?
+//   POST /api/sons { action, … }         → au nom du membre connecté avec Discord : moi, creer, supprimer, resultat ; pour
+//                                          Liliano : masquer, vedette, vs-choisir. « jouee » (une partie finie) sans compte.
+// Spotify est lu ici : par ses pages publiques (celles du lecteur à intégrer et de l'oEmbed, sans clé), et par sa recherche
+// quand les clés sont là. Le bot ne reçoit d'un son que son numéro Spotify, son titre, son artiste et sa pochette.
 import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 
-const DEEZER = "https://api.deezer.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36";
-const MD5 = /^[0-9a-f]{32}$/;
+const SP = /^[0-9A-Za-z]{22}$/; // le numéro d'un son sur Spotify
+const IMAGE = /^[0-9a-f]{40}$/; // le numéro d'une image de Spotify (https://i.scdn.co/image/…)
 const ID = /^[A-Za-z0-9_-]{6,16}$/;
 const TAILLES = [8, 16, 32, 64];
 const ACTIONS = new Set(["moi", "creer", "supprimer", "resultat", "jouee", "masquer", "vedette", "vs-choisir"]);
 const propre = (t, max) => String(t ?? "").normalize("NFC").replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
-const extrait = (u) => (/^https:\/\/[a-z0-9-]+\.dzcdn\.net\/[^\s"'<>]+$/i.test(String(u || "")) ? String(u) : "");
 const garder = (s) => ({ "Cache-Control": `public, max-age=0, s-maxage=${s}, stale-while-revalidate=${s * 4}` });
-
-async function deezer(chemin) {
-  const r = await fetch(DEEZER + chemin, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(7000) });
-  if (!r.ok) throw new Error(`Deezer a répondu ${r.status}`);
-  const d = await r.json();
-  if (d?.error) throw new Error(d.error.message || "Deezer ne répond pas");
-  return d;
+const separerArtistes = (t) => String(t || "").replace(/ /g, " ").split(/\s*,\s*|\s+&\s+|\s+(?:feat\.?|ft\.?|featuring)\s+/i).map((a) => a.trim()).filter(Boolean);
+// le numéro d'une image de Spotify, d'après son adresse (i.scdn.co ou image-cdn-…spotifycdn.com : c'est la même image)
+const imageDe = (url) => String(url || "").match(/^https:\/\/(?:i\.scdn\.co|image-cdn-[a-z]{2}\.spotifycdn\.com)\/image\/([0-9a-f]{40})$/)?.[1] || "";
+// parmi les tailles d'une image (640, 300, 64 px), celle qui approche le plus 300 px
+function image300(sources) {
+  const l = (Array.isArray(sources) ? sources : []).filter((x) => imageDe(x?.url));
+  l.sort((a, b) => Math.abs((Number(a.width ?? a.maxWidth) || 300) - 300) - Math.abs((Number(b.width ?? b.maxWidth) || 300) - 300));
+  return imageDe(l[0]?.url);
 }
-// un son de Deezer, tel que le site le garde (avec son extrait, pour l'écouter tout de suite)
-const unSon = (x) => {
-  const md5 = MD5.test(String(x?.md5_image || "")) ? x.md5_image : MD5.test(String(x?.album?.md5_image || "")) ? x.album.md5_image : "";
-  return { d: Number(x?.id) || 0, t: propre(x?.title, 90), a: propre(x?.artist?.name, 60), i: md5, p: extrait(x?.preview) };
-};
-const jouable = (s) => s.d > 0 && s.t && s.p;
 
-// ---------- les liens de playlist (les mêmes que le blind test du bot) ----------
-function analyserLien(lien) {
-  const s = String(lien || "").trim();
-  let m = s.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(playlist|album)\/([A-Za-z0-9]{10,})/);
-  if (m) return { source: "spotify", type: m[1], id: m[2] };
-  m = s.match(/^spotify:(playlist|album):([A-Za-z0-9]{10,})$/);
-  if (m) return { source: "spotify", type: m[1], id: m[2] };
-  m = s.match(/deezer\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(playlist|album)\/(\d+)/);
-  if (m) return { source: "deezer", type: m[1], id: m[2] };
-  if (/^https:\/\/(?:spotify\.link|link\.deezer\.com|deezer\.page\.link|dzr\.page\.link)\/[\w/?=&.-]+$/.test(s)) return { source: "court", url: s };
+async function lireTexte(url, options = {}) {
+  const r = await fetch(url, { ...options, headers: { "User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9", ...(options.headers || {}) }, signal: AbortSignal.timeout(7000) });
+  return { r, texte: r.ok ? await r.text() : "" };
+}
+
+// ---------- les liens Spotify ----------
+function analyserLien(texte) {
+  const s = String(texte || "").trim();
+  let m = s.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|playlist)\/([0-9A-Za-z]{22})/);
+  if (m) return { type: m[1], id: m[2] };
+  m = s.match(/^spotify:(track|album|playlist):([0-9A-Za-z]{22})$/);
+  if (m) return { type: m[1], id: m[2] };
+  if (/^https:\/\/spotify\.link\/[\w-]+$/.test(s)) return { court: s };
   return null;
 }
-const separerArtistes = (t) => String(t || "").replace(/ /g, " ").split(/\s*,\s*|\s+&\s+|\s+(?:feat\.?|ft\.?|featuring|x|et)\s+/i).map((a) => a.trim()).filter(Boolean);
+// la page publique du lecteur Spotify (celle qu'on intègre dans un site) : ce qu'elle montre, en JSON
+async function pageSpotify(type, id) {
+  const { r, texte } = await lireTexte(`https://open.spotify.com/embed/${type}/${id}`);
+  if (!r.ok) return null;
+  const m = texte.match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  try { return m ? JSON.parse(m[1])?.props?.pageProps?.state?.data?.entity || null : null; } catch { return null; }
+}
+// l'oEmbed de Spotify (public) : le titre et la pochette d'un son
+async function oembed(id) {
+  try {
+    const { r, texte } = await lireTexte(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/track/${id}`)}`, { headers: { Accept: "application/json" } });
+    if (!r.ok) return null;
+    const d = JSON.parse(texte);
+    return { t: propre(d?.title, 90), i: imageDe(d?.thumbnail_url) };
+  } catch { return null; }
+}
+const artistesDe = (e) => (Array.isArray(e?.artists) && e.artists.length ? e.artists.map((a) => a?.name || a?.profile?.name).filter(Boolean) : separerArtistes(e?.subtitle));
 
-async function importer(lien) {
+async function depuisLien(lien) {
   let l = analyserLien(lien);
-  if (l?.source === "court") {
-    // un lien raccourci (le bouton « Partager » des applis) : on suit la redirection
-    const r = await fetch(l.url, { redirect: "follow", headers: { "User-Agent": UA }, signal: AbortSignal.timeout(7000) });
-    l = analyserLien(r.url) || analyserLien((await r.text()).match(/https:\/\/(?:open\.spotify\.com|www\.deezer\.com)\/[^"'\s<>]+/)?.[0]);
+  if (l?.court) {
+    // un lien raccourci (le bouton « Partager » de l'appli) : on suit la redirection
+    const r = await fetch(l.court, { redirect: "follow", headers: { "User-Agent": UA }, signal: AbortSignal.timeout(7000) });
+    l = analyserLien(r.url) || analyserLien((await r.text()).match(/https:\/\/open\.spotify\.com\/[^"'\s<>]+/)?.[0]);
   }
-  if (!l || l.source === "court") return { erreur: "lien", texte: "Ce n'est pas un lien de playlist (ou d'album) Deezer ou Spotify." };
-  if (l.source === "deezer") {
-    const info = await deezer(`/${l.type}/${l.id}`);
-    const page = await deezer(`/${l.type}/${l.id}/tracks?limit=100`);
-    const sons = (Array.isArray(page?.data) ? page.data : []).map((x) => unSon({ ...x, album: x.album || { md5_image: info?.md5_image } })).filter(jouable);
-    return { source: "deezer", nom: propre(info?.title, 60), sons };
+  if (!l || l.court) return { erreur: "lien", texte: "Ce n'est pas un lien Spotify de son, d'album ou de playlist." };
+  const e = await pageSpotify(l.type, l.id);
+  if (l.type === "track") {
+    let son = e ? { sp: l.id, t: propre(e.name || e.title, 90), a: propre(artistesDe(e)[0], 60), i: image300(e.coverArt?.sources || e.visualIdentity?.image) } : null;
+    if (!son?.t || !son.i) {
+      const o = await oembed(l.id);
+      if (o?.t || o?.i) son = { sp: l.id, t: son?.t || o.t, a: son?.a || "", i: son?.i || o.i };
+    }
+    if (!son?.t) return { erreur: "spotify", texte: "Spotify ne trouve pas ce son." };
+    return { source: "son", nom: "", sons: [son] };
   }
-  // Spotify : sa page d'intégration publique donne les titres et les artistes ; le site les cherche ensuite sur Deezer
-  const r = await fetch(`https://open.spotify.com/embed/${l.type}/${l.id}`, { headers: { "User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9" }, signal: AbortSignal.timeout(7000) });
-  if (!r.ok) return { erreur: "spotify", texte: `Spotify ne trouve pas cette ${l.type === "album" ? "album" : "playlist"} : est-elle bien publique ?` };
-  const html = await r.text();
-  const m = html.match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-  let e = null;
-  try { e = m ? JSON.parse(m[1])?.props?.pageProps?.state?.data?.entity : null; } catch { /* page changée */ }
-  const liste = Array.isArray(e?.trackList) ? e.trackList : null;
-  if (!liste) return { erreur: "spotify", texte: "Je n'arrive pas à lire cette page Spotify : essaie avec un lien Deezer." };
-  const titres = liste.map((t) => ({ t: propre(t.title, 90), a: propre(separerArtistes(t.subtitle)[0], 60) })).filter((t) => t.t).slice(0, 100);
-  return { source: "spotify", nom: propre(e.name || e.title, 60), titres };
+  if (!e) return { erreur: "spotify", texte: l.type === "album" ? "Spotify ne trouve pas cet album." : "Spotify ne trouve pas cette playlist : est-elle bien publique ?" };
+  const liste = Array.isArray(e.trackList) ? e.trackList : [];
+  // un album : la même pochette pour tous ses sons ; une playlist : les pochettes viennent ensuite (?pochettes=)
+  const pochetteAlbum = l.type === "album" ? image300(e.coverArt?.sources || e.visualIdentity?.image) : "";
+  const sons = liste.map((t) => ({ sp: String(t?.uri || "").match(/^spotify:track:([0-9A-Za-z]{22})$/)?.[1] || "", t: propre(t?.title, 90), a: propre(separerArtistes(t?.subtitle)[0], 60), i: pochetteAlbum }))
+    .filter((s) => s.sp && s.t).slice(0, 100);
+  if (!sons.length) return { erreur: "spotify", texte: "Je n'arrive pas à lire les sons de cette page Spotify." };
+  return { source: l.type, nom: propre(e.name || e.title, 60), sons };
+}
+
+// ---------- la recherche par nom : l'API de Spotify, avec les clés du site ----------
+let jetonSpotify = { valeur: "", fin: 0 };
+const cles = () => ({ id: (process.env.SPOTIFY_CLIENT_ID || "").trim(), secret: (process.env.SPOTIFY_CLIENT_SECRET || "").trim() });
+async function jeton() {
+  const { id, secret } = cles();
+  if (!id || !secret) return "";
+  if (jetonSpotify.valeur && Date.now() < jetonSpotify.fin) return jetonSpotify.valeur;
+  const r = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}` },
+    body: "grant_type=client_credentials",
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!r.ok) throw new Error(`Spotify refuse les clés (${r.status})`);
+  const d = await r.json();
+  jetonSpotify = { valeur: String(d.access_token || ""), fin: Date.now() + Math.max(60, (Number(d.expires_in) || 3600) - 120) * 1000 };
+  return jetonSpotify.valeur;
+}
+async function chercher(q) {
+  const j = await jeton();
+  if (!j) return null;
+  const r = await fetch(`https://api.spotify.com/v1/search?type=track&limit=10&market=FR&q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${j}` }, signal: AbortSignal.timeout(7000) });
+  if (!r.ok) throw new Error(`Spotify a répondu ${r.status}`);
+  const d = await r.json();
+  return (Array.isArray(d?.tracks?.items) ? d.tracks.items : [])
+    .map((x) => ({ sp: String(x?.id || ""), t: propre(x?.name, 90), a: propre(x?.artists?.[0]?.name, 60), i: image300(x?.album?.images) }))
+    .filter((s) => SP.test(s.sp) && s.t);
 }
 
 // ---------- ce que la page envoie au bot : vérifié ici aussi ----------
@@ -87,8 +133,8 @@ function pourLeBot(d) {
   if (d.remplacer === true) c.remplacer = true;
   if (Array.isArray(d.sons)) {
     if (!TAILLES.includes(d.sons.length)) return null;
-    c.sons = d.sons.map((s) => ({ d: Number(s?.d) || 0, t: propre(s?.t, 90), a: propre(s?.a, 60), i: MD5.test(String(s?.i || "")) ? s.i : "" }));
-    if (c.sons.some((s) => !Number.isSafeInteger(s.d) || s.d <= 0 || !s.t)) return null;
+    c.sons = d.sons.map((s) => ({ sp: String(s?.sp || ""), t: propre(s?.t, 90), a: propre(s?.a, 60), i: IMAGE.test(String(s?.i || "")) ? s.i : "" }));
+    if (c.sons.some((s) => !SP.test(s.sp) || !s.t)) return null;
   }
   return c;
 }
@@ -96,26 +142,26 @@ function pourLeBot(d) {
 export async function GET(req) {
   const p = new URL(req.url).searchParams;
   try {
+    if (p.has("capacites")) { const c = cles(); return json({ recherche: Boolean(c.id && c.secret) }, 200, garder(60)); }
     if (p.has("q")) {
-      const q = propre(p.get("q"), 80);
+      const q = propre(p.get("q"), 200);
+      if (analyserLien(q)) {
+        const r = await depuisLien(q);
+        return json(r, r.erreur ? 400 : 200, r.erreur ? undefined : garder(3600));
+      }
       if (q.length < 2) return json({ sons: [] });
-      const d = await deezer(`/search?q=${encodeURIComponent(q)}&limit=25`);
-      return json({ sons: (Array.isArray(d?.data) ? d.data : []).filter((x) => x?.readable !== false).map(unSon).filter(jouable) }, 200, garder(600));
+      const sons = await chercher(q.slice(0, 80));
+      if (sons === null) return json({ sons: [], recherche: false, texte: "La recherche par nom n'est pas encore branchée : colle le lien Spotify d'un son, d'un album ou d'une playlist." }, 200, garder(60));
+      return json({ sons }, 200, garder(600));
     }
-    if (p.has("extraits")) {
-      const ids = [...new Set(String(p.get("extraits")).split(",").filter((x) => /^\d{1,15}$/.test(x)))].slice(0, 4);
-      const liens = {};
-      await Promise.all(ids.map(async (id) => {
-        try { liens[id] = extrait((await deezer(`/track/${id}`))?.preview); } catch { liens[id] = ""; }
-      }));
-      return json({ extraits: liens }, 200, garder(300));
-    }
-    if (p.has("importer")) {
-      const r = await importer(String(p.get("importer")).slice(0, 300));
-      return json(r, r.erreur ? 400 : 200, r.erreur ? undefined : garder(600));
+    if (p.has("pochettes")) {
+      const ids = [...new Set(String(p.get("pochettes")).split(",").filter((x) => SP.test(x)))].slice(0, 12);
+      const pochettes = {};
+      await Promise.all(ids.map(async (id) => { pochettes[id] = (await oembed(id))?.i || ""; }));
+      return json({ pochettes }, 200, garder(7 * 86400));
     }
   } catch {
-    return json({ erreur: "deezer", texte: "Deezer ne répond pas pour l'instant, réessaie dans un moment." }, 502, { "Cache-Control": "public, max-age=0, s-maxage=10" });
+    return json({ erreur: "spotify", texte: "Spotify ne répond pas pour l'instant, réessaie dans un moment." }, 502, { "Cache-Control": "public, max-age=0, s-maxage=10" });
   }
   // ce que garde le bot : la liste et le VS du jour, ou un tournoi
   const t = p.get("t");
@@ -140,7 +186,7 @@ export async function POST(req) {
   const action = String(d?.action || "");
   if (!ACTIONS.has(action)) return json({ erreur: "Action inconnue." }, 400);
   const champs = pourLeBot(d || {});
-  if (!champs) return json({ erreur: "sons", texte: "Il faut 8, 16, 32 ou 64 sons." }, 400);
+  if (!champs) return json({ erreur: "sons", texte: "Il faut 8, 16, 32 ou 64 sons Spotify." }, 400);
   let id = "";
   if (action !== "jouee") {
     const session = await lireSession(req);

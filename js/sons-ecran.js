@@ -6,8 +6,13 @@
 // Rien de ce qui s'affiche ne vient d'un viewer : seulement le tournoi, les deux sons et des nombres de votes.
 
 const NBSP = " ";
-const MD5 = /^[0-9a-f]{32}$/;
-export const pochette = (md5, taille = 500) => (MD5.test(String(md5 || "")) ? `https://cdn-images.dzcdn.net/images/cover/${md5}/${taille}x${taille}-000000-80-0-0.jpg` : "");
+const IMAGE = /^[0-9a-f]{40}$/;
+// la pochette Spotify d'un son (son numéro d'image) : celle de 300 px, ou celle de 640 px quand on la veut plus grande
+export function pochette(i, taille = 640) {
+  if (!IMAGE.test(String(i || ""))) return "";
+  const grande = taille > 300 && i.startsWith("ab67616d00001e02") ? `ab67616d0000b273${i.slice(16)}` : i;
+  return `https://i.scdn.co/image/${grande}`;
+}
 const fmt = (n) => String(Math.max(0, Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
 const pluriel = (n, mot) => `${fmt(n)} ${mot}${n > 1 ? "s" : ""}`;
 function el(balise, classe, ...enfants) {
