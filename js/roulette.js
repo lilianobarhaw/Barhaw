@@ -773,11 +773,11 @@ export function ouvrirRoulette({
           el("div", { class: "rlt-puces" }, t.famille ? el("span", { text: t.famille }) : null, el("span", { class: "c", text: couronne ? "Unique" : "Technique" })),
           el("p", { class: "rlt-carte-relique" }, couronne ? "Sa relique : " : "Ta relique : ", el("strong", { text: t.relique.toLowerCase() }), "."),
           el("ul", { class: "rlt-attaques" }, ...paliers.filter((p) => p[1]).map(([quand, quoi, acquis]) => el("li", { class: acquis ? "acquis" : "" }, el("span", { class: "rlt-attaque-quand", text: quand }), el("strong", { text: quoi }), el("em", { text: acquis ? "tu la connais" : "à débloquer" })))),
-          el("p", { class: "rlt-carte-battle" }, el("strong", { text: "En Battle Royale" }), t.battle),
+          el("p", { class: "rlt-carte-battle" }, el("strong", { text: "Sur L'Île sans retour" }), t.battle),
           el("p", { class: "rlt-carte-note", text: couronne
             ? `${couronne.candidats > 1 ? `Parmi ${couronne.candidats} pirates, c'est toi. ` : ""}Il s'ajoute à ta technique jusqu'à la fin de l'arc. Ce n'est pas un titre : il est fort, mais il ne fait pas gagner à tous les coups.`
             : essai ? "La VF 1.0 n'est pas encore ouverte : c'était un essai. Ta vraie technique sera tirée à l'ouverture, et elle te suivra jusqu'à la fin de l'arc."
-              : "Elle te suit en Battle Royale jusqu'à la fin de l'arc. Entraîne-toi chaque jour pour débloquer ses attaques. Le fruit du démon, c'est en plus : tends la main quand il en dérive un." }),
+              : "Elle te suit sur L'Île sans retour jusqu'à la fin de l'arc. Entraîne-toi chaque jour pour débloquer ses attaques. Le fruit du démon, c'est en plus : tends la main quand il en dérive un." }),
           el("div", { class: "rlt-actions" }, b, essai ? el("button", { class: "btn btn-contour", type: "button", onclick: () => rejouer() }, "🎰 Refaire un essai") : null),
         ),
       ));

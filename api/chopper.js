@@ -32,8 +32,6 @@
 //          en direct du bot, et le panneau de Liliano et des capitaines (ouvrir la mer, le départ, la fermer)
 //   POST /api/chopper  { action: "fideles" | "fideles-code" | "fideles-retirer" }
 //        → les fidèles du stream : son temps sur le live, un code pour relier son Twitch (« !lier CODE » dans le chat), tout retirer
-//   POST /api/chopper  { action: "battle" | "battle-rhum", pour }
-//        → la Battle Royale de GRAND LINE : son pirate sur l'île et son tonneau ; envoyer son tonneau de rhum au pirate n° pour
 //   POST /api/chopper  { action: "creatures" | "creatures-filet" | "creatures-evoluer", apparition, espece }
 //   POST /api/chopper  { action: "fruits" | "fruit-main" | "fruit-manger" | "fruit-entrainer" | "fruit-rendre", apparition }  (les Fruits du démon)
 //   POST /api/chopper  { action: "techniques" | "technique-piocher" | "technique-vue" | "technique-entrainer" }  (les Techniques : la roulette)
@@ -45,7 +43,7 @@ import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 
 const ANIMATIONS = new Set(["nourrir", "jouer", "niveau", "grandit", "defi", "deprime", "gueri"]);
-const ACTIONS = new Set(["etat", "nourrir", "jouer", "parler", "jeu-debut", "jeu-fin", "cartes", "carte-tirer", "jeux", "jeu-ouvrir", "rumble-fin", "quiz-repondre", "docteur-fin", "memory-fin", "course-fin", "traversee-fin", "chasse", "prime-activer", "prime-retirer", "boss-attaquer", "faille", "faille-lier", "faille-verifier", "faille-retirer", "grandline", "grandline-voter", "grandline-bouteille", "flotte", "flotte-choisir", "fideles", "fideles-code", "fideles-retirer", "boss-live", "boss-live-frapper", "bahriot", "bahriot-inscrire", "bahriot-desinscrire", "guerre", "guerre-engager", "guerre-quitter", "guerre-voter", "mer", "mer-embarquer", "mer-regarder", "mer-lancer", "mer-depart", "mer-arreter", "valorant", "valorant-demander", "valorant-annuler", "valorant-retirer", "creatures", "creatures-filet", "creatures-evoluer", "fruits", "fruit-main", "fruit-manger", "fruit-entrainer", "fruit-rendre", "techniques", "technique-piocher", "technique-vue", "technique-entrainer", "battle", "battle-rhum", "pirate", "pirate-enregistrer"]);
+const ACTIONS = new Set(["etat", "nourrir", "jouer", "parler", "jeu-debut", "jeu-fin", "cartes", "carte-tirer", "jeux", "jeu-ouvrir", "rumble-fin", "quiz-repondre", "docteur-fin", "memory-fin", "course-fin", "traversee-fin", "chasse", "prime-activer", "prime-retirer", "boss-attaquer", "faille", "faille-lier", "faille-verifier", "faille-retirer", "grandline", "grandline-voter", "grandline-bouteille", "flotte", "flotte-choisir", "fideles", "fideles-code", "fideles-retirer", "boss-live", "boss-live-frapper", "bahriot", "bahriot-inscrire", "bahriot-desinscrire", "guerre", "guerre-engager", "guerre-quitter", "guerre-voter", "mer", "mer-embarquer", "mer-regarder", "mer-lancer", "mer-depart", "mer-arreter", "valorant", "valorant-demander", "valorant-annuler", "valorant-retirer", "creatures", "creatures-filet", "creatures-evoluer", "fruits", "fruit-main", "fruit-manger", "fruit-entrainer", "fruit-rendre", "techniques", "technique-piocher", "technique-vue", "technique-entrainer", "pirate", "pirate-enregistrer"]);
 const JEUX = new Set(["rumble", "quiz", "docteur", "memory", "course", "traversee"]);
 const NIVEAUX = new Set(["facile", "moyen", "difficile"]);
 const entier = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : -1);
@@ -152,8 +150,6 @@ export async function POST(req) {
   if (action === "creatures-filet") corps.apparition = /^c\d{1,9}-[a-z0-9]{4,12}$/.test(String(d.apparition || "")) ? String(d.apparition) : "";
   if (action === "creatures-evoluer") corps.espece = /^[a-z]{3,20}$/.test(String(d.espece || "")) ? String(d.espece) : "";
   if (action === "fruit-main") corps.apparition = /^\d{1,9}-[a-z0-9]{4,12}$/.test(String(d.apparition || "")) ? String(d.apparition) : "";
-  // la Battle Royale : le numéro du pirate qui reçoit le tonneau de rhum (le bot vérifie le reste)
-  if (action === "battle-rhum") corps.pour = entier(d.pour, 0, 999);
   // ton pirate en 3D : le code de ses choix (le bot vérifie chaque caractère, et que le compagnon est dans son Bestiaire)
   if (action === "pirate-enregistrer") corps.code = /^[a-z0-9]{2,60}(\.[a-z]{3,20})?$/.test(String(d.code || "")) ? String(d.code) : "";
   try {

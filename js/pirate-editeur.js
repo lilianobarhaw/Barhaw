@@ -190,12 +190,12 @@ export function ouvrirEditeur(zone, ctx) {
     const code = coder(ed.choix);
     const pareil = ed.sauve === code;
     if (!ctx.connecte()) {
-      etat.textContent = ed.message?.texte || "Ton pirate est à toi : connecte-toi avec Discord pour le garder. Il remplacera ton affiche sur l'île de la Battle Royale.";
+      etat.textContent = ed.message?.texte || "Ton pirate est à toi : connecte-toi avec Discord pour le garder. C'est lui qui débarquera sur L'Île sans retour pendant les lives.";
       etat.classList.toggle("erreur", Boolean(ed.message?.erreur));
       actions.replaceChildren(el("a", { class: "btn btn-plein", href: ctx.connexion }, "Se connecter pour le garder"));
       return;
     }
-    etat.textContent = ed.message?.texte || (ed.sauve === null ? "Le bot cherche ton pirate…" : pareil ? "✓ C'est ton pirate : il est sur l'île à la prochaine Battle Royale (avec ton avis de recherche)." : ed.sauve ? "Tu as changé ton pirate : garde-le pour qu'il le soit aussi sur l'île." : "Fais ton pirate, puis garde-le : il remplacera ton affiche sur l'île de la Battle Royale.");
+    etat.textContent = ed.message?.texte || (ed.sauve === null ? "Le bot cherche ton pirate…" : pareil ? "✓ C'est ton pirate : il débarque sur L'Île sans retour quand tu tapes « !jouer » pendant un live (ton Twitch relié à Barhaw)." : ed.sauve ? "Tu as changé ton pirate : garde-le pour qu'il le soit aussi sur l'île." : "Fais ton pirate, puis garde-le : c'est lui qui débarquera sur L'Île sans retour pendant les lives.");
     etat.classList.toggle("erreur", Boolean(ed.message?.erreur));
     etat.classList.toggle("ok", !ed.message && pareil);
     actions.replaceChildren(...[

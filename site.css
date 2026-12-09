@@ -4806,7 +4806,7 @@ html.rt-cadenas-ouvert, html.rt-journal-ouvert { overflow: hidden; }
   .rt-murmure, .rt-murmure.part, .rt-sceau, .rt-sceau.part { animation-duration: 0.01s; }
 }
 
-/* ===================== LA BATTLE ROYALE DE GRAND LINE (js/battle-3d.js) ===================== */
+/* ===================== L'ÎLE SANS RETOUR (js/battle-3d.js en « mode direct » : la bataille d'exemple de la page) ===================== */
 .btl-scene {
   position: relative; overflow: hidden; margin-top: 8px; aspect-ratio: 16 / 8; min-height: 380px;
   border: 2px solid var(--ligne-douce); border-radius: var(--rayon);
@@ -4908,6 +4908,26 @@ html.rt-cadenas-ouvert, html.rt-journal-ouvert { overflow: hidden; }
 .btl-attente .btl-revoir:hover, .btl-attente .btl-revoir:focus-visible { background: rgba(255, 210, 63, 0.26); color: #fff; }
 /* sous l'île */
 .btl-grille { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 22px; margin-top: 22px; align-items: start; }
+/* au-dessus de chaque pirate de la bataille d'exemple : son nom et sa vie (la même chose que dans OBS, en plus petit) */
+.btl-couche .bd-nom { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; will-change: transform; transition: opacity 0.3s; }
+.btl-couche .bd-nom b { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 7px 1px; border-radius: 99px; background: rgba(18, 5, 13, 0.72); font-family: var(--texte); font-weight: 800; font-size: 11.5px; line-height: 1.3; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); }
+.btl-couche .bd-nom i { position: relative; width: 52px; height: 5px; border: 1.5px solid rgba(18, 5, 13, 0.9); border-radius: 99px; background: rgba(18, 5, 13, 0.75); overflow: hidden; }
+.btl-couche .bd-nom i s { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 99px; background: #3ddc84; transition: background 0.3s; }
+.btl-couche .bd-nom.pret b { box-shadow: 0 0 0 1.5px #ffcf5c, 0 0 10px rgba(255, 207, 92, 0.85); }
+.btl-couche .bd-nom.pret b::after { content: " ⚡"; }
+.btl-couche .bd-nom.membre b::before { content: "⚓ "; color: #ff8fcb; }
+.br3-flotte.or { color: #ffcf5c; }
+.br3-flotte.bd-degat { font-family: var(--texte); font-weight: 800; font-size: 14px; color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.75), 0 0 4px rgba(0, 0, 0, 0.5); }
+.br3-flotte.bd-crit { font-size: 20px; color: #ffcf5c; -webkit-text-stroke: 1.5px var(--encre); paint-order: stroke fill; }
+.br3-flotte.bd-gros { font-size: 22px; color: #ff9a3d; -webkit-text-stroke: 2px var(--encre); paint-order: stroke fill; }
+.br3-flotte.bd-rate { font-family: var(--texte); font-weight: 800; font-size: 12px; color: #bfe4ff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.75); }
+.br3-flotte.bd-pouvoir { font-size: 16px; color: #fff; -webkit-text-stroke: 1.5px var(--encre); paint-order: stroke fill; text-shadow: 0 0 9px rgba(255, 79, 154, 0.95); letter-spacing: 0.03em; }
+.btl-hud .btl-bouton { text-decoration: none; }
+.btl-gains { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; color: var(--brume); }
+.btl-gains li { padding: 7px 12px; border-radius: 10px; background: var(--verre); }
+.btl-gains b { font-family: var(--fort); font-weight: 800; color: #ffd23f; }
+.btl-regles b { color: #fff; }
+.btl-regles a, .btl-fil .note a { color: #ffd23f; font-weight: 700; }
 .btl-fil, .btl-cote { padding: 24px 24px 22px; display: grid; gap: 12px; }
 .btl-fil h3, .btl-cote h3 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: 22px; }
 .btl-round { display: grid; gap: 5px; padding-bottom: 10px; border-bottom: 1px solid var(--ligne-douce); }

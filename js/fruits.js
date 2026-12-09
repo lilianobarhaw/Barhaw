@@ -7,7 +7,7 @@
 //     /img/fruits/<id>-scene.jpg), qu'on fait tourner au doigt ou à la souris (on se déplace dans la vidéo) ;
 //     et sa révélation en vidéo (/videos/fruits/<id>.mp4) ;
 //   • le Grimoire : toutes les cases de la première vague (trouvé, à la mer, encore un mystère) ;
-//   • « Ton pouvoir » : le coffre (manger, rendre), la maîtrise (s'entraîner), ce que le fruit fait en Battle Royale ;
+//   • « Ton pouvoir » : le coffre (manger, rendre), la maîtrise (s'entraîner), ce que le fruit fait sur L'Île sans retour (le jeu live) ;
 //   • ce qui se passe sur la mer, et le Livre des arcs (à chaque fin d'arc, tout retourne à la mer).
 // Les dessins des fruits sont inventés (leurs noms sont ceux du manga).
 // Actions du bot : « fruits », « fruit-main » { apparition }, « fruit-manger », « fruit-entrainer », « fruit-rendre ».
@@ -370,7 +370,7 @@ export function creerFruits(zone, api) {
       else vider(ui.rouletteTexte,
         el("p", { class: "frt-roulette-sur", text: "Avant le fruit : ta technique" }),
         el("h3", { class: "frt-roulette-titre", text: "La roulette des techniques" }),
-        el("p", { class: "frt-roulette-dit", text: "Chaque pirate reçoit une technique de combat, au hasard parmi douze : les sabres, la jambe noire, le Clima-Tact, le tir d'élite… Elle te suit en Battle Royale jusqu'à la fin de l'arc. Le fruit du démon, c'est en plus." }),
+        el("p", { class: "frt-roulette-dit", text: "Chaque pirate reçoit une technique de combat, au hasard parmi douze : les sabres, la jambe noire, le Clima-Tact, le tir d'élite… Elle te suit sur L'Île sans retour jusqu'à la fin de l'arc. Le fruit du démon, c'est en plus." }),
         el("div", { class: "frt-roulette-boutons" },
           essai ? el("button", { class: "btn btn-plein frt-roulette-bouton", type: "button", disabled: etat.roulette, onclick: () => lancerRoulette() }, "🎰 Essayer la roulette")
             : !etat.connecte ? el("a", { class: "btn btn-plein frt-roulette-bouton", href: api.connexion || "/api/auth/login", text: "Se connecter pour tourner la roulette" })
@@ -433,7 +433,7 @@ export function creerFruits(zone, api) {
       el("p", { class: "frt-pouvoir", text: `Sa relique : ${String(t.relique || "").toLowerCase()}.` }),
       el("div", { class: `frt-porteur${(t.unique ? s.rois : n) ? " pris" : ""}` }, ...porteur),
       mienne && !t.unique ? null : attaques(t, niveau, mienne, Q), // (la sienne : ses attaques sont juste en dessous, dans « Ta technique »)
-      el("div", { class: "frt-effets" }, el("p", {}, el("span", { class: "frt-effet-picto", "aria-hidden": "true", text: "⚔️" }), el("span", {}, el("strong", { text: "En Battle Royale" }), t.battle))),
+      el("div", { class: "frt-effets" }, el("p", {}, el("span", { class: "frt-effet-picto", "aria-hidden": "true", text: "⚔️" }), el("span", {}, el("strong", { text: "Sur L'Île sans retour" }), t.battle))),
       el("button", { class: "btn btn-contour btn-petit frt-voir", type: "button", onclick: () => reveler(`t:${t.id}`, { geste: true }) }, el("span", { "aria-hidden": "true", text: "▶ " }), "Sa révélation"),
     );
   }
@@ -467,7 +467,7 @@ export function creerFruits(zone, api) {
         p ? [el("span", { class: "frt-porteur-sur", text: p.etat === "mange" ? "Mangé par" : "Dans le coffre de" }), el("strong", { text: p.nom }), p.etat === "mange" ? el("span", { class: "frt-niveau", text: `niveau ${p.niveau} · ${etat.infos.regles?.noms?.[p.niveau] || ""}` }) : el("span", { class: "frt-niveau", text: "pas encore mangé" })]
           : [el("span", { class: "frt-porteur-sur", text: "En ce moment" }), el("strong", { text: "À la mer" }), el("span", { class: "frt-niveau", text: "il dérivera de nouveau : ouvre l'œil" })]),
       el("div", { class: "frt-effets" },
-        el("p", {}, el("span", { class: "frt-effet-picto", "aria-hidden": "true", text: "⚔️" }), el("span", {}, el("strong", { text: `En Battle Royale · ${f.technique}` }), f.battle)),
+        el("p", {}, el("span", { class: "frt-effet-picto", "aria-hidden": "true", text: "⚔️" }), el("span", {}, el("strong", { text: `Sur L'Île sans retour · ${f.technique}` }), f.battle)),
         el("p", {}, el("span", { class: "frt-effet-picto", "aria-hidden": "true", text: "🌊" }), el("span", {}, el("strong", { text: "Sa faiblesse" }), "Qui mange un fruit ne sait plus nager : la marée l'emporte plus facilement.")),
       ),
       el("button", { class: "btn btn-contour btn-petit frt-voir", type: "button", onclick: () => reveler(f.id, { geste: true }) }, el("span", { "aria-hidden": "true", text: "▶ " }), "Sa révélation"),
@@ -499,7 +499,7 @@ export function creerFruits(zone, api) {
         el("span", { class: "frt-case-fruit" }, el("img", { src: "/img/techniques/rois.webp", alt: "", width: 400, height: 400, loading: "lazy" })),
         el("span", { class: "frt-moi-nom" }, el("strong", { text: "Tu as aussi le Haki des rois" }), el("span", { text: `niveau ${m.niveauRois} · ${regles.noms?.[m.niveauRois] || ""}${m.suivantRois ? ` (${m.xpRois} / ${m.suivantRois})` : ""} : il monte avec ta technique` }))) : null,
       el("div", { class: "frt-moi-boutons" }, el("button", { class: "btn btn-plein btn-petit", type: "button", disabled: m.entraine || Boolean(etat.occupe), onclick: () => agir("technique-entrainer") }, m.entraine ? "✅ Entraînement du jour fait" : "💪 Entraîner ma technique")),
-      el("p", { class: "frt-moi-texte petit", text: `Un entraînement par jour, et chaque Battle Royale la fait monter.${m.double ? " Avec le fruit de l'Humain, ton entraînement compte double." : ""} À la fin de l'arc, tout le monde retourne à la roulette.` }),
+      el("p", { class: "frt-moi-texte petit", text: `Un entraînement par jour, et chaque bataille officielle de L'Île sans retour la fait monter.${m.double ? " Avec le fruit de l'Humain, ton entraînement compte double." : ""} À la fin de l'arc, tout le monde retourne à la roulette.` }),
       note,
       el("button", { class: "frt-lien", type: "button", disabled: etat.roulette, onclick: () => lancerRoulette({ revoir: true }) }, "🎰 Revoir ma roulette"),
     );
@@ -559,7 +559,7 @@ export function creerFruits(zone, api) {
         el("div", { class: "frt-paliers", "aria-hidden": "true" }, ...[1, 2, 3, 4, 5].map((n) => el("span", { class: n <= m.niveau ? "fait" : "", text: n === 5 ? "Éveil" : String(n) }))),
       ),
       el("div", { class: "frt-moi-boutons" }, el("button", { class: "btn btn-plein btn-petit", type: "button", disabled: m.entraine || Boolean(etat.occupe), onclick: () => agir("fruit-entrainer") }, m.entraine ? "✅ Entraînement du jour fait" : "💪 M'entraîner")),
-      el("p", { class: "frt-moi-texte petit", text: `Un entraînement par jour, et chaque Battle Royale fait monter ta maîtrise. Si tu ne t'entraînes plus pendant ${Math.round((regles.inactivite || 0) / 86_400_000) || 12} jours, ton fruit retourne à la mer.` }),
+      el("p", { class: "frt-moi-texte petit", text: `Un entraînement par jour, et chaque bataille officielle de L'Île sans retour fait monter ta maîtrise. Si tu ne t'entraînes plus pendant ${Math.round((regles.inactivite || 0) / 86_400_000) || 12} jours, ton fruit retourne à la mer.` }),
       note);
   }
 

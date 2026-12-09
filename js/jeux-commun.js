@@ -283,7 +283,9 @@ function creerChat({ surMessage, surEtat }) {
           const login = m.prefixe.split("!")[0];
           const id = m.tags["user-id"] || login;
           const streameur = /(^|,)broadcaster\//.test(m.tags.badges || "") || Boolean(m.tags["user-id"] && m.tags["user-id"] === m.tags["room-id"]);
-          if (id && texte) surMessage?.({ id, nom: propreNom(m.tags["display-name"]) || propreNom(login), texte: texte.slice(0, 300), streameur });
+          // (le pseudo en minuscules et la couleur de son pseudo : pour L'Île sans retour, qui débarque chacun avec sa couleur)
+          const couleur = /^#[0-9a-f]{6}$/i.test(m.tags.color || "") ? m.tags.color : "";
+          if (id && texte) surMessage?.({ id, nom: propreNom(m.tags["display-name"]) || propreNom(login), login: String(login || "").toLowerCase().slice(0, 25), couleur, texte: texte.slice(0, 300), streameur });
           if (messages % 10 === 1) signaler();
         }
       }

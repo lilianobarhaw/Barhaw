@@ -325,7 +325,7 @@ function dessinerAffichette(c, { nom, prime, image, top, mort, vies = 0 }) {
   }
 }
 
-export function creerBattle3D(canvas, { couche = null, petit = false, reduit = false, photo = (u) => u, surPirate = () => {}, son = () => {}, ile = null, cinema: surCinema = () => {} } = {}) {
+export function creerBattle3D(canvas, { couche = null, petit = false, reduit = false, photo = (u) => u, surPirate = () => {}, son = () => {}, ile = null, cinema: surCinema = () => {}, evenement: surEvenement = () => {} } = {}) {
   chargerFigurines(); // (les figurines se chargent pendant que l'île se prépare)
   let programmesPrets = false; // (les programmes de la carte graphique, préparés en tâche de fond : voir plus bas)
   let graine = 987654;
@@ -1073,7 +1073,7 @@ vec3 brLumieres() {
     p.figure = f;
     p.figCode = code;
     f.scale.setScalar(FIG_K);
-    f.rotation.y = 0.3; // un peu de trois quarts : on voit qu'elle est en 3D
+    f.rotation.y = p.direct ? 0 : 0.3; // un peu de trois quarts : on voit qu'elle est en 3D (en direct : elle regarde où elle va)
     f.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     p.fig.add(f);
     p.figMats = [];
@@ -1103,7 +1103,7 @@ vec3 brLumieres() {
     for (const p of pirates.values()) {
       if (!p.figure) continue;
       p.fig.visible = p.tete.visible;
-      p.fig.rotation.set(0, p.tete.rotation.y, p.tete.rotation.z * 0.5);
+      p.fig.rotation.set(0, p.direct && p.etat === "debout" && fete?.p !== p ? p.regard : p.tete.rotation.y, p.tete.rotation.z * 0.5);
       p.fig.scale.copy(p.tete.scale);
       p.fig.position.set(p.tete.position.x, 0, p.tete.position.z);
       p.figure.userData.animer?.(t);
@@ -4015,6 +4015,7 @@ float brBruit(vec3 p) {
     x.P = x.pb ? piedDe(x.pb) : V3(x.B.x, sol(x.B.x, x.B.z), x.B.z);
     const r = film(x);
     if (!r) return null;
+    if (BD.actif && r.plans?.length) r.plans = plansDirect(r.plans, x);
     plusTard(r.impact, () => impactFrame(rang)); // (le coup : 2 ou 3 images en noir et blanc, façon anime)
     // (le nom sur le carton : celui qui lance l'attaque ; pour le caoutchouc et la lumière qui esquivent, celui qui la subit)
     const qui = rang === 1 && (fruit === "caoutchouc" || fruit === "lumiere" || aLui) ? x.pb || x.pa : x.pa || x.pb;
@@ -4033,6 +4034,31 @@ float brBruit(vec3 p) {
     for (const p of r.plans || []) duree += p.d;
     if (r.plans?.length) cinema(r.plans, { bandes: r.bandes ?? (rang === 2 ? 1 : 0) });
     return { impact: r.impact, duree: Math.max(duree, r.impact + 0.4) };
+  }
+  // (la bataille en direct : les figurines sont petites et l'île pleine de palmiers ; le film garde ses effets, son
+  // ralenti, ses éclairs et ses secousses, mais la caméra reste haute : elle plonge doucement vers le coup en tournant)
+  function plansDirect(plans, x) {
+    let total = 0;
+    for (const p of plans) total += p.d;
+    const M = x.A.clone().lerp(x.B, 0.5);
+    const dir = versLaMer(M);
+    const a0 = Math.atan2(dir.z, dir.x);
+    const ecart = Math.min(16, x.A.distanceTo(x.B));
+    let t = 0;
+    return plans.map((p) => {
+      const debut = t;
+      t += p.d;
+      const g = (u) => (debut + u * p.d) / total;
+      return {
+        ...p,
+        k: 1,
+        cam: (u) => { const v = lisse3(g(u)); const a = a0 + 0.4 * (v - 0.5); const d = 23 - 5 * v + ecart * 0.6; const hh = 27 - 6 * v + ecart * 0.4; return V3(M.x + Math.cos(a) * d, M.y + hh, M.z + Math.sin(a) * d); },
+        vise: (u) => x.A.clone().lerp(x.B, 0.3 + 0.45 * lisse3(g(u))).add(V3(0, 0.4, 0)),
+        voile: p.voile ? (u) => { const v = p.voile(u); return v ? [v[0], v[1] * 0.4] : null; } : undefined,
+        fov: (u) => 36 - 6 * lisse3(g(u)),
+        roulis: undefined,
+      };
+    });
   }
   // quelle attaque une ligne du fil raconte : 0 la base, 1 la spéciale, 2 l'ultime ; null : aucune (la marée, un fruit sans film)
   // (une technique : pareil, avec sa clé « tech-… » ; ses lignes « tech » sans rang sont des spéciales, comme celles d'un fruit)
@@ -4356,6 +4382,7 @@ float brBruit(vec3 p) {
     p.fig.visible = false;
     p.piquet.visible = false;
     p.tombe.visible = true;
+    if (p.direct) { p.tombe.scale.set(1.25, 1.25, 1); p.tombe.position.y = 0.8; }
   }
   function relever(p) {
     p.etat = "debout"; p.fige = false; p.anim = null; p.aTomber = null; p.vite = 0; p.arene = null;
@@ -4438,6 +4465,451 @@ float brBruit(vec3 p) {
     focusJusqua = horloge + 6;
   }
 
+  // ---------- LA BATAILLE EN DIRECT : le jeu live « L'Île sans retour » (js/bataille-moteur.js) ----------
+  // Le bot (ou la partie d'essai du site) joue la bataille et envoie, 10 fois par seconde, où est chaque pirate, ses PV et
+  // sa jauge ; et à part, ce qui se passe (les coups, les pouvoirs, les K.O.). L'île les montre un peu en retard (0,18 s :
+  // le temps d'avoir l'instantané suivant), dans le temps de l'île : quand une attaque passe au ralenti, la bataille aussi,
+  // puis elle rattrape le direct en accélérant un peu. Les figurines sont plus petites que dans la battle du mois (50
+  // pirates sur l'île) ; au-dessus de chacun, son pseudo et sa barre de vie.
+  // La caméra suit le combat le plus chaud ; une attaque sur deux ou trois passe « en vedette » (son film, son carton,
+  // le cri), les autres jouent leur effet sur place. Une ultime passe toujours en vedette.
+  const BD = {
+    actif: false,
+    roster: new Map(), // i → { nom, couleur, fruit, nivF, tech, nivT, rois, membre, pnj, fig }
+    snaps: [], // [{ t, tick, phase, niveau, pirates }]
+    file: [], // [{ t, e }] : les événements, dans l'ordre
+    tv: 0, // le temps de la bataille qu'on montre (s)
+    recu: 0, tRecu: 0, // l'heure (performance.now) et le temps (s) du dernier instantané
+    labels: new Map(), // i → { e, pv, nomCourant }
+    chaleur: new Map(), // i → la chaleur du combat autour de lui (la caméra va là)
+    vedette: -1e9, // horloge de la dernière attaque en vedette
+    sonCoup: 0,
+    phase: "attente",
+    objets: new Map(), // id → { g, sorte, t0, pris }
+    tempete: false,
+    camT: 0, cam: { x: 0, z: 0, distance: 100 }, plan: "large", planT: 6, vedettePlan: -1,
+    echelle: 0.75,
+  };
+  const RETARD_DIRECT = 0.18;
+  const SPE_LEGERE = 0.55; // (l'effet sur place d'un pouvoir : son coup arrive au bout de 0,55 s)
+  const nomPirate = (i) => BD.roster.get(i)?.nom || "Pirate";
+  // une couleur de pseudo lisible sur l'île (celle du chat Twitch, éclaircie si elle est trop sombre)
+  function couleurLisible(c) {
+    if (!/^#[0-9a-f]{6}$/i.test(String(c || ""))) return "#ffffff";
+    const n = Number.parseInt(c.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if (lum < 120) { const k = 120 / Math.max(1, lum); r = Math.min(255, r * k + 40); g = Math.min(255, g * k + 40); b = Math.min(255, b * k + 40); }
+    return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+  }
+  function vider() {
+    for (const p of pirates.values()) { scene.remove(p.groupe); p.tex.dispose(); p.figure?.userData.liberer?.(); p.hit?.geometry.dispose(); }
+    pirates.clear();
+    for (const e of etiquettes.values()) e.remove();
+    etiquettes.clear();
+    for (const l of BD.labels.values()) l.e.remove();
+    BD.labels.clear();
+    for (const o of BD.objets.values()) scene.remove(o.g);
+    BD.objets.clear();
+    fileFig.length = 0;
+    BD.roster.clear(); BD.snaps.length = 0; BD.file.length = 0; BD.chaleur.clear();
+    BD.tv = 0; BD.recu = 0; BD.tRecu = 0; BD.phase = "attente"; BD.tempete = false;
+    file.length = 0; effets.length = 0;
+    if (cine) { cine = null; surCinema(false); }
+    fete = null; faisceau.visible = false;
+    focusCible = null; focusJusqua = 0;
+    niveau = niveauCible = 0;
+  }
+  // la liste des pirates (une fois, puis à chaque arrivée)
+  function directRoster(liste) {
+    for (const r of liste || []) {
+      if (!Number.isInteger(r?.i) || r.i < 0 || r.i > 99) continue;
+      const avant = BD.roster.get(r.i);
+      BD.roster.set(r.i, r);
+      let p = pirates.get(r.i);
+      if (!p) {
+        // (creerPirate attend une place de la carte du bot : on la pose ensuite à sa vraie place)
+        p = creerPirate({ k: r.i, nom: r.nom, fruit: r.fruit, tech: r.tech, fig: r.fig || "", rois: Boolean(r.rois), x: 360, y: 360, vivant: true, top: false, prime: 0, portrait: null });
+        p.direct = true;
+        p.affiche.visible = false;
+        p.piquet.visible = false;
+        p.aura.visible = false;
+        p.couronne.visible = false;
+        p.regard = 0;
+        p.vite = 1000;
+        p.arrivee = horloge;
+        const s = dernierInstantane()?.pirates?.[r.i];
+        if (s) { p.pos = { x: s.x, z: s.z }; p.cible = { x: s.x, z: s.z }; }
+        pirates.set(r.i, p);
+      } else if (avant && (avant.fig !== r.fig || avant.nom !== r.nom)) {
+        p.d = { ...p.d, nom: r.nom, fig: r.fig || "" };
+        demanderFigure(p);
+      }
+    }
+  }
+  function releverDirect(p) {
+    const ici = { x: p.pos.x, z: p.pos.z };
+    relever(p);
+    p.pos = { ...ici }; p.cible = { ...ici };
+    p.vite = 1000;
+    p.piquet.visible = false;
+  }
+  const dernierInstantane = () => BD.snaps[BD.snaps.length - 1] || null;
+  function directInstantane(s) {
+    if (!s || !Array.isArray(s.pirates)) return;
+    const t = s.tick * 0.05;
+    const dernier = dernierInstantane();
+    if (dernier && s.tick < dernier.tick - 200) { BD.snaps.length = 0; BD.file.length = 0; BD.tv = t - RETARD_DIRECT; } // (une nouvelle bataille)
+    if (dernier && s.tick <= dernier.tick) return;
+    BD.snaps.push({ t, tick: s.tick, phase: s.phase, niveau: s.niveau, pirates: s.pirates, vivants: s.vivants });
+    if (BD.snaps.length > 40) BD.snaps.splice(0, BD.snaps.length - 40);
+    BD.recu = performance.now();
+    BD.tRecu = t;
+    if (!BD.tv) BD.tv = t - RETARD_DIRECT;
+  }
+  function directEvenements(tick, liste) {
+    const t = tick * 0.05;
+    for (const e of liste || []) if (e && typeof e.t === "string") BD.file.push({ t, e });
+    if (BD.file.length > 600) BD.file.splice(0, BD.file.length - 600);
+  }
+  // un pirate dans l'instantané, au temps tv (entre deux instantanés)
+  function aTemps(tv) {
+    const S = BD.snaps;
+    if (!S.length) return null;
+    let a = S[0], b = null;
+    for (let k = S.length - 1; k >= 0; k--) if (S[k].t <= tv) { a = S[k]; b = S[k + 1] || null; break; }
+    const u = b ? Math.max(0, Math.min(1, (tv - a.t) / (b.t - a.t || 1))) : 0;
+    return { a, b, u };
+  }
+  // la chaleur du combat (pour la caméra) : chaque coup et chaque pouvoir la font monter, elle redescend toute seule
+  const chauffer = (i, x) => { if (i >= 0) BD.chaleur.set(i, (BD.chaleur.get(i) || 0) + x); };
+
+  // ---------- ce qui se passe : chaque événement a son effet ----------
+  const vecDe = (p, h = 0) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + h, p.groupe.position.z);
+  const hautFig = (p) => (p.figure ? (p.figure.userData.haut || 2) * FIG_K : 6) * p.echelle;
+  function directJouer(e) {
+    const A = e.a != null && e.a >= 0 ? pirates.get(e.a) : null, B = e.b != null && e.b >= 0 ? pirates.get(e.b) : null, P = e.i != null ? pirates.get(e.i) : null;
+    switch (e.t) {
+      case "arrive":
+        if (P) { P.arrivee = horloge; P.arrive = false; }
+        break;
+      case "go":
+        BD.phase = "combat";
+        son("choc");
+        break;
+      case "coup": {
+        if (!A || !B || B.etat !== "debout") break;
+        chauffer(e.a, 1); chauffer(e.b, 1);
+        if (!reduit) A.elan = { x: B.pos.x, z: B.pos.z, t0: horloge, force: 0.4 };
+        const tir = BD.roster.get(e.a)?.tech === "tir";
+        const M = vecDe(B, hautFig(B) * 0.55);
+        const frappe = () => {
+          if (B.etat === "debout" || B.aTomber) {
+            gerbe(M, e.c ? OR : BLANC, e.c ? 12 : 5, e.c ? 8 : 5, 10, 0.5, e.c ? 1 : 0.7);
+            teinter(B, e.c ? OR : ROUGE, 0.22, 0.9);
+            if (e.c) secouer(B, 0.25, 0.5);
+            if ((e.c || distance < 75) && placePourChiffre(e.c ? 4 : 6)) flotter(e.c ? `${e.d}!` : String(e.d), M.clone().add(new THREE.Vector3(0, hautFig(B) * 0.5, 0)), e.c ? "bd-crit" : "bd-degat");
+          }
+          if (horloge - BD.sonCoup > 0.11) { BD.sonCoup = horloge; son(e.c ? "bd-crit" : "bd-coup"); }
+        };
+        if (tir) { projectile({ de: vecDe(A, hautFig(A) * 0.6), a: M, duree: 0.25, couleur: new THREE.Color(1, 0.9, 0.6), taille: 0.7, trainee: 0.5, gravite: 0, auBout: frappe }); }
+        else frappe();
+        break;
+      }
+      case "rate": {
+        if (!B || B.etat !== "debout") break;
+        const txt = { esquive: "ESQUIVE", intangible: "À TRAVERS", tekkai: "TEKKAI", bouclier: "BLOQUÉ" }[e.m] || "RATÉ";
+        if (!cine && distance < 75 && Math.random() < 0.35) flotter(txt, vecDe(B, hautFig(B) * 1.15), "bd-rate");
+        if (e.m === "intangible") gerbe(vecDe(B, hautFig(B) * 0.5), couleurFruit(BD.roster.get(e.b)?.fruit), 8, 4, -3, 0.6, 0.8);
+        break;
+      }
+      case "spe": directPouvoir(e, A, B); break;
+      case "pret": if (P && P.etat === "debout") { anneau(P.pos.x, P.pos.z, OR, 2.2, 0.6); } break;
+      case "ko": {
+        if (!B) break;
+        const cause = e.cause === "maree" ? "maree" : e.cause === "lave" ? "absurde" : "duel";
+        if (B.etat !== "debout" || B.aTomber) break;
+        // (un pouvoir en route vers lui : il tombe quand le coup arrive)
+        if (B.impactJusqua > horloge + 0.02) { B.aTomber = cause; const d = B.impactJusqua - horloge; plusTard(d, () => { if (B.aTomber) tomber(B, B.aTomber); }); }
+        else tomber(B, cause);
+        if (A && A.etat === "debout") { A.saut = horloge + 0.2; chauffer(e.a, 3); }
+        break;
+      }
+      case "revie": {
+        if (!P) break;
+        if (P.etat !== "debout") releverDirect(P);
+        P.aTomber = null;
+        const M = vecDe(P, 1);
+        anneau(P.pos.x, P.pos.z, OR, 8, 1);
+        gerbe(M, OR, 40, 10, -4, 1.2, 1.3);
+        lumiere(M, OR, 3, 30, 1);
+        flotter("RETOUR !", vecDe(P, hautFig(P) * 1.3), "or");
+        son("bd-revie");
+        break;
+      }
+      case "eau": if (P && P.etat === "debout") { gerbe(new THREE.Vector3(P.pos.x, niveau + 0.4, P.pos.z), new THREE.Color(0.55, 0.85, 1), 14, 6, 14, 0.8); son("plouf"); } break;
+      case "maree": anneau(0, 0, new THREE.Color(0.55, 0.8, 1), R * 1.9, 2.6, (e.niveau || niveau) + 0.5); son("maree"); break;
+      case "tempete": BD.tempete = true; uCiel.uEclair.value = 1; son("bd-tempete"); break;
+      case "rois": {
+        if (!P) break;
+        for (let k = 0; k < 3; k++) plusTard(k * 0.15, () => anneau(P.pos.x, P.pos.z, ROUGE, 10 + k * 6, 0.9));
+        flotter("VOLONTÉ DU ROI", vecDe(P, hautFig(P) * 1.4), "rouge");
+        for (const i of e.c || []) { const q = pirates.get(i); if (q) { teinter(q, ROUGE, 1.2, 1); flotter("…", vecDe(q, hautFig(q) * 1.2), "bd-rate"); } }
+        son("bd-rois");
+        break;
+      }
+      case "objet": directObjet(e); break;
+      case "prend": {
+        const o = BD.objets.get(e.id);
+        if (o) { o.pris = horloge; }
+        if (P) {
+          const M = vecDe(P, hautFig(P) * 0.6);
+          if (e.o === "rhum") { gerbe(M, new THREE.Color(0.4, 1, 0.55), 20, 6, -4, 1, 1); flotter("RHUM : +PV", vecDe(P, hautFig(P) * 1.2), "vert"); son("rhum"); }
+          else { gerbe(M, OR, 30, 9, 8, 1.1, 1.2); flotter("COFFRE : JAUGE PLEINE", vecDe(P, hautFig(P) * 1.2), "or"); son("coffre"); }
+          P.saut = horloge;
+        }
+        break;
+      }
+      case "perdu": { const o = BD.objets.get(e.id); if (o) o.perdu = horloge; break; }
+      case "fin": {
+        BD.phase = "fin";
+        const g = e.gagnant >= 0 ? pirates.get(e.gagnant) : null;
+        if (g && g.etat === "debout") {
+          fete = { p: g, prochain: horloge + 0.4 };
+          focusCible = viser(g);
+          focusCible.distance = 40;
+          focusCible.angle = 0.2;
+          focusCible.haut = 3.6;
+          focusJusqua = Infinity;
+          son("victoire");
+        }
+        break;
+      }
+      default: break;
+    }
+    surEvenement(e);
+  }
+  // les chiffres qui s'envolent : pas plus de « max » par seconde (avec 50 pirates, l'écran resterait illisible), et
+  // aucun pendant le film d'une attaque en vedette
+  function placePourChiffre(max) {
+    if (cine) return false;
+    BD.chiffres = (BD.chiffres || []).filter((t) => horloge - t < 1);
+    if (BD.chiffres.length >= max) return false;
+    BD.chiffres.push(horloge);
+    return true;
+  }
+  // un pouvoir : en vedette (son film, la caméra, le carton, le cri) ou sur place
+  function directPouvoir(e, A, B) {
+    if (!A) return;
+    const fruit = e.f;
+    chauffer(e.a, e.r === 2 ? 8 : 4);
+    const cles = new Set((e.c || []).map(([i]) => i));
+    const pb = B && B.etat === "debout" ? B : [...cles].map((i) => pirates.get(i)).find((q) => q && q.etat === "debout") || null;
+    const enVedette = !reduit && !cine && !fete && (e.r === 2 || (horloge - BD.vedette > 9 && !BD.roster.get(e.a)?.pnj) || horloge - BD.vedette > 16);
+    let impact = SPE_LEGERE;
+    let filme = false;
+    if (enVedette && FILMS[fruit]) {
+      const r = attaque(fruit, Math.max(0, Math.min(2, e.r)), { pa: A, pb, tag: "", vise: false });
+      if (r) { impact = r.impact; BD.vedette = horloge; filme = true; }
+    }
+    if (!filme) {
+      // sur place : la version courte de son pouvoir, et son nom au-dessus de lui (comme « ATTAQUE PUISSANTE »)
+      const x = { pa: A, pb, tag: "", c: couleurFruit(fruit) };
+      x.A = auMilieu(A);
+      x.B = pb ? auMilieu(pb) : x.A.clone().add(new THREE.Vector3(A.pos.x - VOLCAN.x, 0, A.pos.z - VOLCAN.z).normalize().multiplyScalar(-6));
+      x.P = pb ? piedDe(pb) : new THREE.Vector3(x.B.x, sol(x.B.x, x.B.z), x.B.z);
+      x.vise = false;
+      try { const r = FILMS_SIMPLES[Math.min(1, e.r)](x); impact = Math.min(1.2, r?.impact ?? SPE_LEGERE); } catch {}
+      const nom = ATTAQUES[fruit]?.[Math.max(0, Math.min(2, e.r))];
+      BD.nomsPouvoirs = (BD.nomsPouvoirs || []).filter((t) => horloge - t < 1.5);
+      if (nom && !cine && BD.nomsPouvoirs.length < 3) { BD.nomsPouvoirs.push(horloge); flotter(nom, vecDe(A, hautFig(A) * 1.35), "bd-pouvoir"); }
+      son(FILMS[fruit] && /^(feu|foudre|explosion|caoutchouc|tenebres|seisme|glace|magma|lumiere)$/.test(fruit) ? `fr-${fruit}` : "bd-pouvoir");
+    }
+    // ceux qu'il touche : le coup arrive à l'impact (leurs dégâts s'affichent là, et ils tombent là s'il le faut)
+    for (const [i, d] of e.c || []) {
+      const q = pirates.get(i);
+      if (!q) continue;
+      q.impactJusqua = Math.max(q.impactJusqua || 0, horloge + impact);
+      chauffer(i, 2);
+      plusTard(impact, () => {
+        if (q.etat !== "debout" && !q.aTomber) return;
+        const M = vecDe(q, hautFig(q) * 0.6);
+        // (pendant le film d'une attaque en vedette, seuls ses propres chiffres s'envolent)
+        const parle = filme || (!cine && placePourChiffre(8));
+        if (d > 0) { if (parle) flotter(String(d), M.clone().add(new THREE.Vector3(0, hautFig(q) * 0.55, 0)), "bd-gros"); teinter(q, couleurFruit(fruit), 0.5, 1.1); gerbe(M, couleurFruit(fruit), 14, 8, 8, 0.8, 1); }
+        else if (parle) flotter("RATÉ", M, "bd-rate");
+      });
+    }
+    // les pouvoirs qui protègent ou soignent : autour de lui
+    if (e.soin) plusTard(impact * 0.5, () => { gerbe(vecDe(A, 1), new THREE.Color(0.45, 1, 0.6), 24, 6, -5, 1.1, 1.1); flotter("SOIN", vecDe(A, hautFig(A) * 1.25), "vert"); });
+    if (e.eclair != null) { const q = pirates.get(e.eclair); if (q) plusTard(impact, () => { const H = vecDe(q, 34), M = vecDe(q, hautFig(q) * 0.5); eclair(H, M, new THREE.Color(0.6, 0.95, 1), 0.5); gerbe(M, new THREE.Color(0.6, 0.95, 1), 16, 8, 6); }); }
+  }
+  // les coffres et les tonneaux de rhum : un tonneau descend en parachute, un coffre sort du sable ; ils brillent en attendant
+  function directObjet(e) {
+    const g = new THREE.Group();
+    if (e.o === "rhum") {
+      const c1 = new THREE.Mesh(geoCercle, matCercle), c2 = new THREE.Mesh(geoCercle, matCercle);
+      c1.position.y = 0.38; c2.position.y = -0.38;
+      const para = new THREE.Mesh(geoParachute, matParachute);
+      para.position.y = 2.6;
+      const fils = new THREE.LineSegments(geoSuspentes, matSuspentes);
+      g.add(new THREE.Mesh(geoTonneau, matTonneau), c1, c2, para, fils);
+      g.userData = { para, fils };
+    } else {
+      const caisse = new THREE.Mesh(geoCaisse, matCoffre), ferrure = new THREE.Mesh(geoFerrure, matOr);
+      caisse.position.y = ferrure.position.y = 0.48;
+      const couvercle = new THREE.Mesh(geoCouvercle, matCoffre);
+      couvercle.position.set(0, 1.13, 0);
+      g.add(caisse, ferrure, couvercle);
+    }
+    const lueurObj = new THREE.Sprite(new THREE.SpriteMaterial({ map: texHaloOr, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    lueurObj.position.y = 0.8;
+    g.add(lueurObj);
+    g.userData.lueur = lueurObj;
+    g.scale.setScalar(1.2);
+    scene.add(g);
+    BD.objets.set(e.id, { g, sorte: e.o, x: e.x, z: e.z, t0: horloge, pris: 0, perdu: 0 });
+    son(e.o === "rhum" ? "bd-parachute" : "bd-coffre-sort");
+  }
+  function animerObjets() {
+    for (const [id, o] of BD.objets) {
+      const ys = sol(o.x, o.z) + (o.sorte === "rhum" ? 0.8 : 0);
+      const u = horloge - o.t0;
+      const fin = o.pris || o.perdu;
+      if (fin && horloge - fin > 0.5) { scene.remove(o.g); o.g.userData.lueur.material.dispose(); BD.objets.delete(id); continue; }
+      let y = ys, k = 1.2;
+      if (o.sorte === "rhum") { const c = Math.min(1, u / 1.6); y = ys + 30 * (1 - (1 - (1 - c) ** 2)) * 1; o.g.userData.para.scale.set(1, c < 1 ? 0.75 : Math.max(0.04, 0.75 - (u - 1.6) * 3), 1); o.g.userData.fils.visible = c < 1; o.g.rotation.z = Math.sin(u * 6) * 0.2 * (1 - c); }
+      else { const c = Math.min(1, u / 0.5); y = ys - 1.5 * (1 - c); }
+      if (fin) k *= Math.max(0.001, 1 - (horloge - fin) / 0.5);
+      o.g.position.set(o.x, y, o.z);
+      o.g.scale.setScalar(k);
+      o.g.userData.lueur.material.opacity = 0.45 + 0.25 * Math.sin(horloge * 4);
+      o.g.userData.lueur.scale.setScalar(4 + Math.sin(horloge * 3));
+      if (o.sorte !== "rhum") o.g.rotation.y = horloge * 0.6;
+    }
+  }
+  // ---------- chaque image : le temps de la bataille, les positions, les événements, la caméra, les noms ----------
+  function animerDirect(dt) {
+    const S = BD.snaps;
+    if (S.length) {
+      const direct = BD.horloge ? BD.horloge() : BD.tRecu + (performance.now() - BD.recu) / 1000;
+      const vise = direct - RETARD_DIRECT;
+      const ecart = vise - BD.tv;
+      if (ecart > 6 || ecart < -2) BD.tv = vise;
+      else BD.tv += dt * (ecart > 0.1 ? 1 + Math.min(1.2, ecart * 0.9) : ecart < -0.06 ? 0.5 : 1);
+      // les événements dont l'heure est venue
+      while (BD.file.length && BD.file[0].t <= BD.tv) directJouer(BD.file.shift().e);
+      // les positions
+      const T = aTemps(BD.tv);
+      if (T) {
+        niveau = niveauCible = T.a.niveau + ((T.b?.niveau ?? T.a.niveau) - T.a.niveau) * T.u;
+        for (const pa of T.a.pirates) {
+          const p = pirates.get(pa.i);
+          if (!p) continue;
+          const pb = T.b?.pirates?.[pa.i] || pa;
+          const x = pa.x + (pb.x - pa.x) * T.u, z = pa.z + (pb.z - pa.z) * T.u;
+          let da = pb.angle - pa.angle;
+          da = Math.atan2(Math.sin(da), Math.cos(da));
+          const ang = pa.angle + da * T.u;
+          if (p.etat === "debout" && !p.aTomber) {
+            const vx = x - p.cible.x, vz = z - p.cible.z;
+            p.vitDirect = Math.hypot(vx, vz) / Math.max(1e-3, dt);
+            p.cible = { x, z };
+            p.regard = Math.PI / 2 - ang;
+          }
+          p.etatDirect = pa;
+          // (arrivé en cours de route : ceux qui étaient déjà tombés restent des tombes ; un pirate relevé se relève)
+          if (pa.ko && p.etat === "debout" && !p.aTomber && !BD.file.some((f) => f.e.t === "ko" && f.e.b === pa.i)) { p.etat = "tombe"; p.fige = true; poserTombe(p); }
+          if (!pa.ko && p.etat !== "debout" && !p.anim && !BD.file.some((f) => f.e.t === "revie" && f.e.i === pa.i)) { releverDirect(p); p.pos = { x, z }; p.cible = { x, z }; }
+        }
+      }
+    }
+    // la chaleur redescend
+    for (const [i, c] of BD.chaleur) { const n = c * Math.exp(-dt * 0.45); if (n < 0.05) BD.chaleur.delete(i); else BD.chaleur.set(i, n); }
+    animerObjets();
+    // la caméra (le réalisateur) : en alternance, un plan large (tous ceux qui restent) et un plan serré sur le combat le
+    // plus chaud ; quand il en reste peu, elle les garde tous, de près
+    if (!fete && !cine) {
+      BD.camT -= dt;
+      BD.planT -= dt;
+      if (BD.planT <= 0) { BD.plan = BD.plan === "serre" ? "large" : "serre"; BD.planT = BD.plan === "serre" ? 7.5 : 5; }
+      if (BD.camT <= 0) {
+        BD.camT = 0.35;
+        const vivants = [...pirates.values()].filter((p) => p.etat === "debout");
+        if (BD.phase !== "combat" || vivants.length === 0) { BD.cam = { x: 2, z: -2, distance: 96 }; }
+        else {
+          const tous = (liste) => {
+            let sx = 0, sz = 0;
+            for (const p of liste) { sx += p.pos.x; sz += p.pos.z; }
+            const cx = sx / liste.length, cz = sz / liste.length;
+            const d = liste.map((p) => Math.hypot(p.pos.x - cx, p.pos.z - cz)).sort((a, b) => a - b);
+            return { cx, cz, r: d[Math.min(d.length - 1, Math.floor(d.length * 0.85))] || 0 };
+          };
+          if (vivants.length <= 6 || BD.plan === "large") {
+            const { cx, cz, r } = tous(vivants);
+            BD.cam = { x: cx, z: cz, distance: Math.max(vivants.length <= 3 ? 40 : 46, Math.min(104, r * 2.3 + 34)) };
+          } else {
+            // le plus chaud, et ceux qui sont autour de lui
+            let chaud = vivants[0], max = -1;
+            for (const p of vivants) { const c = BD.chaleur.get(p.k) || 0; if (c > max) { max = c; chaud = p; } }
+            if (BD.vedettePlan && pirates.get(BD.vedettePlan)?.etat === "debout" && (BD.chaleur.get(BD.vedettePlan) || 0) > max * 0.5) chaud = pirates.get(BD.vedettePlan);
+            BD.vedettePlan = chaud.k;
+            const pres = vivants.filter((p) => Math.hypot(p.pos.x - chaud.pos.x, p.pos.z - chaud.pos.z) < 14);
+            const { cx, cz, r } = tous(pres);
+            BD.cam = { x: cx, z: cz, distance: Math.max(36, Math.min(56, r * 2.2 + 32)) };
+          }
+        }
+      }
+      if (!focusCible || focusJusqua !== Infinity) { focusCible = { x: BD.cam.x, z: BD.cam.z, distance: BD.cam.distance, angle: 0.42, haut: 4 }; focusJusqua = Infinity; }
+      focusCible.x += (BD.cam.x - focusCible.x) * Math.min(1, dt * 1.2);
+      focusCible.z += (BD.cam.z - focusCible.z) * Math.min(1, dt * 1.2);
+      focusCible.distance += (BD.cam.distance - focusCible.distance) * Math.min(1, dt * 0.9);
+      // (plus elle s'approche, plus elle monte : on voit les pirates par-dessus les palmiers)
+      focusCible.angle = 0.42 + Math.max(0, Math.min(1, (100 - focusCible.distance) / 55)) * 0.5;
+      focusCible.haut = 2;
+    }
+  }
+  // les pseudos et les barres de vie (au-dessus de chaque pirate)
+  function etiquettesDirect(r) {
+    if (!couche) return;
+    // (de loin, les pseudos rapetissent : l'île reste lisible avec 50 pirates)
+    const echelleNoms = Math.max(0.62, Math.min(1.08, 58 / Math.max(20, distance)));
+    for (const p of pirates.values()) {
+      if (!p.direct) continue;
+      let L = BD.labels.get(p.k);
+      const info = BD.roster.get(p.k) || {};
+      if (!L) {
+        const e = document.createElement("div");
+        e.className = "bd-nom";
+        const n = document.createElement("b");
+        const barre = document.createElement("i");
+        const plein = document.createElement("s");
+        barre.append(plein);
+        e.append(n, barre);
+        couche.append(e);
+        L = { e, n, plein, pv: 1, texte: "" };
+        BD.labels.set(p.k, L);
+      }
+      const texte = `${info.rois ? "♛ " : ""}${info.nom || "Pirate"}`;
+      if (L.texte !== texte) { L.texte = texte; L.n.textContent = texte; L.n.style.color = couleurLisible(info.couleur); }
+      const s = p.etatDirect;
+      const vivant = p.etat === "debout" || Boolean(p.aTomber);
+      const pv = s && info.pvMax ? Math.max(0, Math.min(1, s.pv / info.pvMax)) : vivant ? 1 : 0;
+      L.pv += (pv - L.pv) * 0.25;
+      L.plein.style.width = `${(L.pv * 100).toFixed(1)}%`;
+      L.plein.style.background = L.pv > 0.5 ? "#3ddc84" : L.pv > 0.25 ? "#ffc83d" : "#ff4d3d";
+      const pret = Boolean(s && s.f & 2) && vivant;
+      L.e.classList.toggle("pret", pret);
+      L.e.classList.toggle("membre", Boolean(info.membre));
+      const montrer = vivant || (p.anim && horloge - p.anim.t0 < 1.2);
+      if (!montrer) { L.e.hidden = true; continue; }
+      v3.set(p.groupe.position.x, p.groupe.position.y + hautFig(p) + 1.1, p.groupe.position.z).project(camera);
+      L.e.hidden = v3.z > 1 || Math.abs(v3.x) > 1.15 || Math.abs(v3.y) > 1.15;
+      if (!L.e.hidden) L.e.style.transform = `translate(${((v3.x + 1) / 2) * r.width}px, ${((1 - v3.y) / 2) * r.height}px) translate(-50%, -100%) scale(${echelleNoms.toFixed(3)})`;
+      L.e.style.opacity = vivant ? "1" : String(Math.max(0, 1 - (horloge - (p.anim?.t0 ?? horloge)) / 1.2));
+    }
+  }
+
   // ---------- l'animation ----------
   let horloge = 0, raf = 0, enPause = true, arrete = false, l = 1, h = 1, hauteurLisse = 30;
   const v3 = new THREE.Vector3();
@@ -4459,7 +4931,7 @@ float brBruit(vec3 p) {
     majLumieres();
     // les éclairs au loin, de temps en temps
     uCiel.uEclair.value = Math.max(0, uCiel.uEclair.value - dt * 3);
-    if (!reduit && Math.random() < dt * 0.08) uCiel.uEclair.value = 0.6 + Math.random() * 0.4;
+    if (!reduit && Math.random() < dt * (BD.tempete ? 0.6 : 0.08)) uCiel.uEclair.value = 0.6 + Math.random() * 0.4;
     // la marée monte doucement jusqu'à son niveau
     niveau += (niveauCible - niveau) * Math.min(1, dt * 0.6);
     uMer.uNiveau.value = niveau;
@@ -4538,6 +5010,7 @@ float brBruit(vec3 p) {
       e.maj(Math.min(1, u));
       if (u >= 1) { e.fin?.(); effets.splice(k, 1); }
     }
+    if (BD.actif) animerDirect(dt);
     if (combat) animerCombat();
     animerCinema(dtVrai);
     // la fête
@@ -4551,7 +5024,7 @@ float brBruit(vec3 p) {
     }
     // la caméra
     const enFocus = focusCible && horloge < focusJusqua;
-    if (!glisse && !reduit && (!enFocus || fete)) azimutCible += dt * (fete ? 0.09 : 0.045);
+    if (!glisse && !reduit && (!enFocus || fete || BD.actif)) azimutCible += dt * (fete ? 0.09 : BD.actif ? 0.035 : 0.045);
     azimut += (azimutCible - azimut) * Math.min(1, dt * 3);
     if (!enFocus && focusCible && horloge >= focusJusqua) focusCible = null;
     const cx = enFocus ? focusCible.x : 0, cz = enFocus ? focusCible.z : 0;
@@ -4593,6 +5066,15 @@ float brBruit(vec3 p) {
       p.pos.z += (but.z - p.pos.z) * vitesse;
       const y = sol(p.pos.x, p.pos.z);
       let ox = 0, oy = 0, oz = 0;
+      if (p.direct) {
+        // (la bataille en direct) il tombe du ciel en arrivant ; il court par petits bonds
+        if (p.arrivee != null) {
+          const ua = (horloge - p.arrivee) / 0.7;
+          if (ua < 1) oy += (1 - ua) * (1 - ua) * 34;
+          else { p.arrivee = null; gerbe(new THREE.Vector3(p.pos.x, y + 0.3, p.pos.z), TERRE, 12, 6, 12, 0.7); son("bd-atterrit"); }
+        }
+        if (!reduit && p.etat === "debout" && (p.vitDirect || 0) > 1.5) oy += Math.abs(Math.sin(horloge * 13 + p.phase)) * 0.55;
+      }
       if (p.saut !== null) {
         const sv = (horloge - p.saut) / 0.45;
         if (sv >= 1) p.saut = null;
@@ -4606,14 +5088,14 @@ float brBruit(vec3 p) {
       if (p.elan) {
         const se = (horloge - p.elan.t0) / 0.5;
         if (se >= 1) p.elan = null;
-        else { const ke = Math.sin(se * Math.PI) * 0.6; ox += (p.elan.x - p.pos.x) * ke; oz += (p.elan.z - p.pos.z) * ke; }
+        else { const ke = Math.sin(se * Math.PI) * (p.elan.force ?? 0.6); ox += (p.elan.x - p.pos.x) * ke; oz += (p.elan.z - p.pos.z) * ke; }
       }
       const enDuel = Boolean(combat && (combat.a === p || combat.b === p));
       if (enDuel) { const o = decalageCombat(p); ox += o.x; oy += o.y; oz += o.z; }
       p.groupe.position.set(p.pos.x + ox, y + oy, p.pos.z + oz);
       p.tete.rotation.y = Math.atan2(camera.position.x - p.groupe.position.x, camera.position.z - p.groupe.position.z);
       const enFete = fete?.p === p;
-      const cible = (enFete ? 2.1 : enDuel ? 1.7 : p.d.top && p.d.vivant ? 1.3 : 1) * 1.35;
+      const cible = p.direct ? (enFete ? 1.5 : BD.echelle) : (enFete ? 2.1 : enDuel ? 1.7 : p.d.top && p.d.vivant ? 1.3 : 1) * 1.35;
       p.echelle += (cible - p.echelle) * Math.min(1, dt * 4);
       if (p.etat === "debout") {
         p.groupe.scale.setScalar(p.echelle);
@@ -4653,7 +5135,7 @@ float brBruit(vec3 p) {
         p.tombe.visible = hauteur(p.pos.x, p.pos.z) > niveau + 0.2;
       }
       // le nom : seulement pour la tête de liste et le survivant (pendant le duel, le face-à-face donne déjà les noms)
-      const montrer = p.etat === "debout" && !enDuel && ((p.d.top && p.d.vivant) || enFete);
+      const montrer = !p.direct && p.etat === "debout" && !enDuel && ((p.d.top && p.d.vivant) || enFete);
       const e = etiquettes.get(p.k);
       if (montrer) {
         v3.set(p.groupe.position.x, p.groupe.position.y + 9 * p.echelle, p.groupe.position.z).project(camera);
@@ -4661,6 +5143,7 @@ float brBruit(vec3 p) {
         if (el) { el.style.transform = `translate(${((v3.x + 1) / 2) * r.width}px, ${((1 - v3.y) / 2) * r.height}px) translate(-50%, -100%)`; el.hidden = v3.z > 1; }
       } else if (e) e.hidden = true;
     }
+    if (BD.actif) etiquettesDirect(r);
     // ce qui s'envole
     for (let k = flottants.length - 1; k >= 0; k--) {
       const f = flottants[k];
@@ -4856,6 +5339,18 @@ float brBruit(vec3 p) {
   redimensionner();
   return {
     etat, focus, pause, redimensionner,
+    // la bataille en direct (le jeu live) : voir plus haut
+    direct: {
+      activer(oui = true) { BD.actif = Boolean(oui); if (!BD.actif) { focusCible = null; focusJusqua = 0; } },
+      vider,
+      roster: directRoster,
+      instantane: directInstantane,
+      evenements: directEvenements,
+      temps: () => BD.tv,
+      // (un film image par image : le temps du direct vient de celui qui fait le film)
+      horloge(f) { BD.horloge = typeof f === "function" ? f : null; },
+      echelle(x) { BD.echelle = Math.max(0.3, Math.min(1.5, Number(x) || 0.6)); },
+    },
     vitesse(v) { facteur = Math.max(0.25, Math.min(4, Number(v) || 1)); },
     avancer(dt, dessinerAussi = true) { reel += dt; const dj = dt * tempo; horloge += dj; animer(Math.min(dj, 0.05), Math.min(dt, 0.1)); if (dessinerAussi) rendre(); },
     // (la rediff attend la fin des attaques avant de passer au round suivant)
