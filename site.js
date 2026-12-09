@@ -9943,10 +9943,10 @@
   // Une semaine tous les 3 mois où toute la flotte s'affronte sur les jeux Riot. Avant : les dates, le compte à rebours,
   // l'inscription. Pendant : le score des commus (recalculé toutes les 5 minutes) et les lives de la flotte. Après : le
   // podium. Jamais le pseudo d'un autre joueur : seulement les commus, et ses propres points.
+  // (Teamfight Tactics : retiré le 9/12/2026, Riot n'a pas donné de clé ; la semaine se joue sur LoL et VALORANT)
   const BAHRIOT_JEUX = [
     { id: "lol", nom: "League of Legends", auto: true },
     { id: "valorant", nom: "VALORANT", auto: true },
-    { id: "tft", nom: "Teamfight Tactics", auto: true },
   ];
   let monBahriot = null, bahriotOccupe = false, bahriotMessage = null, bahriotDemande = 0, bahriotPhase = "";
   // les animations (js/bahriot-anim.js) : chargées seulement si l'appareil ne demande pas moins d'animations
@@ -10071,7 +10071,7 @@
       c.slice(0, 8).forEach((x) => morceaux.push(`${x.nom} · ${pluriel(Number(x.inscrits) || 0, "inscrit")}`));
       if (s.lot) morceaux.push(`🎁 À gagner : ${s.lot}`);
       if (s.facteurs) morceaux.push(`⚡ Toutes les parties ×${s.facteurs.semaine} · ×${s.facteurs.live} pendant les lives de Liliano`);
-      morceaux.push("LoL · VALORANT · TFT");
+      morceaux.push("LoL · VALORANT");
     }
     if (morceaux.length < 2) return null;
     const ligne = () => el("span", { class: "br-ticker-ligne" }, morceaux.map((m) => el("span", { class: "br-ticker-item", text: m })));
@@ -10121,7 +10121,7 @@
     if (bahriotMessage) bloc.push(el("p", { class: bahriotMessage.erreur ? "note erreur" : "jeu-bravo", role: "status", text: bahriotMessage.texte }));
     bloc.push(reglesBahriot(s));
     if (s.historique?.length) bloc.push(historiqueBahriot(s));
-    bloc.push(el("p", { class: "note br-mention", text: "Un événement de la commu Barhaw, ni organisé ni soutenu par Riot Games. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc." }));
+    bloc.push(el("p", { class: "note br-mention", text: "Un événement de la commu Barhaw, ni organisé ni soutenu par Riot Games. League of Legends et VALORANT sont des marques de Riot Games, Inc." }));
     const avant = animBr?.avant(z);
     vider(z, ...bloc);
     animBr?.apres(z, s, { avant, fete: bahriotFete });
@@ -10260,8 +10260,7 @@
       el("b", { text: nom }), " ", ok ? el("span", { text: texteOk }) : lien ? el("a", { href: lien, text: texteLien }) : el("span", { text: texteLien }));
     const comptes = el("ul", { class: "br-comptes", "aria-label": "Tes comptes reliés" },
       compte(c.lol, "LoL", "✅ relié", "#faille", "relier dans La Faille"),
-      compte(c.valorant, "VALORANT", "✅ relié", "/valorant", "relier mon compte"),
-      compte(c.tft, "TFT", "✅ avec ton compte LoL", s.jeux?.tft && !c.lol ? "#faille" : "", s.jeux?.tft ? "relie ton compte LoL" : "arrive bientôt"));
+      compte(c.valorant, "VALORANT", "✅ relié", "/valorant", "relier mon compte"));
     const nomCommu = commuBahriot(m.commu, m.nomCommu).nom;
     if (!m.inscrit) {
       const ouvert = s.phase !== "comptage";
@@ -10270,7 +10269,7 @@
         ouvert ? el("button", { class: "btn btn-plein", type: "button", disabled: bahriotOccupe, onclick: () => agirBahriot("bahriot-inscrire"), text: s.phase === "en-cours" ? "Je m'inscris (ça compte tout de suite)" : s.phase === "fini" ? "Je m'inscris pour la prochaine" : "Je m'inscris" })
           : el("p", { class: "note", text: "Les inscriptions pour la prochaine édition rouvrent avec le podium." }),
         comptes,
-        el("p", { class: "note", text: "LoL et VALORANT comptent grâce à tes comptes reliés (La Faille, Valorant des potes) ; TFT passe par ton compte LoL. Aucun mot de passe, jamais. Si tu es dans le top 10, ton pseudo Discord s'affiche dans le classement des joueurs." }));
+        el("p", { class: "note", text: "LoL et VALORANT comptent grâce à tes comptes reliés (La Faille, Valorant des potes). Aucun mot de passe, jamais. Si tu es dans le top 10, ton pseudo Discord s'affiche dans le classement des joueurs." }));
     }
     const p = m.points;
     const parJeu = p ? [["LoL", p.lol], ["VALORANT", p.valorant], ["TFT", p.tft], ["bonus", p.bonus]].filter(([, v]) => v).map(([k, v]) => `${k} ${nombre(v)}`).join(" · ") : "";
@@ -10293,8 +10292,7 @@
         s.facteurs ? el("li", { text: `Pendant la semaine, chaque partie compte ×${s.facteurs.semaine}. Une partie jouée, même en partie, pendant un live de Liliano compte ×${s.facteurs.live}. Les points ci-dessous sont avant ce ×${s.facteurs.semaine} / ×${s.facteurs.live}.` }) : null,
         el("li", { text: "League of Legends : la note de chaque game de La Faille des potes (S+ 10 pts, S 7, A 5, B 3, C 1), et aussi ARAM, Arena, URF… (victoire 3, défaite 1)." }),
         el("li", { text: "VALORANT : la note de chaque partie de Valorant des potes." }),
-        el("li", { text: `Teamfight Tactics : ta place (1re 10 pts, 2e 7, 3e 5, 4e 3, 5e et 6e 1), avec ton compte LoL relié.${s.jeux?.tft ? "" : " Arrive bientôt."}` }),
-        el("li", { text: `Tes ${r.meilleuresParties || 10} meilleures parties de chaque jeu comptent. Jouer à 2 jeux : +${b[2] || 5}, aux 3 : +${b[3] || 10}.` }),
+        el("li", { text: `Tes ${r.meilleuresParties || 10} meilleures parties de chaque jeu comptent. Jouer aux 2 jeux : +${b[2] || 5}.` }),
         el("li", { text: `Le score d'une commu : la somme de ses ${r.meilleursJoueurs || 5} meilleurs joueurs. Une grosse commu ne gagne pas juste par le nombre.` }),
         s.facteurs ? el("li", { text: `Sur GRAND LINE aussi : pendant la semaine, tes games notées (LoL, VALORANT) font avancer le navire de ta commu ×${s.facteurs.semaine}, et ×${s.facteurs.live} pendant les lives de Liliano.` }) : null,
         el("li", { text: `Les 3 premières commus gagnent ${(r.milles || [500, 250, 100]).map((x) => nombre(x)).join(", ").replace(/, ([^,]*)$/, " et $1")} milles sur GRAND LINE.` }),
