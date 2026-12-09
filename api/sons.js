@@ -16,6 +16,10 @@
 //   POST /api/sons { jeu: "rang", action } → au nom du compte Discord connecté (n'importe lequel) : moi, envoyer (un lien
 //                                          YouTube, le rang, le champion et le pseudo facultatifs, l'accord), retirer ;
 //                                          pour Liliano : valider
+// La musique Spotify dans OBS (la page /spotify, js/spotify.js ; la connexion est gardée par le bot, lib/musique.js) :
+//   GET  /api/sons?musique=config        → { client } : le Client ID de l'appli Spotify (SPOTIFY_CLIENT_ID dans Vercel)
+//   POST /api/sons { jeu: "musique", action } → sans compte : connecter (le code de Spotify et le vérifieur PKCE : le bot
+//                                          les échange contre la connexion et rend le code du lien OBS), etat, deconnecter
 // Spotify est lu ici : par ses pages publiques (celles du lecteur à intégrer et de l'oEmbed, sans clé), et par sa recherche
 // quand les clés sont là. Le bot ne reçoit d'un son que son numéro Spotify, son titre, son artiste et sa pochette.
 import { json, lireSession, memeSite } from "../lib/session.js";
@@ -146,6 +150,33 @@ function pourLeBot(d) {
   return c;
 }
 
+// ---------- la musique Spotify dans OBS ----------
+const CODE_MUSIQUE = /^[A-Za-z0-9]{20,40}$/;
+const clientSpotify = () => { const id = (process.env.SPOTIFY_CLIENT_ID || "").trim(); return /^[0-9a-zA-Z]{32}$/.test(id) ? id : ""; };
+async function musiquePOST(d) {
+  const action = String(d?.action || "");
+  const corps = { action };
+  if (action === "connecter") {
+    corps.client = clientSpotify();
+    if (!corps.client) return json({ erreur: "config", texte: "Le Spotify du site n'est pas encore branché : Liliano doit mettre le Client ID de son appli Spotify dans Vercel (SPOTIFY_CLIENT_ID)." }, 409);
+    corps.code = String(d.code || "").slice(0, 1000);
+    corps.verifieur = String(d.verifieur || "").slice(0, 128);
+    corps.retour = String(d.retour || "").slice(0, 200);
+  } else if (action === "etat" || action === "deconnecter") {
+    if (!CODE_MUSIQUE.test(String(d.code || ""))) return json({ erreur: "code", texte: "Ce lien n'est pas bon." }, 400);
+    corps.code = d.code;
+  } else return json({ erreur: "Action inconnue." }, 400);
+  try {
+    const r = await demanderBot("/musique", { methode: "POST", corps, delai: 15000 });
+    const rep = await r.json().catch(() => ({}));
+    // un bot d'avant la 1.45.0 ne connaît pas /musique
+    if (r.status === 404 && rep?.erreur !== "coupe") return json({ erreur: "bot", texte: "Le bot n'a pas encore la mise à jour pour la musique dans OBS (1.45.0)." }, 503);
+    return json(rep, r.status);
+  } catch {
+    return json({ erreur: "bot", texte: "Le bot ne répond pas pour l'instant, réessaie dans un moment." }, 503);
+  }
+}
+
 // ---------- Devine le rang : la banque de clips ----------
 const ACTIONS_RANG = new Set(["moi", "envoyer", "retirer", "valider"]);
 async function rangGET(p) {
@@ -188,6 +219,7 @@ async function rangPOST(req, d) {
 export async function GET(req) {
   const p = new URL(req.url).searchParams;
   if (p.has("rang")) return rangGET(p);
+  if (p.get("musique") === "config") return json({ client: clientSpotify() }, 200, garder(60));
   try {
     if (p.has("capacites")) { const c = cles(); return json({ recherche: Boolean(c.id && c.secret) }, 200, garder(60)); }
     if (p.has("q")) {
@@ -231,6 +263,7 @@ export async function POST(req) {
   let d;
   try { d = JSON.parse(texte); } catch { return json({ erreur: "Demande illisible." }, 400); }
   if (d?.jeu === "rang") return rangPOST(req, d);
+  if (d?.jeu === "musique") return musiquePOST(d);
   const action = String(d?.action || "");
   if (!ACTIONS.has(action)) return json({ erreur: "Action inconnue." }, 400);
   const champs = pourLeBot(d || {});

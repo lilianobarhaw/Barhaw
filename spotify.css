@@ -1,0 +1,20 @@
+/* LA PAGE /spotify : relier son Spotify, et le lien OBS de la carte « En ce moment » (js/spotify.js) */
+.mu-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 22px; }
+.mu-app, .mu-apercu-bloc { padding: 22px 24px; }
+.mu-app h2 { margin: 0 0 6px; font-family: var(--titre); font-weight: 400; font-size: 24px; }
+.mu-app .jl-sous { margin: 0 0 14px; }
+.mu-app .btn-spotify { margin-top: 6px; }
+.mu-statut { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-weight: 800; color: #7ee2a8; }
+.mu-statut.attention { color: #ffcf5c; }
+.mu-statut.erreur { color: #ff8fa8; }
+.mu-ecoute { margin: 12px 0 0; color: var(--brume); font-size: 14px; }
+.mu-ecoute b { color: var(--blanc); }
+.mu-liens { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 14px; }
+.mu-message { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: rgba(255, 207, 92, 0.08); border: 1px solid rgba(255, 207, 92, 0.4); color: #ffe7a8; font-size: 14px; line-height: 1.5; }
+.mu-message.erreur { background: rgba(255, 79, 154, 0.08); border-color: rgba(255, 79, 154, 0.45); color: #ffc2dc; }
+.mu-apercu-bloc .jl-etiquette { margin-top: 0; }
+/* l'aperçu : la même carte que dans OBS, sur un fond de jeu inventé (dégradé) */
+.mu-apercu { position: relative; aspect-ratio: 600 / 180; border-radius: 14px; overflow: hidden; background: radial-gradient(120% 140% at 85% 100%, rgba(85, 204, 255, 0.28), transparent 60%), radial-gradient(90% 120% at 10% 0%, rgba(155, 77, 255, 0.35), transparent 60%), #120a1c; }
+@media (max-width: 860px) {
+  .mu-grille { grid-template-columns: minmax(0, 1fr); }
+}
