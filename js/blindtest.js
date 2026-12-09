@@ -255,6 +255,7 @@ function lancer() {
       vider(zoneManche,
         el("p", { class: "jl-rg-tour", text: `Fini · ${pluriel(total, "manche")}` }),
         el("p", { class: "jl-rg-etat", text: P.scores.size ? `${pluriel(P.scores.size, "personne a", "personnes ont")} marqué au moins un point. Le classement final est à l'écran.` : "Personne n'a marqué : le chat fera mieux la prochaine fois !" }),
+        direct.blocFin(),
         el("div", { class: "jl-rg-actions" },
           el("button", { type: "button", class: "btn btn-plein", onclick: recommencer, text: "Rejouer (nouveau tirage)" }),
           el("button", { type: "button", class: "btn btn-contour btn-petit", onclick: fermer, text: "Changer de playlist" })));

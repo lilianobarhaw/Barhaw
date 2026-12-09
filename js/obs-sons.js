@@ -45,14 +45,30 @@ export function demarrer({ scene, P }) {
   // un seul écran à la fois : celui du jeu que la régie fait tourner
   let jeu = "tournoi";
   let ecran = creerEcran(boite);
+  // la page se vide en fondu : quand la régie le demande (la fin d'une partie, au bout de 20 s ; la régie fermée), et,
+  // par sécurité, si l'écran de fin reste là sans nouvelle de la régie (une régie fermée d'un coup) : rien ne traîne
+  const FIN = () => (Number(window.__finObs) || 20_000) + 5_000;
+  let sortie = null;
+  let filet = null;
+  function vider() {
+    clearTimeout(filet);
+    if (sortie) return;
+    if (!boite.querySelector(".se-panneau")) { ecran.maj(null); return; }
+    boite.classList.add("sort");
+    sortie = setTimeout(() => { sortie = null; boite.classList.remove("sort"); ecran.maj(null); }, 850);
+  }
   function montrer(e) {
-    const j = e && typeof e === "object" && (e.jeu === "blindtest" || e.jeu === "rang") ? e.jeu : e && typeof e === "object" ? "tournoi" : jeu;
+    clearTimeout(filet);
+    if (!e || typeof e !== "object") { vider(); return; }
+    if (sortie) { clearTimeout(sortie); sortie = null; boite.classList.remove("sort"); }
+    const j = e.jeu === "blindtest" || e.jeu === "rang" ? e.jeu : "tournoi";
     if (j !== jeu) {
       boite.replaceChildren();
       ecran = j === "blindtest" ? creerEcranBlindtest(boite) : j === "rang" ? creerEcranRang(boite) : creerEcran(boite);
       jeu = j;
     }
     ecran.maj(e);
+    if (e.phase === "fini") filet = setTimeout(vider, FIN());
   }
 
   function demoBlindtest() {

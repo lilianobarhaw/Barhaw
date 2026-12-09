@@ -799,7 +799,8 @@ function creerRegie(t) {
       const c = t.sons[R.g[n - 2]];
       vider(zoneDuel, el("div", { class: "jl-rg-fini" }, imageSon(c, 250, "jl-mini"), el("div", {}, el("b", { text: `Champion : ${c.t}` }), el("span", { text: c.a })),
         el("button", { type: "button", class: "btn btn-plein btn-petit", onclick: recommencer, text: "Rejouer ce tournoi" }),
-        el("a", { class: "btn btn-contour btn-petit", href: "/jeu-live", onclick: (e) => { e.preventDefault(); aller("/jeu-live"); }, text: "Un autre tournoi" })));
+        el("a", { class: "btn btn-contour btn-petit", href: "/jeu-live", onclick: (e) => { e.preventDefault(); aller("/jeu-live"); }, text: "Un autre tournoi" })),
+        direct.blocFin());
       return;
     }
     const [a, b] = duelActuel();

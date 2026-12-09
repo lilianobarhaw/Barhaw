@@ -286,6 +286,10 @@ span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl
 .jl-rg-fini { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; }
 .jl-rg-fini > div { display: grid; }
 .jl-rg-fini span { color: var(--terne); font-size: 13px; }
+/* sous l'écran de fin : « dans OBS, il s'efface dans 12 s » */
+.jl-fin-obs { margin: 8px 0 0; color: var(--terne); font-size: 13px; line-height: 1.5; }
+.jl-fin-obs:empty, .jl-fin-obs:has(> span:empty) { display: none; }
+.jl-fin-obs .jl-lien { font-size: 13px; }
 .jl-rg-fini .btn { grid-column: 1 / -1; justify-self: start; }
 
 /* ---------- le blind test du chat (js/blindtest.js) ---------- */
