@@ -17,9 +17,9 @@ const MARGE_ARBRE = 118;    // la marge sur le côté qu'il faut au minimum pour
 const DODO_APRES = 25_000;  // sans rien faire -> dodo
 const SAUT_MS = 430;
 // Les poses de saut faites dans Blender (élan, montée, descente, réception) : pendant un saut, l'image de la pose se
-// met par-dessus le chat assis, au bon endroit (img/chats/sauts.json donne sa place). Tant qu'elles ne sont pas
-// rendues, ça reste à false et le saut se fait seulement en déformant l'image du chat assis.
-const IMAGES_DE_SAUT = false;
+// met par-dessus le chat assis, au bon endroit (img/chats/sauts.json donne sa place). À false, le saut se fait
+// seulement en déformant l'image du chat assis.
+const IMAGES_DE_SAUT = true;
 
 const CHATS = {
   nala: { cote: "gauche", nom: "Nala", decalage: 0, pieds: 0.893, phrases: ["Prrr…", "Mrrp !", "Encore !", "Miaou ♥"] },
