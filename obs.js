@@ -29,6 +29,8 @@
 // directement sur Twitch : js/obs-chat.js), ?objectifs (l'objectif sub et l'objectif follow, envoyés par le bot :
 // js/obs-objectifs.js) et ?sondage (les sondages Twitch de la chaîne, envoyés par le bot : js/obs-sondage.js).
 // ?essai=chat, ?essai=objectifs et ?essai=sondage : une démo en boucle, pour placer la source.
+// TA MUSIQUE SPOTIFY : ?musique=<code> (le lien donné par la page /spotify du site) : ce que le streameur écoute sur Spotify,
+// dans une carte Néon (js/obs-musique.js), source de 600 × 180. ?essai=musique : un exemple en boucle, pour placer la source.
 // LES JEUX LIVE (l'onglet Jeu live du site) : ?sons=<code> (le lien donné par la régie du streameur, sur /jeu-live) : le
 // tournoi de sons, le blind test ou Devine le rang, en 16:9 (js/obs-sons.js). ?essai=sons, blindtest ou rang : un exemple.
 // LA FÊTE : ?party (« !party » du streamer ou d'un modo dans le chat : 2 min de confettis et de lumières de boîte de nuit
@@ -81,6 +83,13 @@
   if (P.has("sons") || ["sons", "blindtest", "rang"].includes(ESSAI)) {
     document.documentElement.classList.add("w-sons");
     import("/js/obs-sons.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
+    return;
+  }
+  // TA MUSIQUE SPOTIFY (la page /spotify du site) : ce que le streameur écoute, envoyé par le bot (js/obs-musique.js) ;
+  // 1rem = 10 px d'une source large de 600 px (600 × 180)
+  if (P.has("musique") || ESSAI === "musique") {
+    document.documentElement.classList.add("w-musique");
+    import("/js/obs-musique.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
     return;
   }
   // LES SONDAGES TWITCH (D.A. Néon) : envoyés par le bot (js/obs-sondage.js) ; 1rem = 10 px d'une source large de 600 px
