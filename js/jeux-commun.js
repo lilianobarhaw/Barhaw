@@ -385,6 +385,10 @@ export function codeRegie(nouveau = false) {
 
 // ---------- le direct d'une régie : son chat Twitch et sa page OBS, avec leurs deux blocs de réglages ----------
 // Une seule régie à la fois sur la page : en ouvrir une (un autre jeu) ferme celle d'avant, qui le sait par « surQuitter ».
+// La fin d'une partie (l'écran « fini » : le podium du blind test, le champion du tournoi) reste FIN_OBS dans OBS, puis
+// la page OBS se vide toute seule : rien ne traîne sur le live. La régie, elle, garde l'écran de fin.
+export const FIN_OBS = 20_000;
+const finObs = () => Number(window.__finObs) || FIN_OBS; // (les essais raccourcissent l'attente)
 let directEnCours = null;
 export function ouvrirDirect({ surMessage, surQuitter = null }) {
   if (directEnCours) directEnCours.fermer({ remplace: true });
@@ -399,6 +403,28 @@ export function ouvrirDirect({ surMessage, surQuitter = null }) {
   const chat = creerChat({ surMessage: (x) => { if (!S.ferme) surMessage?.(x); }, surEtat: () => majStatut() });
   let relais = null;
   let dernier = null;
+  // la page OBS vidée après l'écran de fin (« vide »), et quand elle le sera (« finA »)
+  let vide = false;
+  let finA = 0;
+  let finMinuteur = null;
+  const lignesFin = new Set();
+  function majFin() { for (const l of lignesFin) { if (l.isConnected) l.maj(); else lignesFin.delete(l); } }
+  function viderObs() {
+    clearTimeout(finMinuteur);
+    finMinuteur = null;
+    finA = 0;
+    if (S.ferme) return;
+    vide = true;
+    relais?.etat(null);
+    majFin();
+  }
+  function prevoirFin(ms) {
+    clearTimeout(finMinuteur);
+    finA = Date.now() + ms;
+    finMinuteur = setTimeout(viderObs, ms);
+    majFin();
+  }
+  const ticFin = setInterval(() => { if (finA) majFin(); }, 1000);
   function majStatut() {
     const c = chat.etat();
     statutChat.className = `jl-statut ${c.branche ? "ok" : c.chaine ? "attente" : ""}`;
@@ -421,7 +447,7 @@ export function ouvrirDirect({ surMessage, surQuitter = null }) {
       surPages: (p) => { S.pages = p; majStatut(); },
       surEtat: (x) => { S.relais = x; if (x.remplacee) S.remplacee = true; majStatut(); },
     });
-    if (dernier) relais.etat(dernier);
+    if (dernier && !vide) relais.etat(dernier);
   }
   const blocChat = el("section", { class: "carte jl-rg-bloc" },
     el("h3", { text: "1. Ton chat Twitch" }),
@@ -437,12 +463,45 @@ export function ouvrirDirect({ surMessage, surQuitter = null }) {
     blocChat,
     blocObs,
     chaine: () => chat.etat().chaine,
-    // l'écran à montrer dans OBS (le même que l'aperçu de la régie)
-    envoyer(e) { dernier = e; relais?.etat(e); },
+    // l'écran à montrer dans OBS (le même que l'aperçu de la régie) ; l'écran de fin s'efface d'OBS au bout de FIN_OBS
+    envoyer(e) {
+      dernier = e;
+      if (e?.phase === "fini") { if (!vide && !finA) prevoirFin(finObs()); }
+      else { clearTimeout(finMinuteur); finMinuteur = null; finA = 0; vide = false; }
+      if (!vide) relais?.etat(e);
+    },
+    // pour la régie, sous l'écran de fin : « dans OBS, il s'efface dans 12 s » (l'effacer maintenant), puis « le remontrer »
+    blocFin() {
+      const texte = el("span", {});
+      const bouton = el("button", { type: "button", class: "jl-lien" });
+      const bloc = el("p", { class: "jl-fin-obs", "aria-live": "polite" }, texte, " ", bouton);
+      bloc.maj = () => {
+        if (vide) {
+          texte.textContent = "L'écran de fin n'est plus dans OBS (ton live est propre).";
+          bouton.textContent = `Le remontrer ${Math.round(finObs() / 1000)} s`;
+          bouton.onclick = () => { if (S.ferme) return; vide = false; if (dernier) relais?.etat(dernier); prevoirFin(finObs()); };
+        } else if (finA) {
+          texte.textContent = `Dans OBS, l'écran de fin s'efface tout seul dans ${Math.max(0, Math.ceil((finA - Date.now()) / 1000))} s.`;
+          bouton.textContent = "L'effacer maintenant";
+          bouton.onclick = viderObs;
+        } else {
+          texte.textContent = "";
+          bouton.textContent = "";
+        }
+        bouton.hidden = !bouton.textContent;
+      };
+      lignesFin.add(bloc);
+      bloc.maj();
+      return bloc;
+    },
+    obsVide: () => vide,
     votes(v) { if (dernier) dernier = { ...dernier, votes: v }; relais?.votes(v); },
     fermer({ remplace = false } = {}) {
       if (S.ferme) return;
       S.ferme = true;
+      clearTimeout(finMinuteur);
+      clearInterval(ticFin);
+      lignesFin.clear();
       if (directEnCours === D) directEnCours = null;
       chat.fermer();
       const r = relais;

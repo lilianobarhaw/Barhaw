@@ -108,3 +108,7 @@
 .se-confettis i { position: absolute; top: -2em; width: 1.2em; height: 0.7em; border-radius: 0.2em; }
 .se-confettis i.rond { width: 0.9em; height: 0.9em; border-radius: 50%; }
 @media (prefers-reduced-motion: reduce) { .se *, .se *::before { animation: none !important; } }
+
+/* la page OBS des jeux live : l'écran s'en va en fondu (la fin d'une partie, la régie fermée) */
+.sons-obs { transition: opacity 0.8s ease; }
+.sons-obs.sort { opacity: 0; }
