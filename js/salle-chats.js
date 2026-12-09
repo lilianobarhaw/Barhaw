@@ -352,7 +352,7 @@ function avancer(c, t, dt) {
     if (d < 0.01) { c.posture = "debout"; montrerPosture(c); return suivante(c, t); }
     // l'autre lui coupe la route : il s'arrête là et s'assoit (il fera autre chose ensuite)
     const autre = chats.find((o) => o !== c);
-    if (autre && Math.hypot(autre.x - c.x, autre.y - c.y) < 1.1 && (autre.x - c.x) * dx + (autre.y - c.y) * dy > 0) {
+    if (autre && Math.hypot(autre.x - c.x, autre.y - c.y) < 1.35 && (autre.x - c.x) * dx + (autre.y - c.y) * dy > 0) {
       c.posture = "debout";
       montrerPosture(c);
       c.etapes = sAsseoir(hasard(1500, 3000));
@@ -413,7 +413,7 @@ function jouer(c, e, t, k) {
     const cote = piece.x >= c.x ? 1 : -1;
     const bx = piece.x - cote * 0.5, by = Math.max(ZONE.y0, Math.min(ZONE.y1, piece.y));
     const autre = chats.find((o) => o !== c);
-    if (!libre(c, bx, by, autre, 1.3) || !dansLaVue(bx, by)) return suivante(c, t);   // la place est prise (ou l'autre est sur le chemin)
+    if (!libre(c, bx, by, autre, 1.3) || !loinDe(piece.x, piece.y, autre, 1.3) || !dansLaVue(bx, by)) return suivante(c, t);   // la place est prise (ou l'autre est sur le chemin)
     const proche = Math.hypot(bx - c.x, by - c.y) < 0.08;
     c.etapes.unshift(...(proche ? [] : marcherVers(bx, by)), prendre("chasse", cote), { ...e, etape: "tape", lancee: false });
     return suivante(c, t);
@@ -505,7 +505,7 @@ export async function demarrerSalleChats(section) {
   const autres = Object.keys(D.chats.nala).filter((a) => !ESSENTIELS.includes(a));
   setTimeout(() => chargerAnims(autres), 1500);
 
-  piece = { el: document.createElement("span"), x: 0.55, y: -0.95, saut: 0, vol: null };
+  piece = { el: document.createElement("span"), x: 0, y: -1.05, saut: 0, vol: null };
   piece.el.className = "salle-piece";
   piece.el.setAttribute("aria-hidden", "true");
   monde.append(piece.el);
