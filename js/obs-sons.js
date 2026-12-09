@@ -1,10 +1,13 @@
 // LES JEUX LIVE dans OBS : la page /obs?sons=<code>, une source navigateur rien que pour eux (obs.js la charge et s'arrête
 // là). Le code vient de la régie du streameur (la page /jeu-live) : elle seule envoie l'écran, par le serveur en direct du
-// bot (wss://…/sons, l'adresse est dans /api/public). Le même lien sert aux trois jeux ; la page montre celui que la régie
+// bot (wss://…/sons, l'adresse est dans /api/public). Le même lien sert à tous les jeux ; la page montre celui que la régie
 // fait tourner : le tournoi de sons (js/sons-ecran.js), le blind test ou Devine le rang (js/jeux-ecran.js). Rien n'est
 // gardé ; les seuls pseudos affichés sont ceux du classement du live, envoyés par la régie.
+// L'Île sans retour (le jeu n° 4) : la régie annonce seulement { jeu: "bataille" } ; la page charge alors l'île en 3D
+// (js/obs-bataille.js, rien avant) et se branche à la bataille du bot (chemin /bataille, le même code), qui envoie tout.
 // Taille conseillée de la source : 1920 × 1080 (l'écran est en 16:9 et suit la taille de la source).
-// Réglages dans l'adresse : ?essai=sons, ?essai=blindtest ou ?essai=rang (un exemple en boucle, sans le bot) · ?fond=oui.
+// Réglages dans l'adresse : ?essai=sons, ?essai=blindtest ou ?essai=rang (un exemple en boucle, sans le bot) · ?fond=oui ;
+// pour L'Île sans retour : ?essai=ile (obs.js la lance à part), ?son=non, ?musique=oui.
 
 import { creerEcran } from "/js/sons-ecran.js";
 import { creerEcranBlindtest, creerEcranRang } from "/js/jeux-ecran.js";
@@ -57,8 +60,36 @@ export function demarrer({ scene, P }) {
     boite.classList.add("sort");
     sortie = setTimeout(() => { sortie = null; boite.classList.remove("sort"); ecran.maj(null); }, 850);
   }
+  // L'Île sans retour : chargée la première fois que la régie y passe, puis branchée ou débranchée
+  let bataille = null;
+  function brancherBataille(oui) {
+    if (oui && !bataille) {
+      bataille = import("/js/obs-bataille.js").then((m) => m.brancherBataille({ scene, P, code: CODE })).catch(() => { bataille = null; return null; });
+      return;
+    }
+    bataille?.then((b) => (oui ? b?.brancher() : b?.debrancher()));
+  }
   function montrer(e) {
     clearTimeout(filet);
+    const ile = e?.jeu === "bataille";
+    if (jeu === "bataille" && !ile) {
+      // la régie a quitté l'île (un autre jeu, ou plus rien) : la bataille se débranche
+      brancherBataille(false);
+      if (!e || typeof e !== "object") return;
+      jeu = "";
+    }
+    if (ile) {
+      if (jeu !== "bataille") {
+        // l'écran du jeu d'avant s'en va tout de suite : l'île prend toute la place
+        clearTimeout(sortie);
+        sortie = null;
+        boite.classList.remove("sort");
+        boite.replaceChildren();
+        jeu = "bataille";
+      }
+      if (CODE) brancherBataille(true);
+      return;
+    }
     if (!e || typeof e !== "object") { vider(); return; }
     if (sortie) { clearTimeout(sortie); sortie = null; boite.classList.remove("sort"); }
     const j = e.jeu === "blindtest" || e.jeu === "rang" ? e.jeu : "tournoi";
@@ -183,7 +214,7 @@ export function demarrer({ scene, P }) {
       : !CODE ? "⚠️ Il manque le code de ta régie dans l'adresse : copie le lien OBS donné sur la page Jeu live."
         : !lu ? "Connexion au site…"
           : !adresse ? "⏳ Le bot ne propose pas encore les jeux live (sa mise à jour n'est pas installée)."
-            : branche ? (recu ? "✅ Branchée à ta régie : le jeu s'affiche ici." : "✅ Branchée. Lance un jeu depuis ta régie (page Jeu live) : il s'affichera ici.")
+            : branche ? (jeu === "bataille" ? "✅ Branchée à ta régie : L'Île sans retour s'affiche ici pendant une bataille." : recu ? "✅ Branchée à ta régie : le jeu s'affiche ici." : "✅ Branchée. Lance un jeu depuis ta régie (page Jeu live) : il s'affichera ici.")
               : "⏳ Connexion au bot…";
     if (aideLigne.textContent !== t) aideLigne.textContent = t;
   }
@@ -201,10 +232,10 @@ export function demarrer({ scene, P }) {
       aideLigne = el("p", "aide-etat", "");
       aide = el("div", "aide",
         el("b", "", "Les jeux live pour OBS"),
-        el("p", "", "Ta régie (la page Jeu live du site) fait tourner le jeu et lit ton chat ; cette page montre le jeu à ton live. Le même lien sert au tournoi de sons, au blind test et à Devine le rang."),
+        el("p", "", "Ta régie (la page Jeu live du site) fait tourner le jeu et lit ton chat ; cette page montre le jeu à ton live. Le même lien sert au tournoi de sons, au blind test, à Devine le rang et à L'Île sans retour."),
         el("p", "", "Dans OBS : une nouvelle source « Navigateur » avec cette adresse, en 1920 × 1080. Le son, lui, sort du lecteur Spotify de ta régie (capture audio du bureau)."),
         aideLigne,
-        el("p", "", "Des exemples : ", exemple("sons", "le tournoi"), " · ", exemple("blindtest", "le blind test"), " · ", exemple("rang", "Devine le rang")));
+        el("p", "", "Des exemples : ", exemple("sons", "le tournoi"), " · ", exemple("blindtest", "le blind test"), " · ", exemple("rang", "Devine le rang"), " · ", exemple("ile", "L'Île sans retour")));
       document.body.append(aide);
       majAide();
     }

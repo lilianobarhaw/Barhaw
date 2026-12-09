@@ -409,7 +409,7 @@
   ];
   const LIENS_VF = {
     chaine: ["camera", "Le live, le tchat, le planning"], "jeu-live": ["borne", "Des jeux pour tous les streameurs"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en mars"],
-    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], pirate: ["epees", "Ta figurine 3D pour l'île"], battle: ["epees", "L'Île sans retour, une fois par mois"],
+    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], pirate: ["epees", "Ta figurine 3D pour l'île"], battle: ["epees", "L'Île sans retour, en live : ton chat se bat"],
     chopper: ["gamelle", "La mascotte à faire vivre"], jeux: ["borne", "Les mini-jeux et leurs records"], cartes: ["coffre", "La collection de la commu"],
     faille: ["epees", "Les games de LoL entre potes"], bahriot: ["trophee", "Toute la flotte sur les jeux Riot"], potes: ["chopes", "Les streamers potes"], youtube: ["clap", "Les vidéos"], discord: ["cloche", "Rejoindre le serveur"],
   };
@@ -4368,7 +4368,7 @@
   const infosChasse = () => donnees?.chasse || null;
   const berrys = (n) => `${nombre(Math.round(Number(n) || 0))} ฿`;
   const imageBoss = (id) => imageCarte(id) || { src: "/img/chopper-visage.jpg", l: 480, h: 480 };
-  const SOURCES_PRIME = { depart: "Création de l'avis", messages: "Messages sur le Discord", lives: "Présence aux lives", cartes: "Cartes", jeux: "Jeux", chopper: "Chopper", faille: "Games de LoL", boss: "Coups au boss", battle: "La Battle Royale" };
+  const SOURCES_PRIME = { depart: "Création de l'avis", messages: "Messages sur le Discord", lives: "Présence aux lives", cartes: "Cartes", jeux: "Jeux", chopper: "Chopper", faille: "Games de LoL", boss: "Coups au boss", battle: "La Battle Royale", bataille: "L'Île sans retour" };
   const texteButin = (b) => [b.degats ? `⚔️ −${nombre(b.degats)} PV au boss` : "", b.berrys ? `+${berrys(b.berrys)}` : ""].filter(Boolean).join(" · ");
 
   function dureeCourte(t) {
@@ -4839,7 +4839,6 @@
       corps,
       s?.total ? el("p", { class: "note", text: `${s.total} avis de recherche placardé${s.total > 1 ? "s" : ""}. La prime ne baisse jamais ; le classement du mois repart à zéro le 1er.` }) : null,
     );
-    if (BR.vu && !brDirect()) BR.rendu?.etat(brPourLa3D());
     // les trois premières affiches en 3D (médailles : la punaise en or, en argent, en bronze)
     const mur = z.querySelector(".mur");
     const trois = ongletPrimes === "top" ? (s?.top || []).slice(0, 3) : [];
@@ -4911,756 +4910,180 @@
     }
   }
 
-  // ---------- La Battle Royale de GRAND LINE : « L'Île sans retour » (lib/battle.js du bot), en 3D sur le site ----------
-  // Le dernier dimanche du mois, tous les avis de recherche sont lâchés sur une île ; le bot joue un round toutes les
-  // 2 minutes. Le site montre l'île en 3D (js/battle-3d.js) : en direct pendant la battle (le duel du round avec les deux
-  // avis de recherche en 3D face à face, ceux qui tombent, la marée qui monte, la fête du survivant), sinon la prochaine
-  // battle et le dernier survivant. Le tonneau de rhum s'envoie d'ici. Entre deux battles, on peut revoir la dernière
-  // (la rediff : son film, rejoué en accéléré), ou une battle de démonstration tant qu'il n'y en a pas eu.
-  // Pas de résultat en avance : le bot montre au site l'île d'avant le round tant que Discord n'a pas montré le résultat.
-  const BR = {
-    d: null, vu: false, charge: false, rendu: null, minuteur: 0, horloge: 0, choix: null, moi: null, message: null, occupe: false, decal: 0, rounds: new Map(), echec: false,
-    duel: null, // le face-à-face : { cle, a, b, enJeu, finale, round, phase: "suspense" | "verdict", t0, revele, res, gain }
-    duelFin: 0,
-    fete: null, // la fin d'une battle en direct, gardée à l'écran un moment : { direct, jusqua }
-    rediff: null, // la rediff qu'on regarde : { film, pirates, i, phase, vitesse, pause, direct, minuteur, fin, reste, morts }
-    rediffCharge: false,
-    vuCle: "", vuRound: -1, vuFini: false, // ce qu'on a déjà vu passer (pour annoncer ce qui change)
-    bandeaux: [], bandeau: 0, hud: null, sonFeu: 0, sonsPrets: false,
-  };
-  // là où les têtes d'affiche attendent la prochaine battle (des places de l'île, comme sur la carte du bot)
-  const BR_PLACES = [[366, 384], [282, 274], [406, 266], [437, 466], [262, 568], [554, 310], [166, 440], [296, 152], [434, 578], [544, 470], [487, 148], [162, 294]];
-  const brMaintenant = () => Date.now() + BR.decal;
-  const brDuree = (ms) => {
-    const s = Math.max(0, Math.round(ms / 1000));
-    const j = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-    if (j) return `${j} j ${h} h`;
-    if (h) return `${h} h ${String(m).padStart(2, "0")}`;
-    return m ? `${m} min ${String(s % 60).padStart(2, "0")}` : `${s % 60} s`;
-  };
-  // « Dimanche 27 décembre · 21 h »
-  const brDate = (t, { heure = true } = {}) => {
-    const o = { timeZone: "Europe/Paris" };
-    const jour = new Date(t).toLocaleDateString("fr-FR", { ...o, weekday: "long", day: "numeric", month: "long" });
-    const [hh, mm] = new Date(t).toLocaleTimeString("fr-FR", { ...o, hour: "2-digit", minute: "2-digit" }).split(":");
-    return `${jour.charAt(0).toUpperCase()}${jour.slice(1)}${heure ? ` · ${Number(hh)} h${mm === "00" ? "" : ` ${mm}`}` : ""}`;
-  };
-  // la photo d'un pirate (les faux pirates des battles d'essai et de la démo ont un portrait inventé)
-  const brPortrait = (p) => (Number.isInteger(p?.portrait) ? `/img/battle/portraits/${String(p.portrait).padStart(2, "0")}.png` : "");
-  const photoPirate = (p) => (p?.avatar ? photoAffiche(p.avatar) : brPortrait(p));
-  const EMOJIS_BR = { fruit: "😈", tech: "🥋", duel: "⚔️", trahison: "🗡️", alliance: "🤝", bete: "🦑", absurde: "🐟", piege: "🪤", maree: "🌊", coffre: "💰", esquive: "💨", rhum: "" };
-  const brPetit = () => Math.min(window.innerWidth, window.innerHeight) < 700;
-  // les bruitages de la battle : ceux du site (rien si le son est coupé)
-  const BR_SONS = {
-    suspense: [["taiko", 0.8]], roulement: [["br-roulement", 0.9]], choc: [["br-boum", 0.9], ["br-cymbale", 0.5]], tombe: [["impact", 0.55, 1.3]], plouf: [["cr-plouf", 0.8]],
-    envol: [["cr-envol", 0.8]], bete: [["cr-baleine", 0.6, 2.6]], piege: [["impact", 0.45, 1]], epee: [["br-tic", 0.9]], coffre: [["cr-pieces", 0.8]], rhum: [["tonneau", 0.8]],
-    alliance: [["paire", 0.7]], maree: [["br-onde", 0.8]], feu: [["br-feux", 0.45]], victoire: [["br-fanfare", 0.9], ["br-acclame", 0.7, 0, 0.8]], bandeau: [["souffle", 0.5]],
-    // les pouvoirs des fruits du démon (l'île 3D)
-    "fr-feu": [["br-fr-feu", 0.8]], "fr-foudre": [["br-fr-foudre", 0.8]], "fr-explosion": [["br-fr-explosion", 0.85]], "fr-caoutchouc": [["br-fr-caoutchouc", 1]],
-    "fr-tenebres": [["br-fr-tenebres", 0.85]], "fr-seisme": [["br-fr-seisme", 0.85]], "fr-glace": [["br-fr-glace", 0.8]], "fr-magma": [["br-fr-magma", 0.8]], "fr-lumiere": [["br-fr-lumiere", 0.75]],
-    // les couches des attaques (son/br-at-*.m4a, outils/fruits/sons_attaques.py) : le dragon de feu, le carton, la montée
-    // et le grand coup des ultimes, et ce qui fait chaque pouvoir (le tonnerre, la glace qui casse, la lave…)
-    "dragon-sortie": [["br-at-dragon-sortie", 0.85]], "dragon-vol": [["br-at-dragon-vol", 0.6]], "dragon-rugit": [["br-at-dragon-rugit", 0.8]], "dragon-souffle": [["br-at-dragon-souffle", 0.75]],
-    "feu-jet": [["br-at-dragon-souffle", 0.5, 1.3]], "ulti-titre": [["br-at-ulti-titre", 0.55]], "ulti-montee": [["br-at-ulti-montee", 0.5]], "ulti-impact": [["br-at-ulti-impact", 0.7]],
-    "foudre-tonnerre": [["br-at-foudre-tonnerre", 0.8]], "foudre-crepite": [["br-at-foudre-crepite", 0.45]], "foudre-oiseau": [["br-at-foudre-oiseau", 0.8]], "explosion-grosse": [["br-at-explosion-grosse", 0.8]], "explosion-moyenne": [["br-at-explosion-grosse", 0.5, 2]],
-    "caoutchouc-etire": [["br-at-caoutchouc-etire", 0.6]], "caoutchouc-poing": [["br-at-caoutchouc-poing", 0.6]], "tenebres-aspire": [["br-at-tenebres-aspire", 0.65]], "tenebres-coup": [["br-at-tenebres-coup", 0.75]],
-    "seisme-gronde": [["br-at-seisme-gronde", 0.7]], "seisme-brise": [["br-at-seisme-brise", 0.65]], "glace-gel": [["br-at-glace-gel", 0.6]], "glace-souffle": [["br-at-glace-gel", 0.5, 1.4]], "glace-brise": [["br-at-glace-brise", 0.7]],
-    "magma-eruption": [["br-at-magma-eruption", 0.8]], "magma-coulee": [["br-at-magma-coulee", 0.55]], "lumiere-rayon": [["br-at-lumiere-rayon", 0.55]], "lumiere-charge": [["br-at-lumiere-charge", 0.55]],
-  };
-  // les cris des attaques des fruits (la voix de Liliano) : son/cri-<fruit>-<rang>.m4a (0 la base, 1 la spéciale, 2 l'ultime).
-  // Ceux des fruits qui sont sur l'île se chargent d'avance ; pendant un cri, la musique du combat se pousse un peu.
-  const BR_CRI = { volume: 0.95, duree: [2.4, 2.9, 3.8] };
-  const brCrisCharges = new Set();
-  function brPrechargerCris(pirates) {
-    if (!sonActif()) return;
-    for (const p of pirates || []) {
-      const f = p?.fruit;
-      if (typeof f !== "string" || !/^[a-z]{2,20}$/.test(f) || brCrisCharges.has(f)) continue;
-      brCrisCharges.add(f);
-      prechargerSons([0, 1, 2].map((r) => `cri-${f}-${r}`));
-    }
-  }
-  function brMusiqueEcarter(duree) {
-    const g = BRM.gain, ctx = SON.ctx;
-    if (!g || !BRM.src || !ctx) return;
+  // ---------- L'Île sans retour, en direct : le jeu live des pirates du chat (lib/bataille.js du bot) ----------
+  // Elle remplace la Battle Royale du mois. Pendant un live (celui de Liliano, d'un capitaine de la flotte, ou de n'importe
+  // quel streameur qui la lance depuis l'onglet Jeu live), le chat débarque sur l'île en 3D avec « !jouer » : chacun avec
+  // un pirate et un fruit du démon tiré au hasard, et les membres qui ont relié leur Twitch avec leur pirate en 3D et leur
+  // vrai fruit. Ici, la page montre une bataille d'exemple sur l'île (jouée par le navigateur avec js/bataille-moteur.js,
+  // des pirates aux noms inventés, sans le son), comment jouer, ce que rapporte une bataille officielle, et ce que dit le
+  // bot (donnees.bataille) : les batailles officielles en cours, les dernières, les survivants.
+  const ILE = { vu: false, charge: false, echec: false, rendu: null, M: null, demo: null, sig: "", tic: 0 };
+  const ilePetit = () => Math.min(window.innerWidth, window.innerHeight) < 700;
+  const ileDate = (t) => { const j = new Date(t).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }); return `${j.charAt(0).toUpperCase()}${j.slice(1)}`; };
+  // (plus de musique de Battle Royale : ces deux-là restent pour le bouton du son et la musique du site)
+  function brMusiqueCouper() {}
+  function brMusiqueReprendre() {}
+  const ILE_COULEURS = ["#ff4f9a", "#3fd0ff", "#ffcf5c", "#8dff7a", "#b06bff", "#ff7a24", "#5aa0ff", "#ff8fc6", "#2fd39a", "#ffffff", "#ff3d55", "#9aa8ff"];
+  const ILE_GAINS = { participation: 500, ko: 600, podium: [6000, 3500, 2000], pari: 400 }; // (si le bot ne les donne pas)
+
+  async function ileCharger3D() {
+    if (ILE.charge || ILE.echec) return;
+    ILE.charge = true;
     try {
-      const t = ctx.currentTime, bas = BRM_VOLUME * 0.45;
-      g.gain.cancelScheduledValues(t);
-      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
-      g.gain.linearRampToValueAtTime(bas, t + 0.08);
-      g.gain.setValueAtTime(bas, t + duree);
-      g.gain.linearRampToValueAtTime(BRM_VOLUME, t + duree + 0.6);
-    } catch {}
-  }
-  function brSon(nom) {
-    if (nom === "feu") { if (performance.now() - BR.sonFeu < 1700) return; BR.sonFeu = performance.now(); }
-    const cri = /^cri-[a-z]{2,20}-([0-2])$/.exec(nom);
-    if (cri) {
-      if (!sonActif() || document.hidden) return;
-      jouerSon(nom, { volume: BR_CRI.volume });
-      brMusiqueEcarter(BR_CRI.duree[Number(cri[1])]);
-      return;
-    }
-    for (const [fichier, volume, duree = 0, retard = 0] of BR_SONS[nom] || []) jouerSon(fichier, { volume, duree, retard });
-  }
-  // ---------- la musique des combats ----------
-  // Les morceaux fournis par Liliano (musique/battle/) : un thème par duel (sept, à tour de rôle), celui de la finale, et
-  // l'ending quand la battle est finie. Chaque thème est coupé pour que son temps fort tombe à 10 s du début du fichier :
-  // en direct, on le lance calé sur l'heure du résultat (même si on arrive en cours de duel). Dans la rediff, où les
-  // rounds défilent vite, les thèmes s'enchaînent sans se couper ; seul celui de la finale est calé sur son verdict.
-  // Les thèmes passent par Web Audio, comme les bruitages (calés à la milliseconde, et sans nouveau geste à faire sur
-  // iPhone). L'ending, long, est lu au fil de l'eau par une balise audio : elle naît pendant un geste du visiteur (Safari
-  // l'exige), et son niveau est déjà réglé dans le fichier (sur iPhone, le volume d'une balise ne se règle pas).
-  // Jamais sans les sons du site, jamais par-dessus la musique du site ou celle de BOSS LIVE, ni en économie de données ;
-  // et tout se tait si on quitte la section ou l'onglet.
-  const BRM = { cle: "", src: null, gain: null, jeton: 0, fin: 0, tampons: new Map(), el: null, fondu: 0, file: 0 };
-  const BRM_DUELS = 7, BRM_COUP = 10, BRM_VOLUME = 0.5, BRM_RETARD = 0.5;
-  const brTheme = (round, finale) => (finale ? "finale" : `duel-${(((round || 1) - 1) % BRM_DUELS + BRM_DUELS) % BRM_DUELS + 1}`);
-  const brMusiquePermise = () => sonActif() && !document.hidden && BR.vu && !(SON.musiqueSite && !SON.musiqueSite.paused) && !(BL.son && !BL.son.paused)
-    && !navigator.connection?.saveData && !/2g$/.test(navigator.connection?.effectiveType || "");
-  // un thème décodé (on n'en garde que deux : celui qui joue et le suivant)
-  function brTampon(cle) {
-    if (BRM.tampons.has(cle)) return BRM.tampons.get(cle);
-    const ctx = contexteSon();
-    if (!ctx) return Promise.resolve(null);
-    const p = fetch(`/musique/battle/${cle}.m4a`)
-      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
-      .then((a) => new Promise((ok, ko) => ctx.decodeAudioData(a, ok, ko)))
-      .catch(() => { BRM.tampons.delete(cle); return null; });
-    BRM.tampons.set(cle, p);
-    for (const k of [...BRM.tampons.keys()]) {
-      if (BRM.tampons.size <= 2) break;
-      if (k !== cle && k !== BRM.cle) BRM.tampons.delete(k);
-    }
-    return p;
-  }
-  function brMusiqueCouper(fondu = 1.2) {
-    clearTimeout(BRM.fin);
-    BRM.jeton++;
-    BRM.cle = "";
-    const { src, gain } = BRM;
-    BRM.src = null;
-    BRM.gain = null;
-    if (src && SON.ctx) {
-      const t = SON.ctx.currentTime, d = Math.max(0.03, fondu);
-      try {
-        gain.gain.cancelScheduledValues(t);
-        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
-        gain.gain.linearRampToValueAtTime(0.0001, t + d);
-        src.stop(t + d + 0.05);
-      } catch {}
-    }
-    // l'ending : son volume descend (là où il se règle), puis la balise s'arrête
-    const el = BRM.el;
-    clearInterval(BRM.fondu);
-    if (!el || el.paused) return;
-    if (fondu <= 0.05) { el.pause(); return; }
-    const v0 = el.volume, t0 = performance.now();
-    BRM.fondu = setInterval(() => {
-      const k = Math.min(1, (performance.now() - t0) / (fondu * 1000));
-      try { el.volume = v0 * (1 - k); } catch {}
-      if (k >= 1) { clearInterval(BRM.fondu); el.pause(); }
-    }, 80);
-  }
-  // un thème : cale() dit quand il part et d'où ({ dans, depuis }, en secondes), relu quand le morceau est prêt (null : trop
-  // tard, on ne joue rien) ; suite() est appelée s'il va jusqu'au bout
-  async function brJouerTheme(cle, cale, suite = null) {
-    if (!brMusiquePermise()) return;
-    const ctx = contexteSon();
-    if (!ctx) return;
-    brMusiqueCouper(0.5);
-    const jeton = BRM.jeton;
-    BRM.cle = cle;
-    const b = await brTampon(cle);
-    if (jeton !== BRM.jeton) return;
-    const c = b && brMusiquePermise() ? cale() : null;
-    if (!c || c.depuis > b.duration - 1) { BRM.cle = ""; return; }
-    const src = ctx.createBufferSource();
-    src.buffer = b;
-    const g = ctx.createGain();
-    const t0 = ctx.currentTime + Math.max(0, c.dans);
-    g.gain.setValueAtTime(0.0001, ctx.currentTime);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(BRM_VOLUME, t0 + (c.depuis > 0.05 ? 0.4 : 0.03)); // (pris en route : il entre en douceur)
-    src.connect(g).connect(SON.maitre);
-    src.start(t0, Math.max(0, c.depuis));
-    src.onended = () => {
-      if (BRM.src !== src) return; // (coupé : rien à faire)
-      BRM.src = null;
-      BRM.gain = null;
-      BRM.cle = "";
-      if (suite) suite();
-    };
-    BRM.src = src;
-    BRM.gain = g;
-  }
-  // la rediff : un thème après l'autre, tant qu'elle tourne
-  function brMusiqueFil() {
-    if (!BR.rediff || BR.rediff.pause || BRM.cle || !brMusiquePermise()) return;
-    const n = BRM.file++;
-    brJouerTheme(`duel-${(n % BRM_DUELS) + 1}`, () => (BR.rediff ? { dans: 0, depuis: 0 } : null), brMusiqueFil);
-    brTampon(`duel-${((n + 1) % BRM_DUELS) + 1}`); // (le suivant arrive d'avance)
-  }
-  // le duel commence : son thème, calé pour que le coup tombe au verdict (si le verdict est loin, il attend son heure).
-  // En direct, le résultat s'affiche un instant après l'heure du bot (le temps de le lui demander) : BRM_RETARD.
-  function brMusiqueDuel(D) {
-    if (BR.rediff && !D.finale) { brMusiqueFil(); return; }
-    brJouerTheme(brTheme(D.round, D.finale), () => {
-      if (BR.duel?.cle !== D.cle || BR.duel.phase !== "suspense") return null;
-      const reste = (D.revele - brMaintenant()) / 1000 + (BR.rediff ? 0 : BRM_RETARD);
-      return reste > BRM_COUP ? { dans: reste - BRM_COUP, depuis: 0 } : { dans: 0, depuis: BRM_COUP - reste };
-    });
-  }
-  // on revient sur la battle (l'onglet, la section, ou les sons qu'on rallume) : la musique du moment reprend
-  function brMusiqueReprendre() {
-    if (BRM.cle) return;
-    if (BR.duel?.phase === "suspense") brMusiqueDuel(BR.duel);
-    else if (BR.rediff) brMusiqueFil();
-  }
-  // le morceau du prochain duel arrive d'avance (il part alors à la seconde près)
-  function brMusiquePrevoir(round, finale) {
-    if (BR.rediff || !brMusiquePermise()) return;
-    brTampon(brTheme(round, finale));
-  }
-  // la battle est finie : l'ending (il prend la suite du thème de la finale, et dure tant qu'on reste là)
-  function brEnding() {
-    if (BRM.cle === "fin" || !brMusiquePermise()) return;
-    brMusiqueCouper(1.5);
-    clearInterval(BRM.fondu);
-    const el = BRM.el || (BRM.el = new Audio());
-    const jeton = BRM.jeton;
-    BRM.cle = "fin";
-    if (!el.getAttribute("src")) {
-      el.preload = "auto";
-      el.src = "/musique/battle/fin.m4a";
-      el.addEventListener("ended", () => { if (BRM.cle === "fin") BRM.cle = ""; });
-    }
-    try { el.currentTime = 0; } catch {}
-    try { el.volume = 0; } catch {}
-    el.play().then(() => {
-      if (jeton !== BRM.jeton) return; // (coupé entre-temps : brMusiqueCouper s'en est chargé)
-      const t0 = performance.now();
-      BRM.fondu = setInterval(() => {
-        const k = Math.min(1, (performance.now() - t0) / 2500);
-        try { el.volume = k * SON_VOLUME; } catch {}
-        if (k >= 1) clearInterval(BRM.fondu);
-      }, 80);
-    }).catch(() => { if (jeton === BRM.jeton) BRM.cle = ""; });
-  }
-  // ce qu'on montre : la rediff si on la regarde, sinon la battle en direct (ou sa fin, gardée un moment à l'écran)
-  const brDirect = () => BR.rediff?.direct || BR.d?.direct || (BR.fete && BR.fete.jusqua > Date.now() ? BR.fete.direct : null);
-  // ce que la 3D doit montrer
-  function brPourLa3D() {
-    const x = brDirect();
-    if (x) {
-      const survivant = x.fini ? x.pirates.find((p) => p.vivant) : null;
-      brPrechargerCris(x.pirates);
-      return { mode: "direct", maree: x.maree, round: x.round, pirates: x.pirates, suspense: x.suspense, dernier: x.dernier, fete: survivant ? survivant.k : null, rythme: x.rediff ? 5 : 7 };
-    }
-    // en attendant : les têtes d'affiche du mur des primes sur l'île, et le dernier survivant couronné
-    const d = BR.d;
-    const top = (infosChasse()?.primes?.top || []).slice(0, 10);
-    const surv = d?.dernier?.gagnant;
-    const liste = surv && !top.some((y) => y.nom === surv.nom) ? [{ ...surv }, ...top.slice(0, 9)] : top;
-    return {
-      mode: "attente", maree: 0, round: 0, suspense: null, dernier: null,
-      pirates: liste.map((y, k) => ({ k, nom: y.nom, avatar: y.avatar, prime: y.prime, fig: y.fig || null, x: BR_PLACES[k][0], y: BR_PLACES[k][1], vivant: true, top: surv ? y.nom === surv.nom : k === 0, vies: 1 })),
-    };
-  }
-  async function brCharger3D() {
-    if (BR.charge || BR.echec) return;
-    BR.charge = true;
-    try {
-      const { creerBattle3D, chargerIle } = await import("/js/battle-3d.js");
+      const [{ creerBattle3D, chargerIle }, M] = await Promise.all([import("/js/battle-3d.js"), import("/js/bataille-moteur.js")]);
       // l'île faite dans Blender (la version légère sur un petit écran) ; si elle ne vient pas, le site la dessine lui-même
-      const ile = await chargerIle({ petit: brPetit() });
-      BR.rendu = creerBattle3D($("btl-toile"), {
-        couche: $("btl-couche"), petit: brPetit(), reduit: reduit.matches, photo: photoAffiche, son: brSon, ile,
-        // le film d'une attaque de fruit du démon : le face-à-face s'efface le temps du film, puis le verdict revient un moment
-        cinema: (oui) => {
-          $("btl-scene")?.classList.toggle("cinema", oui);
-          if (!oui && BR.duel?.phase === "verdict" && !brDirect()?.fini) { clearTimeout(BR.duelFin); BR.duelFin = setTimeout(() => { BR.duel = null; brRendreVs(); }, 2600 / (BR.rediff?.vitesse || 1)); }
-        },
-        surPirate: (k) => { const x = BR.d?.direct; if (x && !x.fini && !BR.rediff) { BR.choix = k; brRendreCote(); $("btl-cote")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); } },
-      });
-      $("btl-toile").addEventListener("battle-perdu", () => { BR.echec = true; BR.rendu = null; $("btl-scene")?.classList.remove("btl-3d"); }, { once: true });
+      const ile = await chargerIle({ petit: ilePetit() }).catch(() => null);
+      ILE.M = M;
+      ILE.rendu = creerBattle3D($("btl-toile"), { couche: $("btl-couche"), petit: ilePetit(), reduit: reduit.matches, son: () => {}, ile });
+      ILE.rendu.direct.activer(true);
+      ILE.rendu.direct.echelle(ilePetit() ? 0.5 : 0.62);
+      $("btl-toile").addEventListener("battle-perdu", () => { ILE.echec = true; ILE.rendu = null; $("btl-scene")?.classList.remove("btl-3d"); ileHud(); }, { once: true });
       $("btl-scene").classList.add("btl-3d");
-      BR.rendu.vitesse(BR.rediff?.vitesse || 1);
-      BR.rendu.pause(!BR.vu || document.hidden);
-      BR.rendu.etat(brPourLa3D());
+      ILE.rendu.pause(!ILE.vu || document.hidden);
+      ileDemo();
     } catch {
-      BR.echec = true; // pas de WebGL : la scène reste une belle image fixe
-      BR.rendu = null;
+      ILE.echec = true; // pas de WebGL : la scène reste une belle image fixe
+      ILE.rendu = null;
     }
-  }
-  async function brCharger() {
-    clearTimeout(BR.minuteur);
-    const avant = BR.d?.direct;
-    try {
-      const r = await fetch("/api/battle", { headers: { Accept: "application/json" } });
-      const d = await r.json();
-      if (d?.maintenant) BR.decal = d.maintenant - Date.now();
-      // pendant le suspense du dernier duel, le bot sait déjà que la battle est finie : ici, rien n'est fini avant le
-      // résultat (sinon la fête partirait sur l'un des deux finalistes, avec « C'EST FINI », avant le verdict)
-      if (d?.direct?.suspense) d.direct.fini = false;
-      if (d && !d.horsLigne) BR.d = d;
-      else if (!BR.d) BR.d = d;
-    } catch {
-      if (!BR.d) BR.d = { horsLigne: true };
-    }
-    const x = BR.d?.direct;
-    // la battle vient de finir : on garde la fête du survivant à l'écran un moment
-    if (avant?.fini && !x && !BR.d?.horsLigne) {
-      BR.fete = { direct: { ...avant, suspense: null }, jusqua: Date.now() + 40_000 };
-      setTimeout(() => { BR.fete = null; brRendre(); }, 40_200);
-    }
-    if (x) {
-      BR.fete = null;
-      if (BR.rediff) brRediffQuitter({ rendre: false }); // une vraie battle commence : on arrête la rediff
-      if (x.dernier && !BR.rounds.has(x.dernier.round)) BR.rounds.set(x.dernier.round, x.dernier);
-      if (moi?.connecte && !BR.moi) brMoi();
-    } else if (!BR.rediff && !BR.fete) BR.rounds.clear();
-    brRendre();
-    const ms = document.hidden ? 60_000 : x ? (x.suspense ? 1500 : 3000) : BR.vu ? 30_000 : 180_000;
-    BR.minuteur = setTimeout(brCharger, ms);
-  }
-  // le membre connecté : son pirate sur l'île, son tonneau
-  async function brAgir(action, extra = {}) {
-    try {
-      const r = await fetch("/api/chopper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
-      if (d.moi) BR.moi = d.moi;
-      return d;
-    } catch {
-      return { erreur: "reseau", texte: "Le tonneau n'est pas parti, réessaie." };
-    }
-  }
-  async function brMoi() { await brAgir("battle"); brRendreCote(); }
-  async function brTonneau() {
-    if (BR.occupe || BR.choix == null) return;
-    BR.occupe = true;
-    brRendreCote();
-    const d = await brAgir("battle-rhum", { pour: BR.choix });
-    BR.occupe = false;
-    BR.message = { texte: d.texte || d.erreur || "C'est parti !", erreur: !d.ok };
-    brRendreCote();
-  }
-  // un grand titre passe sur l'île (le round, la marée, le survivant) ; ils passent l'un après l'autre
-  function brBandeau(titre, sous = "", classe = "") {
-    BR.bandeaux.push({ titre, sous, classe });
-    if (!BR.bandeau) brBandeauSuivant();
-  }
-  function brBandeauSuivant() {
-    const scene = $("btl-scene");
-    const b = BR.bandeaux.shift();
-    if (!b || !scene || !BR.vu || document.hidden) { BR.bandeaux.length = 0; BR.bandeau = 0; return; }
-    const e = el("div", { class: `btl-bandeau ${b.classe}`, "aria-hidden": "true" }, el("b", { text: b.titre }), b.sous ? el("span", { text: b.sous }) : null);
-    scene.append(e);
-    brSon("bandeau");
-    BR.bandeau = setTimeout(() => { e.remove(); BR.bandeau = 0; brBandeauSuivant(); }, reduit.matches ? 1500 : 2300);
-  }
-  // ce qui vient de changer sur l'île : un nouveau duel, son résultat, un nouveau round, la marée, la fin
-  function brSuivre() {
-    const x = brDirect();
-    const cle = x ? `${x.rediff ? "r" : "d"}${x.debut}` : "";
-    if (cle !== BR.vuCle) {
-      // une autre battle (ou plus de battle) : on repart de ce qu'on voit, sans rien annoncer
-      BR.vuCle = cle;
-      BR.vuRound = x ? x.dernier?.round ?? 0 : -1;
-      BR.vuFini = Boolean(x?.fini);
-      clearTimeout(BR.duelFin);
-      BR.duel = null;
-      BR.musiqueRound = -1;
-      if (x || BRM.cle !== "fin") brMusiqueCouper(1); // (l'ending, lui, continue après la fête)
-      if (BR.rediff) { BRM.file = 0; brMusiqueFil(); }
-    }
-    if (!x) return;
-    const vitesse = BR.rediff?.vitesse || 1;
-    const s = x.suspense;
-    const cleDuel = s ? `${s.round}-${s.a}-${s.b}` : "";
-    if (s && BR.duel?.cle !== cleDuel) {
-      clearTimeout(BR.duelFin);
-      BR.duel = { cle: cleDuel, a: s.a, b: s.b, enJeu: s.enJeu, finale: s.finale, round: s.round, phase: "suspense", t0: Date.now(), revele: s.revele, roulement: false, res: null, gain: 0 };
-      brMusiqueDuel(BR.duel);
-      brBandeau(s.finale ? "LA FINALE" : `ROUND ${s.round}`, s.finale ? "Les deux derniers pirates" : "Le duel du round", "duel");
-    }
-    const r = x.dernier?.round ?? 0;
-    if (r !== BR.vuRound) {
-      const suite = r === BR.vuRound + 1;
-      BR.vuRound = r;
-      const du = x.dernier?.duel;
-      if (suite && BR.duel?.phase === "suspense" && du && ((du.a === BR.duel.a && du.b === BR.duel.b) || (du.a === BR.duel.b && du.b === BR.duel.a))) {
-        // le résultat du duel qu'on attendait : le face-à-face reste encore un peu, avec le verdict
-        const tag = (x.dernier.fil || []).find((l) => l.type === "duel" && l.a === du.gagnant && l.b === du.perdant)?.tag || "";
-        BR.duel = { ...BR.duel, phase: "verdict", t0: Date.now(), res: du, gain: /฿/.test(tag) ? Number(tag.replace(/\D/g, "")) || 0 : 0 };
-        clearTimeout(BR.duelFin);
-        BR.duelFin = setTimeout(() => { BR.duel = null; brRendreVs(); }, (x.fini ? 3400 : 4700) / vitesse);
-        // la musique du duel reste un moment sur le verdict, puis s'efface (celle de la finale laisse la place à l'ending)
-        clearTimeout(BRM.fin);
-        if (!x.fini && !BR.rediff) BRM.fin = setTimeout(() => brMusiqueCouper(3), 8500);
-      } else if (!s) {
-        clearTimeout(BR.duelFin);
-        BR.duel = null;
-        if (suite) brBandeau(x.dernier.finale ? "LA FINALE" : `ROUND ${r}`);
-      }
-      if (suite && x.dernier?.mareeMonte) brBandeau("LA MARÉE MONTE", x.maree >= 4 ? "Il ne reste que le volcan" : "L'île rétrécit", "maree");
-    } else if (!s && BR.duel?.phase === "suspense") { BR.duel = null; brMusiqueCouper(1); } // (le duel s'est arrêté sans résultat)
-    if (r !== BR.musiqueRound && !x.fini) { BR.musiqueRound = r; brMusiquePrevoir(r + 1, x.debout <= 2); }
-    if (x.fini && !BR.vuFini) {
-      // le nom du survivant passe en grand (après le verdict du dernier duel, s'il est encore à l'écran)
-      const g = x.pirates.find((p) => p.vivant);
-      if (g) setTimeout(() => { if (brDirect()?.fini) brBandeau(g.nom, "survit à l'Île sans retour", "fete"); }, BR.duel ? 3500 / vitesse : 0);
-      // l'ending prend la suite du thème de la finale
-      setTimeout(() => { if (brDirect()?.fini) brEnding(); }, BR.duel ? 6500 / vitesse : 800);
-    }
-    BR.vuFini = Boolean(x.fini);
-  }
-  function brRendre() {
-    brSuivre();
-    BR.rendu?.etat(brPourLa3D());
-    brRendreHud();
-    brRendreVs();
-    brRendreFil();
-    brRendreCote();
-  }
-  // par-dessus l'île : le round, les chiffres, le compte à rebours (ou les boutons de la rediff). On ne refait le
-  // bandeau que s'il change vraiment (sinon un clic sur un de ses boutons pourrait se perdre) ; le chrono, lui, bouge seul.
-  function brRendreHud() {
-    const z = $("btl-hud");
-    if (!z) return;
-    const d = BR.d;
-    const x = brDirect();
-    if (x) {
-      const R = x.rediff ? BR.rediff : null;
-      const etiquette = R ? (R.demo ? "DÉMO" : "REDIFF") : x.essai ? "ESSAI" : "EN DIRECT";
-      const round = x.fini ? "C'EST FINI" : x.suspense?.finale ? "LA FINALE" : (x.suspense?.round || x.round) ? `ROUND ${x.suspense?.round || x.round} / ${x.rounds}` : "LE DÉBARQUEMENT";
-      const cle = `d|${etiquette}|${round}|${x.debout}|${x.primeEnVie}|${x.maree}|${R ? `${R.pause}|${R.vitesse}` : ""}`;
-      if (BR.hud?.cle !== cle) {
-        const chrono = R ? null : el("p", { class: "btl-chrono" });
-        vider(z,
-          el("div", { class: "btl-hud-haut" },
-            el("p", { class: `btl-direct${R ? " rediff" : ""}` }, el("span", { class: "btl-point", "aria-hidden": "true" }), etiquette, el("b", { text: round })),
-            R ? el("div", { class: "btl-commandes" },
-              el("button", { type: "button", class: "btl-bouton", onclick: brRediffPause, "aria-label": R.pause ? "Reprendre la rediff" : "Mettre la rediff en pause" }, R.pause ? "▶" : "⏸", el("span", { class: "btl-long", text: R.pause ? " Reprendre" : " Pause" })),
-              el("button", { type: "button", class: "btl-bouton", onclick: brRediffVitesse, "aria-label": "Changer la vitesse de la rediff", text: R.vitesse === 1 ? "×1" : "×2" }),
-              el("button", { type: "button", class: "btl-bouton", onclick: () => brRediffQuitter(), "aria-label": "Fermer la rediff" }, "✕", el("span", { class: "btl-long", text: " Fermer" })),
-            ) : chrono,
-          ),
-          el("div", { class: "btl-chiffres" },
-            el("p", {}, el("b", { text: String(x.debout) }), el("span", { text: ` / ${x.total} debout` })),
-            el("p", {}, el("b", { class: "degrade", text: berrys(x.primeEnVie) }), el("span", { text: " en vie" })),
-            el("p", { class: "btl-maree", text: x.maree ? `🌊 Marée ${x.maree}/4` : "🌊 Marée basse" }),
-          ),
-        );
-        BR.hud = { cle, chrono, dans: null };
-      }
-      if (BR.hud.chrono) {
-        const reste = x.suspense ? x.suspense.revele - brMaintenant() : x.prochainRound - brMaintenant();
-        const texte = x.fini ? "🏆 Le survivant est là !" : x.suspense || reste > 0 ? brDuree(Math.max(0, reste)) : "Le round se joue…";
-        const long = x.fini || !(x.suspense || reste > 0) ? "" : x.suspense ? "Résultat dans " : "Prochain round dans ";
-        if (BR.hud.chrono.dataset.t !== long + texte) {
-          BR.hud.chrono.dataset.t = long + texte;
-          vider(BR.hud.chrono, long ? el("span", { class: "btl-long", text: long }) : null, long ? el("span", { class: "btl-court", "aria-hidden": "true", text: "⏱ " }) : null, texte);
-        }
-      }
-      return;
-    }
-    const p = d?.prochaine;
-    const der = d?.dernier;
-    const chasseur = Boolean(maChasse?.primes?.actif);
-    const revoir = Boolean(der?.rediff);
-    const cle = `a|${p?.quand}|${p?.pirates}|${p?.primes}|${chasseur}|${der?.gagnant?.nom}|${der?.nb}|${revoir}|${BR.rediffCharge}|${Boolean(d?.horsLigne)}`;
-    if (BR.hud?.cle !== cle) {
-      const dans = p ? el("p", { class: "btl-attente-dans" }) : null;
-      vider(z,
-        el("div", { class: "btl-attente" },
-          el("p", { class: "btl-attente-sur", text: p ? "Prochaine battle" : "La Battle Royale" }),
-          el("p", { class: "btl-attente-date", text: p ? brDate(p.quand) : d?.horsLigne ? "Le bot fait une pause, reviens vite." : "Bientôt" }),
-          dans,
-          p ? el("p", { class: "btl-attente-chiffres", text: `${p.pirates} pirate${p.pirates > 1 ? "s" : ""} · ${berrys(p.primes)} de primes en jeu` }) : null,
-          chasseur ? el("p", { class: "btl-attente-toi", text: "⚔️ Tu y seras : ton avis de recherche te sert de billet." })
-            : el("a", { class: "btn btn-plein btn-petit", href: "#wanted", text: "📜 Crée ton avis de recherche pour y être" }),
-          // revoir la dernière battle sur l'île (ou une battle de démonstration, tant qu'il n'y en a pas eu)
-          el("button", { type: "button", class: "btn btn-petit btl-revoir", disabled: BR.rediffCharge, onclick: brRediffOuvrir, text: BR.rediffCharge ? "Ça arrive…" : revoir ? "▶ Revoir la dernière battle" : "▶ Voir une battle (démo)" }),
-        ),
-        der?.gagnant ? el("div", { class: "btl-survivant" }, el("span", { text: "Dernier survivant" }), el("b", { text: der.gagnant.nom }), el("small", { text: `parmi ${der.nb} pirates` })) : null,
-      );
-      BR.hud = { cle, chrono: null, dans };
-    }
-    if (BR.hud.dans && p) {
-      const t = `dans ${brDuree(p.quand - brMaintenant())}`;
-      if (BR.hud.dans.textContent !== t) BR.hud.dans.textContent = t;
-    }
-  }
-  // le face-à-face du duel : les deux avis de recherche de chaque côté de l'île (en 3D sur ordinateur : la photo sort
-  // de l'affiche, elles tremblent pendant le suspense) ; au résultat, ÉLIMINÉ claque sur le perdant et son affiche se
-  // décroche, la prime du gagnant monte
-  function brRendreVs() {
-    const vs = $("btl-vs");
-    const scene = $("btl-scene");
-    if (!vs || !scene) return;
-    const x = brDirect();
-    const D = x ? BR.duel : null;
-    const a = D ? x.pirates[D.a] : null, b = D ? x.pirates[D.b] : null;
-    if (!D || !a || !b) {
-      if (!vs.hidden || vs.dataset.cle) { vs.hidden = true; vs.dataset.cle = ""; vs.className = "btl-vs"; vider(vs); poser3D("duel", scene, null, []); }
-      return;
-    }
-    if (vs.dataset.cle !== D.cle) {
-      vs.dataset.cle = D.cle;
-      const carte = (p, cote) => el("div", { class: `btl-vs-affiche ${cote}` }, affiche({ nom: p.nom, avatar: photoPirate(p), prime: p.prime, petite: true }));
-      vider(vs, carte(a, "bleu"), el("p", { class: "btl-vs-mot", text: "VS" }), carte(b, "rouge"), el("p", { class: "btl-vs-enjeu" }));
-      vs.hidden = false;
-    }
-    const verdict = D.phase === "verdict";
-    const [ea, eb] = vs.querySelectorAll(".btl-vs-affiche");
-    const enjeu = vs.querySelector(".btl-vs-enjeu");
-    if (!ea || !eb || !enjeu) return;
-    const en3D = !brPetit() && !W3D.echec; // les affiches en 3D par-dessus (sur les petits écrans, celles de la page suffisent)
-    vs.className = `btl-vs${verdict ? " verdict" : ""}${en3D ? " en-3d" : ""}`;
-    const gagnant = verdict ? x.pirates[D.res.gagnant] : null, perdant = verdict ? x.pirates[D.res.perdant] : null;
-    for (const [e, p] of [[ea, a], [eb, b]]) {
-      e.classList.toggle("gagne", Boolean(verdict && p.k === gagnant?.k));
-      e.classList.toggle("perdu", Boolean(verdict && p.k === perdant?.k && D.res.mort));
-    }
-    const texte = verdict
-      ? (D.res.mort ? `🏆 ${gagnant?.nom || "?"} l'emporte${D.gain ? ` : +${berrys(D.gain)}` : ""}` : `🛡️ ${perdant?.nom || "?"} tient bon !`)
-      : `${D.finale ? "LA FINALE · " : ""}${berrys(D.enJeu)} de primes en jeu`;
-    if (enjeu.textContent !== texte) enjeu.textContent = texte;
-    // le roulement de tambour, juste avant le résultat
-    if (!verdict && !D.roulement && D.revele - brMaintenant() < 2100) { D.roulement = true; brSon("roulement"); }
-    if (!en3D) return;
-    const tension = verdict ? 0 : Math.min(1, 0.25 + (Date.now() - D.t0) / 7000);
-    const donnees = (p, epingle) => ({
-      nom: p.nom, avatar: p.avatar || brPortrait(p), epingle,
-      prime: p.prime + (verdict && p.k === gagnant?.k && D.res.mort ? D.gain : 0),
-      tension, gagne: Boolean(verdict && p.k === gagnant?.k && D.res.mort),
-      tampon: verdict && p.k === perdant?.k && D.res.mort ? "elimine" : null,
-      tombe: Boolean(verdict && p.k === perdant?.k && D.res.mort),
-    });
-    poser3D("duel", scene, vs, [
-      { el: ea.querySelector(".wanted-affiche"), donnees: donnees(a, "argent") },
-      { el: eb.querySelector(".wanted-affiche"), donnees: donnees(b, "bronze") },
-    ], { ombre: false });
-  }
-  // sous l'île : ce qui s'est passé (les derniers rounds), ou le dernier podium
-  function brRendreFil() {
-    const z = $("btl-fil");
-    if (!z) return;
-    const d = BR.d;
-    const x = brDirect();
-    if (x) {
-      const rounds = [...BR.rounds.values()].sort((a, b) => b.round - a.round).slice(0, 4);
-      vider(z, el("h3", { text: "Ce qui se passe sur l'île" }),
-        rounds.length ? rounds.map((r) => el("div", { class: "btl-round" },
-          el("p", { class: "btl-round-titre", text: r.finale ? "La finale" : `Round ${r.round}` }),
-          r.mareeMonte ? el("p", { class: "btl-ligne maree", text: "🌊 La marée monte : l'île rétrécit." }) : null,
-          (r.fil || []).map((l) => el("p", { class: `btl-ligne ${l.type}` }, `${EMOJIS_BR[l.type] ? `${EMOJIS_BR[l.type]} ` : ""}${l.texte}`, /฿/.test(l.tag || "") ? el("b", { text: ` ${l.tag}` }) : null)),
-        )) : el("p", { class: "note", text: x.suspense ? "Le premier duel se joue…" : "Les pirates débarquent. Le premier round arrive." }));
-      return;
-    }
-    const der = d?.dernier;
-    vider(z, el("h3", { text: der ? "La dernière battle" : "Comment ça se passe" }),
-      der ? el("ol", { class: "btl-podium" }, (der.podium || []).map((p, k) => el("li", { class: `rang-${k + 1}` },
-        p?.avatar ? el("img", { src: p.avatar, alt: "", width: 40, height: 40, loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "mur-sans" }),
-        el("span", { class: "btl-podium-nom", text: p?.nom || "?" }),
-        el("b", { text: ["1 000 000 ฿", "250 000 ฿", "100 000 ฿"][k] || "" })))) : null,
-      el("ul", { class: "btl-regles" },
-        el("li", { text: "⚔️ Un round toutes les 2 minutes, une quarantaine de minutes en tout : des duels, des créatures, des pièges, des trahisons. La marée monte 4 fois." }),
-        el("li", { text: "💪 Plus ta prime est grosse, plus tu es fort. Mais les grosses têtes se font viser, et la chance compte toujours." }),
-        el("li", { text: "🍺 Pendant la battle, chacun envoie un tonneau de rhum à un pirate : une vie de plus pour lui." }),
-        el("li", { text: "🏆 10 000 ฿ pour chaque participant, 20 000 ฿ + 10 % de la prime pour chaque duel gagné, 1 000 000 ฿ et le tampon SURVIVANT pour le dernier debout. Personne ne mise, personne ne perd rien." }),
-      ),
-      d?.survivants?.length > 1 ? el("p", { class: "note", text: `Les survivants : ${d.survivants.map((y) => y.nom).join(", ")}` }) : null,
-    );
-  }
-  // à côté : le tonneau de rhum (pendant la battle), la rediff (quand on la regarde), ou les têtes d'affiche
-  function brRendreCote() {
-    const z = $("btl-cote");
-    if (!z) return;
-    const x = brDirect();
-    if (x?.rediff) {
-      const R = BR.rediff;
-      const debout = x.pirates.filter((p) => p.vivant).sort((a, b) => b.prime - a.prime).slice(0, 6);
-      vider(z, el("h3", { text: R.demo ? "Une battle de démonstration" : "La rediff" }),
-        el("p", { class: "note", text: R.demo
-          ? `Des pirates inventés, pour voir comment ça se passe.${BR.d?.prochaine ? ` La vraie : ${brDate(BR.d.prochaine.quand).toLowerCase()}.` : ""}`
-          : `La battle du ${brDate(R.debut, { heure: false }).toLowerCase()}, rejouée en accéléré.` }),
-        debout.length ? el("ol", { class: "btl-tetes" }, debout.map((p) => el("li", {},
-          photoPirate(p) ? el("img", { src: photoPirate(p), alt: "", width: 32, height: 32, loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "mur-sans" }),
-          el("span", { text: p.nom }), el("b", { text: berrys(p.prime) })))) : null,
-        el("p", { class: "note", text: x.fini ? "🏆 Et voilà le survivant." : `Encore debout : ${x.debout} sur ${x.total}.` }),
-        el("button", { class: "btn btn-petit", type: "button", onclick: () => brRediffQuitter(), text: "✕ Fermer" }));
-      return;
-    }
-    if (!x || x.fini) {
-      const top = (infosChasse()?.primes?.top || []).slice(0, 5);
-      vider(z, el("h3", { text: "Les têtes d'affiche" }),
-        top.length ? el("ol", { class: "btl-tetes" }, top.map((p) => el("li", {},
-          p.avatar ? el("img", { src: p.avatar, alt: "", width: 32, height: 32, loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "mur-sans" }),
-          el("span", { text: p.nom }), el("b", { text: berrys(p.prime) })))) : el("p", { class: "note", text: "Pas encore d'avis de recherche." }),
-        el("p", { class: "note", text: "Les plus grosses primes du serveur : ce sont elles qu'on vise en premier sur l'île." }));
-      return;
-    }
-    const vivants = x.pirates.filter((p) => p.vivant).sort((a, b) => b.prime - a.prime);
-    const monPirate = BR.moi?.pirate != null ? x.pirates[BR.moi.pirate] : null;
-    const donne = BR.moi?.tonneau != null ? x.pirates[BR.moi.tonneau] : null;
-    let action;
-    if (!moi?.connecte) action = [el("p", { text: "Connecte-toi avec Discord pour envoyer ton tonneau de rhum à un pirate." }), el("a", { class: "btn btn-plein btn-petit", href: "/api/auth/login", text: "Se connecter avec Discord" })];
-    else if (donne) action = el("p", { class: "btl-donne", text: `🍺 Ton tonneau est parti vers ${donne.nom}.` });
-    else {
-      const choisi = BR.choix != null ? x.pirates[BR.choix] : null;
-      action = [
-        el("p", { class: "note", text: "Choisis un pirate (ici, ou en cliquant son affiche sur l'île) : il pourra encaisser un coup de plus. Un tonneau par personne et par battle." }),
-        el("div", { class: "btl-choix" }, vivants.slice(0, 24).map((p) => el("button", {
-          class: `btl-pirate${BR.choix === p.k ? " choisi" : ""}${monPirate?.k === p.k ? " moi" : ""}`, type: "button", disabled: monPirate?.k === p.k,
-          onclick: () => { BR.choix = p.k; BR.rendu?.focus(p.k); brRendreCote(); },
-        }, photoPirate(p) ? el("img", { src: photoPirate(p), alt: "", width: 28, height: 28, referrerpolicy: "no-referrer" }) : el("span", { class: "mur-sans" }), el("span", { text: p.nom }), el("small", { text: `${p.vies > 1 ? `${p.vies} vies · ` : ""}${berrys(p.prime)}` })))),
-        el("button", { class: "btn btn-plein", type: "button", disabled: !choisi || BR.occupe, onclick: brTonneau, text: BR.occupe ? "Le tonneau roule…" : choisi ? `🍺 Envoyer le tonneau à ${choisi.nom}` : "🍺 Choisis un pirate" }),
-      ];
-    }
-    vider(z, el("h3", { text: "Ton tonneau de rhum" }),
-      monPirate ? el("p", { class: "btl-toi", text: monPirate.vivant ? `⚔️ Tu es sur l'île : ${monPirate.vies} vie${monPirate.vies > 1 ? "s" : ""}${monPirate.kills ? `, ${monPirate.kills} pirate${monPirate.kills > 1 ? "s" : ""} éliminé${monPirate.kills > 1 ? "s" : ""}` : ""}.` : `💀 Tu es tombé au round ${monPirate.mort?.round ?? "?"}. Tu peux encore aider un autre pirate.` }) : null,
-      action,
-      BR.message ? el("p", { class: `note${BR.message.erreur ? " erreur" : ""}`, role: "status", text: BR.message.texte }) : null,
-    );
+    ileHud();
   }
 
-  // --- la rediff : le film de la dernière battle (ou la démo), rejoué sur l'île en accéléré ---
-  // Le film : { pirates: [{ nom, avatar, portrait, prime }], film: [{ r, m, p: [[x, y, debout, vies]…], f, mm, fil, duel }…] }
-  // (une image par round ; la première est le débarquement). Chaque round se rejoue en deux temps, comme en direct : le
-  // suspense du duel (l'île d'avant le round), puis le résultat.
-  const BR_DUREES = { debut: 2.8, suspense: 3.8, resultat: 5.8, sansDuel: 4.4, fete: 12 }; // en secondes (à vitesse ×1)
-  async function brRediffOuvrir() {
-    if (BR.rediff || BR.rediffCharge || BR.d?.direct) return;
-    BR.rediffCharge = true;
-    brRendreHud();
-    let f = null;
-    if (BR.d?.dernier?.rediff) {
-      try { const d = await (await fetch("/api/battle?rediff=1", { headers: { Accept: "application/json" } })).json(); if (d?.film?.length > 1 && d.pirates?.length) f = d; } catch {}
-    }
-    if (!f) {
-      try { const d = await (await fetch("/img/battle/demo.json")).json(); if (d?.film?.length > 1 && d.pirates?.length) f = { ...d, demo: true }; } catch {}
-    }
-    BR.rediffCharge = false;
-    if (!f || BR.d?.direct) { brRendre(); return; }
-    BR.fete = null;
-    BR.rounds.clear();
-    BR.rediff = { ...f, cle: Date.now(), i: 0, phase: "debut", vitesse: 1, pause: false, direct: null, minuteur: 0, fin: 0, reste: 0, morts: new Map() };
-    prechargerSons([...new Set(Object.values(BR_SONS).flat().map((s) => s[0]))]);
-    brRediffMontrer();
-    $("btl-scene")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
-  // l'état de l'île à ce moment du film, sous la même forme que le direct du bot
-  function brRediffDirect(R) {
-    const img = R.film[R.i], avant = R.film[Math.max(0, R.i - 1)];
-    const suspense = R.phase === "suspense";
-    const e = suspense ? avant : img;
-    const dernierDe = (f) => (f?.fil ? { round: f.r, finale: Boolean(f.f), mareeMonte: Boolean(f.mm), fil: f.fil, duel: f.duel || null } : null);
-    if (!suspense && img.fil) {
-      // ceux qui tombent à ce round, et comment (la ligne qui les concerne)
-      for (const l of img.fil) if (l.b != null && avant.p[l.b]?.[2] && !img.p[l.b]?.[2] && !R.morts.has(l.b)) R.morts.set(l.b, { round: img.r, cause: l.type === "trahison" ? "trahison" : l.type });
-      img.p.forEach((q, k) => { if (!q[2] && !R.morts.has(k)) R.morts.set(k, { round: img.r, cause: "duel" }); });
-    }
-    const debout = e.p.map((q, k) => (q[2] ? k : -1)).filter((k) => k >= 0);
-    const tete = [...debout].sort((a, b) => R.pirates[b].prime - R.pirates[a].prime)[0];
-    const fin = R.phase === "fete" || (R.phase === "resultat" && debout.length <= 1);
-    const t = Date.now();
-    return {
-      rediff: true, essai: false, debut: R.cle, round: e.r, rounds: R.rounds || R.film.length - 1, maree: e.m, debout: debout.length, total: R.pirates.length,
-      primeEnVie: debout.reduce((s, k) => s + (R.pirates[k].prime || 0), 0), totalPrimes: R.total || 0,
-      pirates: R.pirates.map((p, k) => ({
-        k, nom: p.nom, avatar: p.avatar || "", portrait: p.portrait ?? null, prime: p.prime, fig: p.fig || null, x: e.p[k][0], y: e.p[k][1],
-        vivant: Boolean(e.p[k][2]), vies: e.p[k][3] || 1, top: k === tete, kills: 0, mort: e.p[k][2] ? null : R.morts.get(k) || { round: e.r, cause: "duel" },
-        fruit: R.film[0]?.fruits?.[k] || null,
-      })),
-      dernier: dernierDe(e),
-      suspense: suspense ? { a: img.duel.a, b: img.duel.b, enJeu: img.duel.enJeu, finale: Boolean(img.f), round: img.r, revele: t + BR.decal + (BR_DUREES.suspense * 1000) / R.vitesse } : null,
-      prochainRound: 0, fini: fin, enAttente: false,
+  // la bataille d'exemple : des pirates inventés débarquent, se battent, la marée monte ; puis une autre, en boucle
+  function ileDemo() {
+    const M = ILE.M;
+    const n = ilePetit() ? 12 : 18;
+    const D = { e: null, T: 0, arrives: 0, joueurs: [], fin: -1, phase: "", avant: performance.now() };
+    ILE.demo = D;
+    const nouvelle = () => {
+      D.e = M.nouvelleBataille({ graine: Math.floor(Math.random() * 4e9) + 1 });
+      D.joueurs = M.NOMS_PNJ.slice().sort(() => Math.random() - 0.5).slice(0, n).map((nom, k) => ({ nom, pnj: k % 2 === 0, nivF: k % 5 === 1 ? 5 : k % 3 === 0 ? 4 : 2 }));
+      D.T = 0; D.arrives = 0; D.fin = -1; D.phase = "embarquement";
+      ILE.rendu.direct.vider();
     };
+    const avancer = (dt) => {
+      D.T += dt;
+      const e = D.e;
+      // ils débarquent un par un (6 s), le départ à 8 s, le combat à 11 s
+      while (D.phase === "embarquement" && D.arrives < D.joueurs.length && D.T >= ((D.arrives + 1) * 6) / D.joueurs.length) {
+        const p = M.ajouter(e, D.joueurs[D.arrives++]);
+        if (p) p.couleur = ILE_COULEURS[p.i % ILE_COULEURS.length];
+        ILE.rendu.direct.roster(M.rosterDe(e).map((r) => ({ ...r, couleur: e.pirates[r.i].couleur || "" })));
+      }
+      if (D.phase === "embarquement" && D.T >= 8) D.phase = "compte";
+      if (D.phase === "compte" && D.T >= 11) { D.phase = "combat"; M.demarrer(e); }
+      const voulu = Math.floor(D.T / M.BAT.pas);
+      let ordres = [];
+      while (e.tick < voulu && e.phase !== "fin") {
+        // les « !attaque » d'un chat imaginaire
+        for (const p of e.pirates) if (!p.pnj && p.etat === "debout" && p.jauge >= 1 && Math.random() < 0.03) ordres.push({ i: p.i, k: "attaque" });
+        const ev = M.avancer(e, ordres);
+        ordres = [];
+        if (ev.length) ILE.rendu.direct.evenements(e.tick, ev);
+        if (e.tick % M.BAT.envoi === 0 || e.phase === "fin") ILE.rendu.direct.instantane(M.etatDe(e));
+        if (e.phase === "fin" && D.fin < 0) { D.fin = D.T; D.phase = "fin"; }
+      }
+      // une autre bataille 12 s après la fin
+      if (D.fin >= 0 && D.T - D.fin > 12) nouvelle();
+    };
+    nouvelle();
+    clearInterval(ILE.tic);
+    ILE.tic = setInterval(() => {
+      const t = performance.now();
+      const dt = Math.min(0.25, (t - D.avant) / 1000);
+      D.avant = t;
+      if (!ILE.vu || document.hidden || !ILE.rendu) return;
+      avancer(dt);
+      ileHud();
+    }, 50);
   }
-  function brRediffMontrer() {
-    const R = BR.rediff;
-    if (!R) return;
-    R.direct = brRediffDirect(R);
-    if (R.direct.dernier) BR.rounds.set(R.direct.dernier.round, R.direct.dernier);
-    BR.rendu?.vitesse(R.vitesse);
-    brRendre();
-    const duree = R.phase === "debut" ? BR_DUREES.debut : R.phase === "suspense" ? BR_DUREES.suspense : R.phase === "fete" ? BR_DUREES.fete
-      : R.film[R.i].duel ? BR_DUREES.resultat : BR_DUREES.sansDuel + Math.max(0, (R.film[R.i].fil?.length || 0) - 3) * 0.5;
-    brRediffAttendre((duree * 1000) / R.vitesse);
+
+  // le petit écran par-dessus l'île : une bataille d'exemple, combien restent debout, la prochaine marée
+  function ileHud() {
+    const z = $("btl-hud");
+    if (!z) return;
+    const D = ILE.demo, e = D?.e, M = ILE.M;
+    const cle = !e ? (ILE.echec ? "image" : "attente") : `${D.phase}|${e.pirates.filter((p) => p.etat === "debout").length}|${D.phase === "combat" ? Math.ceil((M.BAT.maree.temps.find((x) => x > e.t) ?? -1) - e.t) : Math.ceil(11 - D.T)}`;
+    if (z.dataset.cle === cle) return;
+    z.dataset.cle = cle;
+    let chiffres = null;
+    if (e) {
+      const debout = e.pirates.filter((p) => p.etat === "debout").length;
+      const prochaine = M.BAT.maree.temps.find((x) => x > e.t);
+      chiffres = el("div", { class: "btl-chiffres" },
+        D.phase === "embarquement" || D.phase === "compte"
+          ? el("p", {}, "⚓ ", el("b", { text: String(e.pirates.length) }), ` pirate${e.pirates.length > 1 ? "s" : ""} sur l'île · départ dans ${Math.max(0, Math.ceil(11 - D.T))} s`)
+          : el("p", {}, "⚔️ ", el("b", { text: String(debout) }), ` debout sur ${e.pirates.length}`),
+        D.phase === "combat" ? el("p", { text: prochaine != null ? `🌊 Marée dans ${Math.max(0, Math.ceil(prochaine - e.t))} s` : e.t > M.BAT.tempete.debut ? "⛈️ La tempête" : "🌊 La mer ne redescend plus" }) : null);
+    }
+    vider(z,
+      el("div", { class: "btl-hud-haut" },
+        el("p", { class: "btl-direct rediff" }, el("span", { class: "btl-point", "aria-hidden": "true" }), "Une bataille d'exemple"),
+        el("a", { class: "btl-bouton", href: "/jeu-live#jl-bataille", text: "La lancer sur ton live →" })),
+      chiffres || el("span"));
   }
-  function brRediffAttendre(ms) {
-    const R = BR.rediff;
-    clearTimeout(R.minuteur);
-    R.fin = Date.now() + ms;
-    R.minuteur = setTimeout(brRediffSuite, ms);
+
+  // à gauche : comment ça se joue, et ce que rapporte une bataille officielle ; à droite : ce que dit le bot
+  function rendreIle() {
+    const fil = $("btl-fil"), cote = $("btl-cote");
+    if (!fil || !cote) return;
+    const b = donnees?.bataille && !donnees.bataille.absent ? donnees.bataille : null;
+    const g = { ...ILE_GAINS, ...(b?.regles?.gains || {}) };
+    const R = { minimum: 4, parJour: 10, tamponJours: 30, places: 50, ...(b?.regles || {}) };
+    const sig = JSON.stringify([b?.enDirect, b?.historique, b?.survivants, g, R, donnees?.horsLigne]);
+    if (ILE.sig === sig) return;
+    ILE.sig = sig;
+    vider(fil,
+      el("h3", { text: "Comment ça se joue" }),
+      el("ul", { class: "btl-regles" },
+        el("li", {}, "⚓ ", el("b", { text: "!jouer" }), ` pendant l'embarquement : tu débarques sur l'île (${R.places} pirates au plus) avec un pirate et un fruit du démon tirés au hasard. Ton Twitch est relié à Barhaw ? Tu viens avec ton pirate en 3D et ton vrai fruit.`),
+        el("li", { text: "⚔️ Chaque pirate fonce sur le plus proche et se bat tout seul." }),
+        el("li", {}, "⚡ ", el("b", { text: "!attaque" }), " quand ta jauge brille : le pouvoir de ton fruit. Plus ta maîtrise est haute, plus il frappe fort (au niveau Maître : l'ultime)."),
+        el("li", { text: "🌊 La marée monte quatre fois et l'île rétrécit, puis la tempête frappe tout le monde : le dernier pirate debout gagne." }),
+        el("li", {}, "🎲 Pas sur l'île ? ", el("b", { text: "!parie pseudo" }), " sur le pirate que tu vois gagner.")),
+      el("h3", { text: "Une bataille officielle" }),
+      el("p", { class: "note", text: `Lancée par Liliano ou par le capitaine d'une commu de la flotte, sur sa chaîne et pendant son live, à partir de ${R.minimum} joueurs du chat. Ce qu'elle rapporte aux membres reliés :` }),
+      el("ul", { class: "btl-gains" },
+        el("li", {}, el("b", { text: berrys(g.participation) }), " pour avoir débarqué"),
+        el("li", {}, el("b", { text: berrys(g.ko) }), " par pirate mis K.O."),
+        el("li", {}, el("b", { text: g.podium.map((x) => berrys(x)).join(" · ") }), " pour le podium"),
+        el("li", {}, el("b", { text: berrys(g.pari) }), " pour un bon pari"),
+        el("li", { text: "De la maîtrise pour ton fruit et ta technique (une bataille par jour)" }),
+        el("li", { text: `Le tampon SURVIVANT sur ton avis de recherche pendant ${R.tamponJours} jours, pour le vainqueur` })),
+      el("p", { class: "note" }, `Jusqu'à ${R.parJour} batailles récompensées par jour. Ton Twitch n'est pas relié ? Fais-le dans `, el("a", { href: "#chaine", text: "Ma chaîne" }), " (Les fidèles du stream : un code, puis « !lier » dans le chat de Liliano)."));
+    // à droite
+    const enDirect = Array.isArray(b?.enDirect) ? b.enDirect : [];
+    const histo = Array.isArray(b?.historique) ? b.historique : [];
+    const survivants = Array.isArray(b?.survivants) ? b.survivants : [];
+    const nomCommu = (id) => (Array.isArray(donnees?.flotte?.commus) ? donnees.flotte.commus.find((c) => c?.id === id)?.nom : "") || (id === "barhaw" ? "Barhaw" : "");
+    const PHASES = { embarquement: "embarquement : tape !jouer", compte: "le départ", combat: "en plein combat" };
+    vider(cote,
+      enDirect.length ? el("h3", { text: "🔴 En ce moment" }) : null,
+      enDirect.length ? el("ul", { class: "btl-regles" }, enDirect.map((x) => el("li", {},
+        el("a", { href: `https://twitch.tv/${encodeURIComponent(x.chaine)}`, target: "_blank", rel: "noopener", text: `twitch.tv/${x.chaine}` }),
+        ` · ${x.joueurs} pirate${x.joueurs > 1 ? "s" : ""} · ${PHASES[x.phase] || ""}`))) : null,
+      el("h3", { text: "Les survivants" }),
+      survivants.length
+        ? el("ol", { class: "btl-podium" }, survivants.map((s) => el("li", { class: "rang-1" }, el("span", { "aria-hidden": "true", text: "🏆" }), el("span", { class: "btl-podium-nom", text: s.nom }), el("b", { text: `jusqu'au ${new Date(s.jusqua).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" })}` }))))
+        : el("p", { class: "note", text: donnees?.horsLigne ? "Le bot fait une pause : les survivants reviennent dès qu'il repart." : "Personne n'a encore le tampon SURVIVANT : il attend le vainqueur de la prochaine bataille officielle." }),
+      el("h3", { text: "Les dernières batailles officielles" }),
+      histo.length
+        ? el("ul", { class: "btl-regles" }, histo.slice(0, 6).map((h) => el("li", {},
+          el("b", { text: ileDate(h.le) }), ` · ${nomCommu(h.commu) ? `${nomCommu(h.commu)} · ` : ""}${h.joueurs} pirates · `,
+          "🏆 ", (h.podium || []).slice(0, 3).map((p, k) => `${k ? (k === 1 ? " · 2ᵉ " : " · 3ᵉ ") : ""}${p?.nom || "un viewer"}`).join(""))))
+        : el("p", { class: "note", text: "Aucune pour l'instant : la première se jouera pendant un live." }));
   }
-  function brRediffSuite() {
-    const R = BR.rediff;
-    if (!R || R.pause) return;
-    // (l'île joue encore l'attaque d'un fruit du démon : on la laisse finir, 40 secondes au plus)
-    if (R.phase === "resultat" && BR.rendu?.occupe?.() && (R.prolonge || 0) < 40000) { R.prolonge = (R.prolonge || 0) + 250; brRediffAttendre(250); return; }
-    R.prolonge = 0;
-    if (R.phase === "fete") { brRediffQuitter({ fin: true }); return; }
-    if (R.phase === "suspense") R.phase = "resultat";
-    else if (R.i >= R.film.length - 1) R.phase = "fete";
-    else { R.i++; R.phase = R.film[R.i].duel ? "suspense" : "resultat"; }
-    brRediffMontrer();
-  }
-  function brRediffPause() {
-    const R = BR.rediff;
-    if (!R) return;
-    R.pause = !R.pause;
-    if (R.pause) { clearTimeout(R.minuteur); R.reste = Math.max(0, R.fin - Date.now()); } else { brRediffAttendre(R.reste || 300); brMusiqueReprendre(); }
-    brRendreHud();
-  }
-  function brRediffVitesse() {
-    const R = BR.rediff;
-    if (!R) return;
-    const reste = R.pause ? R.reste : Math.max(0, R.fin - Date.now());
-    const avant = R.vitesse;
-    R.vitesse = R.vitesse === 1 ? 2 : 1;
-    BR.rendu?.vitesse(R.vitesse);
-    if (R.pause) R.reste = (reste * avant) / R.vitesse; else brRediffAttendre((reste * avant) / R.vitesse);
-    brRendreHud();
-  }
-  function brRediffQuitter({ rendre = true, fin = false } = {}) {
-    const R = BR.rediff;
-    if (!R) return;
-    clearTimeout(R.minuteur);
-    clearTimeout(BR.duelFin);
-    BR.rediff = null;
-    BR.duel = null;
-    BR.rounds.clear();
-    BR.bandeaux.length = 0;
-    if (!fin || BRM.cle !== "fin") brMusiqueCouper(0.8); // (la rediff va jusqu'au bout : son ending continue)
-    BR.rendu?.vitesse(1);
-    if (rendre) brRendre();
-  }
-  function brDemarrer() {
+
+  function ileDemarrer() {
     const s = $("battle");
     if (!s) return;
     new IntersectionObserver(([e]) => {
-      BR.vu = e.isIntersecting;
-      BR.rendu?.pause(!BR.vu || document.hidden);
-      if (!BR.vu) brMusiqueCouper(1.5); else brMusiqueReprendre();
-      if (BR.vu && !BR.charge) brCharger3D();
-      if (BR.vu && !BR.sonsPrets) { BR.sonsPrets = true; prechargerSons(["taiko", "br-roulement", "br-boum", "impact", "cr-plouf", "br-tic", "cr-pieces", "tonneau", "br-tampon", "carte"]); }
-      if (BR.vu) brCharger();
+      ILE.vu = e.isIntersecting;
+      ILE.rendu?.pause(!ILE.vu || document.hidden);
+      if (ILE.vu && !ILE.charge) ileCharger3D();
     }, { threshold: 0.08 }).observe(s);
-    document.addEventListener("visibilitychange", () => { BR.rendu?.pause(!BR.vu || document.hidden); if (document.hidden) brMusiqueCouper(0); else brMusiqueReprendre(); });
-    // la balise de l'ending naît pendant un geste du visiteur : Safari (iPhone compris) la laisse alors jouer plus tard
-    const gestes = ["pointerup", "touchend", "click", "keydown"];
-    const naitre = () => {
-      for (const g of gestes) document.removeEventListener(g, naitre, true);
-      if (!BRM.el) { BRM.el = new Audio(); BRM.el.preload = "none"; }
-    };
-    for (const g of gestes) document.addEventListener(g, naitre, { capture: true, passive: true });
-    // le compte à rebours bouge tout seul, la tension du face-à-face monte
-    BR.horloge = setInterval(() => { if (BR.vu && !document.hidden) { brRendreHud(); if (BR.duel) brRendreVs(); } }, 1000);
-    brCharger();
+    document.addEventListener("visibilitychange", () => { ILE.rendu?.pause(!ILE.vu || document.hidden); });
+    ileHud();
+    rendreIle();
   }
 
   // ---------- La Faille des potes : le défi LoL de la semaine ----------
@@ -9986,6 +9409,7 @@
     if (!tirageEnCours) { rendreAlbum(); rendreCollectionneurs(); if (!$("tirage")?.querySelector(".retourne")) rendreTirage(); }
     rendreJeux();
     rendreChasse();
+    rendreIle();
     rendreFaille();
     rendreGrandLine();
   }
@@ -12422,7 +11846,7 @@
     chargerMoi();
     setInterval(charger, 60_000);
     suivreChasse();
-    brDemarrer();
+    ileDemarrer();
     suivreFaille();
     suivreGrandLine();
     suivreMer();

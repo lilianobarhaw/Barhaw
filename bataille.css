@@ -1,0 +1,79 @@
+/* L'ÎLE SANS RETOUR EN DIRECT : l'écran du jeu live dans OBS (js/obs-bataille.js). Tout est dessiné sur une base de
+   1920 × 1080 (1rem = 10 px de cette base : voir obs.html), dans la D.A. du site : la nuit prune, le rose, l'or, les
+   contours d'encre et l'ombre violette. Les pseudos au-dessus des pirates et ce qui s'envole viennent de js/battle-3d.js. */
+.bd-ecran { position: fixed; inset: 0; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; overflow: hidden; }
+.bd-ecran.visible { opacity: 1; }
+.bd-toile { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bd-couche { position: absolute; inset: 0; overflow: hidden; }
+.bd-attente { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 90rem; padding: 2.4rem 3.2rem; border: 0.5rem solid var(--encre); border-radius: 2.4rem; background: var(--nuit); color: var(--blanc); font-size: 3rem; text-align: center; box-shadow: 1.1rem 1.2rem 0 var(--ombre); }
+.bd-attente:empty, .bd-attente[hidden] { display: none; }
+
+/* ---------- le bandeau du haut ---------- */
+.bd-bandeau { position: absolute; left: 50%; top: 2.4rem; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.2rem; min-width: 64rem; padding: 1.2rem 4rem 1.5rem; border: 0.5rem solid var(--encre); border-radius: 2.6rem; background: rgba(31, 12, 30, 0.9); box-shadow: 0.9rem 1rem 0 var(--ombre); text-align: center; transition: transform 0.5s var(--rebond), opacity 0.4s; }
+.bd-bandeau.discret { opacity: 0; transform: translate(-50%, -140%); }
+.bd-bandeau small { font-weight: 800; font-size: 2rem; letter-spacing: 0.22em; color: var(--rose-clair); }
+.bd-bandeau strong { font-family: var(--titre); font-weight: 400; font-size: 4.6rem; line-height: 1.1; white-space: nowrap; color: var(--or); text-shadow: 0.35rem 0.35rem 0 var(--rose-fonce); }
+.bd-bandeau span { font-size: 2.4rem; color: var(--brume); }
+
+/* ---------- les K.O. (à droite) ---------- */
+.bd-fil { position: absolute; right: 3rem; top: 18rem; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0.8rem; }
+.bd-fil li { max-width: 52rem; padding: 0.7rem 1.6rem; border: 0.35rem solid var(--encre); border-radius: 1.4rem; background: rgba(31, 12, 30, 0.88); font-size: 2.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0.5rem 0.6rem 0 rgba(111, 34, 201, 0.85); animation: bd-glisse 0.45s var(--rebond); transition: opacity 1.2s; }
+.bd-fil li.vieux { opacity: 0.55; }
+.bd-fil li b { font-weight: 800; }
+.bd-fil li i { font-style: normal; color: var(--rose-clair); }
+.bd-fil li s { text-decoration: line-through; text-decoration-thickness: 0.25rem; text-decoration-color: rgba(255, 79, 154, 0.9); opacity: 0.9; }
+@keyframes bd-glisse { from { transform: translateX(110%); opacity: 0; } }
+
+/* ---------- comment jouer (en bas à gauche) et les paris (en bas à droite) ---------- */
+.bd-aide, .bd-paris { position: absolute; bottom: 3rem; padding: 1.4rem 2.2rem; border: 0.45rem solid var(--encre); border-radius: 2rem; background: rgba(31, 12, 30, 0.9); font-size: 2.4rem; line-height: 1.55; box-shadow: 0.8rem 0.9rem 0 var(--ombre); opacity: 0; transform: translateY(130%); transition: transform 0.55s var(--rebond), opacity 0.3s; }
+.bd-aide { left: 3rem; }
+.bd-paris { right: 3rem; display: flex; flex-direction: column; gap: 0.3rem; min-width: 30rem; }
+.bd-aide.entre, .bd-paris.entre { opacity: 1; transform: none; }
+.bd-aide b { font-family: var(--titre); font-weight: 400; color: var(--or); }
+.bd-paris small { font-weight: 800; font-size: 1.8rem; letter-spacing: 0.16em; color: var(--rose-clair); }
+.bd-paris b { font-weight: 800; }
+
+/* ---------- les grandes annonces (3, 2, 1, À L'ABORDAGE !, LA MARÉE MONTE !) ---------- */
+.bd-annonce { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; font-family: var(--titre); font-weight: 400; font-size: 13rem; line-height: 1; white-space: nowrap; color: var(--or); -webkit-text-stroke: 0.6rem var(--encre); paint-order: stroke fill; text-shadow: 0.9rem 0.9rem 0 var(--rose-fonce); transition: transform 0.35s var(--rebond), opacity 0.25s; }
+.bd-annonce.entre { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.bd-annonce.bleu { color: #9fd8ff; text-shadow: 0.9rem 0.9rem 0 #1d4f8f; }
+.bd-annonce.rouge { color: #ff6b5f; text-shadow: 0.9rem 0.9rem 0 #5a0d1e; }
+.bd-annonce.blanc { color: #fff; font-size: 20rem; text-shadow: 0.9rem 0.9rem 0 var(--rose-fonce); }
+
+/* ---------- la fin : le dernier pirate debout ---------- */
+.bd-fin { position: absolute; left: 50%; bottom: 4rem; transform: translate(-50%, 140%); opacity: 0; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; min-width: 80rem; max-width: 150rem; padding: 1.8rem 5rem 2.2rem; border: 0.6rem solid var(--encre); border-radius: 3rem; background: rgba(31, 12, 30, 0.94); box-shadow: 1.2rem 1.3rem 0 var(--or); text-align: center; transition: transform 0.7s var(--rebond), opacity 0.35s; }
+.bd-fin.entre { opacity: 1; transform: translate(-50%, 0); }
+.bd-fin small { font-weight: 800; font-size: 2.6rem; letter-spacing: 0.24em; color: var(--rose-clair); }
+.bd-fin strong { font-family: var(--titre); font-weight: 400; font-size: 7.4rem; line-height: 1.05; color: var(--or); text-shadow: 0.5rem 0.5rem 0 var(--rose-fonce); max-width: 140rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-fin .bd-fin-fruit { font-size: 3rem; color: var(--blanc); }
+.bd-fin-bas { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem 2.4rem; margin-top: 0.8rem; font-size: 2.5rem; color: var(--brume); }
+.bd-fin-bas .or { color: var(--or); }
+
+/* ---------- au-dessus de chaque pirate : son pseudo (la couleur de son pseudo Twitch) et sa vie ---------- */
+.bd-nom { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; pointer-events: none; will-change: transform; transition: opacity 0.3s; }
+.bd-nom b { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.1rem 0.9rem 0.25rem; border-radius: 99rem; background: rgba(18, 5, 13, 0.72); font-family: var(--texte); font-weight: 800; font-size: 1.75rem; line-height: 1.25; text-shadow: 0 0.15rem 0 rgba(0, 0, 0, 0.6); }
+.bd-nom i { position: relative; width: 8.4rem; height: 0.75rem; border: 0.2rem solid rgba(18, 5, 13, 0.9); border-radius: 99rem; background: rgba(18, 5, 13, 0.75); overflow: hidden; }
+.bd-nom i s { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 99rem; background: #3ddc84; transition: background 0.3s; }
+.bd-nom.pret b { box-shadow: 0 0 0 0.22rem var(--or), 0 0 1.6rem rgba(255, 207, 92, 0.85); }
+.bd-nom.pret b::after { content: " ⚡"; }
+.bd-nom.membre b::before { content: "⚓ "; color: var(--rose-clair); }
+
+/* ---------- ce qui s'envole (les dégâts, les noms des pouvoirs) ---------- */
+.br3-flotte { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; will-change: transform; font-family: var(--titre); font-weight: 400; font-size: 2.6rem; color: #ffd23f; text-shadow: 0 0.2rem 0 rgba(0, 0, 0, 0.6), 0 0 1.6rem rgba(255, 180, 60, 0.8); }
+.br3-flotte.vert { color: #3ddc84; text-shadow: 0 0.2rem 0 rgba(0, 0, 0, 0.6), 0 0 1.6rem rgba(61, 220, 132, 0.7); }
+.br3-flotte.bleu { color: #9fd0ff; }
+.br3-flotte.or { color: var(--or); }
+.br3-flotte.rouge { color: #ff7a4a; text-shadow: 0 0.2rem 0 rgba(0, 0, 0, 0.6), 0 0 1.6rem rgba(255, 90, 40, 0.8); }
+.br3-flotte.rose { color: #ff8fb0; }
+.br3-flotte.violet { color: #c9a2ff; }
+.br3-flotte.bd-degat { font-family: var(--texte); font-weight: 800; font-size: 2.2rem; color: #fff; text-shadow: 0 0.2rem 0 rgba(0, 0, 0, 0.75), 0 0 0.6rem rgba(0, 0, 0, 0.5); }
+.br3-flotte.bd-crit { font-size: 3.2rem; color: var(--or); -webkit-text-stroke: 0.25rem var(--encre); paint-order: stroke fill; }
+.br3-flotte.bd-gros { font-size: 3.6rem; color: #ff9a3d; -webkit-text-stroke: 0.3rem var(--encre); paint-order: stroke fill; }
+.br3-flotte.bd-rate { font-family: var(--texte); font-weight: 800; font-size: 1.8rem; color: #bfe4ff; text-shadow: 0 0.2rem 0 rgba(0, 0, 0, 0.75); }
+.br3-flotte.bd-pouvoir { font-size: 2.6rem; color: #fff; -webkit-text-stroke: 0.28rem var(--encre); paint-order: stroke fill; text-shadow: 0 0 1.4rem rgba(255, 79, 154, 0.95); letter-spacing: 0.03em; }
+
+@media (orientation: portrait) {
+  .bd-bandeau { min-width: 0; width: calc(100vw - 8rem); }
+  .bd-fil { top: 30rem; }
+  .bd-fin { min-width: 0; width: calc(100vw - 8rem); bottom: 30rem; }
+}

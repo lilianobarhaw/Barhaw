@@ -1,5 +1,5 @@
 /* L'onglet « Jeu live » (la page /jeu-live) : les jeux pour les lives. Le tournoi de sons (js/jeu-live.js), le blind test
-   du chat (js/blindtest.js) et Devine le rang (js/rang.js). Les mêmes pièces que le site (site.css : cartes, boutons,
+   du chat (js/blindtest.js), Devine le rang (js/rang.js) et L'Île sans retour (js/bataille.js). Les mêmes pièces que le site (site.css : cartes, boutons,
    onglets, surtitres), et la D.A. manga : contours d'encre, ombres franches, lignes de vitesse. Les écrans du live (ce que
    voit le chat) sont dans sons-ecran.css (le tournoi) et jeux-ecran.css (le blind test, Devine le rang). */
 .jl-page main { padding-bottom: 80px; }
@@ -372,6 +372,38 @@ button.jl-banque-mini:hover .jl-banque-play, button.jl-banque-mini:focus-visible
 .jl-banque-attente { margin: 14px 0 6px; padding: 12px 14px; border-radius: 14px; border: 2px solid rgba(255, 207, 92, 0.55); background: rgba(255, 207, 92, 0.06); }
 .jl-banque-attente .jl-etiquette { margin-top: 0; color: #ffcf5c; }
 
+/* ---------- L'Île sans retour (js/bataille.js) ---------- */
+#jl-bat-app { min-height: 0; }
+.jl-jeu-ile .jl-jeu-icone { background: linear-gradient(140deg, #3fd0ff, #6f22c9 70%); }
+.jl-bat-depart { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px; padding: 22px 24px; }
+.jl-bat-depart h3 { margin: 0 0 6px; font-family: var(--titre); font-weight: 400; font-size: 22px; }
+.jl-bat-symbole {
+  display: grid; place-items: center; width: 74px; height: 74px; rotate: -6deg; border-radius: 20px; border: 3px solid var(--encre);
+  background: linear-gradient(140deg, #3fd0ff, #6f22c9 70%); box-shadow: 4px 4px 0 var(--encre); font-size: 36px; color: #fff;
+}
+.jl-bat-cadre { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1; margin: 0 auto; border-radius: 20px; overflow: hidden; border: 3px solid var(--encre); box-shadow: 6px 6px 0 var(--ombre, #6f22c9); background: #223e70; }
+.jl-bat-carte { display: block; width: 100%; height: 100%; }
+.jl-bat-reglages { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13.5px; color: var(--brume); }
+.jl-bat-reglages[hidden] { display: none; }
+.jl-bat-reglages label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.jl-bat-badge { margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; background: var(--verre); border: 1.5px dashed var(--ligne); color: var(--brume); font-size: 13.5px; }
+.jl-bat-badge:empty { display: none; }
+.jl-bat-badge.ok { border: 2px solid rgba(255, 207, 92, 0.7); background: rgba(255, 207, 92, 0.08); color: var(--blanc); }
+.jl-bat-badge.ok b { color: #ffcf5c; }
+.jl-bat-badge a { color: var(--violet-clair); font-weight: 800; text-decoration: underline; }
+.jl-rg-bloc .jl-rg-etat { margin-top: 12px; }
+.jl-bat-paris:empty { display: none; }
+.jl-bat-liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; max-height: 360px; overflow: auto; }
+.jl-bat-liste li { display: grid; gap: 1px; min-width: 0; padding: 6px 9px; border-radius: 10px; background: var(--verre); font-size: 13px; }
+.jl-bat-liste li b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.jl-bat-liste li span { color: var(--terne); font-size: 12px; }
+.jl-bat-liste li.ko { opacity: 0.45; }
+.jl-bat-liste li.ko b { text-decoration: line-through; }
+.jl-bat-liste li.jl-vide { grid-column: 1 / -1; margin: 0; padding: 8px 10px; text-align: left; }
+.jl-bat-fin { margin-top: 14px; }
+.jl-bat-fin:empty { display: none; }
+.jl-bat-gagnant { margin: 0 0 4px; font-family: var(--titre); font-weight: 400; font-size: 22px; }
+
 /* ---------- les messages ---------- */
 .jl-toast { position: fixed; left: 50%; bottom: 22px; z-index: 90; translate: -50% 0; max-width: min(560px, calc(100vw - 30px)); }
 .jl-toast p { margin: 0; padding: 12px 18px; border-radius: 14px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre); box-shadow: 4px 4px 0 var(--violet); font-weight: 800; font-size: 14.5px; }
@@ -411,7 +443,7 @@ button.jl-banque-mini:hover .jl-banque-play, button.jl-banque-mini:focus-visible
   .jl-barre-gauche .jl-champ { max-width: none; }
   .jl-astuce { display: none; }
   .jl-partie-cale { display: none; }
-  .jl-rang-depart { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .jl-rang-depart, .jl-bat-depart { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .jl-rang-choix { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .jl-rang-bouton span { font-size: 10px; }
   .jl-banque-ligne { grid-template-columns: minmax(0, 1fr); }

@@ -6,7 +6,7 @@
 <title>Jeu live · Barhaw</title>
 <!-- 9/12/2026 : la CSP de cette page autorise « eval » pour le lecteur Spotify (vercel.json, voir le README). Quand la CSP
      change, ce fichier doit changer aussi : sinon les navigateurs qui ont déjà la page en cache gardent l'ancienne CSP. -->
-<meta name="description" content="L'onglet Jeu live de Barhaw : des jeux pour les lives, pour tous les streameurs. Le premier : le tournoi de sons, où ton chat garde son son préféré, duel après duel.">
+<meta name="description" content="L'onglet Jeu live de Barhaw : des jeux pour les lives, pour tous les streameurs. Le tournoi de sons, le blind test du chat, Devine le rang et L'Île sans retour, la bataille de pirates de ton chat.">
 <meta name="theme-color" content="#ff4f9a">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
 <!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
@@ -40,6 +40,7 @@
 <script type="module" src="/js/jeu-live.js"></script>
 <script type="module" src="/js/blindtest.js"></script>
 <script type="module" src="/js/rang.js"></script>
+<script type="module" src="/js/bataille.js"></script>
 </head>
 <body class="mentions jl-page">
 <canvas id="ciel" aria-hidden="true"></canvas>
@@ -89,6 +90,15 @@
         <span class="etiquette live">Nouveau</span>
         <h2>Devine le rang</h2>
         <p>Un clip de League of Legends passe, ton chat vote le rang (de Fer à Challenger), puis le vrai rang se révèle. Les joueurs envoient leurs clips.</p>
+        <span class="btn btn-plein btn-petit">Jouer</span>
+      </div>
+    </a>
+    <a class="carte survol jl-jeu jl-jeu-ile" href="#jl-bataille">
+      <span class="jl-jeu-icone" aria-hidden="true">⚓</span>
+      <div>
+        <span class="etiquette live">Nouveau</span>
+        <h2>L'Île sans retour</h2>
+        <p>Ton chat débarque sur une île en 3D avec des pirates et des fruits du démon : ils foncent sur le plus proche, !attaque lance les pouvoirs, la marée monte. Le dernier debout gagne.</p>
         <span class="btn btn-plein btn-petit">Jouer</span>
       </div>
     </a>
@@ -146,6 +156,21 @@
     </ol>
     <div class="jl-app" id="jl-rang-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
     <div class="jl-rang-clips" id="jl-rang-clips"></div>
+  </section>
+
+  <section class="jl-partie" id="jl-bataille" aria-labelledby="jl-bat-titre-section">
+    <div class="entete-section">
+      <p class="surtitre revele">Jeu n° 4 · Les pirates du chat</p>
+      <h2 class="titre-section revele" id="jl-bat-titre-section">L'Île sans <span class="degrade">retour.</span></h2>
+      <p class="sous revele">Ton chat débarque sur l'île en 3D : chacun avec un pirate et un fruit du démon tiré au hasard (et pour les membres Barhaw qui ont relié leur Twitch, leur pirate en 3D et leur vrai fruit). Au départ, chaque pirate fonce sur le plus proche et se bat tout seul ; « !attaque » lance son pouvoir quand sa jauge brille. La marée monte quatre fois, puis la tempête : le dernier debout gagne.</p>
+    </div>
+    <ol class="jl-etapes revele" aria-label="L'Île sans retour, en trois étapes">
+      <li><b>Ouvre la régie</b>, branche ton chat Twitch et mets le lien dans OBS : le même que pour les autres jeux.</li>
+      <li><b>Ouvre l'embarquement</b> : ton chat tape « !jouer » et débarque sur l'île (50 pirates au plus).</li>
+      <li><b>Regarde-les se battre</b> : « !attaque » quand la jauge brille, « !parie pseudo » pour ceux qui ne jouent pas.</li>
+    </ol>
+    <div class="jl-app" id="jl-bat-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
+    <p class="jl-note">La bataille se joue sur le bot Barhaw : ta régie lui passe seulement les « !jouer », « !attaque » et « !parie » de ton chat, et rien n'est gardé au nom des viewers. Une bataille lancée par Liliano ou par le capitaine d'une commu de la flotte, sur sa chaîne et pendant son live, est « officielle » : elle rapporte des berrys et de la maîtrise aux membres Barhaw reliés (à partir de 4 joueurs du chat).</p>
   </section>
 </main>
 

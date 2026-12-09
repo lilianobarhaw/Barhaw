@@ -16,6 +16,9 @@
 //   POST /api/sons { jeu: "rang", action } → au nom du compte Discord connecté (n'importe lequel) : moi, envoyer (un lien
 //                                          YouTube, le rang, le champion et le pseudo facultatifs, l'accord), retirer ;
 //                                          pour Liliano : valider
+// L'Île sans retour en direct (js/bataille.js ; la bataille est jouée par le bot, lib/bataille.js) :
+//   POST /api/sons { jeu: "bataille", action: "billet", chaine } → au nom du compte Discord connecté : le billet d'une
+//                                          bataille officielle (Liliano, ou le capitaine d'une commu, sur sa chaîne)
 // La musique Spotify dans OBS (la page /spotify, js/spotify.js ; la connexion est gardée par le bot, lib/musique.js) :
 //   GET  /api/sons?musique=config        → { client } : le Client ID de l'appli Spotify (SPOTIFY_CLIENT_ID dans Vercel)
 //   POST /api/sons { jeu: "musique", action } → sans compte : connecter (le code de Spotify et le vérifieur PKCE : le bot
@@ -177,6 +180,24 @@ async function musiquePOST(d) {
   }
 }
 
+// ---------- L'Île sans retour : le billet d'une bataille officielle ----------
+async function bataillePOST(req, d) {
+  if (String(d?.action || "") !== "billet") return json({ erreur: "Action inconnue." }, 400);
+  const chaine = String(d.chaine || "").trim().toLowerCase().replace(/^[#@]/, "");
+  if (!/^[a-z0-9_]{2,25}$/.test(chaine)) return json({ erreur: "chaine", texte: "Le nom de ta chaîne Twitch est illisible." }, 400);
+  const session = await lireSession(req);
+  if (!session) return json({ erreur: "connexion", texte: "Connecte-toi avec Discord pour une bataille officielle." }, 401);
+  try {
+    const r = await demanderBot("/bataille", { methode: "POST", corps: { action: "billet", id: String(session.id), chaine }, delai: 8000 });
+    const rep = await r.json().catch(() => ({}));
+    // un bot d'avant la 1.46.0 ne connaît pas L'Île sans retour en direct
+    if (r.status === 404 && rep?.erreur !== "absent") return json({ erreur: "bot", texte: "Le bot n'a pas encore L'Île sans retour (1.46.0)." }, 503);
+    return json(rep, r.status);
+  } catch {
+    return json({ erreur: "bot", texte: "Le bot ne répond pas pour l'instant, réessaie dans un moment." }, 503);
+  }
+}
+
 // ---------- Devine le rang : la banque de clips ----------
 const ACTIONS_RANG = new Set(["moi", "envoyer", "retirer", "valider"]);
 async function rangGET(p) {
@@ -264,6 +285,7 @@ export async function POST(req) {
   try { d = JSON.parse(texte); } catch { return json({ erreur: "Demande illisible." }, 400); }
   if (d?.jeu === "rang") return rangPOST(req, d);
   if (d?.jeu === "musique") return musiquePOST(d);
+  if (d?.jeu === "bataille") return bataillePOST(req, d);
   const action = String(d?.action || "");
   if (!ACTIONS.has(action)) return json({ erreur: "Action inconnue." }, 400);
   const champs = pourLeBot(d || {});
