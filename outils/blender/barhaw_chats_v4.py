@@ -855,7 +855,11 @@ def squelette(C):
     qa, qb, qc = po.get("queue_rot", (0.0, 0.0, 0.0))
     OS["queue"] = OS["bassin"] @ _rot(Vector((0.0, 0.36, 0.14)), qa, qb, qc)
     t = po.get("tete", {})
-    OS["tete"] = Matrix.Translation(t.get("w", (0.0, 0.0, 0.0))) @ OS["buste"] @ _rot(PIVOT, t.get("rot", 0.0), t.get("penche", 0.0), t.get("tourne", 0.0))
+    Mt = OS["buste"] @ _rot(PIVOT, t.get("rot", 0.0), t.get("penche", 0.0), t.get("tourne", 0.0))
+    if t.get("lacet"):   # tourner la tête (autour de la verticale de la pièce, au niveau du cou)
+        pp = Mt @ PIVOT
+        Mt = Matrix.Translation(pp) @ Matrix.Rotation(t["lacet"], 4, "Z") @ Matrix.Translation(-pp) @ Mt
+    OS["tete"] = Matrix.Translation(t.get("w", (0.0, 0.0, 0.0))) @ Mt
     av, ar = po["avant"], po["arriere"]
     for s in (-1, 1):
         k = "-" if s < 0 else "+"
@@ -908,7 +912,7 @@ def poses_salle():
         corps=dict(rot=1.45),
         bassin=dict(rot=0.12, w=(0.0, 0.02, 0.02)),
         buste=dict(rot=-0.1, w=(0.0, 0.0, 0.14)),
-        tete=dict(rot=-1.35, w=(0.0, -0.02, 0.15)),
+        tete=dict(rot=-1.35, lacet=-0.3, w=(0.0, -0.02, 0.15)),
         avant=dict(pieds={-1: (-0.11, -0.12, 0.095), 1: (0.11, -0.12, 0.095)}),
         arriere=dict(pieds={-1: (-0.19, 0.39, 0.06), 1: (0.19, 0.39, 0.06)}),
         jambes=1.45, cuisse=0.82,
@@ -916,33 +920,6 @@ def poses_salle():
         queue=[(0, 0.36, 0.14), (0.0, 0.5, 0.12), (0.02, 0.64, 0.16), (0.05, 0.76, 0.26), (0.08, 0.84, 0.4), (0.1, 0.86, 0.54)],
         expr="ouvert", sol=True)
     POSES_SALLE["debout"] = debout
-
-    def marche(ph, pas=0.24, appui=0.6, lever=0.07):
-        """Une image de la marche (ph de 0 à 1). L'ordre des pattes d'un chat qui marche : arrière gauche,
-        avant gauche, arrière droite, avant droite. Une patte au sol recule (le corps avance), puis se lève et revient."""
-        def pied(base, dec):
-            x, y, z = base
-            u = (ph + dec) % 1.0
-            if u < appui:
-                return (x, y - pas / 2 + pas * u / appui, z, 0.0)
-            v = (u - appui) / (1 - appui)
-            v2 = v * v * (3 - 2 * v)
-            return (x, y + pas / 2 - pas * v2, z + lever * math.sin(math.pi * v), 0.55 * math.sin(math.pi * v))
-        av = {s: pied(debout["avant"]["pieds"][s][:3], 0.75 if s > 0 else 0.25) for s in (-1, 1)}
-        ar = {s: pied(debout["arriere"]["pieds"][s][:3], 0.5 if s > 0 else 0.0) for s in (-1, 1)}
-        bob = 0.014 * math.cos(4 * math.pi * ph)
-        roule = 0.035 * math.sin(2 * math.pi * ph)   # le corps balance un peu d'un côté à l'autre
-        po = dict(debout)
-        po["corps"] = dict(rot=1.45, dz=bob)
-        po["bassin"] = dict(debout["bassin"], w=(0.0, 0.02, 0.02 + bob))
-        po["buste"] = dict(debout["buste"], w=(0.0, 0.0, 0.14 + bob * 0.6))
-        po["tete"] = dict(rot=-1.35 + 0.035 * math.sin(4 * math.pi * ph + 0.6), tourne=roule * 0.6, w=(0.0, -0.02, 0.15 + bob * 0.3))
-        po["avant"] = dict(pieds=av)
-        po["arriere"] = dict(pieds=ar)
-        po["queue_rot"] = (0.04 * math.sin(4 * math.pi * ph), 0.16 * math.sin(2 * math.pi * ph), 0.0)
-        return po
-    for i in range(8):
-        POSES_SALLE[f"marche{i}"] = marche(i / 8)
 
     # assis (comme le chat de base, mais avec le squelette : la base de la toilette)
     q_assis = [(0, 0.36, 0.14), (0.18, 0.37, 0.06), (0.34, 0.2, 0.052), (0.38, -0.04, 0.052), (0.33, -0.22, 0.056), (0.24, -0.33, 0.075), (0.2, -0.38, 0.11)]
@@ -959,7 +936,7 @@ def poses_salle():
         corps=dict(rot=1.5),
         bassin=dict(rot=0.1, w=(0.0, 0.0, -0.17)),
         buste=dict(rot=-0.05, w=(0.0, 0.0, -0.02)),
-        tete=dict(rot=-1.0, penche=0.14, w=(0.0, 0.03, -0.08)),
+        tete=dict(rot=-1.0, penche=0.14, lacet=-0.2, w=(0.0, 0.03, -0.08)),
         avant=dict(pieds={s: (s * 0.1, -0.36, 0.05) for s in (-1, 1)}),
         arriere=dict(pieds={s: (s * 0.24, 0.14, 0.05) for s in (-1, 1)}),
         cuisse=0.92, ventre=(1.04, 1.0, 1.0),
@@ -968,19 +945,148 @@ def poses_salle():
         expr="dodo", sol=True)
     # il joue : ramassé, les fesses en l'air, une patte qui tape devant lui
     chasse = dict(debout, corps=dict(rot=1.45), bassin=dict(rot=0.2, w=(0.0, 0.02, 0.09)), buste=dict(rot=0.1, w=(0.0, -0.02, 0.03)),
-                  tete=dict(rot=-1.25, w=(0.0, -0.05, 0.06)), expr="saut")
+                  tete=dict(rot=-1.25, lacet=-0.3, w=(0.0, -0.05, 0.06)), expr="saut")
+    POSES_SALLE["chasse"] = chasse
     for i, (main, dq) in enumerate((((-0.1, -0.46, 0.26, -0.7, bas_), 0.2), ((-0.08, -0.62, 0.07, 0.3, bas_), -0.15), ((-0.1, -0.36, 0.12, 0.0), 0.05))):
         POSES_SALLE[f"jeu{i}"] = dict(chasse, avant=dict(pieds={-1: main, 1: (0.11, -0.16, 0.095)}), queue_rot=(0.0, dq, 0.0))
     # il s'étire : les pattes avant loin devant, le poitrail au sol, les fesses en l'air
     POSES_SALLE["etire"] = dict(
         debout, bassin=dict(rot=0.25, w=(0.0, 0.04, 0.12)), buste=dict(rot=-0.3, w=(0.0, -0.06, -0.06)),
-        tete=dict(rot=-1.05, w=(0.0, -0.06, -0.02)),
+        tete=dict(rot=-1.05, lacet=-0.3, w=(0.0, -0.06, -0.02)),
         avant=dict(pieds={s: (s * 0.1, -0.66, 0.095) for s in (-1, 1)}),
         queue=[(0, 0.36, 0.14), (0.0, 0.52, 0.14), (0.0, 0.68, 0.14), (0.02, 0.84, 0.14), (0.03, 0.98, 0.16), (0.04, 1.1, 0.2)],
         expr="content")
 
 
 poses_salle()
+
+
+def pose_marche(ph, pas=0.24, appui=0.6, lever=0.07):
+    """Une image de la marche (ph de 0 à 1). L'ordre des pattes d'un chat qui marche : arrière gauche, avant gauche,
+    arrière droite, avant droite. Une patte au sol recule (le corps avance de « pas » pendant « appui » du cycle),
+    puis se lève et revient devant."""
+    debout = POSES_SALLE["debout"]
+
+    def pied(base, dec):
+        x, y, z = base
+        u = (ph + dec) % 1.0
+        if u < appui:
+            return (x, y - pas / 2 + pas * u / appui, z, 0.0)
+        v = (u - appui) / (1 - appui)
+        v2 = v * v * (3 - 2 * v)
+        return (x, y + pas / 2 - pas * v2, z + lever * math.sin(math.pi * v), 0.55 * math.sin(math.pi * v))
+    av = {s: pied(debout["avant"]["pieds"][s][:3], 0.75 if s > 0 else 0.25) for s in (-1, 1)}
+    ar = {s: pied(debout["arriere"]["pieds"][s][:3], 0.5 if s > 0 else 0.0) for s in (-1, 1)}
+    bob = 0.014 * math.cos(4 * math.pi * ph)
+    roule = 0.035 * math.sin(2 * math.pi * ph)   # le corps balance un peu d'un côté à l'autre
+    po = dict(debout)
+    po["corps"] = dict(rot=1.45, dz=bob)
+    po["bassin"] = dict(debout["bassin"], w=(0.0, 0.02, 0.02 + bob))
+    po["buste"] = dict(debout["buste"], w=(0.0, 0.0, 0.14 + bob * 0.6))
+    po["tete"] = dict(rot=-1.35 + 0.035 * math.sin(4 * math.pi * ph + 0.6), tourne=roule * 0.6, lacet=-0.3, w=(0.0, -0.02, 0.15 + bob * 0.3))
+    po["avant"] = dict(pieds=av)
+    po["arriere"] = dict(pieds=ar)
+    po["queue_rot"] = (0.04 * math.sin(4 * math.pi * ph), 0.16 * math.sin(2 * math.pi * ph), 0.0)
+    return po
+
+
+def _queue7(q):
+    """La queue en 7 points (pour mélanger deux poses dont les queues n'ont pas le même nombre de points)."""
+    q = [tuple(v) for v in q]
+    out = []
+    for i in range(7):
+        u = i / 6 * (len(q) - 1)
+        j = min(int(u), len(q) - 2)
+        f = u - j
+        out.append(tuple(a + (b - a) * f for a, b in zip(q[j], q[j + 1])))
+    return out
+
+
+def normaliser(po):
+    """Une pose avec toutes ses valeurs (les absentes par défaut) : deux poses normalisées se mélangent."""
+    po = pose_def({"pose": po}) if isinstance(po, str) else po
+    ba = po.get("bassin", 0.0)
+    ba = ba if isinstance(ba, dict) else dict(rot=ba)
+
+    def pieds(src, pli, defaut):
+        out = {}
+        for s in (-1, 1):
+            v = tuple(src[s]) if src else defaut(s)
+            out[s] = (float(v[0]), float(v[1]), float(v[2]), float(v[3]) if len(v) > 3 else 0.0, tuple(v[4]) if len(v) > 4 else pli)
+        return out
+    ar = po["arriere"]
+    return dict(
+        corps=dict(dict(rot=0.0, dy=0.0, dz=0.0), **po.get("corps", {})),
+        bassin=dict(dict(rot=0.0, w=(0.0, 0.0, 0.0)), **ba),
+        buste=dict(dict(rot=0.0, dy=0.0, dz=0.0, w=(0.0, 0.0, 0.0)), **po.get("buste", {})),
+        tete=dict(dict(rot=0.0, penche=0.0, tourne=0.0, lacet=0.0, w=(0.0, 0.0, 0.0)), **po.get("tete", {})),
+        avant=dict(pieds=pieds(po["avant"]["pieds"], (0.0, 1.0, 0.1), None)),
+        arriere=dict(pieds=pieds(None if ar == "sol" else ar["pieds"], (0.0, -1.0, 0.1), lambda s: (s * 0.25, 0.09, 0.06))),
+        jambes=po.get("jambes", 1.0), cuisse=po.get("cuisse", 1.0), ventre=tuple(po.get("ventre", (1.0, 1.0, 1.0))),
+        queue=_queue7(po["queue"]), queue_rot=tuple(po.get("queue_rot", (0.0, 0.0, 0.0))),
+        expr=po.get("expr", "ouvert"), sol=True)
+
+
+def melange(a, b, k):
+    """Entre deux poses normalisées : k = 0 -> a, k = 1 -> b."""
+    if isinstance(a, bool) or isinstance(a, str):
+        return a if k < 0.5 else b
+    if isinstance(a, (int, float)):
+        return a + (b - a) * k
+    if isinstance(a, dict):
+        return {c: melange(a[c], b[c], k) for c in a}
+    if isinstance(a, (tuple, list)):
+        return type(a)(melange(x, y, k) for x, y in zip(a, b))
+    return a
+
+
+def _lisse(k):
+    return k * k * (3 - 2 * k)
+
+
+R_MARCHE = 1.15           # debout, le chat regarde vers la droite (3/4) ; le site le retourne pour aller à gauche
+R_DOS = math.pi - 0.35
+
+
+def salle_travaux():
+    """Les animations de la salle (30 images par seconde), groupées par chat de base : chaque groupe est fabriqué une
+    fois (pose de base + expression) puis bougé image par image. (nom de l'animation, n° de l'image, pose, angle)."""
+    P = {k: normaliser(v) for k, v in POSES_SALLE.items()}
+    m = lambda a, b, k: melange(P[a] if isinstance(a, str) else a, P[b] if isinstance(b, str) else b, k)
+    assis_d = melange(P["assis"], P["assis"], 0)
+    assis_d["tete"] = dict(assis_d["tete"], lacet=0.18)
+    tete_tournee = melange(P["assis"], P["assis"], 0)
+    tete_tournee["tete"] = dict(tete_tournee["tete"], lacet=0.6, penche=0.06)
+    T = []
+    # assis, yeux ouverts : se lever (1re moitié), pivoter de 3/4, se retourner (de dos), tourner la tête
+    im = [("lever", i, m("assis", "debout", _lisse(i / 11)), R_MARCHE * _lisse(i / 11)) for i in range(6)]
+    im += [("pivote", i, m("assis", assis_d, _lisse(i / 5)), 0.62 * _lisse(i / 5)) for i in range(6)]
+    im += [("pivote-dos", i, P["assis"], R_DOS * _lisse(i / 9)) for i in range(10)]
+    im += [("tourne", i, m("assis", tete_tournee, _lisse(i / 7)), 0.0) for i in range(8)]
+    T.append(dict(base=P["assis"], expr="ouvert", images=im))
+    # assis, yeux plissés : le clin d'œil, la toilette (la patte monte, il lèche, il passe la patte sur l'oreille)
+    im = [("content", 0, P["assis"], 0.0)]
+    im += [("toilette-leve", i, m("assis", "toilette0", _lisse(i / 7)), 0.0) for i in range(8)]
+    im += [("toilette-leche", i, m("toilette0", "toilette1", 0.5 - 0.5 * math.cos(TAU * i / 8)), 0.0) for i in range(8)]
+    im += [("toilette-oreille", i, m("toilette0", "toilette2", math.sin(math.pi * i / 12)), 0.0) for i in range(12)]
+    T.append(dict(base=P["assis"], expr="content", images=im))
+    # debout : se lever (2e moitié), marcher (24 images par pas), le début des autres
+    im = [("lever", i, m("assis", "debout", _lisse(i / 11)), R_MARCHE * _lisse(i / 11)) for i in range(6, 12)]
+    im += [("marche", i, normaliser(pose_marche(i / 24)), R_MARCHE) for i in range(24)]
+    im += [("coucher", i, m("debout", "couche", _lisse(i / 9)), R_MARCHE) for i in range(5)]
+    im += [("etire", i, m("debout", "etire", _lisse(i / 6)), R_MARCHE) for i in range(4)]
+    im += [("chasse", i, m("debout", "chasse", _lisse(i / 5)), R_MARCHE) for i in range(3)]
+    T.append(dict(base=P["debout"], expr="ouvert", images=im))
+    T.append(dict(base=P["couche"], expr="dodo", images=[("coucher", i, m("debout", "couche", _lisse(i / 9)), R_MARCHE) for i in range(5, 10)]))
+    T.append(dict(base=P["etire"], expr="content", images=[("etire", i, m("debout", "etire", _lisse(i / 6)), R_MARCHE) for i in range(4, 7)]))
+    # en chasse (grandes pupilles) : la fin du « se ramasser », puis le coup de patte (lever, taper, revenir)
+    im = [("chasse", i, m("debout", "chasse", _lisse(i / 5)), R_MARCHE) for i in range(3, 6)]
+    jeu = [m("chasse", "jeu0", _lisse(i / 4)) for i in range(5)]
+    jeu += [m("jeu0", "jeu1", (i + 1) / 4) for i in range(4)]
+    jeu += [m("jeu1", "jeu2", _lisse((i + 1) / 2)) for i in range(2)] + [m("jeu2", "chasse", _lisse((i + 1) / 3)) for i in range(3)]
+    im += [("jeu", i, po, R_MARCHE) for i, po in enumerate(jeu)]
+    T.append(dict(base=P["chasse"], expr="saut", images=im))
+    return T
 
 
 def poser_partie(p, OS):
@@ -1866,13 +1972,18 @@ class Animateur:
                 Wo[:, ix[p[6]]] += W[:, i]
         return Wo
 
-    def poser(self, pose):
+    def poser(self, pose, rot=None):
         OS = squelette(dict(self.C, pose=pose))
         Dm = np.stack([np.array(OS[n] @ self.OS0[n].inverted()) for n in self.noms])
+        Mc = self.Mc
+        if rot is not None:   # le chat entier tourne sur place (son cadre), le reste le suit
+            self.cadre.matrix_world = Matrix.Translation((self.C["x"], self.C["y"], 0.0)) @ Matrix.Rotation(rot, 4, "Z")
+            bpy.context.view_layer.update()
+            Mc = np.array(self.cadre.matrix_world)
         for genre, o, A, P, W, quel in self.objets:
             M = np.einsum("nb,bij->nij", W, Dm)
             if genre == "rigide":
-                o.matrix_world = Matrix((self.Mc @ M[0] @ np.linalg.inv(self.Mc) @ A).tolist())
+                o.matrix_world = Matrix((Mc @ M[0] @ np.linalg.inv(self.Mc) @ A).tolist())
                 continue
             if genre == "courbes":
                 M = M[quel]
@@ -2313,21 +2424,6 @@ def salle_camera(cible=SALLE_CIBLE):
     return Vector(cible) + Vector((0.0, -math.cos(SALLE_PENTE), math.sin(SALLE_PENTE))) * SALLE_DIST
 
 
-SALLE_ANIMS = {
-    # nom : la pose de base (None = assis), les images, l'expression, l'angle (> 0 : il regarde vers la droite)
-    "marche": dict(base="debout", images=[f"marche{i}" for i in range(8)], expr="ouvert", rot=1.15, tourne=-0.3),
-    "debout": dict(base="debout", images=["debout"], expr="ouvert", rot=1.15, tourne=-0.3),
-    "assis": dict(base="assis", images=["assis"], expr="ouvert", rot=0.0),
-    "assis-droite": dict(base="assis", images=["assis"], expr="ouvert", rot=0.62, tourne=0.18),
-    "content": dict(base="assis", images=["assis"], expr="content", rot=0.0),
-    "dos": dict(base="assis", images=["assis"], expr="ouvert", rot=math.pi - 0.35),
-    "toilette": dict(base="assis", images=["toilette0", "toilette1", "toilette2"], expr="content", rot=0.35, tourne=0.1),
-    "couche": dict(base="couche", images=["couche"], expr="dodo", rot=0.6, tourne=-0.2),
-    "jeu": dict(base="jeu0", images=["jeu0", "jeu1", "jeu2"], expr="saut", rot=0.95, tourne=-0.3),
-    "etire": dict(base="etire", images=["etire"], expr="content", rot=1.15, tourne=-0.3),
-}
-
-
 def decor_salle(pour_chats=False):
     """La salle. pour_chats : le décor éclaire et reçoit l'ombre du chat, mais la caméra ne le voit pas."""
     avant = set(bpy.data.objects)
@@ -2392,29 +2488,25 @@ def scene_salle_fond(final=True):
     return "salle-fond.png" if final else "salle-fond-apercu.png"
 
 
-def scene_salle_chat(nom, anim, final=True):
-    """Un chat dans la lumière de la salle, fond transparent avec son ombre, pour chaque image d'une animation.
-    Il est au milieu de la salle (SALLE_CIBLE), vu par la caméra de la salle mais cadré serré, à la même échelle."""
-    a = SALLE_ANIMS[anim]
+def scene_salle_chat(nom, groupe, final=True):
+    """Un chat dans la lumière de la salle, fond transparent avec son ombre, pour chaque image d'un groupe
+    d'animations. Il est au milieu de la salle (SALLE_CIBLE), vu par la caméra de la salle mais cadré serré."""
+    g = salle_travaux()[groupe]
     sc = B.scene_neuve()
     Q.update(voxel=0.0062 if final else 0.009, poils=1.0 if final else 0.25, rayon=1.0 if final else 1.6, touffes=240 if final else 100)
     decor_salle(pour_chats=True)
     cam = salle_camera()
-    C = dict(CHATS[nom], x=SALLE_CIBLE.x, y=SALLE_CIBLE.y, expr=a["expr"], rot=a["rot"])
-    C["tourne"] = C.get("tourne", 0.0) + a.get("tourne", 0.0)
-    if a["base"]:
-        C["pose"] = a["base"]
+    C = dict(CHATS[nom], x=SALLE_CIBLE.x, y=SALLE_CIBLE.y, expr=g["expr"], rot=g["images"][0][3], pose=dict(g["base"], expr=g["expr"]))
     cadre = construire_chat(C, cam)
-    anim_ = Animateur(cadre, C) if a["base"] else None
+    anim_ = Animateur(cadre, C)
     cote = 2.6   # la largeur filmée autour du chat (en mètres)
-    px = round(SALLE_PX * cote) if final else round(SALLE_PX * cote / 3)
-    camera(cam, SALLE_CIBLE + Vector((0.0, 0.0, 0.0)), px, px, math.degrees(2 * math.atan(cote / 2 / SALLE_DIST)))
-    sc.cycles.samples = 128 if final else 32   # (réduites à 62 % pour le site)
+    px = round(SALLE_PX * cote * (0.66 if final else 0.33))
+    camera(cam, SALLE_CIBLE, px, px, math.degrees(2 * math.atan(cote / 2 / SALLE_DIST)))
+    sc.cycles.samples = 96 if final else 24
     sc.render.film_transparent = True
     images = []
-    for i, pose in enumerate(a["images"]):
-        avant = (lambda p=pose: anim_.poser(p)) if (anim_ and pose) else None
-        images.append((avant, f"salle-{nom}-{anim}-{i}.png" if final else f"salle-{nom}-{anim}-{i}-apercu.png"))
+    for anim, i, pose, rot in g["images"]:
+        images.append((lambda p=pose, r=rot: anim_.poser(p, r), f"salle-{nom}-{anim}-{i}.png" if final else f"salle-{nom}-{anim}-{i}-apercu.png"))
     return images
 
 
@@ -2504,7 +2596,9 @@ def principal():
     travaux = []
     for travail in TRAVAUX:   # « sauts:tous » (ou sauts:nala) : toutes les poses de saut, vers la gauche et vers la droite
         bout = travail.split(":")
-        if bout[0] == "sauts":
+        if bout[0] == "salle" and len(bout) > 2 and bout[2] == "tout":   # salle:<chat>:tout[:apercu]
+            travaux += [f"salle:{bout[1]}:{g}" + (":apercu" if bout[-1] == "apercu" else "") for g in range(len(salle_travaux()))]
+        elif bout[0] == "sauts":
             for chat in (("nala", "simba") if bout[1] == "tous" else (bout[1],)):
                 travaux += [f"saut:{chat}:{pose}:{angle}" for pose in POSES_SAUT for angle in ("gauche", "droite")]
         else:
@@ -2519,9 +2613,9 @@ def principal():
                 nom = scene_sprite(bout[1], bout[2], bout[3], int(bout[4]) if len(bout) > 4 else 900)
             elif bout[0] == "saut":   # saut:<chat>:<pose>:<angle>  (pose : elan, monte, descend, recep)
                 nom = scene_sprite(bout[1], "ouvert", bout[3], int(bout[4]) if len(bout) > 4 else 900, pose=bout[2])
-            elif bout[0] == "salle":   # salle:fond[:apercu]  |  salle:<chat>:<animation>[:apercu]
+            elif bout[0] == "salle":   # salle:fond[:apercu]  |  salle:<chat>:<n° du groupe>[:apercu]
                 apercu = bout[-1] == "apercu"
-                nom = scene_salle_fond(not apercu) if bout[1] == "fond" else scene_salle_chat(bout[1], bout[2], not apercu)
+                nom = scene_salle_fond(not apercu) if bout[1] == "fond" else scene_salle_chat(bout[1], int(bout[2]), not apercu)
             else:
                 nom = scene_arbre(bout[1])
             sc = bpy.context.scene

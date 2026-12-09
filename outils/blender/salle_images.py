@@ -22,7 +22,7 @@ AV = (CIBLE - CAM) / np.linalg.norm(CIBLE - CAM)
 DR = np.cross(AV, [0.0, 0.0, 1.0])
 DR /= np.linalg.norm(DR)
 HA = np.cross(DR, AV)
-ECHELLE = 0.56                    # les images des chats sur le site : 56 % de la taille du rendu
+ECHELLE = 0.75                    # les images des chats sur le site : 75 % de la taille du rendu (rendus à 66 %)
 
 
 def projeter(p, f, L, H):
@@ -41,6 +41,26 @@ if os.path.exists(fond):
     for larg in (2400, 1280):
         im.resize((larg, round(im.size[1] * larg / im.size[0])), Image.LANCZOS).save(os.path.join(dst, f"fond-{larg}.webp"), "WEBP", quality=84, method=6)
     print("fond", im.size)
+
+
+def flou(v, s):
+    """Un flou gaussien (numpy seul)."""
+    r = int(3 * s)
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / s) ** 2)
+    k /= k.sum()
+    p = np.pad(v, r, mode="edge")
+    p = np.apply_along_axis(lambda l: np.convolve(l, k, "valid"), 0, p)
+    return np.apply_along_axis(lambda l: np.convolve(l, k, "valid"), 1, p)
+
+
+def ombre_lisse(a):
+    """L'ombre au sol (pixels noirs à moitié transparents) a le grain du rendu : on la lisse. Elle pèse bien moins
+    lourd (et la compression de la transparence ne fait plus de taches). Le pelage n'est pas touché."""
+    om = (a[:, :, :3].max(2) <= 3) & (a[:, :, 3] < 240)
+    m = om.astype(np.float32)
+    lisse = flou(a[:, :, 3] * m, 3.0) / np.maximum(flou(m, 3.0), 1e-3)
+    a[:, :, 3] = np.where(om, lisse, a[:, :, 3])
+    return a
 
 
 def ombre_douce(a):
@@ -68,10 +88,10 @@ for f in fichiers:
         continue
     m = 6
     x0, y0, x1, y1 = max(0, xs.min() - m), max(0, ys.min() - m), min(px, xs.max() + m + 1), min(px, ys.max() + m + 1)
-    a = ombre_douce(np.asarray(im.crop((x0, y0, x1, y1))).astype(np.float32))
-    c = Image.fromarray(a.astype(np.uint8), "RGBA")
+    a = ombre_douce(ombre_lisse(np.asarray(im.crop((x0, y0, x1, y1))).astype(np.float32)))
+    c = Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
     c = c.resize((max(1, round(c.size[0] * ECHELLE)), max(1, round(c.size[1] * ECHELLE))), Image.LANCZOS)
-    c.save(os.path.join(dst, f"{chat}-{anim}-{i}.webp"), "WEBP", quality=80, method=4)
+    c.save(os.path.join(dst, f"{chat}-{anim}-{i}.webp"), "WEBP", quality=76, alpha_quality=72, method=4)
     # taille en « focales » (indépendante de la résolution) et point du sol en fraction de l'image
     l = infos["chats"].setdefault(chat, {}).setdefault(anim, [])
     while len(l) <= int(i):

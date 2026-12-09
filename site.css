@@ -5478,6 +5478,9 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 .salle-prete .salle-chat { opacity: 1; }
 .salle-chat img { width: 100%; height: auto; display: block; user-select: none; pointer-events: none; transform-origin: 50% 85%; }
 .salle-chat img.miroir { transform: scaleX(-1); }
+/* l'image d'avant s'efface en un éclair quand le chat passe d'un mouvement à un autre : les raccords ne sautent pas */
+.salle-fondu { position: absolute; left: 0; top: 0; height: auto; pointer-events: none; user-select: none; opacity: 0; transition: opacity 0.16s linear; }
+.salle-fondu.miroir { transform: scaleX(-1); }
 .salle-chat.dort img { animation: salle-souffle 3.4s ease-in-out infinite; }
 .salle-chat.dort img.miroir { animation-name: salle-souffle-miroir; }
 @keyframes salle-souffle { 50% { transform: scale(1.012, 1.03); } }
@@ -5499,7 +5502,7 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 .salle-piece {
   position: absolute; left: 0; top: 0; aspect-ratio: 1 / 0.36; border-radius: 50%; pointer-events: none;
   background: radial-gradient(ellipse at 40% 35%, #fff1b0 0 12%, #f2c74e 34%, #c8901e 72%, #8a5a12 100%);
-  box-shadow: 0 2px 0 #7a4c0c, 0 3px 6px rgba(0, 0, 0, 0.45), 0 0 10px rgba(255, 205, 90, 0.35);
+  box-shadow: 0 2px 0 #7a4c0c, 0 3px 6px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 215, 110, 0.7);
   transform: rotate(var(--tour, 0deg));
 }
 .salle-legende { max-width: 760px; margin: 18px auto 0; text-align: center; color: rgba(255, 255, 255, 0.72); font-size: 15px; }
