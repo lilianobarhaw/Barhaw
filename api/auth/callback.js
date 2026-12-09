@@ -54,7 +54,7 @@ export async function GET(req) {
     const r = await lierValorant(String(c.id), acces, String(scope), c.username || "");
     h = retourValorant(r.code, r.code === "pas-riot" ? { compte: c.global_name || c.username || "", vus: r.vus } : {});
   }
-  else h = cookies.barhaw_retour === "valorant" ? retour("valorant", "#va-moi") : retour();
+  else h = cookies.barhaw_retour === "valorant" ? retour("valorant", "#va-moi") : cookies.barhaw_retour === "jeu-live" ? retour("jeu-live", "") : retour();
   h.append("Set-Cookie", cookie(COOKIE_SESSION, s.valeur, s.maxAge));
   return new Response(null, { status: 302, headers: h });
 }

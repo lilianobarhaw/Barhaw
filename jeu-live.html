@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr" class="sans-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeu live · Barhaw</title>
+<meta name="description" content="L'onglet Jeu live de Barhaw : des jeux pour les lives, pour tous les streameurs. Le premier : le tournoi de sons, où ton chat garde son son préféré, duel après duel.">
+<meta name="theme-color" content="#ff4f9a">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barhaw">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-750x1334.png">
+<script src="/appli/appli-tot.js"></script>
+<link rel="stylesheet" href="/polices/polices.css">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/appli/appli.css">
+<script src="/site.js" defer></script>
+<script src="/appli/appli.js" defer></script>
+<link rel="stylesheet" href="/sons-ecran.css">
+<link rel="stylesheet" href="/jeu-live.css">
+<script type="module" src="/js/jeu-live.js"></script>
+</head>
+<body class="mentions jl-page">
+<canvas id="ciel" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<a class="sauter" href="#jl-sons">Aller au jeu</a>
+
+<header class="entete" id="entete">
+  <a class="logo" href="/" aria-label="Barhaw, retour au site">
+    <img src="/img/chopper-visage.jpg" alt="" width="36" height="36">
+    <span>BARHAW</span>
+  </a>
+  <div class="entete-droite jl-haut-droite">
+    <div class="compte" id="compte"></div>
+    <a class="btn btn-contour btn-petit" href="/">← Le site</a>
+  </div>
+</header>
+
+<main id="contenu">
+  <div class="entete-section">
+    <p class="surtitre revele">Pour les streameurs</p>
+    <h1 class="titre-section revele">Jeu <span class="degrade">live.</span></h1>
+    <p class="sous revele">Des jeux à lancer pendant ton live : ton chat joue avec toi, en direct. Pour tous les streameurs, rien à installer, rien à relier.</p>
+  </div>
+
+  <div class="jl-jeux revele">
+    <a class="carte survol jl-jeu" href="#jl-sons">
+      <span class="jl-jeu-icone" aria-hidden="true">♪</span>
+      <div>
+        <span class="etiquette live">Nouveau</span>
+        <h2>Le tournoi de sons</h2>
+        <p>8 à 64 sons s'affrontent deux par deux : on écoute les extraits, ton chat tape 1 ou 2, et un seul finit champion.</p>
+        <span class="btn btn-plein btn-petit">Jouer</span>
+      </div>
+    </a>
+    <div class="carte jl-jeu bientot">
+      <span class="jl-jeu-icone" aria-hidden="true">?</span>
+      <div>
+        <h2>D'autres jeux arrivent</h2>
+        <p>L'onglet Jeu live va grandir : les prochains jeux pour les lives arrivent ici.</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="jl-partie" id="jl-sons" aria-labelledby="jl-sons-titre-section">
+    <div class="entete-section">
+      <p class="surtitre revele">Jeu n° 1</p>
+      <h2 class="titre-section revele" id="jl-sons-titre-section">Le tournoi de <span class="degrade">sons.</span></h2>
+      <p class="sous revele">Joue un tournoi tout seul, crée le tien avec les membres du Discord, ou lance-le en live : ton chat vote et l'écran passe dans OBS.</p>
+    </div>
+    <ol class="jl-etapes revele" aria-label="En live, en trois étapes">
+      <li><b>Choisis un tournoi</b> et clique sur « En live ».</li>
+      <li><b>Tape le nom de ta chaîne Twitch</b> : ton chat vote avec 1 ou 2.</li>
+      <li><b>Mets le lien dans OBS</b> (source « Navigateur ») : le duel s'affiche sur ton live.</li>
+    </ol>
+    <div class="jl-app" id="jl-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
+    <p class="jl-note">Les extraits de 30 secondes viennent de Deezer. Passer de la musique en live peut faire couper le son de ta rediff (VOD) sur Twitch : c'est le même risque que pour toute musique en live.</p>
+  </section>
+</main>
+
+<div class="jl-toast" id="jl-toast" role="status" hidden></div>
+<noscript><p class="jl-vide">Cette page a besoin de JavaScript.</p></noscript>
+</body>
+</html>

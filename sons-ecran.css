@@ -1,0 +1,110 @@
+/* L'écran du tournoi de sons (js/sons-ecran.js) : dans OBS (/obs?sons=<code>) et dans la régie de la page /jeu-live.
+   Un écran 16:9 de 128 × 72 em : la page qui le montre choisit la taille de 1 em (OBS : la source ; la régie : son cadre).
+   La D.A. du site : prune sombre, rose et violet, contours d'encre, ombres franches de BD, lignes de vitesse. */
+.se {
+  --se-rose: #ff4f9a; --se-rose-clair: #ff8fcb; --se-violet: #9b4dff; --se-violet-clair: #d1a6ff; --se-or: #ffcf5c;
+  --se-blanc: #fff0f7; --se-brume: #e3c1d9; --se-encre: #12050d; --se-ombre: #6f22c9;
+  --se-titre: "Dela Gothic One", "M PLUS Rounded 1c", "Hiragino Sans", system-ui, sans-serif;
+  --se-texte: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  position: relative; width: 128em; height: 72em; overflow: hidden; container-type: size;
+  font-family: var(--se-texte); font-weight: 800; color: var(--se-blanc); line-height: 1.2;
+}
+.se *, .se *::before, .se *::after { box-sizing: border-box; }
+.se [hidden] { display: none !important; }
+.se-panneau {
+  position: absolute; inset: 2.2em; display: grid; grid-template-rows: auto 1fr auto; gap: 1.6em; padding: 2.4em 3.4em 2.6em;
+  border-radius: 3.2em; border: 0.45em solid var(--se-encre);
+  background: radial-gradient(70em 40em at 50% 38%, rgba(155, 77, 255, 0.22), transparent 70%), linear-gradient(170deg, rgba(40, 16, 44, 0.94), rgba(23, 10, 22, 0.94));
+  box-shadow: 1.2em 1.3em 0 var(--se-ombre), 0 0 4em rgba(255, 79, 154, 0.35);
+}
+.se-lignes {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.5;
+  background: repeating-conic-gradient(from 0deg at 50% 46%, rgba(209, 166, 255, 0.09) 0deg 1.4deg, transparent 1.4deg 7deg);
+  -webkit-mask: radial-gradient(circle at 50% 46%, transparent 9em, #000 30em); mask: radial-gradient(circle at 50% 46%, transparent 9em, #000 30em);
+}
+.se-haut { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 2em; min-width: 0; }
+.se-marque { display: flex; align-items: center; gap: 1.6em; min-width: 0; }
+.se-marque b {
+  flex: none; padding: 0.5em 1.4em 0.6em; border-radius: 0.9em; rotate: -2deg; background: var(--se-rose); color: #fff;
+  border: 0.3em solid var(--se-encre); box-shadow: 0.45em 0.45em 0 var(--se-ombre); font-size: 1.7em; letter-spacing: 0.08em;
+}
+.se-nom { min-width: 0; font-family: var(--se-titre); font-weight: 400; font-size: 2.6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.se-tour { flex: none; display: flex; align-items: baseline; gap: 1em; }
+.se-tour-nom { font-family: var(--se-titre); font-weight: 400; font-size: 2.6em; color: var(--se-or); text-shadow: 0.12em 0.12em 0 var(--se-encre); }
+.se-tour-duel { font-size: 1.8em; color: var(--se-brume); }
+.se-scene { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 2.4em; min-height: 0; }
+.se-cote { position: relative; display: grid; justify-items: center; gap: 1.3em; min-width: 0; transition: opacity 0.4s, filter 0.4s; }
+.se-pochette-boite {
+  position: relative; width: 29em; height: 29em; border-radius: 2.2em; border: 0.5em solid var(--se-encre); background: #2a1230;
+  box-shadow: 1em 1em 0 var(--se-ombre); transition: box-shadow 0.3s, border-color 0.3s;
+}
+.se-b .se-pochette-boite { box-shadow: -1em 1em 0 var(--se-ombre); }
+.se-pochette, .se-sans-pochette { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 1.7em; object-fit: cover; }
+.se-sans-pochette { display: grid; place-items: center; background: linear-gradient(135deg, var(--se-rose), var(--se-violet)); font-size: 12em; color: rgba(255, 255, 255, 0.85); }
+.se-sans-pochette.grand { font-size: 16em; }
+.se-textes { display: grid; justify-items: center; gap: 0.4em; max-width: 100%; text-align: center; }
+.se-titre {
+  max-width: 100%; font-family: var(--se-titre); font-weight: 400; font-size: 3.2em; line-height: 1.15; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0.1em 0.1em 0 var(--se-encre);
+}
+.se-artiste { max-width: 100%; font-size: 2.1em; color: var(--se-brume); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.se-bas { display: flex; align-items: center; gap: 1.4em; width: 100%; max-width: 44em; }
+.se-touche {
+  flex: none; display: grid; justify-items: center; align-content: center; width: 7.4em; height: 7.4em; border-radius: 1.6em; rotate: -4deg;
+  background: var(--se-blanc); color: var(--se-encre); border: 0.4em solid var(--se-encre); box-shadow: 0.5em 0.5em 0 var(--se-rose);
+}
+.se-b .se-touche { rotate: 4deg; box-shadow: 0.5em 0.5em 0 var(--se-violet); }
+.se-touche small { font-size: 1.3em; letter-spacing: 0.12em; }
+.se-touche b { font-family: var(--se-titre); font-weight: 400; font-size: 4em; line-height: 1; }
+.se-votes { flex: 1; display: grid; gap: 0.5em; min-width: 0; }
+.se-barre { position: relative; display: flex; align-items: center; height: 4.4em; border-radius: 1.2em; border: 0.3em solid var(--se-encre); background: rgba(255, 170, 220, 0.1); overflow: hidden; }
+.se-fond { position: absolute; inset: 0; }
+.se-rempli { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(100deg, var(--se-rose-clair), var(--se-rose)); transition: width 0.6s cubic-bezier(.2, .8, .2, 1); }
+.se-b .se-rempli { background: linear-gradient(100deg, var(--se-violet-clair), var(--se-violet)); }
+.se-pct { position: relative; margin-left: auto; padding: 0 0.7em; font-family: var(--se-titre); font-weight: 400; font-size: 2.4em; text-shadow: 0.1em 0.1em 0 var(--se-encre); }
+.se-nb { font-size: 1.6em; color: var(--se-brume); }
+.se:not([data-phase="vote"]):not([data-phase="resultat"]) .se-bas { visibility: hidden; }
+.se-vs { display: grid; place-items: center; rotate: -6deg; pointer-events: none; }
+.se-vs span {
+  font-family: var(--se-titre); font-weight: 400; font-size: 11em; line-height: 1; color: var(--se-or);
+  -webkit-text-stroke: 0.06em var(--se-encre); paint-order: stroke fill; text-shadow: 0.08em 0.08em 0 var(--se-rose), 0 0 0.4em rgba(255, 207, 92, 0.5);
+}
+/* l'extrait qui passe */
+.se-eq { position: absolute; left: 50%; bottom: -2.4em; translate: -50% 0; display: none; align-items: flex-end; gap: 0.5em; height: 4.4em; padding: 0.8em 1.4em; border-radius: 99em; background: var(--se-encre); }
+.se-eq i { width: 0.8em; height: 30%; border-radius: 0.4em; background: var(--se-rose-clair); animation: se-eq 0.9s ease-in-out infinite; }
+.se-eq i:nth-child(2) { animation-delay: -0.3s; } .se-eq i:nth-child(3) { animation-delay: -0.6s; } .se-eq i:nth-child(4) { animation-delay: -0.15s; } .se-eq i:nth-child(5) { animation-delay: -0.45s; }
+@keyframes se-eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+.se-cote.ecoute .se-eq { display: flex; }
+.se-cote.ecoute .se-pochette-boite { border-color: var(--se-rose-clair); box-shadow: 1em 1em 0 var(--se-ombre), 0 0 3em rgba(255, 143, 203, 0.75); animation: se-pulse 1.2s ease-in-out infinite; }
+@keyframes se-pulse { 50% { transform: scale(1.025); } }
+.se-cote.tete .se-barre { border-color: var(--se-or); box-shadow: 0 0 1.6em rgba(255, 207, 92, 0.55); }
+/* le résultat */
+.se-couronne { position: absolute; right: -0.35em; top: -0.55em; display: none; font-size: 6em; line-height: 1; color: var(--se-or); text-shadow: 0.06em 0.06em 0 var(--se-encre); rotate: 16deg; z-index: 2; }
+.se-couronne.grand { display: block; right: auto; left: 50%; translate: -50% 0; top: -0.62em; font-size: 7em; rotate: -8deg; }
+.se-cote.gagnant .se-couronne { display: block; }
+.se-cote.gagnant .se-pochette-boite { border-color: var(--se-or); box-shadow: 1em 1em 0 #c2286e, 0 0 4em rgba(255, 207, 92, 0.8); }
+.se-cote.perdant { opacity: 0.38; filter: grayscale(0.7); }
+/* le pied : le temps et la consigne */
+.se-pied { position: relative; display: flex; align-items: center; justify-content: center; gap: 2.4em; min-height: 6.4em; }
+.se-chrono { position: relative; display: grid; place-items: center; min-width: 14em; height: 6.4em; padding: 0 2em; border-radius: 99em; overflow: hidden; background: var(--se-blanc); color: var(--se-encre); border: 0.4em solid var(--se-encre); box-shadow: 0.6em 0.6em 0 var(--se-ombre); }
+.se-chrono-jauge { position: absolute; left: 0; bottom: 0; width: 100%; height: 0.8em; background: linear-gradient(100deg, var(--se-rose), var(--se-violet)); transform-origin: left center; }
+.se-chrono-texte { position: relative; font-family: var(--se-titre); font-weight: 400; font-size: 3.8em; line-height: 1; }
+.se-chrono.vite { background: var(--se-rose); color: #fff; animation: se-vite 0.5s ease-in-out infinite alternate; }
+@keyframes se-vite { to { transform: scale(1.08); } }
+.se-consigne { font-family: var(--se-titre); font-weight: 400; font-size: 2.9em; text-align: center; text-shadow: 0.1em 0.1em 0 var(--se-encre); }
+.se-consigne.fort { color: var(--se-or); font-size: 3.4em; }
+/* le champion */
+.se-panneau.fini { grid-template-rows: 1fr; place-items: center; }
+.se-champion { position: relative; display: grid; justify-items: center; gap: 1.2em; text-align: center; }
+.se-champ-sur { padding: 0.3em 1.3em 0.4em; border-radius: 0.6em; rotate: -3deg; background: var(--se-or); color: var(--se-encre); border: 0.12em solid var(--se-encre); box-shadow: 0.18em 0.18em 0 var(--se-rose); font-family: var(--se-titre); font-weight: 400; font-size: 3em; letter-spacing: 0.08em; }
+.se-champ-boite { position: relative; width: 30em; height: 30em; margin-top: 4.4em; }
+.se-champ-boite > img, .se-champ-boite > .se-sans-pochette { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 2.4em; border: 0.6em solid var(--se-or); box-shadow: 1.2em 1.2em 0 #c2286e, 0 0 5em rgba(255, 207, 92, 0.7); object-fit: cover; }
+.se-rayons { position: absolute; inset: -16em; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 207, 92, 0.22) 0deg 8deg, transparent 8deg 20deg); -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: se-tourne 24s linear infinite; }
+@keyframes se-tourne { to { transform: rotate(360deg); } }
+.se-champ-titre { max-width: 100em; font-family: var(--se-titre); font-weight: 400; font-size: 4.6em; line-height: 1.1; text-shadow: 0.1em 0.1em 0 var(--se-encre); overflow-wrap: anywhere; }
+.se-champ-artiste { font-size: 2.6em; color: var(--se-brume); }
+.se-champ-tournoi { font-size: 1.8em; color: var(--se-violet-clair); }
+.se-confettis { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+.se-confettis i { position: absolute; top: -2em; width: 1.2em; height: 0.7em; border-radius: 0.2em; }
+.se-confettis i.rond { width: 0.9em; height: 0.9em; border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) { .se *, .se *::before { animation: none !important; } }
