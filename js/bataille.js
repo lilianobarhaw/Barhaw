@@ -1,4 +1,4 @@
-// L'ÎLE SANS RETOUR EN DIRECT (la page /jeu-live, jeu n° 4), pour tous les streameurs : la régie. Elle lit le chat Twitch
+// L'ÎLE SANS RETOUR EN DIRECT (la page /jeu-live, jeu n° 3), pour tous les streameurs : la régie. Elle lit le chat Twitch
 // de la chaîne (comme un spectateur, sans compte : js/jeux-commun.js) et passe au bot ce que tape le chat : « !jouer »
 // (débarquer sur l'île), « !attaque » (lancer son pouvoir quand sa jauge brille), « !parie pseudo » (parier sur un pirate,
 // pour ceux qui ne jouent pas). Le bot joue la bataille (js/bataille-moteur.js, le même fichier) et l'envoie à la page OBS
