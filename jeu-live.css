@@ -1,0 +1,330 @@
+/* L'onglet « Jeu live » (la page /jeu-live) : les jeux pour les lives, et le premier, le tournoi de sons (js/jeu-live.js).
+   Les mêmes pièces que le site (site.css : cartes, boutons, onglets, surtitres), et la D.A. manga : contours d'encre,
+   ombres franches, lignes de vitesse. L'écran du live (le duel tel que le voit le chat) est dans sons-ecran.css. */
+.jl-page main { padding-bottom: 80px; }
+.jl-page .entete-section { margin-bottom: 26px; }
+.jl-haut-droite { display: flex; align-items: center; gap: 14px; }
+.jl-haut-droite .btn { white-space: nowrap; }
+
+/* ---------- les jeux de l'onglet ---------- */
+.jl-jeux { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; }
+.jl-jeu { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 22px 24px; overflow: hidden; }
+.jl-jeu::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
+  background: repeating-conic-gradient(from 0deg at 12% 50%, rgba(209, 166, 255, 0.08) 0deg 1.5deg, transparent 1.5deg 8deg);
+}
+.jl-jeu > * { position: relative; }
+.jl-jeu-icone {
+  display: grid; place-items: center; width: 86px; height: 86px; rotate: -6deg; border-radius: 22px; border: 3px solid var(--encre);
+  background: var(--degrade); box-shadow: 4px 4px 0 var(--encre); font-family: var(--sfx); font-size: 40px; color: #fff; -webkit-text-stroke: 1px var(--encre);
+}
+.jl-jeu h2 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(22px, 2.6vw, 30px); line-height: 1.15; }
+.jl-jeu p { margin: 6px 0 12px; color: var(--brume); font-size: 15px; }
+.jl-jeu .etiquette { margin-right: 8px; }
+.jl-jeu.bientot { opacity: 0.8; border-style: dashed; }
+.jl-jeu.bientot .jl-jeu-icone { background: #2a1230; color: var(--terne); box-shadow: 4px 4px 0 rgba(155, 77, 255, 0.5); }
+
+/* ---------- la partie du tournoi de sons ---------- */
+.jl-partie { padding-top: clamp(50px, 6vw, 80px); }
+.jl-partie > .entete-section { margin-bottom: 18px; }
+.jl-etapes { list-style: none; margin: 0 0 26px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: etape; }
+.jl-etapes li { position: relative; padding: 16px 16px 14px 58px; border-radius: 16px; background: var(--verre); border: 1.5px solid var(--ligne-douce); color: var(--brume); font-size: 14px; counter-increment: etape; }
+.jl-etapes li::before {
+  content: counter(etape); position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 32px; height: 32px; rotate: -6deg;
+  border-radius: 10px; border: 2.5px solid var(--encre); background: var(--degrade); box-shadow: 2px 2px 0 var(--encre); font-family: var(--sfx); font-size: 17px; color: #fff;
+}
+.jl-etapes b { color: var(--blanc); }
+.jl-app { min-height: 320px; }
+.jl-attente, .jl-vide { margin: 30px 0; color: var(--terne); text-align: center; }
+.jl-sous { margin: 4px 0 0; color: var(--brume); font-size: 15px; }
+.jl-meta { margin: 6px 0 0; color: var(--terne); font-size: 13px; }
+.jl-note { margin: 12px 0 0; color: var(--terne); font-size: 13px; }
+.jl-titre-vue { margin: 6px 0 20px; }
+.jl-titre-vue h2, .jl-fiche h2, .jl-invite h2 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(24px, 3vw, 34px); line-height: 1.15; }
+.jl-h3, .jl-classement h3, .jl-liste-sons h3, .jl-rg-bloc h3 { margin: 26px 0 10px; font-family: var(--titre); font-weight: 400; font-size: 20px; }
+.jl-classement h3, .jl-liste-sons h3, .jl-rg-bloc h3 { margin-top: 0; }
+.jl-retour { display: inline-block; margin: 0 0 14px; font-family: var(--fort); font-weight: 800; font-size: 14px; color: var(--terne); }
+.jl-retour:hover { color: var(--blanc); }
+.jl-lien { padding: 4px 2px; border: 0; background: none; color: var(--violet-clair); font-family: var(--fort); font-weight: 800; font-size: 13.5px; cursor: pointer; }
+.jl-lien:hover { color: var(--blanc); }
+.jl-lien:disabled { opacity: 0.4; cursor: default; }
+.jl-champ { width: 100%; padding: 11px 14px; border-radius: 12px; border: 2px solid var(--ligne); background: rgba(255, 255, 255, 0.06); color: var(--blanc); font: inherit; font-weight: 600; font-size: 15px; }
+.jl-champ::placeholder { color: var(--terne); }
+.jl-champ:focus-visible { outline: 3px solid var(--violet-clair); outline-offset: 2px; border-color: var(--rose); }
+.jl-select { padding: 6px 8px; border-radius: 10px; border: 2px solid var(--ligne); background: #2a1230; color: var(--blanc); font: inherit; font-weight: 700; font-size: 13.5px; }
+.jl-ligne-champ { display: flex; align-items: center; gap: 8px; }
+.jl-etiquette { display: block; margin: 14px 0 6px; font-family: var(--fort); font-weight: 800; font-size: 12.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brume); }
+.jl-etiquette:first-child { margin-top: 0; }
+.jl-onglets { flex-wrap: wrap; }
+kbd { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 6px; border: 1.5px solid rgba(18, 5, 13, 0.6); background: rgba(255, 255, 255, 0.25); font-family: var(--fort); font-size: 11px; font-weight: 800; line-height: 1.4; }
+
+/* ---------- la liste des tournois ---------- */
+.jl-barre { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 26px 0 18px; flex-wrap: wrap; }
+.jl-barre-gauche { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.jl-barre-gauche .jl-champ { max-width: 320px; }
+.jl-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.jl-carte { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+.jl-carte-lien { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.jl-carte-actions { position: relative; z-index: 2; display: flex; gap: 8px; padding: 0 16px 16px; }
+.jl-carte-actions .btn { flex: 1; }
+.jl-carte-corps { display: grid; align-content: start; gap: 2px; padding: 12px 16px 12px; }
+.jl-carte h3 { margin: 4px 0 0; font-family: var(--titre); font-weight: 400; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.jl-carte-haut { display: flex; gap: 8px; align-items: center; }
+.jl-taille { display: inline-block; width: fit-content; margin: 0; padding: 1px 9px; border-radius: 7px; background: var(--rose); color: #fff; border: 2px solid var(--encre); font-family: var(--fort); font-weight: 800; font-size: 11.5px; letter-spacing: 0.04em; }
+.jl-vedette { color: var(--or, #ffcf5c); font-weight: 800; font-size: 12px; }
+.jl-carte.vedette { border-color: rgba(255, 207, 92, 0.55); box-shadow: 0 0 22px rgba(255, 207, 92, 0.18); }
+.jl-carte.cachee { opacity: 0.65; }
+.jl-artistes { margin: 2px 0 0; color: var(--brume); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jl-mosaique { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; background: #2a1230; border-bottom: 2px solid var(--encre); overflow: hidden; }
+.jl-mosaique img, .jl-mosaique span { width: 100%; height: 100%; object-fit: cover; }
+.jl-mosaique span { display: grid; place-items: center; background: linear-gradient(135deg, rgba(255, 79, 154, 0.35), rgba(155, 77, 255, 0.35)); color: rgba(255, 255, 255, 0.7); font-size: 22px; }
+.jl-mosaique.grand { grid-template-columns: 1fr 1fr; aspect-ratio: 1; width: 220px; flex: none; border: 3px solid var(--encre); border-radius: 18px; overflow: hidden; box-shadow: 6px 6px 0 var(--ombre); }
+.jl-caches { margin-top: 30px; }
+.jl-caches summary { cursor: pointer; color: var(--terne); font-weight: 800; margin-bottom: 14px; }
+
+/* ---------- le VS du jour (Discord) ---------- */
+.jl-vs { display: grid; gap: 14px; padding: 18px 22px 18px; margin-bottom: 8px; transition: box-shadow 0.6s, border-color 0.6s; }
+.jl-vs.eclaire { border-color: var(--rose); box-shadow: 0 0 34px rgba(255, 79, 154, 0.45); }
+.jl-vs .surtitre { margin: 0; }
+.jl-vs-tete { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.jl-vs-info { margin: 0; font-weight: 800; color: var(--brume); }
+.jl-vs-duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; }
+.jl-vs-son { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; min-width: 0; }
+.jl-vs-son.b { grid-template-columns: minmax(0, 1fr) auto; text-align: right; }
+.jl-vs-son.b .jl-vs-image { order: 2; }
+.jl-vs-image { position: relative; width: 96px; height: 96px; flex: none; }
+.jl-vs-image .jl-pochette { width: 100%; height: 100%; border-radius: 14px; border: 3px solid var(--encre); box-shadow: 4px 4px 0 var(--ombre); object-fit: cover; }
+.jl-vs-image .jl-ecoute { position: absolute; right: -10px; bottom: -10px; }
+.jl-vs-textes { display: grid; min-width: 0; }
+.jl-vs-textes b { font-family: var(--titre); font-weight: 400; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.jl-vs-textes span { color: var(--brume); font-size: 14px; }
+.jl-vs-rond { font-size: 16px; }
+.jl-vs-vs { font-family: var(--sfx); font-size: 40px; color: var(--or, #ffcf5c); -webkit-text-stroke: 2px var(--encre); paint-order: stroke fill; rotate: -8deg; text-shadow: 3px 3px 0 var(--rose); }
+.jl-vs-pied { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.jl-vs-pied p { margin: 0; color: var(--brume); font-size: 14.5px; }
+.jl-vs-hier { margin: 0; color: var(--terne); font-size: 13px; }
+.jl-vs-champion { display: flex; align-items: center; gap: 16px; }
+.jl-vs-champion .jl-pochette { width: 96px; height: 96px; border-radius: 14px; border: 3px solid var(--or, #ffcf5c); object-fit: cover; }
+.jl-vs-champion p { margin: 4px 0 0; color: var(--brume); }
+
+/* ---------- les boutons d'écoute (▶, avec l'anneau du temps) ---------- */
+.jl-ecoute {
+  --p: 0; position: relative; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 3px solid var(--encre); background: var(--blanc); color: var(--encre); box-shadow: 3px 3px 0 var(--ombre); transition: transform 0.15s var(--doux);
+}
+.jl-ecoute:hover { transform: scale(1.08); }
+.jl-ecoute.petit { width: 36px; height: 36px; border-width: 2px; box-shadow: 2px 2px 0 var(--ombre); }
+.jl-anneau { position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(var(--rose) calc(var(--p) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%); mask: radial-gradient(circle, transparent 58%, #000 60%); pointer-events: none; }
+.jl-ecoute-icone { width: 0; height: 0; margin-left: 4px; border-style: solid; border-width: 9px 0 9px 15px; border-color: transparent transparent transparent currentColor; }
+.jl-ecoute.petit .jl-ecoute-icone { border-width: 6px 0 6px 10px; margin-left: 3px; }
+.jl-ecoute.joue { background: var(--rose); color: #fff; }
+.jl-ecoute.joue .jl-ecoute-icone { width: 14px; height: 14px; margin: 0; border: 0; background: linear-gradient(90deg, currentColor 0 35%, transparent 35% 65%, currentColor 65%); }
+.jl-ecoute.petit.joue .jl-ecoute-icone { width: 10px; height: 10px; }
+
+/* ---------- le lecteur Spotify (en bas à gauche, le temps d'écouter) ---------- */
+.jl-lecteur {
+  position: fixed; left: clamp(10px, 2vw, 24px); bottom: clamp(10px, 2vw, 22px); z-index: 50; width: min(330px, calc(100vw - 20px));
+  padding: 6px; border-radius: 18px; background: var(--nuit); border: 2px solid var(--violet); box-shadow: 4px 4px 0 var(--ombre);
+  animation: monter 0.5s var(--doux);
+}
+.jl-lecteur[hidden] { display: none; }
+.jl-lecteur-cadre { height: 80px; border-radius: 12px; overflow: hidden; background: #282828; }
+.jl-lecteur-cadre iframe { display: block; width: 100%; height: 80px; border: 0; border-radius: 12px; }
+.jl-lecteur-fermer {
+  position: absolute; top: -13px; right: -13px; width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+  border: 2px solid var(--encre); background: var(--papier); color: var(--encre); font-weight: 800; font-size: 13px; box-shadow: 2px 2px 0 var(--violet);
+}
+.jl-lecteur-aide { margin: 7px 6px 2px; color: #ffcf5c; font-weight: 800; font-size: 13.5px; }
+.jl-lecteur-aide[hidden] { display: none; }
+body.jl-avec-lecteur { padding-bottom: 120px; }
+
+/* ---------- la fiche d'un tournoi ---------- */
+.jl-fiche { display: flex; gap: 26px; align-items: center; padding: 22px; }
+.jl-fiche-texte { min-width: 0; }
+.jl-fiche h2 { margin-top: 8px; overflow-wrap: anywhere; }
+.jl-fiche-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.jl-outils { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1.5px dashed var(--ligne); }
+.jl-danger { border-color: rgba(255, 110, 140, 0.7) !important; color: #ffb3c4 !important; }
+.jl-deux { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; align-items: start; }
+.jl-classement, .jl-liste-sons { padding: 20px 20px 16px; }
+.jl-podium, .jl-liste-sons ol, .jl-choisis { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.jl-podium li, .jl-liste-sons li, .jl-choisis li, .jl-resultat { display: grid; grid-template-columns: 28px 46px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: var(--verre); }
+.jl-liste-sons li, .jl-choisis li { grid-template-columns: 28px 46px minmax(0, 1fr) auto auto; }
+.jl-liste-sons li { grid-template-columns: 28px 46px minmax(0, 1fr) auto; }
+.jl-choisis li.jl-vide { display: block; text-align: left; margin: 0; background: none; color: var(--terne); }
+.jl-resultat { grid-template-columns: 46px minmax(0, 1fr) auto auto; }
+.jl-rang { font-family: var(--titre); font-weight: 400; font-size: 15px; text-align: center; color: var(--terne); }
+.jl-podium .place-1 { background: linear-gradient(100deg, rgba(255, 207, 92, 0.22), var(--verre)); }
+.jl-podium .place-1 .jl-rang { color: #ffcf5c; } .jl-podium .place-2 .jl-rang { color: #e4e8f2; } .jl-podium .place-3 .jl-rang { color: #e8a36a; }
+.jl-mini { width: 46px; height: 46px; border-radius: 9px; border: 2px solid var(--encre); object-fit: cover; }
+span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl-champion-pochette { display: grid; place-items: center; background: linear-gradient(135deg, var(--rose), var(--violet)); color: #fff; }
+.jl-ligne-texte { display: grid; min-width: 0; line-height: 1.3; }
+.jl-ligne-texte b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jl-ligne-texte span { color: var(--terne); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jl-stats { display: flex; align-items: center; gap: 10px; }
+.jl-couronnes { color: #ffcf5c; font-weight: 800; font-size: 13.5px; white-space: nowrap; }
+.jl-taux { position: relative; display: block; width: 74px; height: 18px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.jl-taux i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--degrade); }
+.jl-taux small { position: relative; display: block; text-align: center; font-size: 11.5px; font-weight: 800; line-height: 18px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.jl-discord-champ { margin: 14px 0 0; color: var(--brume); font-size: 14px; }
+.jl-liste-sons ol { max-height: 560px; overflow: auto; padding-right: 4px; }
+
+/* ---------- une partie : le duel ---------- */
+.jl-partie-haut { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.jl-partie-haut .jl-retour { margin: 0; }
+.jl-partie-info { display: grid; text-align: center; }
+.jl-partie-info b { font-family: var(--titre); font-weight: 400; font-size: 18px; }
+.jl-partie-info span { color: #ffcf5c; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; font-size: 13px; }
+.jl-partie-cale { width: 140px; }
+.jl-progres { position: relative; height: 8px; margin: 14px 0 22px; border-radius: 99px; background: rgba(255, 170, 220, 0.12); overflow: hidden; }
+.jl-progres i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--degrade); transition: width 0.4s var(--doux); }
+.jl-duel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: clamp(12px, 3vw, 36px); }
+.jl-duel::before {
+  content: ""; position: absolute; inset: -20px -10px; z-index: -1; pointer-events: none; opacity: 0.6;
+  background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(209, 166, 255, 0.1) 0deg 1.4deg, transparent 1.4deg 7deg);
+  -webkit-mask: radial-gradient(circle at 50% 45%, transparent 60px, #000 60%); mask: radial-gradient(circle at 50% 45%, transparent 60px, #000 60%);
+}
+.jl-duel-cote { display: grid; justify-items: center; gap: 14px; min-width: 0; transition: transform 0.4s var(--doux), opacity 0.4s; }
+.jl-duel-image { position: relative; width: min(100%, 340px); aspect-ratio: 1; }
+.jl-duel-pochette { width: 100%; height: 100%; border-radius: 22px; border: 4px solid var(--encre); box-shadow: 8px 8px 0 var(--ombre); object-fit: cover; font-size: 80px; }
+.jl-duel-cote.b .jl-duel-pochette { box-shadow: -8px 8px 0 var(--ombre); }
+.jl-duel-image .jl-ecoute { position: absolute; right: 14px; bottom: 14px; width: 64px; height: 64px; }
+.jl-duel-image .jl-ecoute .jl-ecoute-icone { border-width: 11px 0 11px 18px; }
+.jl-duel-textes { display: grid; justify-items: center; text-align: center; max-width: 100%; }
+.jl-duel-textes b { font-family: var(--titre); font-weight: 400; font-size: clamp(18px, 2.2vw, 26px); line-height: 1.2; overflow-wrap: anywhere; }
+.jl-duel-textes span { color: var(--brume); }
+.jl-garder { width: min(100%, 340px); }
+.jl-duel-vs { justify-self: center; z-index: 2; pointer-events: none; }
+.jl-duel-vs span { display: block; font-family: var(--sfx); font-size: clamp(40px, 6vw, 84px); line-height: 1; color: #ffcf5c; -webkit-text-stroke: 3px var(--encre); paint-order: stroke fill; rotate: -8deg; text-shadow: 5px 5px 0 var(--rose); }
+.jl-duel.finale .jl-duel-vs span { color: #fff; text-shadow: 5px 5px 0 #ffcf5c; }
+.jl-duel.garde-a .jl-duel-cote.a, .jl-duel.garde-b .jl-duel-cote.b { transform: scale(1.06); }
+.jl-duel.garde-a .jl-duel-cote.b, .jl-duel.garde-b .jl-duel-cote.a { opacity: 0.2; transform: scale(0.92); }
+.jl-partie-bas { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+.jl-astuce { margin: 0; color: var(--terne); font-size: 13px; }
+
+/* ---------- le champion et le tableau ---------- */
+.jl-champion { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 34px; align-items: center; padding: 30px; overflow: hidden; }
+.jl-champion-image { position: relative; width: 260px; height: 260px; }
+.jl-champion-pochette { position: relative; width: 100%; height: 100%; border-radius: 22px; border: 5px solid #ffcf5c; box-shadow: 9px 9px 0 var(--rose-fonce), 0 0 40px rgba(255, 207, 92, 0.5); object-fit: cover; font-size: 80px; }
+.jl-rayons { position: absolute; inset: -110px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 207, 92, 0.2) 0deg 8deg, transparent 8deg 20deg); -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: jl-tourne 24s linear infinite; }
+@keyframes jl-tourne { to { transform: rotate(360deg); } }
+.jl-couronne { position: absolute; left: 50%; top: -46px; translate: -50% 0; rotate: -8deg; font-size: 62px; line-height: 1; color: #ffcf5c; text-shadow: 3px 3px 0 var(--encre); }
+.jl-champion-image .jl-ecoute { position: absolute; right: -12px; bottom: -12px; }
+.jl-champion-texte h2 { margin: 10px 0 0; font-family: var(--titre); font-weight: 400; font-size: clamp(26px, 3.6vw, 44px); line-height: 1.1; overflow-wrap: anywhere; }
+.jl-note-partie { margin: 12px 0 0; color: #ffcf5c; font-weight: 800; }
+.jl-note-partie:empty { display: none; }
+.jl-note-partie a { text-decoration: underline; }
+.jl-tableau { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 14px; max-height: 76vh; overflow-y: auto; }
+.jl-tb-colonne { flex: none; width: 190px; display: grid; grid-template-rows: auto 1fr; gap: 8px; }
+.jl-tb-colonne h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 4px 0; background: var(--vide); font-family: var(--fort); font-weight: 800; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brume); }
+.jl-tb-duels { display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+.jl-tb-duel { display: grid; gap: 3px; padding: 5px; border-radius: 10px; background: var(--verre); border: 1.5px solid var(--ligne-douce); }
+.jl-tb-son { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 7px; padding: 3px 5px; border-radius: 7px; color: var(--terne); font-size: 12.5px; opacity: 0.6; }
+.jl-tb-son span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jl-tb-son.gagne { opacity: 1; color: var(--blanc); font-weight: 800; background: rgba(255, 79, 154, 0.16); }
+.jl-tb-image { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; font-size: 12px; }
+.jl-tb-colonne.champion .jl-tb-son { grid-template-columns: 48px minmax(0, 1fr); padding: 8px; background: rgba(255, 207, 92, 0.16); border: 2px solid #ffcf5c; font-size: 14px; }
+.jl-tb-colonne.champion .jl-tb-image { width: 48px; height: 48px; }
+.jl-tb-colonne.champion .jl-tb-son span { white-space: normal; overflow-wrap: anywhere; }
+.jl-confettis { position: fixed; inset: 0; z-index: 80; overflow: hidden; pointer-events: none; }
+.jl-confettis i { position: absolute; top: -20px; width: 11px; height: 7px; border-radius: 2px; }
+.jl-confettis i.rond { width: 9px; height: 9px; border-radius: 50%; }
+
+/* ---------- créer ---------- */
+.jl-invite { padding: 26px; display: grid; gap: 12px; justify-items: start; max-width: 640px; }
+.jl-creer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.jl-creer-gauche, .jl-creer-droite { padding: 20px; }
+.jl-creer-liste-tete { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.jl-compteur { margin: 0 auto 0 0; font-family: var(--titre); font-weight: 400; font-size: 18px; }
+.jl-compteur.plein { color: #7ff0b0; }
+.jl-choisis { max-height: 520px; overflow: auto; margin-bottom: 16px; padding-right: 4px; }
+.jl-retirer { width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--ligne); background: none; color: var(--terne); cursor: pointer; font-weight: 800; }
+.jl-retirer:hover { color: #fff; border-color: var(--rose); }
+.jl-resultats { display: grid; gap: 6px; margin-top: 10px; max-height: 420px; overflow: auto; padding-right: 4px; }
+.jl-resultats .jl-attente, .jl-resultats .jl-vide { margin: 10px 0; text-align: left; }
+.jl-resultats-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 8px 10px 8px 14px; border-radius: 12px; border: 1.5px dashed var(--ligne); }
+.jl-resultats-tete[hidden] { display: none; }
+.jl-resultats-tete p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.jl-resultats-tete span { color: var(--brume); }
+.jl-creer-droite .jl-ligne-champ { margin-top: 0; }
+.jl-creer .btn[disabled] { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+/* ---------- la régie du live ---------- */
+.jl-regie { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 18px; align-items: start; }
+.jl-regie-ecran { position: sticky; top: calc(var(--entete) + 12px); }
+.jl-ecran-cadre { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #1b1d26 repeating-conic-gradient(#20222c 0 25%, #1b1d26 0 50%) 0 0 / 24px 24px; border: 2px solid var(--ligne-douce); }
+.jl-ecran-cadre .se { position: absolute; left: 0; top: 0; }
+.jl-regie-cote { display: grid; gap: 14px; }
+.jl-rg-bloc { padding: 16px 18px; }
+.jl-rg-bloc .jl-sous { font-size: 13.5px; margin-bottom: 10px; }
+.jl-diese { font-family: var(--titre); font-size: 20px; color: var(--terne); }
+.jl-statut { display: block; margin-top: 10px; color: var(--terne); font-size: 13.5px; font-weight: 700; }
+.jl-statut::before { content: "●"; margin-right: 6px; color: var(--terne); }
+.jl-statut.ok { color: #9ff3c3; } .jl-statut.ok::before { color: #3ee08a; }
+.jl-statut.attente::before { color: #ffcf5c; }
+.jl-lien-obs { font-size: 12.5px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.jl-rg-tour { margin: 0 0 8px; color: #ffcf5c; font-weight: 800; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+.jl-rg-son { display: grid; grid-template-columns: auto 46px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px; margin-bottom: 8px; border-radius: 12px; background: var(--verre); border: 2px solid transparent; }
+.jl-rg-son .jl-ecoute { width: 40px; height: 40px; border-width: 2px; }
+.jl-rg-son .jl-ecoute .jl-ecoute-icone { border-width: 7px 0 7px 11px; }
+.jl-rg-son.joue { border-color: var(--rose-clair, #ff8fcb); }
+.jl-rg-son.gagne { border-color: #ffcf5c; background: rgba(255, 207, 92, 0.14); }
+.jl-rg-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.jl-regie-votes { margin-top: 14px; display: grid; gap: 6px; }
+.jl-rg-etat { margin: 0; color: var(--brume); font-size: 14px; font-weight: 700; }
+.jl-rg-etat.vote { color: #ffcf5c; }
+.jl-rg-vote { display: grid; grid-template-columns: 26px minmax(0, 1fr) 92px; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; }
+.jl-rg-vote b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--blanc); color: var(--encre); font-family: var(--titre); font-weight: 400; }
+.jl-rg-barre { position: relative; height: 14px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.jl-rg-barre i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(100deg, #ff8fcb, var(--rose)); transition: width 0.4s var(--doux); }
+.jl-rg-vote.b .jl-rg-barre i { background: linear-gradient(100deg, var(--violet-clair), var(--violet)); }
+.jl-rg-reglages { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1.5px dashed var(--ligne); font-size: 13.5px; color: var(--brume); }
+.jl-rg-bas { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.jl-rg-bas .btn.actif { background: var(--degrade); color: #fff; }
+.jl-rg-fini { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; }
+.jl-rg-fini > div { display: grid; }
+.jl-rg-fini span { color: var(--terne); font-size: 13px; }
+.jl-rg-fini .btn { grid-column: 1 / -1; justify-self: start; }
+
+/* ---------- les messages ---------- */
+.jl-toast { position: fixed; left: 50%; bottom: 22px; z-index: 90; translate: -50% 0; max-width: min(560px, calc(100vw - 30px)); }
+.jl-toast p { margin: 0; padding: 12px 18px; border-radius: 14px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre); box-shadow: 4px 4px 0 var(--violet); font-weight: 800; font-size: 14.5px; }
+.jl-toast p.erreur { box-shadow: 4px 4px 0 var(--rose); }
+
+/* ---------- petits écrans ---------- */
+@media (max-width: 1080px) {
+  .jl-regie { grid-template-columns: minmax(0, 1fr); }
+  .jl-regie-ecran { position: static; }
+  .jl-deux, .jl-creer { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .jl-jeux, .jl-etapes { grid-template-columns: minmax(0, 1fr); }
+  .jl-jeu { grid-template-columns: minmax(0, 1fr); }
+  .jl-fiche, .jl-champion { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .jl-fiche-actions { justify-content: center; }
+  .jl-champion-image { width: 210px; height: 210px; margin-top: 40px; }
+  .jl-duel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  .jl-duel-vs { position: absolute; left: 50%; top: 22vw; translate: -50% -50%; }
+  .jl-duel-vs span { font-size: 40px; -webkit-text-stroke-width: 2px; text-shadow: 3px 3px 0 var(--rose); }
+  .jl-duel-image { width: 100%; }
+  .jl-duel-pochette { border-width: 3px; border-radius: 16px; box-shadow: 5px 5px 0 var(--ombre); }
+  .jl-duel-cote.b .jl-duel-pochette { box-shadow: -5px 5px 0 var(--ombre); }
+  .jl-duel-image .jl-ecoute { right: 8px; bottom: 8px; width: 50px; height: 50px; }
+  .jl-duel-textes b { font-size: 16px; }
+  .jl-duel-textes span { font-size: 13px; }
+  .jl-garder { padding: 11px 10px; font-size: 14.5px; }
+  .jl-garder .jl-long, .jl-garder kbd { display: none; }
+  .jl-barre, .jl-barre-gauche { flex-direction: column; align-items: stretch; }
+  .jl-onglets { display: flex; width: fit-content; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .jl-onglets .onglet { flex: none; }
+  .jl-vs-duel { grid-template-columns: minmax(0, 1fr); }
+  .jl-vs-son.b { grid-template-columns: auto minmax(0, 1fr); text-align: left; }
+  .jl-vs-son.b .jl-vs-image { order: 0; }
+  .jl-vs-vs { justify-self: center; font-size: 30px; }
+  .jl-barre-gauche .jl-champ { max-width: none; }
+  .jl-astuce { display: none; }
+  .jl-partie-cale { display: none; }
+  .jl-lecteur { left: 8px; bottom: 8px; width: calc(100vw - 16px); }
+  .jl-lecteur-fermer { right: 6px; top: -15px; }
+}
+@media (prefers-reduced-motion: reduce) { .jl-rayons { animation: none; } }

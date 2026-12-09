@@ -386,6 +386,10 @@ html.w-objectifs { font-size: calc(100vw / 60); }
 .ob-zone { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .ob-p { position: absolute; left: 0; top: 0; width: 1.1rem; height: 0.6rem; border-radius: 0.2rem; }
 .ob-p.rond { width: 0.8rem; height: 0.8rem; border-radius: 50%; }
+/* ---------- LE TOURNOI DE SONS (?sons=<code>, js/obs-sons.js et /sons-ecran.css) : source conseillée 1920 × 1080 ---------- */
+html.w-sons .sons-obs { position: fixed; inset: 0; display: grid; place-items: center; }
+html.w-sons .se { font-size: min(100vw / 128, 100vh / 72); visibility: hidden; }
+html.w-sons .se.vu { visibility: visible; }
 /* ---------- LES SONDAGES TWITCH en Néon (?sondage, js/obs-sondage.js) : source conseillée 600 × 560 ---------- */
 html.w-sondage { font-size: calc(100vw / 60); }
 .so { position: absolute; top: 2rem; left: 2rem; right: 2rem; box-sizing: border-box; padding: 2.4rem 2.8rem 2.6rem; border-radius: 2.2rem; background: rgba(23, 10, 22, 0.88); border: 0.15rem solid rgba(255, 110, 180, 0.35); box-shadow: 0 0 3.4rem rgba(155, 77, 255, 0.4); visibility: hidden; }

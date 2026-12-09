@@ -2313,6 +2313,7 @@ a.carte.revele.vu:hover, .carte.survol.revele.vu:hover { transform: translate(-3
 .gl-verrou-carte .rebours b { color: #2a160c; }
 .gl-verrou-carte .rebours small { color: #7a5a3a; }
 .compteur-v3 { padding: 0 5px; background: #ffd36b; color: var(--encre); }
+.compteur-nouveau { padding: 0 6px; background: #ffd36b; color: var(--encre); font-size: 10px; letter-spacing: 0.03em; text-transform: uppercase; }
 /* « Terre en vue ! » */
 .choc-terre .choc-tampon { background: #ffd36b; color: var(--encre); -webkit-text-stroke: 0; font-size: clamp(32px, 9vw, 128px); }
 .choc-ile {
