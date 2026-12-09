@@ -67,12 +67,26 @@ export let lecture = null; // { cle, son, duree, surFin, surProgres, surDebut, d
 function chargerApiSpotify() {
   if (chargerApiSpotify.p) return chargerApiSpotify.p;
   chargerApiSpotify.p = new Promise((ok, ko) => {
-    const trop = setTimeout(() => ko(new Error("lent")), 15_000);
-    window.onSpotifyIframeApiReady = (api) => { clearTimeout(trop); ok(api); };
+    // la sécurité de la page (CSP) qui bloque le script de Spotify : on le sait tout de suite (sans attendre 15 s).
+    // Spotify sert parfois une version de son lecteur qui a besoin d'« eval » : la page /jeu-live l'autorise (vercel.json).
+    const bloque = (e) => {
+      if (!/^script-src/.test(e.effectiveDirective || e.violatedDirective || "")) return; // un script bloqué, ou « eval »
+      if (!/spotify/i.test(`${e.sourceFile || ""} ${e.blockedURI || ""}`)) return;
+      console.warn(`[jeu live] le lecteur Spotify est bloqué par la CSP (${e.violatedDirective} : ${e.blockedURI})`);
+      fin(new Error("csp"));
+    };
+    const fin = (erreur, api) => {
+      clearTimeout(trop);
+      document.removeEventListener("securitypolicyviolation", bloque);
+      if (erreur) ko(erreur); else ok(api);
+    };
+    const trop = setTimeout(() => fin(new Error("lent")), 15_000);
+    document.addEventListener("securitypolicyviolation", bloque);
+    window.onSpotifyIframeApiReady = (api) => fin(null, api);
     const s = document.createElement("script");
     s.src = "https://open.spotify.com/embed/iframe-api/v1";
     s.async = true;
-    s.onerror = () => { clearTimeout(trop); s.remove(); ko(new Error("bloqué")); };
+    s.onerror = () => { s.remove(); fin(new Error("bloqué")); };
     document.head.append(s);
   });
   chargerApiSpotify.p.catch(() => { chargerApiSpotify.p = null; });
@@ -169,9 +183,11 @@ export async function jouer(son, { cle, duree = 0, surFin = null, surProgres = n
   lecture = l;
   const uri = uriDe(son);
   let ctrl = null;
-  try { ctrl = await controleur(uri); } catch {
+  try { ctrl = await controleur(uri); } catch (e) {
     if (lecture === l) { lecture = null; surFin?.(false); }
-    toast("Le lecteur Spotify ne se charge pas : vérifie ta connexion (ou un bloqueur de pubs qui bloquerait Spotify).", true);
+    toast(e?.message === "csp"
+      ? "Le lecteur Spotify a changé et la page le bloque : préviens Liliano (le site doit être mis à jour)."
+      : "Le lecteur Spotify ne se charge pas : vérifie ta connexion (ou un bloqueur de pubs qui bloquerait Spotify).", true);
     return false;
   }
   if (lecture !== l) return false;
