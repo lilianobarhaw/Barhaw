@@ -283,6 +283,7 @@ span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl
 .jl-rg-reglages { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1.5px dashed var(--ligne); font-size: 13.5px; color: var(--brume); }
 .jl-rg-bas { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
 .jl-rg-bas .btn.actif { background: var(--degrade); color: #fff; }
+.jl-rg-liens, .jl-partie-liens { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .jl-rg-fini { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; }
 .jl-rg-fini > div { display: grid; }
 .jl-rg-fini span { color: var(--terne); font-size: 13px; }
