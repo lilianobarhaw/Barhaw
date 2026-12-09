@@ -312,6 +312,7 @@ async function vueBanque() {
     el("p", { class: "jl-etiquette", text: `Envoie ton clip${r.proprio ? "" : ` (${r.restants} encore possible${r.restants > 1 ? "s" : ""})`}` }),
     lien,
     el("div", { class: "jl-banque-ligne" }, rang, champion, pseudo),
+    el("p", { class: "jl-note", text: "Une partie classée où ton rang ne se voit pas à l'écran (c'est tout le jeu), sans musique par-dessus (elle ferait couper le son des lives)." }),
     el("label", { class: "jl-case" }, accord, " C'est ma partie, et j'accepte qu'elle passe en live chez les streameurs qui jouent à Devine le rang."),
     el("div", { class: "jl-rg-actions" }, envoyer),
     message);
@@ -347,7 +348,7 @@ async function vueBanque() {
           el("button", { type: "button", class: "btn btn-plein btn-petit", onclick: () => juger(c, true), text: "✓ Valider" }),
           el("button", { type: "button", class: "btn btn-contour btn-petit jl-danger", onclick: () => juger(c, false), text: "Refuser" })], true)))
         : el("p", { class: "jl-sous", text: "Aucun clip n'attend : tout est validé." }),
-      el("p", { class: "jl-note", text: "Clique sur la miniature pour lire le clip ici avant de valider : une partie de League of Legends, sans rien de gênant, et qui se lit ici (sinon, elle ne se lira pas en live non plus). Le rang, lui, c'est la parole du joueur." }));
+      el("p", { class: "jl-note", text: "Clique sur la miniature pour lire le clip ici avant de valider : une partie de League of Legends sans rien de gênant, où le rang ne se voit pas, sans musique par-dessus, et qui se lit ici (sinon, elle ne se lira pas en live non plus). Le rang, lui, c'est la parole du joueur." }));
   }
   vider(z, el("section", { class: "carte jl-banque" }, tete, regles,
     validation,
