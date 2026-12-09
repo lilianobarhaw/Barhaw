@@ -11807,18 +11807,6 @@
 
   // Nala et Simba : l'arbre à chats sur les côtés quand il y a la place, sinon dans le coin de l'écran
   // (pas en mode « économie de données »)
-  // la salle des chats, tout en bas : chargée seulement quand on s'en approche
-  function salleChats() {
-    const section = $("salle-chats");
-    if (!section || !("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver((e) => {
-      if (!e[0].isIntersecting) return;
-      io.disconnect();
-      import("/js/salle-chats.js").then((m) => m.demarrerSalleChats(section)).catch(() => {});
-    }, { rootMargin: "900px 0px" });
-    io.observe(section);
-  }
-
   function arbreChats() {
     if (navigator.connection?.saveData) return;
     const go = () => import("/js/arbre-chats.js").then((m) => m.demarrerArbreChats()).catch(() => {});
@@ -11864,7 +11852,6 @@
     suivreMer();
     suivreTrailerShow();
     arbreChats();
-    salleChats();
     // la V4 : la classe v4 dès le départ (selon la date), puis à l'heure pile ; les liens directs vers un navire
     document.documentElement.classList.toggle("v4", v4Ouverte());
     const avantV4 = V4_OUVERTURE - Date.now();
