@@ -6,6 +6,8 @@ donc directement le film : ils effacent l'ancienne date et écrivent la nouvelle
 la même couleur, le même halo, le même zoom lent et les mêmes fondus.
 
 Fait le 3/12/2026 : « FÉVRIER 2027 » → « MARS 2027 » (le Show et la Guerre des commus décalés d'un mois).
+Fait le 9/12/2026 : → « AVRIL 2027 » (décalés encore d'un mois, avec la SEMAINE BAHRIOT), depuis le maître d'origine
+(`Documents\Barhaw-3D\videos\Barhaw Show - trailer.mp4` sur le PC de Liliano, qui dit toujours « FÉVRIER 2027 »).
 
 ## Ce qui est mesuré une fois pour toutes
 
@@ -41,9 +43,9 @@ python3 appliquer.py avril
 #    derrière le début d'origine, copié tel quel. K = le rang de cette image clé ; 2790 = le rang de la première image
 #    de queue.yuv. Les en-têtes H.264 de la fin doivent être les mêmes que ceux de l'original (nal.py le dit) : en deux
 #    passes, x264 y écrit un QP de départ qui dépend du débit ; on ajuste le débit jusqu'à tomber sur le même.
-#       fichier                 K      réglages de la fin (le 3/12/2026)
+#       fichier                 K      réglages de la fin (le 3/12/2026 ; le 9/12, les mêmes sauf le 480p MP4)
 #       show-trailer-720.mp4    2816   x264 slow, 2 passes, 520k (plafond 3000k, tampon 3600k), High 4.0
-#       show-trailer-480.mp4    2812   x264 slow, 2 passes, 245k (plafond 1400k, tampon 1700k), High 4.0
+#       show-trailer-480.mp4    2812   x264 slow, 2 passes, 245k (plafond 1400k, tampon 1700k), High 4.0 (240k le 9/12)
 #       show-trailer-720.webm   2821   VP9, 2 passes, 1080k (250k à 2000k), -g 240, cpu-used 1
 #       show-trailer-480.webm   2821   VP9, 2 passes, 520k (120k à 1000k), -g 240, cpu-used 1
 #       maître 1080p            2819   x264 veryfast, crf 18 (plafond 14000k, tampon 28000k), High 4.0

@@ -63,7 +63,8 @@
       <a href="#guerre" data-lien="guerre" class="vf-seul">Guerre des commus <span class="pastille-live" id="pastille-guerre" hidden>Live</span></a>
       <a href="#creatures" data-lien="creatures" class="vf-seul" hidden>Créatures</a>
       <a href="#fruits" data-lien="fruits" class="vf-seul" hidden>Fruits du démon</a>
-      <a href="#mer" data-lien="mer" class="vf-seul">La mer en direct <span class="pastille-live" id="pastille-mer" hidden>Live</span></a>
+      <!-- La mer en direct : retirée du site le 9/12/2026 (sa partie reste plus bas, cachée ; voir MER_RETIREE dans site.js) -->
+      <a href="#mer" data-lien="mer" class="vf-seul" hidden>La mer en direct <span class="pastille-live" id="pastille-mer" hidden>Live</span></a>
       <a href="#boss-live" data-lien="boss-live">BOSS LIVE <span class="compteur compteur-boss" id="pastille-boss" hidden>⚔️</span></a>
     <a href="#tournoi" data-lien="tournoi" hidden>Tournoi <span class="pastille-live" id="pastille-tournoi" hidden>Live</span></a>
     <a href="#barhaw-show" data-lien="barhaw-show" class="vf-seul">Barhaw Show <span class="pastille-live" id="pastille-show" hidden>Live</span></a>
@@ -72,7 +73,8 @@
     <a href="#potes" data-lien="potes">Potes <span class="compteur" id="compteur-potes" hidden></span></a>
     <a href="#youtube" data-lien="youtube">YouTube</a>
     <a href="#chopper" data-lien="chopper">Chopper</a>
-    <a href="#cartes" data-lien="cartes">Cartes</a>
+    <!-- Les cartes de la commu : retirées du site le 9/12/2026 (leur partie reste plus bas, cachée ; voir CARTES_RETIREES dans site.js) -->
+    <a href="#cartes" data-lien="cartes" hidden>Cartes</a>
     <a href="#jeux" data-lien="jeux">Jeux</a>
     <a href="/jeu-live" data-lien="jeu-live" class="nav-jeu-live" title="Des jeux pour les lives, pour tous les streameurs">Jeu live <span class="compteur compteur-nouveau">Nouveau</span></a>
     <a href="#chasse" data-lien="chasse">Chasse</a>
@@ -202,7 +204,7 @@
     </div>
   </section>
 
-  <!-- ===================== LA GUERRE DES COMMUS (VF 1.0 ; saison 1 du 29 mars au 18 avril 2027) ===================== -->
+  <!-- ===================== LA GUERRE DES COMMUS (VF 1.0 ; saison 1 du 26 avril au 16 mai 2027) ===================== -->
   <section id="guerre" class="vf-seul" data-section aria-labelledby="titre-guerre" hidden>
     <span class="kanji" aria-hidden="true">合戦</span>
     <div class="entete-section">
@@ -235,7 +237,7 @@
     <div class="frt revele" id="fruits-zone"></div>
   </section>
 
-  <!-- ===================== LA MER EN DIRECT (VF 1.0) ===================== -->
+  <!-- ===================== LA MER EN DIRECT (VF 1.0 ; retirée du site le 9/12/2026 : cachée, voir MER_RETIREE dans site.js) ===================== -->
   <section id="mer" class="vf-seul" data-section aria-labelledby="titre-mer" hidden>
     <span class="kanji" aria-hidden="true">競漕</span>
     <div class="entete-section">
@@ -288,11 +290,11 @@
     </div>
   </section>
 
-  <!-- ===================== LE BARHAW SHOW (VF 1.0, mars 2027) ===================== -->
+  <!-- ===================== LE BARHAW SHOW (VF 1.0, du 29 mars au 25 avril 2027) ===================== -->
   <section id="barhaw-show" class="vf-seul" data-section aria-labelledby="titre-show">
     <span class="kanji" aria-hidden="true">番組</span>
     <div class="entete-section">
-      <p class="surtitre revele">Mars 2027 · 4 équipes, 4 jeux, 1 mois</p>
+      <p class="surtitre revele">Avril 2027 · 4 équipes, 4 jeux, 1 mois</p>
       <h2 class="titre-section revele" id="titre-show">Le Barhaw <span class="degrade">Show.</span><img class="titre-objet" src="/img/objets/micro.webp" alt="" width="92" height="160" loading="lazy" decoding="async"></h2>
       <p class="sous revele">Quatre streameurs, quatre équipes de cinq. Chaque semaine, un tournoi sur le jeu de l'une d'elles, qui joue à domicile. Au bout du mois, une seule équipe gagne le Show.</p>
     </div>
@@ -472,8 +474,8 @@
     </div>
   </section>
 
-  <!-- ===================== CARTES ===================== -->
-  <section id="cartes" data-section aria-labelledby="titre-cartes">
+  <!-- ===================== CARTES (retirées du site le 9/12/2026 : cachées, voir CARTES_RETIREES dans site.js) ===================== -->
+  <section id="cartes" data-section aria-labelledby="titre-cartes" hidden>
     <span class="kanji" aria-hidden="true">札</span>
     <div class="entete-section">
       <p class="surtitre revele">Collection</p>
@@ -496,7 +498,7 @@
     <div class="entete-section">
       <p class="surtitre revele">Les jeux de Chopper</p>
       <h2 class="titre-section revele" id="titre-jeux">À toi de <span class="degrade">jouer.</span><img class="titre-objet" src="/img/objets/borne.webp" alt="" width="100" height="160" loading="lazy" decoding="async"></h2>
-      <p class="sous revele">Cinq jeux One Piece et de la commu, en plus du goûter. Connecte-toi avec Discord pour que ton score compte : un bon score donne un éclat pour les cartes (2 par jour au plus), et chaque partie frappe le boss de la semaine.</p>
+      <p class="sous revele">Cinq jeux One Piece et de la commu, en plus du goûter. Connecte-toi avec Discord pour que ton score compte : chaque partie frappe le boss de la semaine.</p>
     </div>
     <div class="jeux-grille">
       <div class="carte jeu-panneau revele" id="rumble"></div>
