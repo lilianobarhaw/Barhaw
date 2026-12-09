@@ -6,7 +6,7 @@
 <title>Jeu live · Barhaw</title>
 <!-- 9/12/2026 : la CSP de cette page autorise « eval » pour le lecteur Spotify (vercel.json, voir le README). Quand la CSP
      change, ce fichier doit changer aussi : sinon les navigateurs qui ont déjà la page en cache gardent l'ancienne CSP. -->
-<meta name="description" content="L'onglet Jeu live de Barhaw : des jeux pour les lives, pour tous les streameurs. Le tournoi de sons, le blind test du chat, Devine le rang et L'Île sans retour, la bataille de pirates de ton chat.">
+<meta name="description" content="L'onglet Jeu live de Barhaw : des jeux pour les lives, pour tous les streameurs. Le tournoi de sons, le blind test du chat et L'Île sans retour, la bataille de pirates de ton chat.">
 <meta name="theme-color" content="#ff4f9a">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
 <!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
@@ -39,7 +39,8 @@
 <link rel="stylesheet" href="/jeu-live.css">
 <script type="module" src="/js/jeu-live.js"></script>
 <script type="module" src="/js/blindtest.js"></script>
-<script type="module" src="/js/rang.js"></script>
+<!-- Devine le rang : caché pour l'instant (9/12/2026). Pour le remettre : remettre ici
+     <script type="module" src="/js/rang.js"></script>, et enlever « hidden » sur sa carte et sa partie plus bas. -->
 <script type="module" src="/js/bataille.js"></script>
 </head>
 <body class="mentions jl-page">
@@ -84,7 +85,7 @@
         <span class="btn btn-plein btn-petit">Jouer</span>
       </div>
     </a>
-    <a class="carte survol jl-jeu" href="#jl-rang">
+    <a class="carte survol jl-jeu" href="#jl-rang" hidden>
       <span class="jl-jeu-icone" aria-hidden="true">◆</span>
       <div>
         <span class="etiquette live">Nouveau</span>
@@ -143,9 +144,9 @@
     <p class="jl-note">Le blind test compare les messages du chat au titre, dans ton navigateur : rien n'est gardé. Ton propre message ne compte pas (tu vois la réponse).</p>
   </section>
 
-  <section class="jl-partie" id="jl-rang" aria-labelledby="jl-rang-titre-section">
+  <section class="jl-partie" id="jl-rang" aria-labelledby="jl-rang-titre-section" hidden>
     <div class="entete-section">
-      <p class="surtitre revele">Jeu n° 3 · League of Legends</p>
+      <p class="surtitre revele">Jeu n° 4 · League of Legends</p>
       <h2 class="titre-section revele" id="jl-rang-titre-section">Devine <span class="degrade">le rang.</span></h2>
       <p class="sous revele">Un clip de League of Legends passe dans ton live, ton chat tape le rang qu'il croit (fer, bronze, argent, or, plat, émeraude, diam, master, gm ou chall), puis le vrai rang se révèle. 2 points pour le bon rang, 1 à un rang près.</p>
     </div>
@@ -160,7 +161,7 @@
 
   <section class="jl-partie" id="jl-bataille" aria-labelledby="jl-bat-titre-section">
     <div class="entete-section">
-      <p class="surtitre revele">Jeu n° 4 · Les pirates du chat</p>
+      <p class="surtitre revele">Jeu n° 3 · Les pirates du chat</p>
       <h2 class="titre-section revele" id="jl-bat-titre-section">L'Île sans <span class="degrade">retour.</span></h2>
       <p class="sous revele">Ton chat débarque sur l'île en 3D : chacun avec un pirate et un fruit du démon tiré au hasard (et pour les membres Barhaw qui ont relié leur Twitch, leur pirate en 3D et leur vrai fruit). Au départ, chaque pirate fonce sur le plus proche et se bat tout seul ; « !attaque » lance son pouvoir quand sa jauge brille. La marée monte quatre fois, puis la tempête : le dernier debout gagne.</p>
     </div>

@@ -1,5 +1,5 @@
 /* L'onglet « Jeu live » (la page /jeu-live) : les jeux pour les lives. Le tournoi de sons (js/jeu-live.js), le blind test
-   du chat (js/blindtest.js), Devine le rang (js/rang.js) et L'Île sans retour (js/bataille.js). Les mêmes pièces que le site (site.css : cartes, boutons,
+   du chat (js/blindtest.js), L'Île sans retour (js/bataille.js) et Devine le rang (js/rang.js, caché pour l'instant). Les mêmes pièces que le site (site.css : cartes, boutons,
    onglets, surtitres), et la D.A. manga : contours d'encre, ombres franches, lignes de vitesse. Les écrans du live (ce que
    voit le chat) sont dans sons-ecran.css (le tournoi) et jeux-ecran.css (le blind test, Devine le rang). */
 .jl-page main { padding-bottom: 80px; }
@@ -23,6 +23,7 @@
 .jl-jeu p { margin: 6px 0 12px; color: var(--brume); font-size: 15px; }
 .jl-jeu .etiquette { margin-right: 8px; }
 .jl-jeu.bientot { opacity: 0.8; border-style: dashed; }
+.jl-jeu[hidden], .jl-partie[hidden] { display: none; } /* (un jeu caché pour l'instant : Devine le rang) */
 .jl-jeu.bientot .jl-jeu-icone { background: #2a1230; color: var(--terne); box-shadow: 4px 4px 0 rgba(155, 77, 255, 0.5); }
 
 /* ---------- la partie du tournoi de sons ---------- */

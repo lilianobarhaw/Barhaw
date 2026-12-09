@@ -32,8 +32,8 @@
 // TA MUSIQUE SPOTIFY : ?musique=<code> (le lien donné par la page /spotify du site) : ce que le streameur écoute sur Spotify,
 // dans une carte Néon (js/obs-musique.js), source de 600 × 180. ?essai=musique : un exemple en boucle, pour placer la source.
 // LES JEUX LIVE (l'onglet Jeu live du site) : ?sons=<code> (le lien donné par la régie du streameur, sur /jeu-live) : le
-// tournoi de sons, le blind test, Devine le rang ou L'Île sans retour (l'île en 3D, chargée seulement quand la régie y
-// passe), en 16:9 (js/obs-sons.js). ?essai=sons, blindtest, rang ou ile : un exemple.
+// tournoi de sons, le blind test, L'Île sans retour (l'île en 3D, chargée seulement quand la régie y passe) ou Devine le
+// rang (caché de la page Jeu live pour l'instant), en 16:9 (js/obs-sons.js). ?essai=sons, blindtest, ile ou rang : un exemple.
 // LA FÊTE : ?party (« !party » du streamer ou d'un modo dans le chat : 2 min de confettis et de lumières de boîte de nuit
 // par-dessus la cam ; js/obs-party.js). ?essai=party : une fête de 9 s toutes les 14 s.
 // LA PAGE DES EFFETS : ?effets (et l'ancienne adresse ?bonk), une seule source pour le BONK (une récompense de points de
@@ -80,7 +80,7 @@
     import("/js/obs-peur.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
     return;
   }
-  // L'ÎLE SANS RETOUR EN DIRECT (le jeu live n° 4) : ?essai=ile, une bataille d'essai jouée par la page, avec des pirates
+  // L'ÎLE SANS RETOUR EN DIRECT (le jeu live n° 3) : ?essai=ile, une bataille d'essai jouée par la page, avec des pirates
   // inventés (js/obs-bataille.js). La vraie passe par le lien des jeux live (?sons=<code>), qui la charge quand il faut.
   if (ESSAI === "ile") {
     document.documentElement.classList.add("w-bataille");

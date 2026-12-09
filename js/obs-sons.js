@@ -1,9 +1,10 @@
 // LES JEUX LIVE dans OBS : la page /obs?sons=<code>, une source navigateur rien que pour eux (obs.js la charge et s'arrête
 // là). Le code vient de la régie du streameur (la page /jeu-live) : elle seule envoie l'écran, par le serveur en direct du
 // bot (wss://…/sons, l'adresse est dans /api/public). Le même lien sert à tous les jeux ; la page montre celui que la régie
-// fait tourner : le tournoi de sons (js/sons-ecran.js), le blind test ou Devine le rang (js/jeux-ecran.js). Rien n'est
+// fait tourner : le tournoi de sons (js/sons-ecran.js), le blind test ou Devine le rang (js/jeux-ecran.js ; ce jeu-là est
+// caché de la page Jeu live pour l'instant, mais l'écran est gardé). Rien n'est
 // gardé ; les seuls pseudos affichés sont ceux du classement du live, envoyés par la régie.
-// L'Île sans retour (le jeu n° 4) : la régie annonce seulement { jeu: "bataille" } ; la page charge alors l'île en 3D
+// L'Île sans retour (le jeu n° 3) : la régie annonce seulement { jeu: "bataille" } ; la page charge alors l'île en 3D
 // (js/obs-bataille.js, rien avant) et se branche à la bataille du bot (chemin /bataille, le même code), qui envoie tout.
 // Taille conseillée de la source : 1920 × 1080 (l'écran est en 16:9 et suit la taille de la source).
 // Réglages dans l'adresse : ?essai=sons, ?essai=blindtest ou ?essai=rang (un exemple en boucle, sans le bot) · ?fond=oui ;
@@ -232,10 +233,10 @@ export function demarrer({ scene, P }) {
       aideLigne = el("p", "aide-etat", "");
       aide = el("div", "aide",
         el("b", "", "Les jeux live pour OBS"),
-        el("p", "", "Ta régie (la page Jeu live du site) fait tourner le jeu et lit ton chat ; cette page montre le jeu à ton live. Le même lien sert au tournoi de sons, au blind test, à Devine le rang et à L'Île sans retour."),
+        el("p", "", "Ta régie (la page Jeu live du site) fait tourner le jeu et lit ton chat ; cette page montre le jeu à ton live. Le même lien sert au tournoi de sons, au blind test et à L'Île sans retour."),
         el("p", "", "Dans OBS : une nouvelle source « Navigateur » avec cette adresse, en 1920 × 1080. Le son, lui, sort du lecteur Spotify de ta régie (capture audio du bureau)."),
         aideLigne,
-        el("p", "", "Des exemples : ", exemple("sons", "le tournoi"), " · ", exemple("blindtest", "le blind test"), " · ", exemple("rang", "Devine le rang"), " · ", exemple("ile", "L'Île sans retour")));
+        el("p", "", "Des exemples : ", exemple("sons", "le tournoi"), " · ", exemple("blindtest", "le blind test"), " · ", exemple("ile", "L'Île sans retour")));
       document.body.append(aide);
       majAide();
     }
