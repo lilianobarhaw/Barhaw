@@ -5505,7 +5505,7 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
               repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 3px);
   text-shadow: 0 0 0.35em rgba(255, 80, 150, 0.9);
 }
-.pied-tele-ecran b { display: inline-flex; align-items: center; gap: 0.3em; font-size: 1em; letter-spacing: 0.04em; }
+.pied-tele-ecran b { display: inline-flex; align-items: center; gap: 0.3em; font-size: 1em; letter-spacing: 0.04em; white-space: nowrap; }
 .pied-tele-ecran i { width: 0.55em; height: 0.55em; border-radius: 50%; background: #ff2d55; box-shadow: 0 0 0.5em #ff2d55; animation: pied-live 1.2s ease-in-out infinite; }
 .pied-tele-ecran small { font-size: 0.5em; font-family: var(--fort, inherit); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; text-shadow: none; }
 @keyframes pied-live { 50% { opacity: 0.25; } }

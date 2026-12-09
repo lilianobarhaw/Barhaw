@@ -72,17 +72,18 @@ export async function demarrerPiedChats(pied) {
   function mesurer() {
     const W = racine.clientWidth;
     scene.m = Math.max(58, Math.min(92, W / 13));
-    racine.style.height = Math.round(scene.m * 1.75) + "px";
+    racine.style.height = Math.round(scene.m * 2.0) + "px";
     scene.sol = racine.clientHeight - 2;
     const cx = W / 2;
     for (const c of chats) c.x = cx + D.places[c.nom].x * scene.m;
-    if (D.tele) {   // la télé est derrière les chats : un peu plus haut, un peu plus petite
+    if (D.tele) {   // la télé est derrière les chats, juste un peu plus haut (et un peu plus grande qu'au rendu : on la voit bien)
       const [w, h, ax, ay] = D.tele.dims;
       const p = D.places.tele;
-      const L = w * scene.m * p.s, Hh = h * scene.m * p.s;
-      Object.assign(tele.style, { left: (cx + p.x * scene.m - ax * L).toFixed(1) + "px", top: (scene.sol + p.y * scene.m - ay * Hh).toFixed(1) + "px", width: L.toFixed(1) + "px" });
+      const k = p.s * 1.28;
+      const L = w * scene.m * k, Hh = h * scene.m * k;
+      Object.assign(tele.style, { left: (cx + p.x * scene.m - ax * L).toFixed(1) + "px", top: (scene.sol + p.y * 0.35 * scene.m - ay * Hh).toFixed(1) + "px", width: L.toFixed(1) + "px" });
       const [x0, y0, x1, y1] = D.tele.ecran;
-      Object.assign(ecran.style, { left: x0 * 100 + "%", top: y0 * 100 + "%", width: (x1 - x0) * 100 + "%", height: (y1 - y0) * 100 + "%", fontSize: ((x1 - x0) * L * 0.17).toFixed(1) + "px" });
+      Object.assign(ecran.style, { left: x0 * 100 + "%", top: y0 * 100 + "%", width: (x1 - x0) * 100 + "%", height: (y1 - y0) * 100 + "%", fontSize: ((x1 - x0) * L * 0.135).toFixed(1) + "px" });
     }
     for (const c of chats) c.placer();
   }
