@@ -1152,6 +1152,10 @@
     const c = donnees?.chaine;
     const live = Boolean(c?.enLive);
     $("pastille-live").hidden = !live;
+    if (document.documentElement.dataset.live !== (live ? "1" : "0")) {   // (les chats du bas regardent la télé pendant le live)
+      document.documentElement.dataset.live = live ? "1" : "0";
+      document.dispatchEvent(new CustomEvent("barhaw:live", { detail: live }));
+    }
     const n = (donnees?.amis || []).filter((a) => a.enLive).length;
     $("compteur-potes").hidden = !n;
     $("compteur-potes").textContent = n;
@@ -11814,6 +11818,19 @@
     else setTimeout(go, 1200);
   }
 
+  // Nala et Simba en bas du site : ils dorment sur la dernière ligne (le haut du pied de page), l'un se réveille quand on
+  // arrive tout en bas ; pendant le live, ils regardent une petite télé « EN LIVE ». Chargé seulement près du bas.
+  function piedChats() {
+    const pied = document.querySelector("footer.pied");
+    if (!pied || navigator.connection?.saveData || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver((e) => {
+      if (!e[0].isIntersecting) return;
+      io.disconnect();
+      import("/js/pied-chats.js").then((m) => m.demarrerPiedChats(pied)).catch(() => {});
+    }, { rootMargin: "700px 0px" });
+    io.observe(pied);
+  }
+
   function demarrer() {
     ciel();
     anciennesTailles();
@@ -11852,6 +11869,7 @@
     suivreMer();
     suivreTrailerShow();
     arbreChats();
+    piedChats();
     // la V4 : la classe v4 dès le départ (selon la date), puis à l'heure pile ; les liens directs vers un navire
     document.documentElement.classList.toggle("v4", v4Ouverte());
     const avantV4 = V4_OUVERTURE - Date.now();
