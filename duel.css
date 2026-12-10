@@ -165,6 +165,9 @@
   .duel-camp.a .duel-portrait { box-shadow: 5px 5px 0 var(--a); }
   .duel-camp.b .duel-portrait { box-shadow: -5px 5px 0 var(--b); }
   .duel-pied { justify-content: flex-start; }
+  /* la coupe penche : en bas de la case, le camp de gauche est plus étroit. Son nom ne passe pas sur la gouttière. */
+  .duel-camp.a .duel-plaque { padding-right: 14px; }
+  .duel-camp.b .duel-plaque { padding-left: 6px; }
 }
 @media (max-width: 420px) {
   .duel-arene { --portrait: clamp(100px, 34vw, 140px); column-gap: 30px; }
