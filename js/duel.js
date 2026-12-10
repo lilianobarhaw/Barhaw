@@ -543,7 +543,7 @@ async function charger() {
 }
 // le temps qui reste, remis à jour chaque demi-minute sans rien redemander
 setInterval(() => { if (vue && etat && !document.hidden) { vue.temps.textContent = phraseTemps(etat); vue.score.regler(votesAffiches(etat), phraseScore(etat)); } }, 30_000);
-// le bot relit le score toutes les 5 minutes : la page le redemande chaque minute (Vercel garde la réponse 20 s)
+// le bot relit le score chaque minute (bot 1.49.1 ; toutes les 5 minutes en 1.49.0) : la page le redemande chaque minute (Vercel garde la réponse 20 s)
 setInterval(() => { if (!document.hidden) charger(); }, 60_000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
 charger();
