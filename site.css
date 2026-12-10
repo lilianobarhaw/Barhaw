@@ -571,6 +571,11 @@ a.portrait:hover img { transform: scale(1.06); }
 .discord-plus .symbole { margin-bottom: 8px; }
 .discord-plus strong { font-size: 16.5px; font-weight: 500; }
 .discord-plus li span:last-child { color: var(--terne); font-size: 15px; line-height: 1.5; }
+/* le duel du jour : une ligne entière sous les six cases, avec son bouton vers /duel */
+.discord-plus .discord-duel { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.discord-plus .discord-duel .symbole { margin-bottom: 0; }
+.discord-plus .discord-duel .discord-duel-texte { flex: 1 1 300px; display: flex; flex-direction: column; gap: 6px; color: var(--terne); font-size: 15px; line-height: 1.5; }
+.discord-plus .discord-duel .discord-duel-texte strong { color: var(--blanc); }
 
 /* ---------- Chopper ---------- */
 .chopper-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: stretch; }
@@ -2314,6 +2319,10 @@ a.carte.revele.vu:hover, .carte.survol.revele.vu:hover { transform: translate(-3
 .gl-verrou-carte .rebours small { color: #7a5a3a; }
 .compteur-v3 { padding: 0 5px; background: #ffd36b; color: var(--encre); }
 .compteur-nouveau { padding: 0 6px; background: #ffd36b; color: var(--encre); font-size: 10px; letter-spacing: 0.03em; text-transform: uppercase; }
+/* Le duel du jour (la page /duel). Avant la VF 1.0, le menu en ligne des grands écrans est plein : un lien de plus pousserait
+   les boutons de droite hors de l'écran. Le lien n'y est donc pas : il est dans le menu des petits écrans, dans le menu de
+   la VF 1.0 (Les Jeux), et dans la partie Discord de l'accueil. */
+@media (min-width: 1321px) { html:not(.v4) .nav .nav-duel { display: none; } }
 /* « Terre en vue ! » */
 .choc-terre .choc-tampon { background: #ffd36b; color: var(--encre); -webkit-text-stroke: 0; font-size: clamp(32px, 9vw, 128px); }
 .choc-ile {
