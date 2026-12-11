@@ -110,6 +110,7 @@
 .bs-lignes { list-style: none; margin: 0; padding: 0; display: grid; }
 .bs-ligne { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--ligne-douce); }
 .bs-ligne:first-child { border-top: 0; }
+.bs-moi .bs-ligne { grid-template-columns: 44px minmax(0, 1fr) 76px 104px auto; } /* (des colonnes fixes : les chiffres s'alignent d'une ligne à l'autre) */
 .bs-cours .bs-ligne { grid-template-columns: 44px minmax(0, 1fr) 90px 76px 100px 108px; }
 .bs-ligne.en-duel { background: linear-gradient(90deg, rgba(255, 79, 154, 0.1), transparent 75%); }
 .bs-portrait.petit { width: 44px; height: 44px; border-color: rgba(255, 190, 230, 0.32); border-radius: 10px; }
@@ -204,7 +205,7 @@ html:has(.bs-ticket[open]) { overflow: hidden; }
   .bs-vs { justify-self: center; margin: -6px 0; font-size: 36px; }
   .bs-cote.a, .bs-cote.b { rotate: 0deg; }
   /* une ligne : le nom et le bouton en haut, le prix et son dernier mouvement dessous */
-  .bs-ligne, .bs-cours .bs-ligne { grid-template-columns: 44px auto minmax(0, 1fr) auto; grid-template-areas: "image nom nom bouton" "image prix mouvement bouton"; column-gap: 10px; row-gap: 3px; }
+  .bs-ligne, .bs-moi .bs-ligne, .bs-cours .bs-ligne { grid-template-columns: 44px auto minmax(0, 1fr) auto; grid-template-areas: "image nom nom bouton" "image prix mouvement bouton"; column-gap: 10px; row-gap: 3px; }
   .bs-ligne > .bs-portrait { grid-area: image; align-self: start; }
   .bs-ligne > .bs-ligne-nom { grid-area: nom; }
   .bs-ligne-nom b { white-space: normal; overflow-wrap: anywhere; }
