@@ -74,7 +74,8 @@ const chanson = (c) => (c.video.chanson ? `« ${c.video.chanson} »` : "L'openin
 
 // ---------- l'essai (jamais sur le vrai site) ----------
 // Sur un aperçu de Vercel (ou en local) : « /opening?essai=1 » un faux duel en cours, « ?essai=verdict » un faux verdict,
-// « ?essai=vide » (pas encore de duel), « ?essai=absent » (un bot sans duel d'opening), « ?essai=pause » (bot éteint).
+// « ?essai=vide » (pas encore de duel), « ?essai=avant » (les deux openings du prochain duel, en avant-première),
+// « ?essai=absent » (un bot sans duel d'opening), « ?essai=pause » (bot éteint).
 // Les vidéos d'essai sont des trailers officiels (ceux qu'AniList donne), pas des openings : seulement pour voir la page.
 const ESSAI = (() => {
   const h = location.hostname;
@@ -93,6 +94,7 @@ function donneesEssai(quoi) {
   const court = (c) => ({ titre: c.titre, image: c.image, chanson: c.video.chanson });
   const base = { actif: true, jour: 6, heure: 20, duree: 24, prochain: t + 6 * 24 * H, historique: [{ gagnant: court(tr), perdant: court(ap), votes: [11, 7], tirage: false, le: t - 7 * 24 * H }] };
   if (quoi === "vide") return { ...base, prochain: t + 26 * H, historique: [], duel: null, dernier: null };
+  if (quoi === "avant") return { ...base, prochain: t + 20 * H, historique: [], duel: null, dernier: null, avant: { a: op, b: jjk, le: t + 20 * H } };
   if (quoi === "verdict") return { ...base, duel: null, dernier: { gagnant: jjk, perdant: op, votes: [6, 9], tirage: false, le: t - 40 * 60_000 }, historique: [{ gagnant: court(jjk), perdant: court(op), votes: [6, 9], tirage: false, le: t - 40 * 60_000 }, ...base.historique] };
   return { ...base, prochain: t + 6 * 24 * H + 20 * H, duel: { a: op, b: jjk, le: t - 4 * H, fin: t + 20 * H, lien: "", votes: [12, 9] }, dernier: { gagnant: tr, perdant: ap, votes: [11, 7], tirage: false, le: t - 7 * 24 * H } };
 }
@@ -118,12 +120,17 @@ function comprendre(d) {
     ? { gagnant: coteSur(d.dernier.gagnant), perdant: coteSur(d.dernier.perdant), votes: votesDe(d.dernier.votes), tirage: Boolean(d.dernier.tirage), le: Number(d.dernier.le) || 0 }
     : null;
   const court = (c) => (texte(c?.titre) ? { titre: texte(c.titre), image: afficheSure(c.image), chanson: texte(c.chanson, 60) } : null);
+  // (bot 1.53.1) l'avant-première : les deux openings du prochain duel, dès que le bot les a choisis, avant que le vote ouvre
+  const avant = !cours && d.avant && coteSur(d.avant.a) && coteSur(d.avant.b) && Number(d.avant.le) > 0
+    ? { a: coteSur(d.avant.a), b: coteSur(d.avant.b), le: Number(d.avant.le) }
+    : null;
   return {
     actif: Boolean(d.actif),
     jour: Math.min(6, entier(d.jour)),
     heure: Math.min(23, entier(d.heure)),
     prochain: Number(d.prochain) || 0,
     cours,
+    avant,
     dernier,
     historique: (Array.isArray(d.historique) ? d.historique : []).map((h) => (court(h?.gagnant) && court(h?.perdant) && votesDe(h.votes) ? { gagnant: court(h.gagnant), perdant: court(h.perdant), votes: votesDe(h.votes), tirage: Boolean(h.tirage), le: Number(h.le) || 0 } : null)).filter(Boolean).slice(0, 8),
     invite: inviteSure(d?.discord?.lien),
@@ -151,7 +158,7 @@ const boutonDiscord = (s, lien, { second = false } = {}) => (lien
 
 // L'arène : « duel » : les deux affiches face à face ; « verdict » : le gagnant et le perdant du dernier duel
 function arene(s) {
-  const v = s.cours;
+  const v = s.cours || s.avant; // (l'avant-première : les deux openings du prochain duel, face à face comme pendant un duel)
   const h = s.dernier;
   const gauche = v ? v.a : h.gagnant;
   const droite = v ? v.b : h.perdant;
@@ -162,7 +169,7 @@ function arene(s) {
       el("b", { class: "duel-nom", text: c.titre }),
       el("span", { class: "duel-serie", text: chanson(c) }),
       v ? egaliseur() : null));
-  const boite = el("section", { class: `duel-arene ${v ? "duel" : "verdict"}${reduit ? " calme" : ""}`, "aria-label": v ? `Le duel d'opening : ${v.a.titre} contre ${v.b.titre}` : `Le verdict du dernier duel d'opening : ${h.gagnant.titre} contre ${h.perdant.titre}` },
+  const boite = el("section", { class: `duel-arene ${v ? "duel" : "verdict"}${reduit ? " calme" : ""}`, "aria-label": v ? `${s.cours ? "Le duel d'opening" : `Le prochain duel d'opening, ${quand(s.avant.le)}`} : ${v.a.titre} contre ${v.b.titre}` : `Le verdict du dernier duel d'opening : ${h.gagnant.titre} contre ${h.perdant.titre}` },
     el("div", { class: "duel-fond a", "aria-hidden": "true" }),
     el("div", { class: "duel-fond b", "aria-hidden": "true" }),
     el("div", { class: "duel-traits", "aria-hidden": "true" }),
@@ -210,6 +217,7 @@ function phraseTemps(s) {
   const v = s.cours;
   if (v) return v.fin > t ? `Il reste ${duree(v.fin - t)} pour voter.` : "Le vote est fermé : le verdict arrive.";
   if (!s.actif) return "Le duel d'opening est en pause.";
+  if (s.avant) return s.avant.le > t + 60_000 ? `Le vote ouvre sur le Discord ${quand(s.avant.le)} : écoute les deux extraits avant.` : "Le vote ouvre sur le Discord dans la minute.";
   if (s.prochain > t + 60_000) return `Prochain duel ${quand(s.prochain)}.`;
   return "Le prochain duel arrive dans la minute.";
 }
@@ -376,13 +384,13 @@ function boutonVictoire(h) {
 // le bas de la page : le dernier vainqueur (pendant un duel) et les derniers duels
 const dateDe = (t) => new Date(t).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" }).replace(/ 1 /, " 1er ");
 function bas(s) {
-  const prochain = !s.cours && s.actif && s.prochain > Date.now()
+  const prochain = !s.cours && !s.avant && s.actif && s.prochain > Date.now()
     ? el("section", { class: "carte duel-case", "aria-labelledby": "op-prochain-titre" },
       el("h2", { class: "duel-case-titre", id: "op-prochain-titre", text: "Le prochain duel" }),
       el("p", { class: "duel-note" }, el("b", { text: `${dateDe(s.prochain).replace(/^./, (x) => x.toUpperCase())} à ${heureDe(s.prochain)} h` }), " : deux nouveaux openings face à face sur le Discord, et 24 heures pour voter."),
       el("p", { class: "duel-note", text: "Les anime les plus suivis passent en premier, puis on descend dans la liste, semaine après semaine." }))
     : null;
-  const dernier = s.cours && s.dernier
+  const dernier = (s.cours || s.avant) && s.dernier
     ? el("section", { class: "carte duel-case", "aria-labelledby": "op-dernier-titre" },
       el("h2", { class: "duel-case-titre", id: "op-dernier-titre", text: "Au dernier duel" }),
       el("div", { class: "duel-ligne" }, affiche(s.dernier.gagnant, "petit or"), el("p", { class: "duel-note", text: `${s.dernier.gagnant.titre} (${chanson(s.dernier.gagnant)}). ${resultat(s.dernier)}` })),
@@ -425,33 +433,35 @@ function rendre(d) {
   };
   if (s.horsLigne) return message("Le bot fait une pause", "Il ne répond pas pour l'instant : le duel d'opening revient dans un moment.", false);
   if (s.absent) return message("Le duel d'opening arrive bientôt ici", "Tous les samedis à 20 h, deux openings d'anime face à face sur le Discord Barhaw : tu écoutes, tu votes, et le gagnant est annoncé le dimanche.");
-  if (!s.cours && !s.dernier) {
+  if (!s.cours && !s.avant && !s.dernier) {
     return message("Le premier duel d'opening arrive", s.actif && s.prochain ? `Il part sur le Discord ${quand(s.prochain)} : deux openings, un sondage, et le verdict le lendemain.` : "Il part sur le Discord un samedi à 20 h : deux openings, un sondage, et le verdict le lendemain.");
   }
   const v = s.cours;
-  const cle = v ? `duel:${v.a.titre}:${v.b.titre}:${v.fin}:${v.a.video.id}:${v.b.video.id}` : `verdict:${s.dernier.gagnant.titre}:${s.dernier.perdant.titre}:${s.dernier.le}`;
+  const av = !v ? s.avant : null; // l'avant-première (passe devant le verdict de la semaine d'avant)
+  const cle = v ? `duel:${v.a.titre}:${v.b.titre}:${v.fin}:${v.a.video.id}:${v.b.video.id}` : av ? `avant:${av.a.titre}:${av.b.titre}:${av.le}:${av.a.video.id}:${av.b.video.id}` : `verdict:${s.dernier.gagnant.titre}:${s.dernier.perdant.titre}:${s.dernier.le}`;
   const nouvelle = !vue || vue.cle !== cle;
   if (nouvelle) {
     vue?.platine?.arreter();
     const boite = arene(s);
-    const sc = score();
+    const sc = av ? null : score(); // (pas de score avant le vote)
     const temps = el("p", { class: "duel-temps" });
     const actions = el("div", { class: "duel-actions" });
-    const platine = v ? creerPlatine(v, boite) : null;
+    const platine = v || av ? creerPlatine(v || av, boite) : null;
     vue = { cle, boite, platine, score: sc, temps, actions, zoneBas: el("div", {}) };
     vider(z,
       ESSAI ? el("p", { class: "duel-essai", role: "note", text: "Essai : un faux duel, pour voir la page (les vidéos sont des trailers, pas des openings). Le vrai duel vient du bot." }) : null,
+      av ? el("p", { class: "op-avant" }, el("b", { text: "En avant-première" }), ` : les deux openings du duel de ${quand(av.le)}.`) : null,
       boite,
       platine?.boite,
-      el("div", { class: "carte duel-bandeau" }, sc.boite, el("div", { class: "duel-pied" }, temps, actions)),
+      el("div", { class: `carte duel-bandeau${av ? " op-bandeau-avant" : ""}` }, sc?.boite, el("div", { class: "duel-pied" }, temps, actions)),
       vue.zoneBas);
-    document.title = v ? `${v.a.titre} contre ${v.b.titre} · Duel d'opening · Barhaw` : "Duel d'opening · Barhaw";
+    document.title = v ? `${v.a.titre} contre ${v.b.titre} · Duel d'opening · Barhaw` : av ? `Avant-première : ${av.a.titre} contre ${av.b.titre} · Duel d'opening · Barhaw` : "Duel d'opening · Barhaw";
   }
-  vue.score.regler(votesAffiches(s), phraseScore(s));
+  vue.score?.regler(votesAffiches(s), phraseScore(s));
   vue.temps.textContent = phraseTemps(s);
   vider(vue.actions,
-    v ? boutonDiscord(s, v.lien) : el("button", { type: "button", class: "btn btn-plein", "aria-haspopup": "dialog", text: `La victoire de ${s.dernier.gagnant.titre}`, onclick: (e) => ouvrirVictoire(s.dernier, { depuis: e.currentTarget }) }),
-    v ? null : boutonDiscord(s, "", { second: true }));
+    v ? boutonDiscord(s, v.lien) : av ? boutonDiscord(s, "") : el("button", { type: "button", class: "btn btn-plein", "aria-haspopup": "dialog", text: `La victoire de ${s.dernier.gagnant.titre}`, onclick: (e) => ouvrirVictoire(s.dernier, { depuis: e.currentTarget }) }),
+    v || av ? null : boutonDiscord(s, "", { second: true }));
   vider(vue.zoneBas, bas(s));
   if (nouvelle) {
     entree();
@@ -479,7 +489,7 @@ async function charger() {
   try { rendre(await lire()); } finally { enCours = false; }
 }
 // le temps qui reste, remis à jour chaque demi-minute sans rien redemander
-setInterval(() => { if (vue && etat && (etat.cours || etat.dernier) && !document.hidden) { vue.temps.textContent = phraseTemps(etat); vue.score.regler(votesAffiches(etat), phraseScore(etat)); } }, 30_000);
+setInterval(() => { if (vue && etat && (etat.cours || etat.avant || etat.dernier) && !document.hidden) { vue.temps.textContent = phraseTemps(etat); vue.score?.regler(votesAffiches(etat), phraseScore(etat)); } }, 30_000);
 // le bot relit le score toutes les 2 minutes pendant le vote : la page le redemande chaque minute (Vercel garde 30 s)
 setInterval(() => { if (!document.hidden) charger(); }, 60_000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
