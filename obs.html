@@ -432,6 +432,13 @@ html.w-musique .mu { font-size: 1rem; }
 .so-ligne.gagnant .so-pct { color: var(--or); }
 .so-zone { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .al, .barre, .vid { transition: opacity 0.3s linear; transform: none; } .vid-faux, .vid-faux-icone { animation: none; } .compte, .barre.guerre.rage { animation: none; } }
+/* ---------- NALA ET SIMBA en bas de l'écran (?chats=debut|pause|fin, js/obs-chats.js) ---------- */
+.obs-chats { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; }
+.obs-chats.pret { opacity: 1; }
+.obs-chats .vie-chat { position: absolute; left: 0; top: 0; padding: 0; margin: 0; border: 0; background: none; }
+.obs-chats .vie-chat img { display: block; width: 100%; height: auto; }
+.obs-chats img.miroir { transform: scaleX(-1); }
+.obs-chats .vie-fondu { position: absolute; left: 0; top: 0; height: auto; opacity: 0; transition: opacity 0.16s linear; }
 </style>
 </head>
 <body>

@@ -15,6 +15,7 @@ Le site ne stocke rien lui-même : tout vient du **bot Barhaw** sur le VPS (son 
 | `js/obs-video.js` | Les vidéos du chat pour OBS (adresse `/obs?video`) : « !video <lien> » dans le chat Twitch, la vidéo passe dans le live, voir plus bas |
 | `js/obs-chat.js`, `js/obs-objectifs.js`, `js/obs-sondage.js` | Les widgets Néon pour OBS : le chat (`/obs?chat`), les objectifs sub et follow (`/obs?objectifs`), les sondages Twitch (`/obs?sondage`), voir plus bas |
 | `js/obs-party.js`, `son/party/` | La fête (`/obs?party`) : « !party » dans le chat, 2 min de confettis et de lumières de boîte de nuit par-dessus la cam, voir plus bas |
+| `js/vie-chats.js`, `js/pied-chats.js`, `js/obs-chats.js`, `img/vie/` | Nala et Simba « sur une ligne » (images Blender à 30 i/s, `outils/blender/vie_images.py`) : en bas du site, ils dorment sur la dernière ligne, l'un se réveille et s'étire quand on arrive en bas, et pendant le live ils regardent une petite télé « EN LIVE » (lien vers Twitch) ; dans OBS (`/obs?chats=debut`, `pause` ou `fin`), ils vivent en bas des écrans de début, de pause et de fin. Voir plus bas |
 | `js/obs-peur.js`, `son/peur/` | Les sons qui font peur (`/obs?peur=<chaîne>`) : une récompense de points de chaîne fait passer un son dans le micro du streamer, voir plus bas |
 | `js/obs-effets.js`, `js/obs-bonk.js`, `js/obs-replay.js`, `js/obs-regie.js`, `son/bonk/`, `son/effets/` | La page des effets (`/obs?effets`) : le BONK (une récompense de points de chaîne) et « !replay », dans toutes les scènes ; la régie pilote OBS sur le PC du streamer. Voir plus bas |
 | `jeu-live.html`, `jeu-live.css`, `js/jeu-live.js` | L'onglet **Jeu live** (adresse `/jeu-live`) : les jeux pour les lives, pour tous les streameurs (le tournoi de sons, le blind test du chat, L'Île sans retour ; Devine le rang, caché pour l'instant). Voir « L'onglet Jeu live » plus bas |
@@ -229,6 +230,13 @@ Trois **sources navigateur à part** (aucune alerte dedans), dans la D.A. « Né
 - « !party off » (ou stop) arrête : les lumières s'éteignent en 1,5 s, les confettis s'effacent en 2,5 s. « !party 5 » dure 5 min (de 1 à 10). Un « !party » pendant la fête relance des confettis et repousse la fin.
 - La page lit le chat comme un spectateur sans compte (`wss://irc-ws.chat.twitch.tv`, déjà permis par la CSP) : seuls les messages « !party » d'un streamer ou d'un modo (badges `broadcaster` / `moderator`) comptent ; rien n'est gardé. Le bot n'y est pour rien.
 - Au début, un son (`son/party/fete.ogg`, `.mp3` en secours) **fabriqué pour Barhaw** (canons à confettis, corne de boîte de nuit, paillettes ; libre de droits) : « Contrôler l'audio via OBS » coché pour que le live l'entende. Réglages : `?duree=<secondes>` (120), `?son=non`, `?boule=non`, `?essai=party` (une fête de 9 s toutes les 14 s). Hors d'OBS, la souris montre l'état et des boutons « Essayer » / « Arrêter ».
+
+### Nala et Simba dans OBS (`/obs?chats=debut`, `pause`, `fin`)
+
+Les deux mascottes vivent **en bas des écrans de début, de pause et de fin** du live. Une **source navigateur** grande comme l'écran (1920 × 1080, ou 1080 × 1920 debout), transparente, posée par-dessus l'écran : `https://barhaw.vercel.app/obs?chats=debut` (ou `pause`, `fin`).
+- Au début ils arrivent par les côtés. Ensuite ils choisissent seuls : se balader, s'asseoir et regarder autour (ils clignent des yeux, tournent la tête), faire leur toilette, s'étirer, faire la sieste (couchés en boule, ils respirent, puis se réveillent, se relèvent et s'étirent), aller s'asseoir à côté de l'autre. **Début** : plutôt actifs ; **pause** : souvent la sieste ; **fin** : un peu des deux. Ils ne se marchent pas dessus.
+- Chaque mouvement est rendu dans Blender **image par image, à 30 par seconde**, partie par partie (chaque patte se lève, se plie et se pose ; les épaules et le bassin roulent ; la tête reste stable ; les oreilles et le bout de la queue bougent seuls), et ils passent toujours d'une posture à l'autre par la vraie transition (`js/vie-chats.js`).
+- `?taille=<0,5 à 2>` (1 sans rien : un chat assis fait environ un quart de la hauteur) · `?sol=<px>` : la ligne du sol au-dessus du bas (26 px d'une source de 1080 sans rien) · `?essai=chats` : comme `?chats=debut`.
 
 ### Les sons qui font peur (`/obs?peur=<chaîne>`)
 
