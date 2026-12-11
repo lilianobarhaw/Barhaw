@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr" class="sans-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Bourse des persos · Barhaw</title>
+<meta name="description" content="La Bourse des persos de Barhaw : achète et vends des actions des persos du duel du jour avec des berrys de jeu. Seul le duel fait bouger les prix, et le podium du mois gagne des berrys sur sa prime WANTED.">
+<!-- La marque de cette page : le bot la cherche avant de mettre un lien vers /bourse sur le Discord (MARQUE_BOURSE, dans
+     lib/bourse.js du bot). Sans elle, plus de bouton « La Bourse sur le site » sous la Bourse de midi : ne pas la changer. -->
+<meta name="barhaw-page" content="bourse">
+<meta property="og:type" content="website">
+<meta property="og:title" content="La Bourse des persos · Barhaw">
+<meta property="og:description" content="Des actions des persos du duel du jour, 100 000 ฿ de jeu pour commencer. Une victoire fait monter le prix, une défaite le fait baisser.">
+<meta property="og:image" content="/img/og-barhaw.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BARHAW, la commu de LilianoBarhaw : sa pp dessinée par Maelle Henry, avec Chopper sur l'épaule">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ff4f9a">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barhaw">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-750x1334.png">
+<script src="/appli/appli-tot.js"></script>
+<link rel="stylesheet" href="/polices/polices.css">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/appli/appli.css">
+<script src="/site.js" defer></script>
+<script src="/appli/appli.js" defer></script>
+<link rel="stylesheet" href="/onglets-manga.css">
+<link rel="stylesheet" href="/bourse.css">
+<script type="module" src="/js/bourse.js"></script>
+</head>
+<body class="mentions bs-page">
+<canvas id="ciel" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<a class="sauter" href="#bourse-app">Aller à la Bourse</a>
+
+<header class="entete" id="entete">
+  <a class="logo" href="/" aria-label="Barhaw, retour au site">
+    <img src="/img/chopper-visage.jpg" alt="" width="36" height="36">
+    <span>BARHAW</span>
+  </a>
+  <div class="entete-droite">
+    <a class="btn btn-contour btn-petit" href="/">← Le site</a>
+  </div>
+</header>
+
+<main id="contenu">
+  <!-- les onglets du coin manga : les mêmes sur /manga, /duel, /devine, /opening et /bourse (onglets-manga.css) -->
+  <nav class="onglets-manga" aria-label="Le coin manga">
+    <a href="/manga">Actus</a>
+    <a href="/duel">Duel du jour</a>
+    <a href="/devine">Devine le perso</a>
+    <a href="/opening">Duel d'opening</a>
+    <a href="/bourse" aria-current="page">La Bourse</a>
+  </nav>
+
+  <div class="entete-section">
+    <h1 class="titre-section revele">La Bourse des <span class="degrade">persos.</span></h1>
+    <p class="sous revele">Achète des actions des persos du duel du jour avec 100 000 ฿ de jeu, à part de ta prime WANTED. Seul le duel fait bouger les prix : une victoire les fait monter, une défaite les fait baisser.</p>
+  </div>
+
+  <div class="bs-app" id="bourse-app"><p class="bs-attente">Chargement…</p></div>
+
+  <p class="bs-credit">Persos et images : <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, chargées depuis ses serveurs. Des berrys de jeu : aucun vrai argent ne passe par ici. Ton portefeuille est gardé par le bot du Discord, avec ton compte Discord ; cette page ne garde rien sur toi.</p>
+</main>
+
+<noscript><p class="bs-credit">Cette page a besoin de JavaScript.</p></noscript>
+</body>
+</html>

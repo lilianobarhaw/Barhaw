@@ -12,6 +12,8 @@ export async function GET(req) {
   if (pageDemandee(req) === "devine") return pageDevine();
   // le duel d'opening du samedi soir (la page /opening) : /api/public?page=opening (plus bas)
   if (pageDemandee(req) === "opening") return pageOpening();
+  // la Bourse des persos (la page /bourse) : /api/public?page=bourse (plus bas)
+  if (pageDemandee(req) === "bourse") return pageBourse();
   try {
     const r = await demanderBot("/public", { delai: 3000 }); // au bout de 3 s sans réponse : le site passe en escale
     if (!r.ok) throw new Error(`le bot a répondu ${r.status}`);
@@ -75,16 +77,37 @@ async function pageOpening() {
     return json({ horsLigne: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=10" });
   }
 }
+// LA BOURSE DES PERSOS (la page /bourse, bot 1.53.0) : pas de fichier à part dans api/ non plus.
+//   GET  /api/public?page=bourse → le bot, GET /bourse : les persos du duel du jour et leur prix (avec leurs derniers prix),
+//        le duel de midi (l'heure pour acheter), le classement du mois (des pseudos Discord, aucun identifiant), les
+//        derniers mouvements et les podiums. Vercel la garde 30 s. Un bot plus ancien ne connaît pas /bourse (404) : la
+//        page dit que la Bourse arrive.
+//   POST /api/public?page=bourse { quoi, perso, nombre, tout } → voir son portefeuille, acheter, vendre, relancer. Seulement
+//        connecté avec Discord : le bot reçoit l'identifiant de la session (jamais celui de la page), vérifie que c'est un
+//        membre du serveur, et rend son portefeuille. Jamais gardé par Vercel.
+async function pageBourse() {
+  try {
+    const r = await demanderBot("/bourse", { delai: 4000 });
+    if (r.status === 404) return json({ absent: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=60" });
+    if (!r.ok) throw new Error(`le bot a répondu ${r.status}`);
+    return json(await r.json(), 200, { "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=120" });
+  } catch {
+    return json({ horsLigne: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=10" });
+  }
+}
 const SANS_CACHE = { "Cache-Control": "no-store" };
 const numeroPerso = (x) => (Number.isInteger(Number(x)) && Number(x) > 0 && Number(x) < 1e9 ? Number(x) : 0);
+const QUOI_BOURSE = ["voir", "acheter", "vendre", "relancer"];
 export async function POST(req) {
-  if (pageDemandee(req) !== "devine") return json({ erreur: "Demande inconnue." }, 404, SANS_CACHE);
+  const page = pageDemandee(req);
+  if (page !== "devine" && page !== "bourse") return json({ erreur: "Demande inconnue." }, 404, SANS_CACHE);
   if (!memeSite(req)) return json({ erreur: "Demande refusée." }, 403, SANS_CACHE);
   let texte = "";
   try { texte = await req.text(); } catch { return json({ erreur: "Demande illisible." }, 400, SANS_CACHE); }
   if (texte.length > 2000) return json({ erreur: "Demande trop longue." }, 413, SANS_CACHE);
   let d;
   try { d = JSON.parse(texte || "{}"); } catch { return json({ erreur: "Demande illisible." }, 400, SANS_CACHE); }
+  if (page === "bourse") return ordreBourse(req, d);
   const essais = (Array.isArray(d?.essais) ? d.essais : []).slice(0, 8).map(numeroPerso).filter(Boolean);
   const session = await lireSession(req);
   const corps = { essais, perso: numeroPerso(d?.perso), ...(session ? { id: String(session.id) } : {}) };
@@ -96,5 +119,21 @@ export async function POST(req) {
     return json({ ...j, connecte: Boolean(session) }, 200, SANS_CACHE);
   } catch {
     return json({ horsLigne: true }, 200, SANS_CACHE);
+  }
+}
+// un ordre de la Bourse : seulement au nom du membre connecté (l'identifiant vient de la session, jamais de la page)
+async function ordreBourse(req, d) {
+  const session = await lireSession(req);
+  if (!session) return json({ connecte: false, erreur: "Connecte-toi avec Discord pour jouer à la Bourse." }, 200, SANS_CACHE);
+  const quoi = QUOI_BOURSE.includes(d?.quoi) ? d.quoi : "voir";
+  const corps = { id: String(session.id), quoi, perso: numeroPerso(d?.perso), nombre: Math.min(100, Math.max(1, Math.floor(Number(d?.nombre) || 1))), tout: d?.tout === true };
+  try {
+    const r = await demanderBot("/bourse", { methode: "POST", corps, delai: 6000 });
+    if (r.status === 404) return json({ absent: true, connecte: true }, 200, SANS_CACHE);
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || typeof j !== "object") return json({ horsLigne: true, connecte: true }, 200, SANS_CACHE);
+    return json({ ...j, connecte: true }, 200, SANS_CACHE);
+  } catch {
+    return json({ horsLigne: true, connecte: true }, 200, SANS_CACHE);
   }
 }
