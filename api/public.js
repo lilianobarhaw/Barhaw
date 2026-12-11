@@ -1,13 +1,15 @@
 // Ce que la page affiche : ta chaîne, la rediff, tes potes, YouTube, le Discord, les événements et Chopper.
 // Le bot le calcule (lib/site.js du bot) ; Vercel garde la réponse 20 s pour que le bot ne soit pas interrogé à chaque visite.
 // Si le bot ne répond pas, la page affiche les événements prévus et dit que le reste revient bientôt.
-import { json } from "../lib/session.js";
+import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 import { completerYoutube } from "../lib/youtube.js";
 
 export async function GET(req) {
   // l'onglet Manga (la page /manga) a ses propres données : /api/public?page=manga (plus bas)
   if (pageDemandee(req) === "manga") return pageManga();
+  // Devine le perso du jour (la page /devine) : /api/public?page=devine (plus bas)
+  if (pageDemandee(req) === "devine") return pageDevine();
   try {
     const r = await demanderBot("/public", { delai: 3000 }); // au bout de 3 s sans réponse : le site passe en escale
     if (!r.ok) throw new Error(`le bot a répondu ${r.status}`);
@@ -36,5 +38,47 @@ async function pageManga() {
     return json(await r.json(), 200, { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=600" });
   } catch {
     return json({ horsLigne: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=10" });
+  }
+}
+
+// DEVINE LE PERSO DU JOUR (la page /devine, bot 1.51.0) : pas de fichier à part dans api/ non plus.
+//   GET  /api/public?page=devine → la partie publique (le bot, GET /devine) : le numéro du jour, le 1er indice, les noms
+//        qu'on peut proposer, le compte du jour, la réponse d'hier, le classement du mois (des pseudos Discord, aucun
+//        identifiant). Vercel la garde 30 s.
+//   POST /api/public?page=devine { essais, perso } → un essai (ou rien : voir sa partie). Connecté avec Discord, le bot
+//        reçoit l'identifiant de la session (jamais celui de la page) et vérifie que c'est un membre du serveur : sa
+//        partie compte, c'est la même que sur Discord. Sans compte : les essais du navigateur, relus par le bot, qui ne
+//        garde rien. Jamais gardé par Vercel.
+async function pageDevine() {
+  try {
+    const r = await demanderBot("/devine", { delai: 4000 });
+    if (r.status === 404) return json({ absent: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=60" });
+    if (!r.ok) throw new Error(`le bot a répondu ${r.status}`);
+    return json(await r.json(), 200, { "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=120" });
+  } catch {
+    return json({ horsLigne: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=10" });
+  }
+}
+const SANS_CACHE = { "Cache-Control": "no-store" };
+const numeroPerso = (x) => (Number.isInteger(Number(x)) && Number(x) > 0 && Number(x) < 1e9 ? Number(x) : 0);
+export async function POST(req) {
+  if (pageDemandee(req) !== "devine") return json({ erreur: "Demande inconnue." }, 404, SANS_CACHE);
+  if (!memeSite(req)) return json({ erreur: "Demande refusée." }, 403, SANS_CACHE);
+  let texte = "";
+  try { texte = await req.text(); } catch { return json({ erreur: "Demande illisible." }, 400, SANS_CACHE); }
+  if (texte.length > 2000) return json({ erreur: "Demande trop longue." }, 413, SANS_CACHE);
+  let d;
+  try { d = JSON.parse(texte || "{}"); } catch { return json({ erreur: "Demande illisible." }, 400, SANS_CACHE); }
+  const essais = (Array.isArray(d?.essais) ? d.essais : []).slice(0, 8).map(numeroPerso).filter(Boolean);
+  const session = await lireSession(req);
+  const corps = { essais, perso: numeroPerso(d?.perso), ...(session ? { id: String(session.id) } : {}) };
+  try {
+    const r = await demanderBot("/devine", { methode: "POST", corps, delai: 6000 });
+    if (r.status === 404) return json({ absent: true }, 200, SANS_CACHE);
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || typeof j !== "object") return json({ horsLigne: true }, 200, SANS_CACHE);
+    return json({ ...j, connecte: Boolean(session) }, 200, SANS_CACHE);
+  } catch {
+    return json({ horsLigne: true }, 200, SANS_CACHE);
   }
 }
