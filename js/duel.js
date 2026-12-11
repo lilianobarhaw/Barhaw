@@ -8,6 +8,8 @@
 // L'entrée (les deux persos qui arrivent, le « VS » qui claque) se joue une fois par duel ; ensuite, seule l'aura des
 // deux persos reste vivante (un petit canevas, qui s'arrête quand la page n'est pas à l'écran). Avec « réduire les
 // animations » : ni entrée, ni canevas, une lueur fixe. Rien n'est gardé dans le navigateur.
+// La victoire (bot 1.50.0) : après un verdict, une animation pour le gagnant, puis un court extrait vidéo de lui, joué par
+// le lecteur de YouTube dans un grand panneau par-dessus la page (voir « la victoire », plus bas).
 
 // ---------- petits outils ----------
 const $ = (id) => document.getElementById(id);
@@ -60,6 +62,8 @@ const ESSAI = (() => {
   const permis = h === "localhost" || h === "127.0.0.1" || (h.endsWith(".vercel.app") && h !== "barhaw.vercel.app");
   return permis ? new URLSearchParams(location.search).get("essai") : null;
 })();
+// (le trailer du film One Piece Film: Red, tel qu'AniList le donne pour Luffy : ce que le bot prend sans clé YouTube)
+const SCENE_ESSAI = { id: "YAN45KAL5lg", debut: 5, duree: 30, titre: "ONE PIECE FILM RED | Trailer", chaine: "", sorte: "trailer", oeuvre: "One Piece Film: Red" };
 function donneesEssai(quoi) {
   const t = Date.now();
   const H = 3_600_000;
@@ -72,14 +76,15 @@ function donneesEssai(quoi) {
     actif: true, heure: 12, victoires: 5, prochain: t + 14.3 * H,
     duel: { a: luffy, b: gojo, roi: 40, serie: 3, le: t - 4 * H, fin: t + 13.3 * H, lien: "", votes: [8, 5], votesLe: t - 2 * 60_000 },
     roi: { ...luffy, victoires: 3 },
-    dernier: { gagnant: { nom: luffy.nom, image: luffy.image }, perdant: { nom: vegeta.nom, image: vegeta.image }, votes: [9, 6], egalite: false, garde: false, tirage: false, pantheon: false, le: t - 5 * H },
+    dernier: { gagnant: { nom: luffy.nom, image: luffy.image, serie: luffy.serie }, perdant: { nom: vegeta.nom, image: vegeta.image, serie: vegeta.serie }, votes: [9, 6], egalite: false, garde: false, tirage: false, pantheon: false, le: t - 5 * H, scene: SCENE_ESSAI },
     pantheon: [{ ...chopper, le: t - 6 * 24 * H }],
     classement: [{ ...chopper, v: 5, d: 5, pct: 72 }, { ...luffy, v: 3, d: 3, pct: 61 }, { ...vegeta, v: 1, d: 2, pct: 48 }],
     duels: 9, depuis: t - 9 * 24 * H,
   };
-  if (quoi === "verdict") {
+  if (quoi === "sans-scene") duel.dernier.scene = null;
+  if (quoi === "verdict" || quoi === "verdict-sans-scene") {
     Object.assign(duel, { duel: null, prochain: t + 43 * 60_000, roi: { ...luffy, victoires: 4 } });
-    duel.dernier = { gagnant: { nom: luffy.nom, image: luffy.image }, perdant: { nom: gojo.nom, image: gojo.image }, votes: [8, 5], egalite: false, garde: false, tirage: false, pantheon: false, le: t - 17 * 60_000 };
+    duel.dernier = { gagnant: { nom: luffy.nom, image: luffy.image, serie: luffy.serie }, perdant: { nom: gojo.nom, image: gojo.image, serie: gojo.serie }, votes: [8, 5], egalite: false, garde: false, tirage: false, pantheon: false, le: t - 17 * 60_000, scene: quoi === "verdict" ? SCENE_ESSAI : null };
   }
   return { duel };
 }
@@ -103,9 +108,11 @@ function comprendre(d) {
     : null;
   const hier = s.dernier && texte(s.dernier.gagnant?.nom) && votesDe(s.dernier.votes)
     ? {
-      gagnant: { nom: texte(s.dernier.gagnant.nom), serie: "", image: imageSure(s.dernier.gagnant.image) },
-      perdant: { nom: texte(s.dernier.perdant?.nom) || "?", serie: "", image: imageSure(s.dernier.perdant?.image) },
+      gagnant: { nom: texte(s.dernier.gagnant.nom), serie: texte(s.dernier.gagnant.serie), image: imageSure(s.dernier.gagnant.image) },
+      perdant: { nom: texte(s.dernier.perdant?.nom) || "?", serie: texte(s.dernier.perdant?.serie), image: imageSure(s.dernier.perdant?.image) },
       votes: votesDe(s.dernier.votes), egalite: Boolean(s.dernier.egalite), garde: Boolean(s.dernier.garde), tirage: Boolean(s.dernier.tirage), pantheon: Boolean(s.dernier.pantheon),
+      // (une égalité sans vainqueur n'a pas de scène)
+      scene: s.dernier.egalite && !s.dernier.garde && !s.dernier.tirage ? null : sceneSure(s.dernier.scene),
     }
     : null;
   const roi = perso(s.roi);
@@ -466,7 +473,8 @@ function bas(s) {
   const hier = s.cours && s.hier
     ? el("section", { class: "carte duel-case", "aria-labelledby": "duel-hier-titre" },
       el("h2", { class: "duel-case-titre", id: "duel-hier-titre", text: "Au dernier duel" }),
-      el("div", { class: "duel-ligne" }, portrait(s.hier.gagnant, "petit"), el("p", { class: "duel-note", text: phraseHier(s.hier) })))
+      el("div", { class: "duel-ligne" }, portrait(s.hier.gagnant, "petit"), el("p", { class: "duel-note", text: phraseHier(s.hier) })),
+      s.hier.scene ? boutonScene(s.hier) : null)
     : null;
   const titres = el("section", { class: "carte duel-case", "aria-labelledby": "duel-titres-titre" },
     el("h2", { class: "duel-case-titre", id: "duel-titres-titre", text: "Les plus titrés" }),
@@ -482,6 +490,110 @@ function bas(s) {
       ? el("ul", { class: "duel-legendes" }, s.pantheon.map((p) => el("li", {}, portrait(p, "petit or"), el("b", { class: "duel-ligne-nom", text: p.nom }), el("span", { class: "duel-ligne-serie", text: [p.serie, p.le ? `entré le ${jourDe(p.le)}` : ""].filter(Boolean).join(", ") }))))
       : el("p", { class: "duel-note", text: `Personne encore. ${s.victoires} victoires de suite, et un perso y entre pour toujours.` }));
   return el("div", { class: "duel-bas" }, trone, hier, titres, pantheon);
+}
+
+// ---------- la victoire : une animation pour le gagnant, puis son extrait ----------
+// La « scène du vainqueur » (bot 1.50.0) : un court extrait vidéo du perso qui a gagné le dernier duel, choisi par le bot
+// (une scène sur une chaîne officielle, ou le trailer de son anime). Elle se joue dans un grand panneau par-dessus la page :
+// l'animation (les rayons, le portrait qui tombe, le tampon « VICTOIRE »), puis le lecteur de YouTube dans le cadre, de
+// « debut » à « debut + duree ». Rien n'est copié : la vidéo reste chez YouTube (youtube-nocookie.com, permis par la CSP).
+// Le lecteur ne se charge qu'à l'ouverture du panneau : au clic, ou tout seul pendant l'heure du verdict, une fois par
+// chargement de la page (alors sans le son : le navigateur ne laisse jouer le son qu'après un clic).
+const ID_VIDEO = /^[A-Za-z0-9_-]{11}$/;
+function sceneSure(x) {
+  if (!x || typeof x !== "object" || typeof x.id !== "string" || !ID_VIDEO.test(x.id)) return null;
+  return { id: x.id, debut: Math.min(21600, entier(x.debut)), duree: Math.min(90, Math.max(5, entier(x.duree) || 30)), titre: texte(x.titre, 140), chaine: texte(x.chaine, 60), trailer: x.sorte === "trailer", oeuvre: texte(x.oeuvre, 90) };
+}
+const legendeScene = (h) => (h.scene.trailer ? `Le trailer de ${h.scene.oeuvre || h.gagnant.serie || "son anime"}` : h.scene.titre || `Une scène de ${h.gagnant.nom}`);
+function resultatVictoire(h) {
+  const [x, y] = h.votes;
+  if (h.garde) return `Égalité, ${nombre(x)} partout : il garde le trône.`;
+  if (h.tirage) return `Égalité, ${nombre(x)} partout : choisi par le tirage au sort.`;
+  return `A battu ${h.perdant.nom}, ${pluriel(Math.max(x, y), "vote")} contre ${nombre(Math.min(x, y))}.${h.pantheon ? " Il entre au Panthéon." : ""}`;
+}
+// (le mot du tampon)
+const tampon = (h) => (h.pantheon ? "PANTHÉON !" : h.garde ? "IL RESTE !" : "VICTOIRE !");
+
+// la vignette sous le dernier duel (et le bouton du verdict) : elle ouvre le panneau
+function boutonScene(h) {
+  const b = el("button", { type: "button", class: "duel-scene-bouton", "aria-haspopup": "dialog", "aria-label": `Voir la victoire de ${h.gagnant.nom} : ${legendeScene(h)}, ${h.scene.duree} secondes` },
+    el("span", { class: "duel-scene-image", "aria-hidden": "true" },
+      el("img", { src: `https://i.ytimg.com/vi/${h.scene.id}/hqdefault.jpg`, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }),
+      el("i", { class: "duel-scene-lire" })),
+    el("span", { class: "duel-scene-texte", "aria-hidden": "true" },
+      el("b", { text: `La victoire de ${h.gagnant.nom}` }),
+      el("small", { text: `${legendeScene(h)} · ${h.scene.duree} s` })));
+  b.addEventListener("click", () => ouvrirVictoire(h, { depuis: b }));
+  b.querySelector("img").addEventListener("error", (e) => e.target.remove(), { once: true });
+  return b;
+}
+
+const theatre = { boite: null, minuteurs: [], depuis: null };
+let victoireJouee = ""; // la victoire déjà jouée toute seule sur cette page (une fois par verdict)
+function creerTheatre() {
+  const d = el("dialog", { class: "duel-victoire", "aria-labelledby": "dv-titre" });
+  // un clic à côté du panneau le ferme ; la fermeture (Échap, un bouton, ce clic) arrête la vidéo
+  d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+  d.addEventListener("close", () => {
+    theatre.minuteurs.forEach(clearTimeout);
+    theatre.minuteurs = [];
+    d.querySelector(".dv-cadre")?.replaceChildren();
+    d.classList.remove("dv-joue");
+    document.documentElement.classList.remove("dv-ouvert");
+    const retour = theatre.depuis?.isConnected ? theatre.depuis : document.querySelector(".duel-scene-bouton, .duel-actions .btn");
+    retour?.focus?.({ preventScroll: true });
+  });
+  document.body.append(d);
+  theatre.boite = d;
+  return d;
+}
+function lecteur(h, muet) {
+  const sc = h.scene;
+  const src = `https://www.youtube-nocookie.com/embed/${sc.id}?start=${sc.debut}&end=${sc.debut + sc.duree}&autoplay=1&rel=0&playsinline=1&iv_load_policy=3${muet ? "&mute=1" : ""}`;
+  return el("iframe", { src, title: `${legendeScene(h)} (la victoire de ${h.gagnant.nom})`, allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", referrerpolicy: "strict-origin-when-cross-origin" });
+}
+function ouvrirVictoire(h, { auto = false, depuis = null } = {}) {
+  if (!h?.scene) return;
+  const d = theatre.boite || creerTheatre();
+  if (d.open) d.close();
+  theatre.depuis = depuis;
+  const cadre = el("div", { class: "dv-cadre" });
+  const jouer = (muet) => {
+    theatre.minuteurs.forEach(clearTimeout);
+    theatre.minuteurs = [];
+    cadre.replaceChildren();
+    d.classList.remove("dv-joue");
+    if (reduit) { cadre.append(lecteur(h, muet)); return; }
+    void d.offsetWidth; // (relance les animations)
+    d.classList.add("dv-joue");
+    // le lecteur arrive pendant que le cadre s'ouvre : il a le temps de charger
+    theatre.minuteurs.push(setTimeout(() => cadre.append(lecteur(h, muet)), 2150));
+  };
+  const sc = h.scene;
+  const source = [sc.chaine, el("a", { href: `https://www.youtube.com/watch?v=${sc.id}&t=${sc.debut}s`, target: "_blank", rel: "noopener", text: "sur YouTube" })].filter(Boolean);
+  vider(d,
+    el("div", { class: "dv-flash", "aria-hidden": "true" }),
+    el("div", { class: "dv-rayons", "aria-hidden": "true" }),
+    el("div", { class: "dv-heros", "aria-hidden": "true" },
+      portrait(h.gagnant, "dv-grand"),
+      el("b", { class: "dv-tampon", text: tampon(h) }),
+      el("span", { class: "dv-heros-nom", text: h.gagnant.nom })),
+    el("div", { class: `dv-scene${reduit ? " calme" : ""}` },
+      el("div", { class: "dv-tete" },
+        portrait(h.gagnant, "petit or"),
+        el("div", { class: "dv-tete-texte" },
+          el("h2", { id: "dv-titre", text: `La victoire de ${h.gagnant.nom}` }),
+          el("p", { text: resultatVictoire(h) })),
+        el("button", { type: "button", class: "dv-fermer", "aria-label": "Fermer", onclick: () => d.close() })),
+      cadre,
+      el("p", { class: "dv-legende" }, el("b", { text: legendeScene(h) }), " · ", ...source.flatMap((x, k) => (k ? [" · ", x] : [x]))),
+      auto ? el("p", { class: "dv-son", text: "Lancé sans le son : touche le lecteur pour l'entendre." }) : null,
+      el("div", { class: "dv-boutons" },
+        el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Revoir la victoire", onclick: (e) => { e.currentTarget.closest(".dv-scene")?.querySelector(".dv-son")?.remove(); jouer(false); } }),
+        el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Fermer", onclick: () => d.close() }))));
+  document.documentElement.classList.add("dv-ouvert");
+  d.showModal();
+  jouer(auto);
 }
 
 function rendre(d) {
@@ -523,6 +635,7 @@ function rendre(d) {
   vue.temps.textContent = phraseTemps(s);
   vider(vue.actions,
     boutonDiscord(s, v ? v.lien : ""),
+    !v && s.hier.scene ? el("button", { type: "button", class: "btn btn-plein btn-petit", "aria-haspopup": "dialog", text: "La scène du vainqueur", onclick: (e) => ouvrirVictoire(s.hier, { depuis: e.currentTarget }) }) : null,
     reduit ? null : el("button", { type: "button", class: "btn btn-contour btn-petit", onclick: entree, text: "Revoir l'entrée" }));
   vider(vue.zoneBas, bas(s));
   if (vue.aura) {
@@ -532,6 +645,15 @@ function rendre(d) {
   if (nouvelle) {
     vue.aura?.demarrer();
     entree();
+    // l'heure du verdict : après l'entrée, la victoire se joue toute seule, une fois (pas avec « réduire les animations »)
+    const h = s.hier;
+    if (!v && h.scene && !reduit && victoireJouee !== cle) {
+      setTimeout(() => {
+        if (vue?.cle !== cle || document.hidden || theatre.boite?.open || victoireJouee === cle) return;
+        victoireJouee = cle;
+        ouvrirVictoire(h, { auto: true });
+      }, 2300);
+    }
   }
 }
 

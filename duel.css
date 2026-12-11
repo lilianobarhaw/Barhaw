@@ -158,6 +158,93 @@
 .duel-pantheon { border-color: rgba(255, 207, 92, 0.35); }
 .duel-pantheon .duel-case-titre { color: var(--or); }
 
+/* ---------- la victoire : une animation pour le gagnant, puis sa scène (js/duel.js, « la victoire ») ---------- */
+/* la vignette, sous le dernier duel : elle ouvre le panneau */
+.duel-scene-bouton {
+  display: grid; grid-template-columns: clamp(118px, 40%, 190px) minmax(0, 1fr); align-items: center; gap: 14px;
+  width: 100%; margin: 0; padding: 8px 12px 8px 8px; border: 2px solid var(--encre); border-radius: 14px;
+  background: #1c0b1a; color: var(--blanc); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: 4px 4px 0 var(--or); transition: transform 0.18s var(--rebond), box-shadow 0.18s;
+}
+.duel-scene-bouton:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--or); }
+.duel-scene-bouton:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; }
+.duel-scene-image { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border: 2px solid var(--encre); border-radius: 10px; background: linear-gradient(160deg, #3a1740, #12070f); }
+.duel-scene-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.duel-scene-lire { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 40px; height: 40px; border: 3px solid var(--encre); border-radius: 50%; background: var(--rose); box-shadow: 3px 3px 0 var(--encre); transition: scale 0.18s var(--rebond); }
+.duel-scene-lire::after { content: ""; position: absolute; left: 55%; top: 50%; transform: translate(-50%, -50%); border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #fff; }
+.duel-scene-bouton:hover .duel-scene-lire { scale: 1.12; }
+.duel-scene-texte { display: grid; gap: 4px; min-width: 0; }
+.duel-scene-texte b { font-family: var(--fort); font-weight: 800; font-size: 15.5px; line-height: 1.3; color: var(--or); overflow-wrap: anywhere; }
+.duel-scene-texte small { color: var(--terne); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* le grand panneau, par-dessus la page : une case de manga en pleine page */
+html.dv-ouvert { overflow: hidden; }
+.duel-victoire {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0;
+  padding: clamp(12px, 3vw, 30px); border: 0; overflow: hidden auto; color: var(--blanc);
+  background: radial-gradient(70% 60% at 50% 45%, rgba(255, 207, 92, 0.13), transparent 70%), rgba(14, 5, 12, 0.96);
+}
+.duel-victoire[open] { display: grid; place-items: center; }
+.duel-victoire::backdrop { background: transparent; }
+.dv-flash, .dv-rayons, .dv-heros { position: fixed; pointer-events: none; }
+.dv-flash { inset: 0; z-index: 3; background: #fff; opacity: 0; }
+/* les rayons : les traits de vitesse de l'arène, en or et en rose, qui partent du centre */
+.dv-rayons {
+  inset: -60%; opacity: 0.28;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 207, 92, 0.24) 0deg 2.6deg, transparent 2.6deg 8deg, rgba(255, 79, 154, 0.17) 8deg 9.4deg, transparent 9.4deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 10%, #000 60%); mask: radial-gradient(closest-side, transparent 10%, #000 60%);
+}
+/* le héros : le portrait qui tombe, le tampon qui claque, le nom (seulement pendant l'animation) */
+.dv-heros { inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: clamp(14px, 3vh, 26px); opacity: 0; }
+.dv-heros .duel-portrait.dv-grand { --portrait: min(40vh, 52vw, 280px); border-width: 4px; border-radius: 22px; rotate: -3deg; outline: 4px solid var(--or); outline-offset: 5px; box-shadow: 10px 10px 0 var(--or), 0 0 90px 24px rgba(255, 207, 92, 0.32); }
+.dv-tampon {
+  position: absolute; left: 50%; top: 46%; z-index: 1; translate: -50% -50%; rotate: -10deg;
+  font-family: var(--sfx); font-weight: 400; font-size: clamp(40px, 10.5vw, 128px); line-height: 1; letter-spacing: -0.03em; white-space: nowrap;
+  color: var(--or); background: linear-gradient(175deg, #fff8d6 0%, #ffcf5c 46%, #ff9d2e 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 3px var(--encre); filter: drop-shadow(6px 6px 0 var(--encre)) drop-shadow(0 0 28px rgba(255, 207, 92, 0.45));
+}
+.dv-heros-nom { padding: 0 16px; font-family: var(--titre); font-size: clamp(22px, 4vw, 42px); line-height: 1.1; text-align: center; text-shadow: 3px 3px 0 var(--encre); }
+/* la scène : le titre, le cadre du lecteur, la légende, les boutons */
+/* (le cadre est en 16/9 : sa largeur suit aussi la hauteur de l'écran, pour que le titre, la vidéo et les boutons tiennent
+   ensemble sur un petit écran d'ordinateur ; sur un téléphone couché, le panneau défile) */
+.dv-scene { position: relative; z-index: 1; display: grid; gap: 14px; width: min(1000px, 100%, max(420px, calc((100vh - 270px) * 16 / 9))); width: min(1000px, 100%, max(420px, calc((100dvh - 270px) * 16 / 9))); }
+.dv-tete { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.dv-tete .duel-portrait.petit { --portrait: clamp(48px, 7vw, 66px); rotate: -3deg; }
+.dv-tete-texte h2 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(20px, 3.3vw, 32px); line-height: 1.12; color: var(--or); text-shadow: 3px 3px 0 var(--encre); overflow-wrap: anywhere; }
+.dv-tete-texte p { margin: 6px 0 0; color: var(--brume); font-size: clamp(14px, 1.8vw, 16px); line-height: 1.45; }
+.dv-fermer { position: relative; align-self: start; width: 44px; height: 44px; padding: 0; border: 2px solid var(--encre); border-radius: 12px; background: var(--panneau); box-shadow: 3px 3px 0 var(--ombre); cursor: pointer; }
+.dv-fermer::before, .dv-fermer::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 3px; border-radius: 2px; background: var(--blanc); }
+.dv-fermer::before { transform: translate(-50%, -50%) rotate(45deg); }
+.dv-fermer::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.dv-fermer:hover { background: #3a1740; }
+.dv-fermer:focus-visible, .dv-legende a:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; }
+.dv-cadre { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 4px solid var(--encre); border-radius: 18px; background: #050205; box-shadow: 9px 9px 0 var(--or); }
+.dv-cadre iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.dv-legende { margin: 0; color: var(--terne); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.dv-legende b { color: var(--blanc); font-weight: 800; }
+.dv-legende a { color: var(--brume); text-decoration: underline; text-underline-offset: 3px; }
+.dv-son { margin: -6px 0 0; color: var(--or); font-weight: 800; font-size: 13.5px; }
+.dv-boutons { display: flex; flex-wrap: wrap; gap: 12px; }
+/* l'animation (2,6 s) : l'éclair, les rayons qui jaillissent, le portrait qui tombe et fait trembler la case, le tampon qui
+   claque, le nom ; puis le héros s'efface et le cadre de la scène s'ouvre en biais, comme une page qu'on tourne */
+@media (prefers-reduced-motion: no-preference) {
+  .duel-victoire.dv-joue .dv-flash { animation: dv-flash 0.5s ease-out 0.05s both; }
+  .duel-victoire.dv-joue .dv-rayons { animation: dv-rayons 2.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .duel-victoire.dv-joue .dv-heros { animation: dv-heros 2.6s linear both; }
+  .duel-victoire.dv-joue .dv-heros .duel-portrait { animation: dv-tombe 0.55s cubic-bezier(0.2, 1.6, 0.35, 1) 0.1s both, duel-secousse 0.34s linear 0.62s; }
+  .duel-victoire.dv-joue .dv-tampon { animation: dv-tampon 0.5s cubic-bezier(0.2, 1.7, 0.35, 1) 0.74s both, duel-secousse 0.3s linear 1.2s; }
+  .duel-victoire.dv-joue .dv-heros-nom { animation: duel-monte 0.45s var(--doux) 1.05s both; }
+  .duel-victoire.dv-joue .dv-scene { animation: dv-scene 0.5s var(--doux) 2.05s both; }
+  .duel-victoire.dv-joue .dv-cadre { animation: dv-ouvre 0.62s cubic-bezier(0.7, 0, 0.2, 1) 2.1s both; }
+}
+@keyframes dv-flash { from { opacity: 0; } 12% { opacity: 0.92; } to { opacity: 0; } }
+@keyframes dv-rayons { from { opacity: 0; scale: 0.25; rotate: -24deg; } 22% { opacity: 1; scale: 1.08; } 70% { opacity: 1; scale: 1; rotate: 5deg; } to { opacity: 0.28; scale: 1; rotate: 8deg; } }
+@keyframes dv-heros { from { opacity: 1; } 76% { opacity: 1; scale: 1; filter: blur(0); } to { opacity: 0; scale: 1.3; filter: blur(8px); } }
+@keyframes dv-tombe { from { scale: 2.6; rotate: 14deg; opacity: 0; } 40% { opacity: 1; } to { scale: 1; rotate: -3deg; opacity: 1; } }
+@keyframes dv-tampon { from { scale: 3.6; rotate: -40deg; opacity: 0; } 45% { opacity: 1; } to { scale: 1; rotate: -10deg; opacity: 1; } }
+@keyframes dv-scene { from { opacity: 0; translate: 0 26px; } to { opacity: 1; translate: 0 0; } }
+@keyframes dv-ouvre { from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); } to { clip-path: polygon(0 0, 130% 0, 100% 100%, -30% 100%); } }
+
 /* ---------- téléphone ---------- */
 @media (max-width: 760px) {
   .duel-bas { grid-template-columns: minmax(0, 1fr); }
@@ -171,4 +258,7 @@
 }
 @media (max-width: 420px) {
   .duel-arene { --portrait: clamp(100px, 34vw, 140px); column-gap: 30px; }
+  .duel-scene-bouton { grid-template-columns: minmax(0, 1fr); padding: 8px 8px 12px; }
+  .dv-tete { grid-template-columns: minmax(0, 1fr) auto; }
+  .dv-tete .duel-portrait { display: none; }
 }
