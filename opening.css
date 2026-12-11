@@ -108,3 +108,11 @@
   .op-son { min-height: 44px; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .op-choix, .op-son { transition: none; } .op-choix:hover, .op-son:hover { transform: none; } }
+
+/* l'avant-première (bot 1.53.1) : les deux openings du prochain duel, avant que le vote ouvre. Une étiquette de papier
+   au-dessus de la grande case ; dans le bandeau, l'heure du vote et le Discord, sans score (js/opening.js). */
+.op-avant {
+  justify-self: start; margin: 0 0 -6px; padding: 6px 14px 7px; border: 2px solid var(--encre); border-radius: 12px;
+  background: var(--papier); color: var(--encre); font-weight: 700; font-size: 15px; line-height: 1.35; box-shadow: 3px 3px 0 var(--ombre); rotate: -1deg;
+}
+.op-avant b { font-family: var(--titre); font-weight: 400; }
