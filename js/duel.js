@@ -208,7 +208,7 @@ function score() {
     pctA.textContent = total ? `${part} %` : "";
     pctB.textContent = total ? `${100 - part} %` : "";
     barre.style.setProperty("--part", `${total ? Math.min(96, Math.max(4, part)) : 50}%`);
-    barre.classList.toggle("vide", !total);
+    barre.classList.toggle("aucun", !total); // (pas « vide » : site.css donne une marge de 28 px aux .vide)
     if (phrase !== avant) { ligne.textContent = phrase; avant = phrase; } // (lu par les lecteurs d'écran seulement quand il change)
   }
   return { boite, regler };

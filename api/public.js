@@ -10,6 +10,8 @@ export async function GET(req) {
   if (pageDemandee(req) === "manga") return pageManga();
   // Devine le perso du jour (la page /devine) : /api/public?page=devine (plus bas)
   if (pageDemandee(req) === "devine") return pageDevine();
+  // le duel d'opening du samedi soir (la page /opening) : /api/public?page=opening (plus bas)
+  if (pageDemandee(req) === "opening") return pageOpening();
   try {
     const r = await demanderBot("/public", { delai: 3000 }); // au bout de 3 s sans réponse : le site passe en escale
     if (!r.ok) throw new Error(`le bot a répondu ${r.status}`);
@@ -52,6 +54,20 @@ async function pageManga() {
 async function pageDevine() {
   try {
     const r = await demanderBot("/devine", { delai: 4000 });
+    if (r.status === 404) return json({ absent: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=60" });
+    if (!r.ok) throw new Error(`le bot a répondu ${r.status}`);
+    return json(await r.json(), 200, { "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=120" });
+  } catch {
+    return json({ horsLigne: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=10" });
+  }
+}
+// LE DUEL D'OPENING (la page /opening, bot 1.52.0) : GET /api/public?page=opening → le bot, GET /opening : le duel en
+// cours (deux anime, leurs affiches AniList, le numéro de la vidéo YouTube de leur opening et le moment de l'extrait, le
+// score du moment), le dernier vainqueur et les derniers duels. Des œuvres et des nombres, aucun pseudo. Vercel la garde
+// 30 s. Un bot plus ancien ne connaît pas /opening (404) : la page dit que le duel d'opening arrive.
+async function pageOpening() {
+  try {
+    const r = await demanderBot("/opening", { delai: 4000 });
     if (r.status === 404) return json({ absent: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=60" });
     if (!r.ok) throw new Error(`le bot a répondu ${r.status}`);
     return json(await r.json(), 200, { "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=120" });

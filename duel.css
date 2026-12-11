@@ -124,8 +124,8 @@
 /* une seule barre : le rose avance depuis la gauche, le violet tient le reste ; la frontière est penchée, comme la coupe */
 .duel-barre { position: relative; flex: 1; min-width: 0; height: 22px; border: 2px solid var(--encre); border-radius: 8px; overflow: hidden; background: var(--b); box-shadow: 3px 3px 0 var(--ombre); }
 .duel-barre i { position: absolute; top: 0; bottom: 0; left: -12px; width: calc(var(--part, 50%) + 12px); background: var(--a); border-right: 4px solid var(--papier); transform: skewX(-16deg); transition: width 1s var(--doux); }
-.duel-barre.vide { background: #3a2147; }
-.duel-barre.vide i { background: #5a2748; }
+.duel-barre.aucun { background: #3a2147; }
+.duel-barre.aucun i { background: #5a2748; }
 .duel-score-texte { margin: 0; color: var(--brume); font-size: 14.5px; }
 .duel-pied { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; }
 .duel-temps { margin: 0; font-family: var(--fort); font-weight: 800; font-size: clamp(16px, 2.2vw, 19px); }

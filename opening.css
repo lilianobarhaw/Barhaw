@@ -1,0 +1,110 @@
+/* LE DUEL D'OPENING (la page /opening) : la grande case, le score et le panneau de la victoire sont ceux du duel du jour
+   (duel.css) ; ici, ce qui est propre à l'opening : les affiches, l'égaliseur sous l'opening qu'on écoute, la platine (les
+   deux extraits) et la liste des derniers duels. Mêmes couleurs, polices, contours d'encre et ombres que site.css. */
+
+/* les affiches d'AniList : le haut de l'affiche (le titre et les persos y sont le plus souvent) */
+.op-affiche img { object-position: 50% 22%; }
+
+/* ---------- l'égaliseur : cinq barres qui dansent sous l'opening qu'on écoute ---------- */
+.op-egaliseur { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+.op-egaliseur i { display: block; width: 4px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: 50% 100%; transform: scaleY(0.25); }
+.duel-camp .op-egaliseur { visibility: hidden; margin-top: 2px; }
+.duel-camp.a .op-egaliseur { color: var(--a); }
+.duel-camp.b .op-egaliseur { color: var(--violet-clair); }
+.duel-camp.ecoute .op-egaliseur { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .duel-camp.ecoute .op-egaliseur i, .op-legende .op-egaliseur i { animation: op-barre 0.9s ease-in-out infinite; }
+  .op-egaliseur i:nth-child(2) { animation-delay: -0.55s !important; animation-duration: 0.7s !important; }
+  .op-egaliseur i:nth-child(3) { animation-delay: -0.2s !important; animation-duration: 1.1s !important; }
+  .op-egaliseur i:nth-child(4) { animation-delay: -0.7s !important; animation-duration: 0.8s !important; }
+  .op-egaliseur i:nth-child(5) { animation-delay: -0.35s !important; animation-duration: 1s !important; }
+  .op-platine.muet .op-legende .op-egaliseur i { animation-play-state: paused; }
+}
+@keyframes op-barre { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+/* le camp qu'on écoute : un cercle de sa couleur autour de l'affiche, celui qui attend s'efface un peu */
+.duel-camp.ecoute .duel-portrait { outline: 3px solid var(--papier); outline-offset: 4px; }
+.duel-arene.duel:has(.duel-camp.ecoute) .duel-camp:not(.ecoute) .duel-portrait { filter: saturate(0.7) brightness(0.78); transition: filter 0.4s var(--doux); }
+
+/* ---------- la platine : les deux extraits ---------- */
+/* sur ordinateur : l'écran à gauche, les deux openings à droite, comme une platine et sa liste */
+.op-platine {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 28%, 300px); grid-template-areas: "titre titre" "ecran choix";
+  align-items: start; gap: 16px 22px; padding: 18px clamp(16px, 3vw, 26px) 20px;
+}
+.op-platine-titre { grid-area: titre; }
+.op-ecran { grid-area: ecran; display: grid; gap: 12px; min-width: 0; }
+.op-choix-liste { grid-area: choix; display: grid; gap: 12px; }
+.op-choix {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  width: 100%; min-height: 52px; margin: 0; padding: 8px 14px 8px 8px;
+  border: 2px solid var(--encre); border-radius: 13px; background: var(--nuit); color: var(--blanc);
+  font: inherit; text-align: left; cursor: pointer; box-shadow: 3px 3px 0 var(--ombre);
+  transition: transform 0.15s var(--doux), box-shadow 0.15s;
+}
+.op-choix.a { border-left: 6px solid var(--a); }
+.op-choix.b { border-left: 6px solid var(--b); }
+.op-choix:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--ombre); }
+.op-choix:focus-visible, .op-son:focus-visible, .op-vignette:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; }
+.op-choix[aria-pressed="true"] { background: var(--papier); color: var(--encre); }
+.op-choix.a[aria-pressed="true"] { box-shadow: 4px 4px 0 var(--a); }
+.op-choix.b[aria-pressed="true"] { box-shadow: 4px 4px 0 var(--b); }
+.op-choix .duel-portrait.mini { --portrait: 52px; rotate: none; box-shadow: none; border-width: 2px; border-radius: 9px; }
+.op-choix-texte { display: grid; min-width: 0; }
+.op-choix-texte b { font-family: var(--fort); font-weight: 800; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.op-choix-texte small { margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--terne); overflow-wrap: anywhere; }
+.op-choix[aria-pressed="true"] .op-choix-texte small { color: #5b3a4f; }
+/* (le petit triangle « lire ») */
+.op-choix-lire { width: 0; height: 0; margin-right: 2px; border-style: solid; border-width: 7px 0 7px 11px; border-color: transparent transparent transparent currentColor; opacity: 0.8; }
+.op-aide { margin: 2px 2px 0; color: var(--terne); font-size: 13.5px; line-height: 1.45; }
+
+/* le cadre du lecteur : en 16/9, bordé d'encre, l'ombre à la couleur de l'opening qu'on écoute */
+.op-cadre { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 4px solid var(--encre); border-radius: 18px; background: #050205; box-shadow: 8px 8px 0 var(--a); transition: box-shadow 0.3s var(--doux); }
+.op-platine[data-cote="b"] .op-cadre { box-shadow: 8px 8px 0 var(--b); }
+.op-cadre iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* « Mettre le son » : sous le lecteur, tant qu'il joue sans le son (les boutons de YouTube restent libres) */
+.op-zone-son { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.op-zone-son:empty { display: none; }
+.op-son {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 20px 8px 14px;
+  border: 3px solid var(--encre); border-radius: 999px; background: var(--rose); color: #fff;
+  font-family: var(--fort); font-weight: 800; font-size: 15.5px; cursor: pointer; box-shadow: 4px 4px 0 var(--encre);
+  transition: transform 0.15s var(--rebond);
+}
+.op-son-note { color: var(--brume); font-size: 13.5px; line-height: 1.4; }
+.op-son:hover { transform: translate(-2px, -2px); }
+/* (un haut-parleur dessiné : un émoji changerait d'un appareil à l'autre) */
+.op-son-icone { position: relative; width: 22px; height: 18px; }
+.op-son-icone::before { content: ""; position: absolute; left: 0; top: 5px; width: 6px; height: 8px; background: currentColor; border-radius: 1px; }
+.op-son-icone::after { content: ""; position: absolute; left: 3px; top: 1px; border-style: solid; border-width: 8px 9px 8px 0; border-color: transparent currentColor transparent transparent; }
+@media (prefers-reduced-motion: no-preference) { .op-son { animation: op-appel 1.6s ease-in-out 1.2s 3; } }
+@keyframes op-appel { 0%, 100% { scale: 1; } 50% { scale: 1.07; } }
+/* sans lecteur : la vignette de la vidéo et un grand bouton « Écouter » */
+.op-vignette { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; margin: 0; padding: 0; border: 0; background: linear-gradient(160deg, #3a1740, #12070f); color: #fff; font: inherit; cursor: pointer; }
+.op-vignette img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.55; }
+.op-vignette-lire { position: relative; width: 74px; height: 74px; border: 4px solid var(--encre); border-radius: 50%; background: var(--rose); box-shadow: 4px 4px 0 var(--encre); }
+.op-vignette-lire::after { content: ""; position: absolute; left: 55%; top: 50%; transform: translate(-50%, -50%); border-style: solid; border-width: 13px 0 13px 21px; border-color: transparent transparent transparent #fff; }
+.op-vignette-texte { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font-family: var(--titre); font-size: clamp(18px, 3vw, 26px); text-shadow: 3px 3px 0 var(--encre); }
+.op-legende { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin: 0; color: var(--terne); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.op-legende b { color: var(--blanc); font-weight: 800; }
+.op-legende a { color: var(--brume); text-decoration: underline; text-underline-offset: 3px; }
+.op-legende .op-egaliseur { height: 14px; margin-right: 4px; color: var(--a); }
+.op-platine[data-cote="b"] .op-legende .op-egaliseur { color: var(--violet-clair); }
+.op-suite { margin: -6px 0 0; color: var(--or); font-weight: 800; font-size: 13.5px; }
+.op-suite:empty { display: none; }
+
+/* ---------- les derniers duels ---------- */
+.op-histoire { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.op-histoire li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.op-histoire .duel-portrait.mini { box-shadow: 2px 2px 0 var(--or); }
+.op-histoire-date { color: var(--terne); font-size: 13px; white-space: nowrap; }
+
+/* ---------- téléphone ---------- */
+@media (max-width: 760px) {
+  .op-platine { grid-template-columns: minmax(0, 1fr); grid-template-areas: "titre" "choix" "ecran"; gap: 14px; }
+  .op-choix .duel-portrait.mini { --portrait: 40px; }
+  .op-choix-texte b, .op-choix-texte small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .op-cadre { border-radius: 14px; box-shadow: 6px 6px 0 var(--a); }
+  .op-platine[data-cote="b"] .op-cadre { box-shadow: 6px 6px 0 var(--b); }
+  .op-son { min-height: 44px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .op-choix, .op-son { transition: none; } .op-choix:hover, .op-son:hover { transform: none; } }
