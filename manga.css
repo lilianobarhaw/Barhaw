@@ -1,0 +1,208 @@
+/* LE COIN MANGA (la page /manga) : les actus du salon manga, comme le sommaire d'un magazine de prépublication.
+   La grande case du haut est « la grille de la semaine » : sept onglets de jours, et sous l'onglet choisi les affiches des
+   épisodes dans l'ordre de sortie, chacune avec une ombre franche à la couleur de son affiche. À côté : le duel du jour
+   en petit et les anniversaires. Plus bas : les chapitres, les trailers, les séries de la commu.
+   Les mêmes couleurs, polices, contours d'encre et ombres franches que le reste du site (site.css). Une seule entrée
+   animée : les affiches de la grille, à l'arrivée sur la page (js/manga.js). */
+
+.manga-page main { padding-top: calc(var(--entete) + 26px); padding-bottom: 80px; }
+.manga-page .entete-section { margin-bottom: 24px; }
+.manga-page .entete-section .surtitre { margin-bottom: 12px; }
+.manga-page .entete-section .sous { max-width: 78ch; margin-top: 10px; }
+.manga-app { --or: #ffcf5c; display: grid; gap: clamp(34px, 5vw, 56px); }
+.manga-zone { display: contents; }
+/* (site.css donne un grand blanc au-dessus de chaque « section » du site : pas ici) */
+.manga-bloc { padding: 0; }
+.manga-attente { margin: 0; padding: 60px 0; text-align: center; color: var(--terne); font-weight: 800; }
+.manga-vide { display: grid; justify-items: start; gap: 10px; padding: clamp(22px, 4vw, 34px); }
+.manga-vide b { font-family: var(--titre); font-weight: 400; font-size: clamp(20px, 3vw, 28px); line-height: 1.15; }
+.manga-vide p { margin: 0 0 8px; max-width: 56ch; color: var(--brume); }
+.manga-essai { margin: 0; padding: 8px 14px; width: fit-content; border-radius: 10px; border: 2px dashed var(--or); color: var(--or); font-weight: 800; font-size: 13.5px; }
+.manga-credit { margin: 40px 0 0; max-width: 86ch; color: var(--terne); font-size: 13.5px; line-height: 1.6; }
+.manga-credit a { color: var(--brume); text-decoration: underline; text-underline-offset: 3px; }
+
+/* les titres des morceaux */
+.manga-tete { display: grid; gap: 6px; margin: 0 0 18px; }
+.manga-h2 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(22px, 3.2vw, 32px); line-height: 1.12; letter-spacing: 0.005em; }
+.manga-h2 .degrade { background: var(--degrade); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.manga-note { margin: 0; max-width: 74ch; color: var(--terne); font-size: 14px; line-height: 1.5; }
+
+/* une image absente ou cassée : des initiales, jamais une image vide */
+.manga-sans-image { display: grid; place-items: center; background: linear-gradient(160deg, #3a1638, #1b0a1c); color: var(--brume); font-family: var(--titre); font-size: 22px; letter-spacing: 0.04em; }
+
+/* ---------- le haut : la grille, et le duel à côté ---------- */
+.manga-haut { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 25vw, 320px); gap: clamp(18px, 2.4vw, 28px); align-items: start; }
+.manga-haut.mg-seul { grid-template-columns: minmax(0, 420px); }
+
+.manga-grille {
+  position: relative; isolation: isolate; min-width: 0;
+  padding: clamp(16px, 2.6vw, 28px);
+  border: 3px solid var(--encre); border-radius: 22px;
+  background: linear-gradient(172deg, #2a1130, #170a18 62%);
+  box-shadow: 8px 8px 0 var(--ombre);
+}
+/* la trame, dans le coin du haut */
+.manga-grille::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 19px; background-image: radial-gradient(rgba(255, 200, 230, 0.55) 1.2px, transparent 1.7px); background-size: 9px 9px; opacity: 0.4; -webkit-mask: radial-gradient(circle at 100% 0, #000, transparent 46%); mask: radial-gradient(circle at 100% 0, #000, transparent 46%); pointer-events: none; }
+
+/* les sept jours : des onglets, celui du jour choisi en papier */
+.manga-jours { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.15fr) repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 16px; }
+.manga-jour {
+  position: relative; display: grid; gap: 1px; justify-items: center; min-height: 54px; padding: 8px 4px 7px;
+  border: 2px solid var(--encre); border-radius: 12px; background: rgba(18, 5, 13, 0.55); color: var(--brume);
+  font-family: var(--fort); cursor: pointer; transition: transform 0.15s var(--doux), background 0.15s, color 0.15s;
+}
+.manga-jour-haut { font-weight: 800; font-size: 13.5px; line-height: 1.15; text-transform: capitalize; white-space: nowrap; }
+.manga-jour-bas { font-size: 12.5px; line-height: 1.15; color: var(--terne); }
+.manga-jour-n { position: absolute; top: -8px; right: -6px; min-width: 21px; padding: 2px 5px; border: 2px solid var(--encre); border-radius: 999px; background: var(--violet); color: #fff; font-style: normal; font-weight: 800; font-size: 11px; line-height: 1.2; text-align: center; }
+.manga-jour:hover { transform: translateY(-2px); color: var(--blanc); }
+.manga-jour[aria-selected="true"] { background: var(--papier); color: var(--encre); box-shadow: 3px 3px 0 var(--rose); }
+.manga-jour[aria-selected="true"] .manga-jour-bas { color: #6a3857; }
+.manga-jour[aria-selected="true"] .manga-jour-n { background: var(--rose); }
+.manga-jour:focus-visible, .manga-journee:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; }
+.manga-etroit { display: none; }
+.manga-jour-long { margin: 0 0 14px; color: var(--blanc); font-weight: 800; font-size: 15.5px; }
+.manga-rien { margin: 0; padding: 34px 0 30px; color: var(--terne); font-weight: 700; text-align: center; }
+.manga-journee { border-radius: 14px; }
+
+/* les affiches du jour */
+.manga-affiches { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(100px, 9.2vw, 124px), 1fr)); gap: clamp(16px, 1.9vw, 22px) clamp(10px, 1.3vw, 16px); }
+.manga-affiche { --teinte: var(--ombre); display: grid; gap: 3px; align-content: start; color: inherit; text-decoration: none; }
+.manga-visuel { position: relative; display: block; margin-bottom: 6px; border: 2px solid var(--encre); border-radius: 12px; background: #1b0a1c; box-shadow: 5px 5px 0 var(--teinte); transition: transform 0.18s var(--doux), box-shadow 0.18s var(--doux); }
+.manga-couverture { display: block; width: 100%; height: auto; aspect-ratio: 23 / 32; object-fit: cover; border-radius: 10px; }
+.manga-heure { position: absolute; top: -9px; left: -7px; padding: 3px 9px 2px; border: 2px solid var(--encre); border-radius: 9px; background: var(--encre); color: var(--blanc); font-family: var(--titre); font-size: 12.5px; line-height: 1.3; letter-spacing: 0.02em; white-space: nowrap; }
+.manga-marque { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 4px 6px 3px; border: 2px solid var(--encre); border-radius: 8px; background: var(--papier); color: var(--encre); font-weight: 800; font-size: 12px; line-height: 1.2; text-align: center; }
+.manga-titre { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--blanc); font-weight: 800; font-size: 13.5px; line-height: 1.3; }
+.manga-ep { color: var(--brume); font-size: 12.5px; line-height: 1.35; }
+.manga-ep b { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 800; }
+.manga-neuf { background: var(--rose); color: #fff; }
+.manga-fin { background: var(--violet); color: #fff; }
+.manga-ou { color: var(--terne); font-size: 12px; line-height: 1.3; }
+.manga-commu { color: var(--or); font-weight: 800; font-size: 12px; line-height: 1.3; }
+a.manga-affiche:hover .manga-visuel { transform: translate(-2px, -3px); box-shadow: 8px 9px 0 var(--teinte); }
+a.manga-affiche:focus-visible { outline: none; }
+a.manga-affiche:focus-visible .manga-visuel { outline: 3px solid var(--rose); outline-offset: 3px; }
+/* déjà sorti : l'affiche s'efface un peu ; le prochain : l'heure et le cadre en or */
+.manga-affiche.mg-sorti .manga-couverture { filter: grayscale(0.85) brightness(0.62); }
+.manga-affiche.mg-sorti .manga-visuel { box-shadow: 5px 5px 0 #2c1430; }
+.manga-affiche.mg-sorti .manga-titre, .manga-affiche.mg-sorti .manga-ep { color: var(--terne); }
+.manga-affiche.mg-sorti .manga-marque { background: #2a1230; color: var(--brume); border-color: #2a1230; }
+.manga-affiche.mg-prochain .manga-visuel { border-color: var(--or); box-shadow: 5px 5px 0 var(--or), 0 0 26px rgba(255, 207, 92, 0.38); }
+.manga-affiche.mg-prochain .manga-heure { background: var(--or); border-color: var(--encre); color: var(--encre); }
+.manga-affiche.mg-prochain .manga-marque { background: var(--or); }
+
+/* l'entrée, une seule fois à l'arrivée : les affiches se posent l'une après l'autre ; au changement de jour : un fondu court */
+@keyframes manga-pose { from { opacity: 0; transform: translateY(18px) rotate(-2.5deg) scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes manga-fondu { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.manga-journee.mg-entree .manga-affiche { animation: manga-pose 0.5s var(--rebond) both; animation-delay: calc(var(--i, 0) * 45ms + 120ms); }
+.manga-journee.mg-change > * { animation: manga-fondu 0.22s var(--doux) both; }
+
+/* ---------- à côté : le duel du jour en petit, les anniversaires ---------- */
+.manga-cote { display: grid; gap: 18px; min-width: 0; }
+.manga-cote-titre { font-family: var(--titre); font-size: 17px; line-height: 1.2; color: var(--blanc); }
+.manga-duel { display: grid; gap: 10px; justify-items: center; padding: 14px 14px 18px; border: 3px solid var(--encre); border-radius: 20px; background: var(--panneau); box-shadow: 6px 6px 0 var(--ombre); color: inherit; text-decoration: none; text-align: center; transition: transform 0.18s var(--doux), box-shadow 0.18s var(--doux); }
+.manga-duel:hover { transform: translate(-2px, -3px); box-shadow: 9px 10px 0 var(--ombre); }
+.manga-duel:focus-visible { outline: 3px solid var(--rose); outline-offset: 4px; }
+.manga-duel.mg-calme { justify-items: start; text-align: left; padding: 18px; }
+/* la petite arène : rose à gauche, violet à droite, une gouttière blanche en biais (comme la grande case de /duel) */
+.manga-duel-arene { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 8px; width: 100%; padding: 14px 10px 12px; border: 2px solid var(--encre); border-radius: 14px; background: linear-gradient(105deg, #5a1640 0 48.8%, var(--papier) 48.8% 51.2%, #37187a 51.2%); }
+.manga-duel-camp { display: grid; gap: 7px; justify-items: center; min-width: 0; }
+.manga-duel-camp b { max-width: 100%; overflow-wrap: anywhere; color: var(--blanc); font-weight: 800; font-size: 13px; line-height: 1.25; }
+.manga-duel-portrait { display: grid; width: min(100%, 100px); height: auto; aspect-ratio: 1; object-fit: cover; object-position: 50% 18%; border: 2px solid var(--encre); border-radius: 14px; }
+.manga-duel-camp.mg-a .manga-duel-portrait { box-shadow: 4px 4px 0 var(--rose); }
+.manga-duel-camp.mg-b .manga-duel-portrait { box-shadow: 4px 4px 0 var(--violet); }
+.manga-duel-vs { align-self: center; margin-top: -22px; padding: 5px 7px 3px; border: 2px solid var(--encre); border-radius: 10px; background: var(--papier); color: var(--encre); font-family: var(--titre); font-style: normal; font-size: 15px; line-height: 1; transform: rotate(-6deg); }
+.manga-duel-score { padding: 3px 12px 2px; border: 2px solid var(--encre); border-radius: 999px; background: var(--encre); color: var(--blanc); font-family: var(--titre); font-size: 15px; line-height: 1.4; }
+.manga-duel-temps { color: var(--brume); font-size: 13.5px; line-height: 1.4; }
+.manga-duel-bouton { pointer-events: none; }
+
+.manga-rdv, .manga-annivs { display: grid; gap: 10px; padding: 16px; border: 2px solid var(--ligne); border-radius: 18px; background: var(--verre); }
+.manga-rdv ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.manga-rdv button { display: grid; gap: 1px; width: 100%; padding: 9px 12px 8px; border: 2px solid var(--encre); border-radius: 12px; background: rgba(18, 5, 13, 0.55); color: inherit; font: inherit; text-align: left; cursor: pointer; box-shadow: 3px 3px 0 var(--teinte, var(--or)); transition: transform 0.15s var(--doux); }
+.manga-rdv button:hover { transform: translate(-1px, -2px); }
+.manga-rdv button:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; }
+.manga-rdv button small { color: var(--or); font-weight: 800; font-size: 12px; line-height: 1.3; }
+.manga-rdv button b { color: var(--blanc); font-weight: 800; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.manga-rdv button span { color: var(--terne); font-size: 12.5px; line-height: 1.3; }
+.manga-annivs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.manga-annivs li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; }
+.manga-anniv-portrait { width: 52px; height: 52px; object-fit: cover; object-position: 50% 16%; border: 2px solid var(--encre); border-radius: 50%; box-shadow: 3px 3px 0 var(--or); font-size: 15px; }
+.manga-annivs li span { display: grid; gap: 1px; min-width: 0; }
+.manga-annivs li b { color: var(--blanc); font-weight: 800; font-size: 14.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.manga-annivs li small { color: var(--terne); font-size: 12.5px; }
+
+/* ---------- les derniers chapitres ---------- */
+.manga-chapitres { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px; }
+.manga-chapitre { --teinte: var(--ombre); display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; align-items: center; padding: 16px; border: 3px solid var(--encre); border-radius: 18px; background: var(--panneau); box-shadow: 6px 6px 0 var(--teinte); }
+.manga-chapitre-image { width: 92px; height: auto; aspect-ratio: 23 / 32; object-fit: cover; border: 2px solid var(--encre); border-radius: 10px; }
+.manga-chapitre-texte { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.manga-chapitre h3 { margin: 0; color: var(--brume); font-family: var(--fort); font-weight: 800; font-size: 14.5px; line-height: 1.25; }
+.manga-numero { margin: 0; display: grid; font-family: var(--titre); font-size: clamp(30px, 4vw, 38px); line-height: 1; color: var(--blanc); }
+.manga-numero small { font-family: var(--fort); font-weight: 800; font-size: 12px; line-height: 1.4; color: var(--terne); }
+.manga-quand { margin: 0 0 6px; color: var(--terne); font-size: 13px; line-height: 1.4; }
+.manga-quand a { color: var(--brume); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- les trailers et extraits ---------- */
+.manga-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 26px 20px; }
+.manga-video { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.manga-video-cadre { position: relative; margin-bottom: 6px; aspect-ratio: 16 / 9; overflow: hidden; border: 3px solid var(--encre); border-radius: 16px; background: #0d040b; box-shadow: 6px 6px 0 var(--ombre); }
+.manga-video-cadre iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.manga-video-lire { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; background: linear-gradient(160deg, #2a1130, #12070f); cursor: pointer; }
+.manga-video-lire img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s var(--doux), filter 0.3s; }
+.manga-video-bouton { position: relative; width: 58px; height: 58px; border: 3px solid var(--encre); border-radius: 50%; background: var(--rose); box-shadow: 4px 4px 0 var(--encre); transition: transform 0.18s var(--rebond); }
+.manga-video-bouton::after { content: ""; position: absolute; left: 53%; top: 50%; transform: translate(-50%, -50%); border-style: solid; border-width: 10px 0 10px 17px; border-color: transparent transparent transparent #fff; }
+.manga-video-lire:hover img { transform: scale(1.04); filter: brightness(0.85); }
+.manga-video-lire:hover .manga-video-bouton { transform: scale(1.1); }
+.manga-video-lire:focus-visible { outline: 3px solid var(--rose); outline-offset: -6px; }
+.manga-video-genre { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--terne); font-size: 12.5px; font-weight: 800; }
+.manga-video-genre b { padding: 2px 8px 1px; border: 2px solid var(--encre); border-radius: 7px; background: var(--papier); color: var(--encre); font-size: 12px; }
+.manga-video h3 { margin: 0; color: var(--blanc); font-family: var(--fort); font-weight: 800; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* ---------- les séries de la commu ---------- */
+.manga-series { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 22px; }
+.manga-fiche { --teinte: var(--ombre); display: grid; grid-template-columns: clamp(88px, 26%, 112px) minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px; border: 3px solid var(--encre); border-radius: 18px; background: var(--panneau); box-shadow: 6px 6px 0 var(--teinte); }
+.manga-fiche-image { width: 100%; height: auto; aspect-ratio: 23 / 32; object-fit: cover; border: 2px solid var(--encre); border-radius: 10px; }
+.manga-fiche-texte { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.manga-fiche h3 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: 19px; line-height: 1.15; color: var(--blanc); }
+.manga-statut { margin: 0; padding: 2px 9px 1px; border: 2px solid var(--encre); border-radius: 8px; background: var(--violet); color: #fff; font-weight: 800; font-size: 12px; }
+.manga-ligne { margin: 0; color: var(--brume); font-size: 14px; line-height: 1.5; }
+.manga-ligne b { display: block; color: var(--terne); font-weight: 800; font-size: 11.5px; letter-spacing: 0.04em; }
+.manga-ligne a, .manga-fiche-lien { color: var(--blanc); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rose); }
+.manga-ligne small { display: block; margin-top: 1px; color: var(--terne); font-size: 12.5px; }
+.manga-fiche-lien { font-size: 13px; color: var(--brume); text-decoration-color: var(--ligne); }
+.manga-ligne a:focus-visible, .manga-fiche-lien:focus-visible, .manga-quand a:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; border-radius: 4px; }
+
+/* ---------- le téléphone ---------- */
+@media (max-width: 900px) {
+  .manga-haut { grid-template-columns: minmax(0, 1fr); }
+  .manga-cote { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); align-items: start; }
+}
+@media (max-width: 620px) {
+  .manga-grille { padding: 14px 12px 18px; border-radius: 18px; box-shadow: 5px 5px 0 var(--ombre); }
+  .manga-jours { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .manga-jour { min-height: 50px; padding: 7px 1px 6px; border-radius: 10px; }
+  .manga-jour-haut { font-size: 12px; }
+  .manga-jour-bas { font-size: 11.5px; }
+  /* « Aujourd'hui » et « Demain » sont trop longs pour un septième d'écran : « Auj. », « Dem. », puis le numéro du jour */
+  .manga-large { display: none; }
+  .manga-etroit { display: inline; }
+  .manga-jour-n { top: -7px; right: -4px; min-width: 18px; padding: 1px 4px; font-size: 10px; }
+  .manga-affiches { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
+  .manga-heure { top: -8px; left: -5px; padding: 2px 6px 1px; font-size: 11px; }
+  .manga-titre { font-size: 12.5px; }
+  .manga-ep, .manga-ou, .manga-commu { font-size: 11.5px; }
+  .manga-marque { left: 4px; right: 4px; bottom: 4px; font-size: 11px; }
+  .manga-chapitre, .manga-fiche { box-shadow: 5px 5px 0 var(--teinte); }
+  /* Neuf vidéos l'une sous l'autre, c'est trois écrans à faire défiler : au téléphone, elles se rangent en une bande
+     qu'on fait glisser du doigt (la suivante dépasse, pour qu'on voie qu'il y en a d'autres). */
+  .manga-videos { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(80%, 300px); gap: 14px; padding: 2px 8px 12px 2px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--ombre) transparent; }
+  .manga-video { scroll-snap-align: start; }
+  .manga-video-cadre { box-shadow: 5px 5px 0 var(--ombre); }
+}
+@media (max-width: 380px) { .manga-affiches { gap: 14px 8px; } }
+
+/* ---------- moins d'animations ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .manga-journee.mg-entree .manga-affiche, .manga-journee.mg-change > * { animation: none; }
+  .manga-jour, .manga-visuel, .manga-duel, .manga-video-lire img, .manga-video-bouton, .manga-rdv button { transition: none; }
+  .manga-jour:hover, a.manga-affiche:hover .manga-visuel, .manga-duel:hover, .manga-video-lire:hover img, .manga-video-lire:hover .manga-video-bouton, .manga-rdv button:hover { transform: none; }
+}

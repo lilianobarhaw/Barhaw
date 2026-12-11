@@ -43,6 +43,7 @@
 <link rel="stylesheet" href="/appli/appli.css">
 <script src="/site.js" defer></script>
 <script src="/appli/appli.js" defer></script>
+<link rel="stylesheet" href="/onglets-manga.css">
 <link rel="stylesheet" href="/duel.css">
 <script type="module" src="/js/duel.js"></script>
 </head>
@@ -62,10 +63,15 @@
 </header>
 
 <main id="contenu">
+  <!-- les onglets du coin manga : les mêmes sur /manga et sur /duel (onglets-manga.css) -->
+  <nav class="onglets-manga" aria-label="Le coin manga">
+    <a href="/manga">Actus</a>
+    <a href="/duel" aria-current="page">Duel du jour</a>
+  </nav>
+
   <div class="entete-section">
-    <p class="surtitre revele">Tous les jours à 12 h, sur le Discord</p>
     <h1 class="titre-section revele">Duel du <span class="degrade">jour.</span></h1>
-    <p class="sous revele">Deux persos d'anime, un vote sur le Discord, un verdict chaque jour. Le gagnant garde le trône.</p>
+    <p class="sous revele">Tous les jours à 12 h, deux persos d'anime s'affrontent sur le Discord. Tu votes, le gagnant garde le trône.</p>
   </div>
 
   <div class="duel-app" id="duel-app"><p class="duel-attente">Chargement…</p></div>
