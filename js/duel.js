@@ -498,7 +498,8 @@ function bas(s) {
 // l'animation (les rayons, le portrait qui tombe, le tampon « VICTOIRE »), puis le lecteur de YouTube dans le cadre, de
 // « debut » à « debut + duree ». Rien n'est copié : la vidéo reste chez YouTube (youtube-nocookie.com, permis par la CSP).
 // Le lecteur ne se charge qu'à l'ouverture du panneau : au clic, ou tout seul pendant l'heure du verdict, une fois par
-// chargement de la page (alors sans le son : le navigateur ne laisse jouer le son qu'après un clic).
+// chargement de la page, ou en arrivant par le bouton du Discord (/duel#victoire) ; tout seul, il joue sans le son (le
+// navigateur ne laisse jouer le son qu'après un clic sur la page).
 const ID_VIDEO = /^[A-Za-z0-9_-]{11}$/;
 function sceneSure(x) {
   if (!x || typeof x !== "object" || typeof x.id !== "string" || !ID_VIDEO.test(x.id)) return null;
@@ -645,14 +646,18 @@ function rendre(d) {
   if (nouvelle) {
     vue.aura?.demarrer();
     entree();
-    // l'heure du verdict : après l'entrée, la victoire se joue toute seule, une fois (pas avec « réduire les animations »)
+    // l'heure du verdict : après l'entrée, la victoire se joue toute seule, une fois (pas avec « réduire les animations »).
+    // Le bouton « Voir la victoire sur le site » du message de victoire sur Discord (bot 1.50.2) mène à /duel#victoire :
+    // la victoire s'ouvre alors aussi toute seule, à toute heure (et même avec « réduire les animations », sans animation).
     const h = s.hier;
-    if (!v && h.scene && !reduit && victoireJouee !== cle) {
+    const parDiscord = location.hash === "#victoire";
+    if (parDiscord) history.replaceState(null, "", `${location.pathname}${location.search}`); // (un rechargement ne la rejoue pas)
+    if (h?.scene && ((!v && !reduit) || parDiscord) && victoireJouee !== cle) {
       setTimeout(() => {
         if (vue?.cle !== cle || document.hidden || theatre.boite?.open || victoireJouee === cle) return;
         victoireJouee = cle;
         ouvrirVictoire(h, { auto: true });
-      }, 2300);
+      }, reduit ? 400 : 2300);
     }
   }
 }
