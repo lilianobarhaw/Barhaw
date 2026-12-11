@@ -1,4 +1,4 @@
-/* LES ONGLETS DU COIN MANGA : la même petite barre sur /manga, /duel, /devine et /opening, pour passer de l'un à l'autre.
+/* LES ONGLETS DU COIN MANGA : la même petite barre sur /manga, /duel, /devine, /opening et /bourse, pour passer de l'un à l'autre.
    Des onglets de classeur : celui de la page où l'on est est en papier, les autres à l'encre. (Polices, couleurs et
    ombres : celles de site.css.) */
 .onglets-manga { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; }
