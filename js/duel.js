@@ -508,12 +508,13 @@ function sceneSure(x) {
 const legendeScene = (h) => (h.scene.trailer ? `Le trailer de ${h.scene.oeuvre || h.gagnant.serie || "son anime"}` : h.scene.titre || `Une scène de ${h.gagnant.nom}`);
 function resultatVictoire(h) {
   const [x, y] = h.votes;
-  if (h.garde) return `Égalité, ${nombre(x)} partout : il garde le trône.`;
+  if (h.garde) return `Égalité, ${nombre(x)} partout : ${h.gagnant.nom} garde le trône.`;
   if (h.tirage) return `Égalité, ${nombre(x)} partout : choisi par le tirage au sort.`;
-  return `A battu ${h.perdant.nom}, ${pluriel(Math.max(x, y), "vote")} contre ${nombre(Math.min(x, y))}.${h.pantheon ? " Il entre au Panthéon." : ""}`;
+  return `A battu ${h.perdant.nom}, ${pluriel(Math.max(x, y), "vote")} contre ${nombre(Math.min(x, y))}.${h.pantheon ? " Direction le Panthéon !" : ""}`;
 }
 // (le mot du tampon)
-const tampon = (h) => (h.pantheon ? "PANTHÉON !" : h.garde ? "IL RESTE !" : "VICTOIRE !");
+// (des mots qui vont à un gagnant comme à une gagnante)
+const tampon = (h) => (h.pantheon ? "PANTHÉON !" : h.garde ? "TRÔNE GARDÉ !" : "VICTOIRE !");
 
 // la vignette sous le dernier duel (et le bouton du verdict) : elle ouvre le panneau
 function boutonScene(h) {
