@@ -1,0 +1,224 @@
+/* DEVINE LE PERSO DU JOUR (la page /devine) : une planche de manga.
+   À gauche, la case mystère (une trame et un grand « ? » qui devient le portrait du perso à la fin, avec un tampon) et les
+   six cases d'essais (comme la grille qu'on partage) ; à droite, les six indices en bulles de papier, la saisie et les
+   essais. En bas : le classement du mois, aujourd'hui, hier. Polices, couleurs, cartes et boutons : ceux de site.css.
+   Une seule chose bouge sans qu'on la demande : rien. Tout ce qui bouge répond à un essai (une case qui se remplit, un
+   indice qui s'ouvre, la révélation à la fin), et rien ne bouge avec « réduire les animations ». */
+.devine-app { --rate: var(--rose); --meme: #ffcf5c; --trouve: #3ecf8e; display: grid; gap: 20px; }
+.dv-attente { margin: 0; padding: 60px 0; text-align: center; color: var(--terne); font-weight: 800; }
+.dv-vide { display: grid; justify-items: start; gap: 10px; padding: clamp(22px, 4vw, 34px); }
+.dv-vide b { font-family: var(--titre); font-weight: 400; font-size: clamp(20px, 3vw, 28px); line-height: 1.15; }
+.dv-vide p { margin: 0 0 8px; max-width: 56ch; color: var(--brume); }
+.dv-essai { margin: 0; padding: 8px 14px; width: fit-content; border-radius: 10px; border: 2px dashed var(--meme); color: var(--meme); font-weight: 800; font-size: 13.5px; }
+.dv-credit { margin: 34px 0 0; max-width: 78ch; color: var(--terne); font-size: 13.5px; }
+.dv-credit a { color: var(--brume); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- le plateau : la case mystère à gauche, le reste à droite ---------- */
+.dv-plateau { display: grid; grid-template-columns: minmax(200px, 290px) minmax(0, 1fr); gap: clamp(18px, 3vw, 34px); padding: clamp(18px, 3vw, 30px); align-items: start; }
+.dv-gauche { display: grid; gap: 16px; position: sticky; top: calc(var(--entete) + 16px); }
+.dv-droite { display: grid; gap: 18px; min-width: 0; }
+
+/* la case mystère */
+.dv-mystere {
+  position: relative; margin: 0; aspect-ratio: 3 / 4; border: 3px solid var(--encre); border-radius: 18px; overflow: hidden;
+  background: linear-gradient(165deg, #3a1544 0%, #241029 55%, #1a0a1b 100%); box-shadow: 7px 8px 0 var(--ombre); rotate: -1.2deg;
+}
+.dv-mystere-fond { position: absolute; inset: 0; display: grid; place-items: center; }
+.dv-mystere-fond::before {
+  content: ""; position: absolute; inset: 0; opacity: 0.55;
+  background-image: radial-gradient(rgba(255, 170, 220, 0.55) 1.3px, transparent 1.9px); background-size: 10px 10px;
+  -webkit-mask: radial-gradient(circle at 50% 55%, #000 0, #000 30%, transparent 78%); mask: radial-gradient(circle at 50% 55%, #000 0, #000 30%, transparent 78%);
+}
+.dv-mystere-fond::after { /* les traits de vitesse du manga, très doux */
+  content: ""; position: absolute; inset: -20%; opacity: 0.16;
+  background: repeating-conic-gradient(from 0deg at 50% 55%, rgba(255, 240, 247, 0.9) 0deg 1.2deg, transparent 1.2deg 9deg);
+  -webkit-mask: radial-gradient(circle at 50% 55%, transparent 0 32%, #000 70%); mask: radial-gradient(circle at 50% 55%, transparent 0 32%, #000 70%);
+}
+.dv-point {
+  position: relative; font-family: var(--titre); font-size: clamp(110px, 16vw, 190px); line-height: 1; color: var(--papier); rotate: 6deg;
+  text-shadow: 5px 5px 0 var(--encre), 9px 9px 0 var(--rose);
+  -webkit-text-stroke: 3px var(--encre);
+}
+.dv-numero {
+  position: absolute; left: 12px; top: 12px; z-index: 3; padding: 4px 11px 5px; border: 2px solid var(--encre); border-radius: 10px;
+  background: var(--papier); color: var(--encre); font-family: var(--titre); font-size: 17px; line-height: 1.1; box-shadow: 3px 3px 0 var(--encre); rotate: -3deg;
+}
+.dv-mystere-revele { position: absolute; inset: 0; display: none; }
+.dv-mystere.devoile .dv-mystere-revele { display: block; }
+.dv-mystere.devoile .dv-mystere-fond { display: none; }
+.dv-mystere-revele .dv-portrait.grand { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border: 0; border-radius: 0; }
+.dv-mystere-nom {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: 2px; padding: 34px 14px 12px;
+  background: linear-gradient(180deg, transparent, rgba(18, 5, 13, 0.92) 58%);
+}
+.dv-mystere-nom b { font-family: var(--titre); font-weight: 400; font-size: clamp(17px, 2.2vw, 22px); line-height: 1.12; color: var(--blanc); text-shadow: 2px 2px 0 var(--encre); overflow-wrap: anywhere; }
+.dv-mystere-nom span { color: var(--brume); font-weight: 800; font-size: 13.5px; }
+.dv-tampon {
+  position: absolute; right: 10px; top: 16px; z-index: 3; display: none; padding: 6px 12px 7px; border: 4px solid currentColor; border-radius: 10px;
+  font-family: var(--titre); font-size: clamp(18px, 2.4vw, 24px); line-height: 1; letter-spacing: 0.02em; rotate: 9deg; white-space: nowrap;
+  background: rgba(18, 5, 13, 0.55); text-shadow: 2px 2px 0 var(--encre);
+}
+.dv-mystere.devoile .dv-tampon { display: block; }
+.dv-mystere.trouve .dv-tampon { color: var(--trouve); }
+.dv-mystere.rate .dv-tampon { color: var(--rate); }
+.dv-mystere.trouve { box-shadow: 7px 8px 0 var(--trouve); }
+
+/* la révélation : le portrait se retourne comme une page, puis le tampon claque (une fois, à la fin d'une partie) */
+.dv-mystere.joue .dv-mystere-revele { animation: dv-page 0.75s var(--doux) both; }
+.dv-mystere.joue .dv-tampon { animation: dv-claque 0.5s 0.6s var(--rebond) both; }
+@keyframes dv-page { from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); filter: brightness(2.2) saturate(0); } 60% { filter: brightness(1.15) saturate(1.1); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); filter: none; } }
+@keyframes dv-claque { from { opacity: 0; scale: 2.4; rotate: -8deg; } 70% { opacity: 1; scale: 0.92; } to { opacity: 1; scale: 1; rotate: 9deg; } }
+
+/* les six cases d'essais */
+.dv-cases-boite { display: grid; gap: 8px; justify-items: start; }
+.dv-cases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; width: 100%; }
+.dv-carre { aspect-ratio: 1; border: 2px dashed rgba(255, 190, 230, 0.35); border-radius: 8px; }
+.dv-carre.rate, .dv-carre.meme, .dv-carre.trouve { border: 2px solid var(--encre); box-shadow: 2px 2px 0 var(--encre); }
+.dv-carre.rate { background: var(--rate); }
+.dv-carre.meme { background: var(--meme); }
+.dv-carre.trouve { background: var(--trouve); }
+.dv-carre.neuve { animation: dv-pop 0.42s var(--rebond); }
+@keyframes dv-pop { from { scale: 0.3; rotate: -14deg; } to { scale: 1; rotate: 0deg; } }
+.dv-compte-essais { margin: 0; color: var(--brume); font-weight: 800; font-size: 14.5px; }
+
+/* ---------- les indices : des bulles de papier, numérotées (ils arrivent dans cet ordre) ---------- */
+.dv-titre-indices { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(19px, 2.4vw, 24px); line-height: 1.15; }
+.dv-indices { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.dv-indice { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 48px; padding: 9px 14px 9px 10px; border-radius: 14px; }
+.dv-indice-num { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-family: var(--titre); font-size: 15px; line-height: 1; }
+.dv-indice.ouvert { background: var(--papier); color: var(--encre); border: 2px solid var(--encre); box-shadow: 3px 3px 0 var(--ombre); }
+.dv-indice.ouvert .dv-indice-num { background: var(--encre); color: var(--papier); }
+.dv-indice-corps { display: grid; gap: 1px; min-width: 0; }
+.dv-indice-titre { font-family: var(--fort); font-weight: 800; font-size: 12.5px; line-height: 1.3; color: #7a2a8f; }
+.dv-indice-texte { font-family: var(--fort); font-weight: 700; font-size: 15.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.dv-indice-texte[lang="ja"] { font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", var(--fort); font-size: 19px; letter-spacing: 0.04em; }
+.dv-indice.ferme { border: 2px dashed rgba(255, 190, 230, 0.22); color: var(--terne); }
+.dv-indice.ferme .dv-indice-num { border: 2px dashed rgba(255, 190, 230, 0.3); color: var(--terne); }
+.dv-indice.ferme .dv-indice-texte { font-weight: 700; font-size: 14px; }
+.dv-indice.neuf { animation: dv-bulle 0.5s var(--rebond); }
+@keyframes dv-bulle { from { opacity: 0; translate: -12px 0; scale: 0.96; } to { opacity: 1; translate: 0 0; scale: 1; } }
+/* le nom à trous : une case par lettre */
+.dv-trous { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 3px; }
+.dv-trous-mot { display: inline-flex; gap: 3px; align-items: flex-end; }
+.dv-lettre, .dv-trou { display: inline-grid; place-items: center; width: 21px; height: 27px; border-radius: 5px; font-family: var(--titre); font-size: 16px; line-height: 1; }
+.dv-lettre { background: var(--encre); color: var(--papier); }
+.dv-trou { border: 2px solid var(--encre); border-bottom-width: 3px; background: rgba(18, 5, 13, 0.04); }
+.dv-signe { font-family: var(--titre); font-size: 16px; line-height: 27px; padding: 0 1px; }
+
+/* ---------- la saisie et ses propositions ---------- */
+.dv-saisie { display: grid; gap: 8px; }
+.dv-label { font-family: var(--fort); font-weight: 800; font-size: 13.5px; color: var(--brume); }
+.dv-ligne-saisie { display: flex; gap: 10px; align-items: stretch; }
+.dv-champ-boite { position: relative; flex: 1 1 0; min-width: 0; }
+.dv-champ {
+  width: 100%; min-height: 50px; padding: 12px 16px; border-radius: 14px; border: 2px solid var(--ligne); background: rgba(255, 255, 255, 0.05); color: var(--blanc);
+  font-family: var(--fort); font-weight: 700; font-size: 16.5px; transition: border-color 0.25s, box-shadow 0.25s;
+}
+.dv-champ::placeholder { color: var(--terne); font-weight: 400; }
+.dv-champ:focus { outline: none; border-color: var(--violet-clair); box-shadow: 0 0 0 4px rgba(155, 92, 255, 0.2); }
+.dv-essayer { flex: none; }
+.dv-propositions {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20; list-style: none; margin: 0; padding: 6px; max-height: min(340px, 52vh); overflow-y: auto;
+  background: #23102a; border: 2px solid var(--encre); border-radius: 14px; box-shadow: 6px 7px 0 var(--ombre);
+}
+.dv-propositions[hidden] { display: none; }
+.dv-proposition { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 7px 10px; border-radius: 10px; cursor: pointer; }
+.dv-proposition[aria-selected="true"] { background: var(--papier); color: var(--encre); }
+.dv-proposition[aria-selected="true"] .dv-prop-texte span { color: #7a2a8f; }
+.dv-proposition.aucune { cursor: default; color: var(--terne); font-weight: 700; font-size: 14.5px; grid-template-columns: 1fr; }
+.dv-prop-texte { display: grid; min-width: 0; }
+.dv-prop-texte b { font-family: var(--fort); font-weight: 800; font-size: 15.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.dv-prop-texte span { color: var(--terne); font-size: 13px; font-weight: 700; }
+.dv-annonce { margin: 0; min-height: 1.4em; color: var(--brume); font-weight: 700; font-size: 14.5px; }
+
+/* ---------- les essais ---------- */
+.dv-essais { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dv-essais[hidden] { display: none; }
+.dv-essai-ligne { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 12px 7px 8px; border-radius: 14px; border: 2px solid var(--ligne-douce); background: rgba(255, 255, 255, 0.03); }
+.dv-essai-texte { display: grid; min-width: 0; }
+.dv-essai-texte b { font-family: var(--fort); font-weight: 800; font-size: 15.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.dv-essai-texte span { color: var(--terne); font-size: 13px; font-weight: 700; }
+.dv-etiquette { padding: 3px 10px 4px; border-radius: 99px; border: 2px solid var(--encre); font-family: var(--fort); font-weight: 800; font-size: 12.5px; color: var(--encre); white-space: nowrap; }
+.dv-essai-ligne.rate .dv-etiquette { background: var(--rate); }
+.dv-essai-ligne.meme { border-color: rgba(255, 207, 92, 0.45); }
+.dv-essai-ligne.meme .dv-etiquette { background: var(--meme); }
+.dv-essai-ligne.trouve { border-color: rgba(62, 207, 142, 0.6); }
+.dv-essai-ligne.trouve .dv-etiquette { background: var(--trouve); }
+
+/* les portraits (AniList) ; sans image : les initiales sur une trame */
+.dv-portrait { position: relative; flex: none; margin: 0; width: var(--portrait, 40px); aspect-ratio: 2 / 3; border: 2px solid var(--encre); border-radius: 8px; overflow: hidden; background: #2a1230; }
+.dv-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; -webkit-user-drag: none; user-select: none; }
+.dv-portrait.sans-image { display: grid; place-items: center; background: radial-gradient(rgba(255, 200, 230, 0.35) 1.2px, transparent 1.7px) 0 0 / 7px 7px, linear-gradient(160deg, #3a1740, #1f0c1e); }
+.dv-initiales { font-family: var(--titre); font-size: 14px; line-height: 1; color: var(--blanc); text-shadow: 2px 2px 0 var(--encre); }
+.dv-portrait.mini { --portrait: 34px; border-radius: 7px; }
+.dv-portrait.petit { --portrait: 64px; border-radius: 10px; box-shadow: 3px 3px 0 var(--ombre); }
+.dv-portrait.petit .dv-initiales { font-size: 22px; }
+.dv-portrait.grand .dv-initiales { font-size: clamp(54px, 9vw, 96px); text-shadow: 5px 5px 0 var(--encre); }
+
+/* ---------- la fin ---------- */
+.dv-fin { display: grid; gap: 8px; padding: 16px 18px 18px; border-radius: 16px; border: 2px solid var(--encre); background: rgba(255, 79, 154, 0.12); box-shadow: 4px 4px 0 var(--rate); }
+.dv-fin[hidden] { display: none; }
+.dv-fin.trouve { background: rgba(62, 207, 142, 0.12); box-shadow: 4px 4px 0 var(--trouve); }
+.dv-fin-titre { font-family: var(--titre); font-weight: 400; font-size: clamp(19px, 2.6vw, 26px); line-height: 1.15; overflow-wrap: anywhere; }
+.dv-fin-ligne { margin: 0; color: var(--brume); font-weight: 700; }
+.dv-fin-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.dv-prochain { margin: 2px 0 0; color: var(--terne); font-size: 13.5px; font-weight: 700; }
+.dv-copie { position: fixed; left: -9999px; top: 0; opacity: 0; }
+
+/* ---------- le compte : connecté, ou sans compte ---------- */
+.dv-compte { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 14px; border-radius: 14px; border: 2px dashed var(--ligne); }
+.dv-compte.membre { border-style: solid; border-color: rgba(62, 207, 142, 0.45); }
+.dv-compte-texte { flex: 1 1 260px; margin: 0; color: var(--brume); font-size: 14.5px; font-weight: 700; }
+
+/* ---------- le bas : le classement du mois, aujourd'hui, hier ---------- */
+.dv-bas { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.dv-bas-cote { display: grid; gap: 20px; }
+.dv-case { display: grid; gap: 12px; padding: 20px clamp(16px, 2.6vw, 24px) 22px; }
+.dv-case-titre { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(19px, 2.4vw, 24px); line-height: 1.15; }
+.dv-note { margin: 0; color: var(--terne); font-size: 13.5px; }
+.dv-gros { margin: 0; font-family: var(--fort); font-weight: 800; font-size: 19px; line-height: 1.3; }
+.dv-podium { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.dv-rang { display: grid; grid-template-columns: 2.4ch minmax(0, 1fr) auto 4ch; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+.dv-rang-num { font-family: var(--titre); font-size: 17px; text-align: center; color: var(--terne); }
+.dv-rang.r1 { background: rgba(255, 207, 92, 0.12); border: 2px solid rgba(255, 207, 92, 0.5); }
+.dv-rang.r1 .dv-rang-num { color: var(--meme); }
+.dv-rang.r2 .dv-rang-num, .dv-rang.r3 .dv-rang-num { color: var(--brume); }
+.dv-rang-nom { font-family: var(--fort); font-weight: 800; font-size: 15.5px; overflow-wrap: anywhere; }
+.dv-rang-pts { font-family: var(--fort); font-weight: 800; font-size: 14.5px; color: var(--blanc); white-space: nowrap; }
+.dv-rang-serie { font-family: var(--fort); font-weight: 800; font-size: 13px; color: var(--meme); text-align: right; white-space: nowrap; }
+.dv-champion { margin: 0; padding: 8px 12px; border-radius: 10px; border: 2px dashed rgba(255, 207, 92, 0.5); color: var(--meme); font-weight: 800; font-size: 14px; }
+.dv-hier-ligne { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.dv-hier-nom { display: block; font-family: var(--fort); font-weight: 800; font-size: 16.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.dv-hier-serie { display: block; color: var(--terne); font-size: 13.5px; margin-bottom: 4px; }
+
+/* ---------- les petits écrans ---------- */
+@media (max-width: 860px) {
+  .dv-plateau { grid-template-columns: minmax(0, 1fr); }
+  .dv-gauche { position: static; grid-template-columns: minmax(120px, 170px) minmax(0, 1fr); align-items: end; }
+  .dv-point { font-size: clamp(76px, 22vw, 120px); }
+  .dv-bas { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .dv-plateau { padding: 16px 14px 18px; }
+  .dv-gauche { grid-template-columns: 118px minmax(0, 1fr); gap: 14px; }
+  .dv-cases { gap: 5px; }
+  .dv-carre { border-radius: 6px; }
+  .dv-numero { font-size: 14px; left: 8px; top: 8px; }
+  .dv-tampon { right: 4px; top: 40%; font-size: 13px; border-width: 3px; padding: 4px 7px 5px; rotate: -8deg; }
+  .dv-mystere-nom { padding: 22px 8px 8px; }
+  .dv-mystere-nom b { font-size: 14px; }
+  .dv-mystere-nom span { font-size: 11.5px; }
+  .dv-indice { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 8px 10px 8px 8px; }
+  .dv-indice-num { width: 26px; height: 26px; font-size: 13px; }
+  .dv-indice-texte { font-size: 14.5px; }
+  .dv-lettre, .dv-trou { width: 17px; height: 23px; font-size: 13px; }
+  .dv-signe { line-height: 23px; font-size: 13px; }
+  .dv-ligne-saisie { flex-direction: column; }
+  .dv-essayer { width: 100%; }
+  .dv-rang { grid-template-columns: 2.2ch minmax(0, 1fr) auto auto; gap: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dv-mystere.joue .dv-mystere-revele, .dv-mystere.joue .dv-tampon, .dv-carre.neuve, .dv-indice.neuf { animation: none; }
+}
+.dv-champ:focus-visible, .dv-proposition:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
