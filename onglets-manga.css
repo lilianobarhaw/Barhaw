@@ -1,0 +1,17 @@
+/* LES ONGLETS DU COIN MANGA : la même petite barre sur /manga et sur /duel, pour passer de l'un à l'autre.
+   Des onglets de classeur : celui de la page où l'on est est en papier, les autres à l'encre. (Polices, couleurs et
+   ombres : celles de site.css.) */
+.onglets-manga { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; }
+.onglets-manga a {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 6px 16px;
+  border: 2px solid var(--encre); border-radius: 12px 12px 5px 5px;
+  background: var(--nuit); color: var(--brume);
+  font-family: var(--fort); font-weight: 800; font-size: 14.5px; line-height: 1.2; text-decoration: none;
+  box-shadow: 3px 3px 0 var(--ombre);
+  transition: transform 0.15s var(--doux), color 0.15s;
+}
+.onglets-manga a:hover { transform: translateY(-2px); color: var(--blanc); }
+.onglets-manga a[aria-current="page"] { background: var(--papier); color: var(--encre); }
+.onglets-manga a[aria-current="page"]:hover { transform: none; color: var(--encre); }
+.onglets-manga a:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .onglets-manga a { transition: none; } .onglets-manga a:hover { transform: none; } }

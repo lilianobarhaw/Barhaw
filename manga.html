@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr" class="sans-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manga · Barhaw</title>
+<meta name="description" content="Le coin manga de Barhaw : les épisodes d'anime qui sortent cette semaine, les derniers chapitres officiels, les trailers en VOSTFR, les séries de la commu et le duel du jour.">
+<!-- La marque de cette page (comme /duel) : le bot pourra la chercher avant de mettre un lien vers /manga. -->
+<meta name="barhaw-page" content="manga">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Manga · Barhaw">
+<meta property="og:description" content="Les épisodes de la semaine, les derniers chapitres, les trailers en VOSTFR et le duel du jour de la commu Barhaw.">
+<meta property="og:image" content="/img/og-barhaw.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BARHAW, la commu de LilianoBarhaw : sa pp dessinée par Maelle Henry, avec Chopper sur l'épaule">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ff4f9a">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barhaw">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-750x1334.png">
+<script src="/appli/appli-tot.js"></script>
+<link rel="stylesheet" href="/polices/polices.css">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/appli/appli.css">
+<script src="/site.js" defer></script>
+<script src="/appli/appli.js" defer></script>
+<link rel="stylesheet" href="/onglets-manga.css">
+<link rel="stylesheet" href="/manga.css">
+<script type="module" src="/js/manga.js"></script>
+</head>
+<body class="mentions manga-page">
+<canvas id="ciel" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<a class="sauter" href="#manga-app">Aller au contenu</a>
+
+<header class="entete" id="entete">
+  <a class="logo" href="/" aria-label="Barhaw, retour au site">
+    <img src="/img/chopper-visage.jpg" alt="" width="36" height="36">
+    <span>BARHAW</span>
+  </a>
+  <div class="entete-droite">
+    <a class="btn btn-contour btn-petit" href="/">← Le site</a>
+  </div>
+</header>
+
+<main id="contenu">
+  <!-- les onglets du coin manga : les mêmes sur /manga et sur /duel (onglets-manga.css) -->
+  <nav class="onglets-manga" aria-label="Le coin manga">
+    <a href="/manga" aria-current="page">Actus</a>
+    <a href="/duel">Duel du jour</a>
+  </nav>
+
+  <div class="entete-section">
+    <h1 class="titre-section revele">Le coin <span class="degrade">Manga.</span></h1>
+    <p class="sous revele">Les épisodes qui sortent, les chapitres à lire, les trailers à voir. Les mêmes actus que dans le salon manga du Discord.</p>
+  </div>
+
+  <div class="manga-app" id="manga-app"><p class="manga-attente">Chargement…</p></div>
+
+  <p class="manga-credit">Épisodes, affiches et persos : <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Chapitres : les sorties officielles de <a href="https://mangaplus.shueisha.co.jp" target="_blank" rel="noopener">MANGA Plus</a>, repérées avec MangaDex. Vidéos : les chaînes YouTube officielles de Crunchyroll et d'ADN. Les images et les vidéos sont chargées depuis leurs serveurs ; les œuvres restent à leurs auteurs. Cette page ne garde rien sur toi.</p>
+</main>
+
+<noscript><p class="manga-vide">Cette page a besoin de JavaScript.</p></noscript>
+</body>
+</html>
