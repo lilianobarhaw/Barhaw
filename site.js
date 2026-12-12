@@ -5924,7 +5924,8 @@
       el("ul", { class: "gl-ramer-liste" },
         el("li", {}, el("span", { "aria-hidden": "true", text: "💬" }), el("span", { text: "Les messages et le vocal sur son Discord : ils comptent pour la commu où ils se passent." })),
         el("li", {}, el("span", { "aria-hidden": "true", text: "💜" }), el("span", { text: "Le chat et le temps de live sur la chaîne Twitch de son streamer, et son !boss." })),
-        el("li", {}, el("span", { "aria-hidden": "true", text: "🎮" }), el("span", { text: "Les parties, les votes et le bouton FRAPPER sur le site : ils comptent pour ton équipage." }))),
+        el("li", {}, el("span", { "aria-hidden": "true", text: "🎮" }), el("span", { text: "Les parties, les votes et le bouton FRAPPER sur le site : ils comptent pour ton équipage." })),
+        el("li", {}, el("span", { "aria-hidden": "true", text: "🔎" }), el("span", { text: "Le coin manga (le perso du jour trouvé, les votes aux duels, le podium de la Bourse) : il compte pour ton équipage." }))),
       el("p", { class: "note", text: "Les messages ne sont jamais lus, seulement comptés. Sur les serveurs des potes, le bot ne fait que compter." }));
   }
 
