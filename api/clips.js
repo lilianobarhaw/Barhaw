@@ -1,0 +1,60 @@
+// L'atelier des clips (la page /clips) : tout passe par le bot (lib/atelier.js du bot, route POST /atelier), au nom du
+// membre connecté avec Discord. Le bot vérifie qu'il est certifié par Liliano (et reconnaît Liliano pour la partie admin).
+//   POST /api/clips { quoi: "statut" | "moi" | "lives" }                         → son atelier, les derniers lives autorisés
+//   POST /api/clips { quoi: "analyser" | "analyse", vod }                         → lancer l'analyse d'un live, en voir l'avancée
+//   POST /api/clips { quoi: "fabriquer", vod, debut, fin, mise, style, ips, accroche, titre }
+//   POST /api/clips { quoi: "clip" | "supprimer", clip }  { quoi: "corriger", clip, mots, accroche, titre, style, mise }
+//   POST /api/clips { quoi: "admin" | "chercher" | "certifier" | "decertifier" | "chaine-ajouter" | "chaine-retirer"
+//                     | "chaine-cam" | "chaine-cadre" | "reglages", … }   → Liliano seulement (le bot vérifie)
+// Les vidéos ne passent pas par ici : le bot les sert lui-même par son adresse sécurisée, avec des liens signés.
+import { json, lireSession, memeSite } from "../lib/session.js";
+import { demanderBot } from "../lib/bot.js";
+
+const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "reglages"]);
+const MISES = new Set(["cam-jeu", "jeu", "centre"]);
+const STYLES = new Set(["barhaw", "simple", "aucun"]);
+const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);
+const nombre = (v, min, max) => (Number.isFinite(v) && v >= min && v <= max ? v : null);
+const zone = (z) => (z && typeof z === "object" ? Object.fromEntries(["x", "y", "l", "h"].map((k) => [k, nombre(Number(z[k]), 0, 1)])) : null);
+
+export async function POST(req) {
+  if (!memeSite(req)) return json({ erreur: "Demande refusée." }, 403);
+  const session = await lireSession(req);
+  if (!session) return json({ erreur: "connexion", texte: "Connecte-toi avec Discord pour ouvrir l'atelier des clips." }, 401);
+  let d = {};
+  try { d = await req.json(); } catch {}
+  const quoi = QUOI.has(d?.quoi) ? d.quoi : "moi";
+  const corps = { id: String(session.id), quoi };
+  if (/^\d{5,14}$/.test(String(d.vod || ""))) corps.vod = String(d.vod);
+  if (/^[a-z0-9]{12}$/.test(String(d.clip || ""))) corps.clip = String(d.clip);
+  if (quoi === "fabriquer") {
+    corps.debut = nombre(d.debut, 0, 200_000);
+    corps.fin = nombre(d.fin, 0, 200_000);
+    corps.ips = d.ips === 60 ? 60 : 30;
+  }
+  if (quoi === "fabriquer" || quoi === "corriger") {
+    if (MISES.has(d.mise)) corps.mise = d.mise;
+    if (STYLES.has(d.style)) corps.style = d.style;
+    if (typeof d.accroche === "string") corps.accroche = texte(d.accroche, 40);
+    if (typeof d.titre === "string") corps.titre = texte(d.titre, 90);
+  }
+  if (quoi === "corriger" && Array.isArray(d.mots)) corps.mots = d.mots.slice(0, 2000).map((m) => texte(m, 40));
+  if (quoi === "chercher") corps.texte = texte(d.texte, 32);
+  if (quoi === "certifier" || quoi === "decertifier") {
+    corps.qui = /^\d{5,25}$/.test(String(d.qui || "")) ? String(d.qui) : "";
+    corps.nomQui = texte(d.nomQui, 40);
+  }
+  if (quoi.startsWith("chaine-")) corps.login = texte(d.login, 80);
+  if (quoi === "chaine-cam") {
+    corps.cam = d.cam === null ? null : zone(d.cam);
+    corps.jeu = d.jeu === null ? null : zone(d.jeu);
+  }
+  if (quoi === "reglages" && Number.isInteger(d.parJour)) corps.parJour = d.parJour;
+  try {
+    const r = await demanderBot("/atelier", { methode: "POST", corps, delai: 25_000 });
+    const reponse = await r.json().catch(() => ({ erreur: "Réponse du bot illisible." }));
+    return json(reponse, r.status);
+  } catch {
+    return json({ erreur: "escale", texte: "⚓ Le navire fait escale au port (le bot fait une pause). Réessaie dans quelques minutes !" }, 503);
+  }
+}
