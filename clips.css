@@ -204,3 +204,31 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
   .at-edition-grille { grid-template-columns: minmax(380px, 460px) minmax(0, 1fr); align-items: start; }
   .at-edition-gauche { position: sticky; top: 96px; }
 }
+
+/* le son (bot 1.55.0) : les deux versions du clip, la musique, les bruitages placés, la soundboard */
+.at-versions { display: flex; gap: 6px; margin: 8px 0 0; }
+.at-versions button { flex: 1; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--ligne-douce); background: var(--verre-fort); color: var(--brume); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.at-versions button[aria-pressed="true"] { border-color: var(--rose); color: var(--papier); background: rgba(255, 90, 174, 0.18); }
+.at-versions button:focus-visible { outline: 3px solid var(--violet-clair); outline-offset: 2px; }
+.at-edition-ecrans .at-versions { margin: 0; }
+.at-son h4 { margin: 6px 0 0; font-family: var(--fort); font-size: 14px; color: var(--violet-clair); }
+.at-son-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.at-son-nom { flex: 1 1 140px; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.at-son-nom.vide { color: var(--brume); font-weight: 400; }
+.at-ecoute { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--encre); background: var(--papier); color: var(--encre); font-size: 13px; cursor: pointer; }
+.at-ecoute.joue, .at-tuile-son.joue { background: var(--rose); color: #fff; }
+.at-ecoute:focus-visible, .at-tuile button:focus-visible, .at-enlever:focus-visible, .at-volume:focus-visible { outline: 3px solid var(--violet-clair); outline-offset: 2px; }
+.at-volume { padding: 6px 8px; border-radius: 10px; border: 1px solid var(--ligne-douce); background: var(--verre-fort); color: var(--papier); font: inherit; font-size: 13px; }
+.at-musiques, .at-fx { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.at-musiques { max-height: 340px; overflow: auto; padding-right: 4px; }
+.at-musiques li, .at-fx li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--ligne-douce); background: var(--verre-fort); }
+.at-musiques li.choisie { border-color: var(--rose); }
+.at-musiques small { color: var(--brume); font-size: 12px; }
+.at-fx .at-pas { display: flex; align-items: center; gap: 4px; }
+.at-fx output { min-width: 52px; text-align: center; font-family: var(--fort); font-weight: 800; font-size: 14px; }
+.at-enlever { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--ligne-douce); background: transparent; color: var(--papier); cursor: pointer; }
+.at-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 360px; overflow: auto; padding-right: 4px; }
+.at-tuile { display: flex; min-width: 0; border-radius: 12px; border: 1px solid var(--ligne-douce); background: var(--verre-fort); overflow: hidden; }
+.at-tuile-son { flex: 1; min-width: 0; padding: 9px 10px; border: 0; background: transparent; color: var(--papier); font: inherit; font-size: 13px; font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.at-tuile-plus { flex: none; width: 38px; border: 0; border-left: 1px solid var(--ligne-douce); background: rgba(255, 90, 174, 0.16); color: var(--papier); font-size: 18px; font-weight: 800; cursor: pointer; }
+.at-tuile-plus:hover, .at-tuile-son:hover { background: rgba(255, 90, 174, 0.3); }

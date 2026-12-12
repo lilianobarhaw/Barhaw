@@ -40,7 +40,22 @@
   const date = (t) => new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   const message = (texte, erreur = false) => el("p", { class: `fm-message${erreur ? " erreur" : ""}`, role: erreur ? "alert" : "status", text: texte });
 
-  const etat = { moi: null, lives: [], vod: null, analyse: null, moment: null, reglage: null, clips: [], ouverts: new Set(), mots: {}, sonde: null, admin: null };
+  // écouter un son de la bibliothèque : un seul à la fois ; un deuxième clic l'arrête
+  let ecouteEnCours = null;
+  function ecouter(url, bouton) {
+    const u = lienSur(url);
+    if (!u) return;
+    if (ecouteEnCours) { ecouteEnCours.audio.pause(); ecouteEnCours.bouton?.classList.remove("joue"); if (ecouteEnCours.url === u) { ecouteEnCours = null; return; } }
+    const audio = new Audio(u);
+    ecouteEnCours = { audio, url: u, bouton };
+    bouton?.classList.add("joue");
+    audio.addEventListener("ended", () => { bouton?.classList.remove("joue"); if (ecouteEnCours?.audio === audio) ecouteEnCours = null; });
+    audio.play().catch(() => { bouton?.classList.remove("joue"); });
+  }
+  const VOL = { doux: -6, normal: 0, fort: 5 };
+  const nomVolume = (v) => (Number(v) <= -3 ? "doux" : Number(v) >= 3 ? "fort" : "normal");
+
+  const etat = { moi: null, lives: [], vod: null, analyse: null, moment: null, reglage: null, clips: [], ouverts: new Set(), mots: {}, versions: {}, sonde: null, admin: null };
 
   async function appeler(quoi, extra = {}) {
     try {
@@ -194,7 +209,7 @@
     const a = etat.analyse;
     const m = i >= 0 ? a.moments[i] : { debut: 0, fin: 60 };
     etat.moment = i;
-    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", titre: m.titre || "", coupe: true, zoom: true, blancs: false, lecteurA: m.debut };
+    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", titre: m.titre || "", coupe: true, zoom: true, blancs: false, son: true, lecteurA: m.debut };
     rendreMoments();
     $("at-p-reglage").hidden = false;
     rendreReglage();
@@ -243,7 +258,8 @@
           el("div", { class: "at-cases" },
             caseACocher("coupe", "Coupe intelligente", "Le clip commence au début d'une phrase et finit après la réaction, sans couper un mot."),
             caseACocher("zoom", "Zooms sur les cris", "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts."),
-            caseACocher("blancs", "Couper les blancs", "Les silences de plus d'une seconde entre deux phrases sont enlevés."))),
+            caseACocher("blancs", "Couper les blancs", "Les silences de plus d'une seconde entre deux phrases sont enlevés."),
+            caseACocher("son", "Musique et bruitages", "Le bot ajoute une musique et des bruitages. Le clip sort aussi sans : tu choisis au téléchargement."))),
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Fluidité" }),
           choix("ips", [[30, "30 images/s (plus rapide)"], [60, "60 images/s (plus fluide)"]], "deux")),
         el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein", id: "at-fabriquer", text: "Fabriquer le clip", onclick: fabriquer })),
@@ -253,7 +269,7 @@
     const r = etat.reglage;
     const bouton = $("at-fabriquer");
     bouton.setAttribute("aria-disabled", "true");
-    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche, titre: r.titre, coupe: r.coupe, zoom: r.zoom, blancs: r.blancs });
+    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche, titre: r.titre, coupe: r.coupe, zoom: r.zoom, blancs: r.blancs, son: r.son });
     bouton.removeAttribute("aria-disabled");
     if (d.erreur) return vider($("at-fabriquer-msg"), message(d.texte || "Le clip n'a pas pu partir.", true));
     vider($("at-fabriquer-msg"), message("C'est parti : ton clip arrive dans « Tes clips »."));
@@ -268,7 +284,7 @@
     const a = etat.analyse || {};
     const camOk = Boolean(etat.moi?.chaines?.find((c) => c.login === a.chaine)?.cam);
     bouton.setAttribute("aria-disabled", "true");
-    const d = await appeler("auto", { vod: etat.vod, nombre, mise: camOk ? "cam-jeu" : "jeu", style: "barhaw", zoom: true, blancs: false });
+    const d = await appeler("auto", { vod: etat.vod, nombre, mise: camOk ? "cam-jeu" : "jeu", style: "barhaw", zoom: true, blancs: false, son: true });
     bouton.removeAttribute("aria-disabled");
     if (d.erreur) return vider($("at-paquet-msg"), message(d.texte || "Les clips n'ont pas pu partir.", true));
     vider($("at-paquet-msg"), message(`C'est parti : ${d.clips.length} clip${d.clips.length > 1 ? "s arrivent" : " arrive"} dans « Tes clips ».`));
@@ -288,10 +304,27 @@
   function copier(texte, bouton) {
     navigator.clipboard?.writeText(texte).then(() => { const t = bouton.textContent; bouton.textContent = "Copié ✓"; setTimeout(() => { bouton.textContent = t; }, 1500); }).catch(() => {});
   }
+  // un clip prêt a deux versions : avec la musique et les bruitages (si le bot en a mis), et sans son ajouté
+  function lecteurClip(c, versions) {
+    const avecSon = lienSur(c.videoSon);
+    const choix = versions[c.id] || (avecSon ? "son" : "sans");
+    const video = el("video", { src: choix === "son" && avecSon ? avecSon : lienSur(c.video), poster: lienSur(c.image) || null, controls: true, playsinline: true, preload: "none" });
+    if (!avecSon) return { video, bascule: null };
+    const bascule = el("div", { class: "at-versions", role: "group", "aria-label": "La version du clip" },
+      [["son", "🎵 Avec son ajouté"], ["sans", "Sans son ajouté"]].map(([v, texte]) => el("button", { type: "button", "aria-pressed": String(choix === v), text: texte, onclick: () => {
+        versions[c.id] = v;
+        const t = video.currentTime;
+        video.src = v === "son" ? avecSon : lienSur(c.video);
+        video.currentTime = t;
+        bascule.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String((i === 0) === (v === "son"))));
+      } })));
+    return { video, bascule };
+  }
   function carteClip(c) {
     const enAttente = c.etat === "file" || c.etat === "en cours";
+    const lecteur = c.etat === "pret" && lienSur(c.video) ? lecteurClip(c, etat.versions) : null;
     const ecran = el("div", { class: "at-ecran" },
-      c.etat === "pret" && lienSur(c.video) ? el("video", { src: lienSur(c.video), poster: lienSur(c.image) || null, controls: true, playsinline: true, preload: "none" })
+      lecteur ? lecteur.video
         : c.etat === "pret" ? el("div", { class: "at-attente" }, el("b", { text: "✓" }), "Clip prêt. Le téléchargement n'est pas encore branché sur le bot.")
         : c.etat === "erreur" ? el("div", { class: "at-attente" }, el("b", { text: "✗" }), c.erreur || "Le clip a raté.")
         : el("div", { class: "at-attente" }, el("b", { text: c.etat === "file" ? `${c.place || "…"}e` : `${c.avance} %` }),
@@ -299,7 +332,8 @@
           el("div", { class: "at-barre" }, el("i", { style: `width:${c.avance}%` }))));
     const actions = [];
     if (c.etat === "pret") {
-      if (lienSur(c.telecharger)) actions.push(el("a", { class: "btn btn-plein btn-petit", href: lienSur(c.telecharger), download: "", text: "Télécharger" }));
+      if (lienSur(c.telechargerSon)) actions.push(el("a", { class: "btn btn-plein btn-petit", href: lienSur(c.telechargerSon), download: "", text: "Télécharger avec son" }));
+      if (lienSur(c.telecharger)) actions.push(el("a", { class: `btn ${lienSur(c.telechargerSon) ? "btn-contour" : "btn-plein"} btn-petit`, href: lienSur(c.telecharger), download: "", text: lienSur(c.telechargerSon) ? "Télécharger sans son ajouté" : "Télécharger" }));
       if (c.titre) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Copier le titre", onclick: (e) => copier(c.titre, e.currentTarget) }));
       if (c.description || c.hashtags?.length) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Copier la description", onclick: (e) => copier([c.description, (c.hashtags || []).join(" ")].filter(Boolean).join("\n\n"), e.currentTarget) }));
       if (c.aRefaire) actions.push(el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Ajouter les sous-titres", title: "Le bot refait ce clip avec les sous-titres, la coupe intelligente et le titre de l'IA", onclick: async (e) => {
@@ -314,9 +348,10 @@
     if (!enAttente || c.etat === "file") actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Supprimer", onclick: () => supprimer(c) }));
     return el("article", { class: "carte at-clip", id: `clip-${c.id}` },
       ecran,
+      lecteur?.bascule || null,
       el("h3", {}, c.auto ? el("span", { class: "at-pastille rose", text: "Tout seul" }) : null, c.auto ? " " : null, c.titre || c.titreLive || "Clip"),
       el("p", { class: "at-live-meta", text: `${c.nomChaine} · ${temps(c.debut)} → ${temps(c.fin)} · ${duree(c.duree)}${c.fini ? ` · ${ilYa(c.fini)}` : ""}` }),
-      c.etat === "pret" && (c.blancsCoupes >= 1 || c.zoomsFaits) ? el("p", { class: "at-aide", text: [c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
+      c.etat === "pret" && (c.blancsCoupes >= 1 || c.zoomsFaits || c.musique || c.bruitagesFaits) ? el("p", { class: "at-aide", text: [c.musique ? "🎵 musique" : "", c.bruitagesFaits ? `${c.bruitagesFaits} bruitage${c.bruitagesFaits > 1 ? "s" : ""}` : "", c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
       c.note ? el("p", { class: "at-aide", text: c.note }) : null,
       el("div", { class: "fm-actions" }, actions),
 );
@@ -366,6 +401,13 @@
       cam: { ...cam }, jeu: { ...(k.jeu || k.jeuChaine || { x: 0, y: 0, l: 1, h: 1 }) }, vertical: { ...(k.vertical || VERTICAL_DEFAUT) },
       camChaine: k.camChaine || null, jeuChaine: k.jeuChaine || null, propres: { cam: Boolean(k.cam), jeu: Boolean(k.jeu), vertical: Boolean(k.vertical) },
       touche: {}, remettre: false,
+      // le son : la musique et les bruitages du clip (proposés par l'IA ou choisis), à changer avec la bibliothèque
+      videoSon: k.videoSon || "", duree: Number(k.duree) || 0, aSon: k.aSon !== false, sonPar: k.son?.par || "",
+      son: {
+        musique: k.son?.musique ? { ...k.son.musique, volume: nomVolume(k.son.musique.volume) } : null,
+        bruitages: (k.son?.bruitages || []).map((b) => ({ ...b, volume: nomVolume(b.volume) })),
+      },
+      sonMode: null, choisirMusique: false, cherche: "",
     };
   }
   async function pageEdition(id) {
@@ -378,12 +420,22 @@
     if (d.erreur) return vider(boite, message(d.texte || "Ce clip est introuvable.", true));
     let x = etatEdition(d.clip);
     let attente = null;
+    const versionsEdition = {};
+    // la bibliothèque de sons (la soundboard et les musiques)
+    const bib = await appeler("sons");
+    const biblio = { bruitages: bib.bruitages || [], musiques: bib.musiques || [], absente: Boolean(bib.erreur || bib.absente) };
     const ecran = el("div", { class: "at-edition-ecrans" });
     const reglages = el("div", { class: "at-edition-reglages" });
     const barre = el("div", { class: "at-edition-barre" });
     const rendreEcrans = () => vider(ecran,
       el("figure", {}, apercuCadrage(x), el("figcaption", { text: "Aperçu du cadrage" })),
-      el("figure", {}, lienSur(x.video) ? el("video", { src: lienSur(x.video), poster: lienSur(x.image) || null, controls: true, playsinline: true, preload: "metadata" }) : el("div", { class: "at-attente" }, "Le clip arrive…"), el("figcaption", { text: "Le clip actuel" })));
+      el("figure", {}, ...(() => {
+        if (!lienSur(x.video)) { x.videoEl = null; return [el("div", { class: "at-attente" }, "Le clip arrive…"), el("figcaption", { text: "Le clip actuel" })]; }
+        const l = lecteurClip(x, versionsEdition);
+        l.video.preload = "metadata";
+        x.videoEl = l.video;
+        return [l.video, l.bascule || el("figcaption", { text: "Le clip actuel" })];
+      })()));
     const radio = (nom, valeurs) => el("div", { class: `at-choix${valeurs.length === 2 ? " deux" : ""}` }, valeurs.map(([v, texte]) => el("label", {},
       el("input", { type: "radio", name: `ed-${nom}`, value: v, checked: x[nom] === v, onchange: () => { x[nom] = v; if (nom === "mise") rendreReglages(); rendreEcrans(); } }),
       el("span", { text: texte }))));
@@ -425,29 +477,100 @@
         el("h3", { text: "Textes" }),
         el("label", { class: "at-champ" }, el("span", { text: "Accroche des 3 premières secondes" }), el("input", { class: "at-texte", type: "text", maxlength: 40, value: x.accroche, oninput: (e) => { x.accroche = e.target.value; } })),
         el("label", { class: "at-champ" }, el("span", { text: "Titre" }), el("input", { class: "at-texte", type: "text", maxlength: 90, value: x.titre, oninput: (e) => { x.titre = e.target.value; } }))),
+      blocSon(),
       el("section", { class: "carte at-edition-bloc" },
         el("h3", { text: "Montage" }),
         el("div", { class: "at-cases" },
           el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.zoom, onchange: (e) => { x.zoom = e.target.checked; } }), el("span", {}, el("strong", { text: "Zooms sur les cris" }), el("small", { text: "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts." }))),
           el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs" }), el("small", { text: "Les silences de plus d'une seconde entre deux phrases sont enlevés." }))))));
+    // ---------- le son : la musique, les bruitages placés, la soundboard ----------
+    const sonChange = (mode = "manuel") => { x.sonMode = mode; rendreReglages(); };
+    const boutonEcoute = (son) => el("button", { type: "button", class: "at-ecoute", "aria-label": `Écouter ${son.nom}`, text: "▶", onclick: (e) => ecouter(son.ecoute, e.currentTarget) });
+    const choixVolume = (son) => el("select", { class: "at-volume", "aria-label": `Volume de ${son.nom}`, onchange: (e) => { son.volume = e.target.value; x.sonMode = "manuel"; } },
+      [["doux", "Doux"], ["normal", "Normal"], ["fort", "Fort"]].map(([v, t]) => el("option", { value: v, selected: son.volume === v, text: t })));
+    const secondes = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
+    const board = el("div", { class: "at-board" });
+    const rendreBoard = () => {
+      const q = x.cherche.trim().toLowerCase();
+      const trouves = biblio.bruitages.filter((b) => !q || b.nom.toLowerCase().includes(q));
+      vider(board, trouves.slice(0, 160).map((b) => el("div", { class: "at-tuile" },
+        el("button", { type: "button", class: "at-tuile-son", title: `Écouter (${Math.round(b.duree * 10) / 10} s)`, text: b.nom, onclick: (e) => ecouter(b.ecoute, e.currentTarget) }),
+        el("button", { type: "button", class: "at-tuile-plus", "aria-label": `Ajouter ${b.nom} au moment de la vidéo`, text: "＋", onclick: () => {
+          const t = Math.max(0, Math.min(Math.max(0, x.duree - 0.3), Math.round((x.videoEl?.currentTime || 0) * 10) / 10));
+          x.son.bruitages.push({ ...b, t, volume: "normal" });
+          x.son.bruitages.sort((a, c) => a.t - c.t);
+          sonChange();
+        } }))),
+      trouves.length ? null : el("p", { class: "at-aide", text: "Aucun son ne correspond." }));
+    };
+    function blocSon() {
+      if (biblio.absente) return null;
+      const bloc = el("section", { class: "carte at-edition-bloc at-son" }, el("h3", { text: "Son" }));
+      if (!x.aSon) return vider(bloc, el("h3", { text: "Son" }), el("p", { class: "at-aide", text: "Ce clip n'a pas de son : pas de musique ni de bruitages possibles." }));
+      if (!biblio.bruitages.length && !biblio.musiques.length) return vider(bloc, el("h3", { text: "Son" }), el("p", { class: "at-aide", text: "La bibliothèque de sons est vide : Liliano doit d'abord y mettre ses bruitages et ses musiques." }));
+      const etatSon = x.sonMode === "auto" ? "🧠 L'IA va reproposer une musique et des bruitages quand tu refais le clip."
+        : x.sonMode === "aucun" ? "Pas de musique ni de bruitages : le clip sortira seulement sans son ajouté."
+        : !x.sonMode && x.sonPar === "ia" ? "🧠 Proposé par l'IA. Change ce que tu veux : le clip existe toujours aussi sans son ajouté."
+        : "Le clip existe toujours aussi sans son ajouté. Changer seulement le son est rapide et ne compte pas dans les modifications.";
+      const m = x.son.musique;
+      rendreBoard();
+      // append() écrirait « null » : seulement les vrais éléments
+      const ajouter = (...enfants) => bloc.append(...enfants.filter(Boolean));
+      ajouter(
+        el("p", { class: "at-aide", text: etatSon }),
+        el("h4", { text: "Musique" }),
+        el("div", { class: "at-son-ligne" },
+          m ? boutonEcoute(m) : null,
+          el("span", { class: `at-son-nom${m ? "" : " vide"}`, text: m ? m.nom : "Pas de musique" }),
+          m ? choixVolume(m) : null,
+          el("button", { type: "button", class: "btn btn-contour btn-petit", "aria-expanded": String(x.choisirMusique), text: x.choisirMusique ? "Fermer" : "Changer", onclick: () => { x.choisirMusique = !x.choisirMusique; rendreReglages(); } }),
+          m ? el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Enlever", onclick: () => { x.son.musique = null; sonChange(); } }) : null),
+        x.choisirMusique ? el("ul", { class: "at-musiques" }, biblio.musiques.map((mu) => el("li", { class: m?.id === mu.id ? "choisie" : null },
+          boutonEcoute(mu),
+          el("span", { class: "at-son-nom", text: mu.nom }),
+          el("small", { text: duree(mu.duree) }),
+          el("button", { type: "button", class: "btn btn-plein btn-petit", text: m?.id === mu.id ? "Choisie" : "Choisir", onclick: () => { x.son.musique = { ...mu, volume: m?.volume || "normal" }; x.choisirMusique = false; sonChange(); } })))) : null,
+        el("h4", { text: `Bruitages placés (${x.son.bruitages.length})` }),
+        x.son.bruitages.length ? el("ul", { class: "at-fx" }, x.son.bruitages.map((b, i) => el("li", {},
+          el("div", { class: "at-pas" },
+            el("button", { type: "button", "aria-label": `${b.nom} : 0,5 s plus tôt`, text: "−", onclick: () => { b.t = Math.max(0, Math.round((b.t - 0.5) * 10) / 10); x.son.bruitages.sort((a, c) => a.t - c.t); sonChange(); } }),
+            el("output", { text: secondes(b.t) }),
+            el("button", { type: "button", "aria-label": `${b.nom} : 0,5 s plus tard`, text: "+", onclick: () => { b.t = Math.min(Math.max(0, x.duree - 0.3), Math.round((b.t + 0.5) * 10) / 10); x.son.bruitages.sort((a, c) => a.t - c.t); sonChange(); } })),
+          boutonEcoute(b),
+          el("span", { class: "at-son-nom", text: b.nom }),
+          choixVolume(b),
+          el("button", { type: "button", class: "at-enlever", "aria-label": `Enlever ${b.nom}`, text: "✕", onclick: () => { x.son.bruitages.splice(i, 1); sonChange(); } }))))
+          : el("p", { class: "at-aide", text: "Aucun bruitage pour l'instant." }),
+        el("h4", { text: "Soundboard" }),
+        el("p", { class: "at-aide", text: "Mets la vidéo du clip actuel au bon moment (en pause), puis clique ＋ sur un son pour l'ajouter là. Clique sur un nom pour l'écouter." }),
+        el("input", { class: "at-texte", type: "search", placeholder: `Chercher parmi ${biblio.bruitages.length} sons…`, value: x.cherche, oninput: (e) => { x.cherche = e.target.value; rendreBoard(); } }),
+        board,
+        el("div", { class: "fm-actions" },
+          el("button", { type: "button", class: "btn btn-contour btn-petit", text: "🧠 Laisser l'IA reproposer", onclick: () => sonChange("auto") }),
+          el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Sans son ajouté", onclick: () => { x.son = { musique: null, bruitages: [] }; sonChange("aucun"); } })));
+      return bloc;
+    }
     const rendreBarre = (texte = "", erreur = false) => {
       const enCours = x.etat === "file" || x.etat === "en cours";
       vider(barre,
         el("div", { class: "at-edition-etat" },
           enCours ? el("span", { text: x.etat === "file" ? "Dans la file du bot…" : `${x.etape || "Le bot refait le clip"}… ${x.avance} %` })
-            : el("span", { text: x.modifications > 0 ? `${x.modifications} modification${x.modifications > 1 ? "s" : ""} possible${x.modifications > 1 ? "s" : ""} pour ce clip` : "Ce clip ne peut plus être refait." }),
+            : el("span", { text: x.modifications > 0 ? `${x.modifications} modification${x.modifications > 1 ? "s" : ""} possible${x.modifications > 1 ? "s" : ""} pour ce clip (le son seul ne compte pas)` : "Plus de modification possible, sauf le son." }),
           enCours ? el("div", { class: "at-barre" }, el("i", { style: `width:${x.avance}%` })) : null,
           texte ? message(texte, erreur) : x.note && !enCours ? message(x.note) : null),
         el("div", { class: "fm-actions" },
           el("a", { class: "btn btn-contour btn-petit", href: "/clips#at-t-mes", text: "← Tes clips" }),
-          el("button", { type: "button", class: "btn btn-plein", text: "Refaire le clip", "aria-disabled": enCours || x.modifications <= 0 ? "true" : null, onclick: refaire })));
+          el("button", { type: "button", class: "btn btn-plein", text: "Refaire le clip", "aria-disabled": enCours ? "true" : null, onclick: refaire })));
     };
     async function refaire() {
-      if (x.etat === "file" || x.etat === "en cours" || x.modifications <= 0) return;
+      if (x.etat === "file" || x.etat === "en cours") return;
       const envoi = { clip: x.id, mots: x.mots, accroche: x.accroche, titre: x.titre, mise: x.mise, style: x.style, zoom: x.zoom, blancs: x.blancs };
       if (x.debut !== x.debut0 || x.fin !== x.fin0) Object.assign(envoi, { debut: x.debut, fin: x.fin });
       if (x.remettre) Object.assign(envoi, { cam: null, jeu: null, vertical: null });
       for (const k of ["cam", "jeu", "vertical"]) if (x.touche[k]) envoi[k] = x[k];
+      if (x.sonMode === "auto") envoi.son = "auto";
+      else if (x.sonMode === "aucun") envoi.son = null;
+      else if (x.sonMode === "manuel") envoi.son = { musique: x.son.musique ? { id: x.son.musique.id, volume: x.son.musique.volume } : null, bruitages: x.son.bruitages.map((b) => ({ id: b.id, t: b.t, volume: b.volume })) };
       const r = await appeler("corriger", envoi);
       if (r.erreur) return rendreBarre(r.texte || "Le clip n'a pas pu être refait.", true);
       x.etat = r.clip.etat; x.avance = 0;
@@ -570,7 +693,14 @@
         el("span", { class: `at-pastille ${m.iaMoments ? "ok" : ""}`, text: m.iaMoments ? "✓ L'IA écoute les moments" : "L'IA n'écoute pas les moments (CLE_IA et sous-titres)" })),
       d.file.length ? el("ol", { class: "at-file" }, d.file.map((j) => el("li", { text: `${j.enCours ? "▶" : "⏳"} ${j.type === "analyse" ? "Analyse" : "Clip"} · ${j.quoi}${j.enCours ? ` · ${j.avance} %` : ""}` })))
         : el("p", { class: "at-aide", text: "Rien dans la file d'attente." }));
-    vider($("at-admin-contenu"), carteCertif, carteChaines, carteReglages);
+    const so = d.sons;
+    const carteSons = so ? el("div", { class: "carte" },
+      el("h3", { text: "La bibliothèque de sons" }),
+      el("p", { text: `${so.bruitage} bruitage${so.bruitage > 1 ? "s" : ""} et ${so.musique} musique${so.musique > 1 ? "s" : ""}${so.range ? ` · rangée ${ilYa(so.range)}` : ""}${so.enCours ? " · rangement en cours…" : ""}` }),
+      el("p", { class: "at-aide", text: "Le bot s'en sert pour proposer la musique et les bruitages de chaque clip, et la soundboard de l'édition les montre tous. Tes sons vont sur le VPS dans bibliotheque/bruitages et bibliotheque/musiques (sous-dossiers acceptés)." }),
+      el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Ranger la bibliothèque", onclick: async () => { const x = await appeler("sons-ranger"); if (!x.erreur) { etat.admin = x; rendreAdmin(); setTimeout(chargerAdmin, 15000); } } })))
+      : null;
+    vider($("at-admin-contenu"), carteCertif, carteChaines, carteReglages, carteSons);
   }
   // la cam d'une chaîne : un cadre à glisser sur une image de son dernier live
   // des cadres à glisser sur une image du live (16:9) : glisser pour bouger, tirer le rond pour agrandir.
