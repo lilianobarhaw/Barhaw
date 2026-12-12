@@ -116,9 +116,11 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-ligne .at-texte { flex: 1; }
 .at-cadre { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; border: 2px solid var(--encre); background: #2a1230 center / cover no-repeat; touch-action: none; user-select: none; }
 .at-cadre-vide { display: grid; place-items: center; height: 100%; padding: 16px; color: var(--brume); font-size: 13px; text-align: center; }
-.at-zone { position: absolute; border: 3px solid #ff5aae; background: rgba(255, 90, 174, 0.16); box-shadow: 0 0 0 999px rgba(18, 5, 13, 0.45); cursor: move; }
-.at-zone::before { content: "CAM"; position: absolute; left: 6px; top: 4px; font-family: var(--sfx); font-size: 12px; color: #fff; -webkit-text-stroke: 0.5px #000; }
-.at-poignee { position: absolute; right: -11px; bottom: -11px; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--encre); background: #ff5aae; cursor: nwse-resize; }
+.at-zone { --c: #ff5aae; position: absolute; border: 3px solid var(--c); background: rgba(255, 90, 174, 0.16); background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: 0 0 0 999px rgba(18, 5, 13, 0.45); cursor: move; touch-action: none; }
+.at-zone.plusieurs { box-shadow: none; }
+.at-zone.actif { z-index: 2; }
+.at-zone::before { content: attr(data-nom); position: absolute; left: 6px; top: 4px; font-family: var(--sfx); font-size: 12px; color: #fff; -webkit-text-stroke: 0.5px #000; }
+.at-poignee { position: absolute; right: -11px; bottom: -11px; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--encre); background: var(--c); cursor: nwse-resize; }
 .at-file { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; color: var(--brume); }
 
 .at-regles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -156,3 +158,12 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-case small { color: var(--brume); font-size: 12.5px; line-height: 1.35; }
 .carte > .at-case { margin: 12px 0 0; }
 .at-clip h3 .at-pastille { vertical-align: 2px; }
+
+/* éditer un clip, et l'image du live envoyée par Liliano */
+.at-edition { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ligne-douce); }
+.at-edition h4 { margin: 8px 0 0; font-family: var(--fort); font-size: 15px; }
+.at-edition h4:first-child { margin-top: 0; }
+.at-edition .at-aide { margin: 0; }
+.at-fichier { position: relative; overflow: hidden; }
+.at-fichier input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.at-fichier:focus-within { outline: 3px solid var(--violet-clair); outline-offset: 2px; }

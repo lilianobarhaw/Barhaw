@@ -5,14 +5,16 @@
 //   POST /api/clips { quoi: "reanalyser", vod }                                   → la refaire (Liliano seulement, bot 1.54.1)
 //   POST /api/clips { quoi: "fabriquer", vod, debut, fin, mise, style, ips, accroche, titre, coupe, zoom, blancs }
 //   POST /api/clips { quoi: "auto", vod, nombre, mise, style, zoom, blancs }      → les meilleurs moments du live, d'un coup
-//   POST /api/clips { quoi: "clip" | "supprimer", clip }  { quoi: "corriger", clip, mots, accroche, titre, style, mise }
+//   POST /api/clips { quoi: "clip" | "supprimer", clip }
+//   POST /api/clips { quoi: "corriger", clip, mots, accroche, titre, style, mise, debut, fin, cam, jeu, vertical, zoom, blancs }
+//                                                                              → éditer le clip (bot 1.54.2 pour la coupe et le cadrage)
 //   POST /api/clips { quoi: "admin" | "chercher" | "certifier" | "decertifier" | "chaine-ajouter" | "chaine-retirer"
 //                     | "chaine-cam" | "chaine-cadre" | "chaine-cam-auto" | "reglages", … }   → Liliano seulement (le bot vérifie)
 // Les vidéos ne passent pas par ici : le bot les sert lui-même par son adresse sécurisée, avec des liens signés.
 import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 
-const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "reglages", "auto", "reanalyser"]);
+const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "chaine-image", "reglages", "auto", "reanalyser"]);
 const MISES = new Set(["cam-jeu", "jeu", "centre"]);
 const STYLES = new Set(["barhaw", "simple", "aucun"]);
 const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);
@@ -52,6 +54,16 @@ export async function POST(req) {
     if (typeof d.titre === "string") corps.titre = texte(d.titre, 90);
   }
   if (quoi === "corriger" && Array.isArray(d.mots)) corps.mots = d.mots.slice(0, 2000).map((m) => texte(m, 40));
+  if (quoi === "corriger") {
+    // la coupe et le cadrage du clip (null : revenir au cadrage de la chaîne)
+    if (d.debut !== undefined) corps.debut = nombre(d.debut, 0, 200_000);
+    if (d.fin !== undefined) corps.fin = nombre(d.fin, 0, 200_000);
+    for (const k of ["cam", "jeu", "vertical"]) if (d[k] !== undefined) corps[k] = d[k] === null ? null : zone(d[k]);
+    if (typeof d.zoom === "boolean") corps.zoom = d.zoom;
+    if (typeof d.blancs === "boolean") corps.blancs = d.blancs;
+  }
+  // l'image du live envoyée par Liliano pour placer la cam (un JPEG en base64, refait par la page en 1280 × 720)
+  if (quoi === "chaine-image") corps.image = typeof d.image === "string" && d.image.length <= 2_000_000 && /^[A-Za-z0-9+/]+={0,2}$/.test(d.image) ? d.image : "";
   if (quoi === "chercher") corps.texte = texte(d.texte, 32);
   if (quoi === "certifier" || quoi === "decertifier") {
     corps.qui = /^\d{5,25}$/.test(String(d.qui || "")) ? String(d.qui) : "";
