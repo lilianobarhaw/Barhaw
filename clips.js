@@ -309,7 +309,7 @@
         remplacerClip(d.clip);
         sonder();
       } }));
-      if (c.corrigeable && !c.aRefaire) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", "aria-expanded": String(etat.ouverts.has(c.id)), text: etat.ouverts.has(c.id) ? "Fermer" : "✂️ Éditer le clip", onclick: () => ouvrirCorrection(c) }));
+      if (c.corrigeable && !c.aRefaire) actions.push(el("a", { class: "btn btn-contour btn-petit", href: `/clips?editer=${encodeURIComponent(c.id)}`, text: "✂️ Éditer le clip" }));
     }
     if (!enAttente || c.etat === "file") actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Supprimer", onclick: () => supprimer(c) }));
     return el("article", { class: "carte at-clip", id: `clip-${c.id}` },
@@ -319,79 +319,158 @@
       c.etat === "pret" && (c.blancsCoupes >= 1 || c.zoomsFaits) ? el("p", { class: "at-aide", text: [c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
       c.note ? el("p", { class: "at-aide", text: c.note }) : null,
       el("div", { class: "fm-actions" }, actions),
-      etat.ouverts.has(c.id) ? correction(c) : null);
+);
   }
-  async function ouvrirCorrection(c) {
-    if (etat.ouverts.has(c.id)) { etat.ouverts.delete(c.id); return rendreMes(); }
-    const d = await appeler("clip", { clip: c.id });
-    if (d.erreur) return alerteClip(c.id, d.texte);
-    const k = d.clip;
-    const plein = { x: 0, y: 0, l: 1, h: 1 };
-    etat.mots[c.id] = {
+  // ---------- la page d'édition d'un clip (/clips?editer=<id>) ----------
+  // à gauche : l'aperçu du cadrage (il bouge avec les cadres) et le clip actuel ; à droite : couper, recadrer, les
+  // sous-titres, les textes, le montage ; en bas : « Refaire le clip », puis le bot le refait et la page se met à jour
+  const ID_CLIP = /^[a-z0-9]{12}$/;
+  const VERTICAL_DEFAUT = { x: 656 / 1920, y: 0, l: 608 / 1920, h: 1 };
+  const hauteurCamPage = (cam) => Math.round(Math.max(480, Math.min(860, (1080 * cam.h * 1080) / Math.max(1, cam.l * 1920))) / 2) * 2;
+  // une partie du clip vertical : ce qui est dans la zone remplit la boîte, centré (comme ffmpeg : agrandir puis couper)
+  function morceau(image, zone, aspect, classe = "") {
+    const z = zone || { x: 0, y: 0, l: 1, h: 1 };
+    const zl = Math.max(0.02, z.l) * 1280, zh = Math.max(0.02, z.h) * 720;
+    const s = Math.max(1 / zl, 1 / aspect / zh); // en largeurs de boîte par pixel de l'image
+    const gauche = 0.5 - (z.x * 1280 + zl / 2) * s, haut = 0.5 / aspect - (z.y * 720 + zh / 2) * s;
+    return el("div", { class: `at-apercu-morceau ${classe}` },
+      el("i", { style: `background-image:url("${lienSur(image)}");width:${1280 * s * 100}%;height:${720 * s * aspect * 100}%;left:${gauche * 100}%;top:${haut * aspect * 100}%` }));
+  }
+  function apercuCadrage(x) {
+    const boite = el("div", { class: "at-apercu-vertical", "aria-label": "Aperçu du cadrage du clip vertical" });
+    if (!lienSur(x.cadre)) return vider(boite, el("p", { class: "at-aide", text: "L'aperçu revient quand le clip a son image." }));
+    let st = 1300;
+    if (x.mise === "cam-jeu") {
+      const camH = hauteurCamPage(x.cam);
+      st = camH;
+      boite.append(el("div", { class: "at-apercu-bande", style: `height:${(camH / 1920) * 100}%` }, morceau(x.cadre, x.cam, 1080 / camH)),
+        el("div", { class: "at-apercu-bande", style: `height:${((1920 - camH) / 1920) * 100}%` }, morceau(x.cadre, x.jeu, 1080 / (1920 - camH))));
+    } else if (x.mise === "jeu") {
+      st = 1440;
+      boite.append(el("div", { class: "at-apercu-flou", style: `background-image:url("${lienSur(x.cadre)}")` }),
+        el("div", { class: "at-apercu-bande milieu", style: `height:${(608 / 1920) * 100}%;top:${((1920 - 608) / 2 / 1920) * 100}%` }, morceau(x.cadre, x.jeu, 1080 / 608)));
+    } else {
+      boite.append(el("div", { class: "at-apercu-bande", style: "height:100%" }, morceau(x.cadre, x.vertical, 1080 / 1920)));
+    }
+    if (x.style !== "aucun") boite.append(el("span", { class: `at-apercu-st ${x.style}`, style: `top:${(st / 1920) * 100}%`, text: x.style === "barhaw" ? "LES SOUS-TITRES" : "Les sous-titres" }));
+    boite.append(el("span", { class: "at-apercu-credit", text: `twitch: ${x.chaine}` }));
+    return boite;
+  }
+  function etatEdition(k) {
+    const cam = k.cam || k.camChaine || { x: 0.68, y: 0.6, l: 0.3, h: 0.38 };
+    return {
+      id: k.id, titreLive: k.titreLive || "", nomChaine: k.nomChaine || k.chaine, chaine: k.chaine, video: k.video || "", image: k.image || "", etat: k.etat, avance: k.avance || 0, etape: k.etape || "", note: k.note || "",
       mots: (k.mots || []).map((m) => m.texte), accroche: k.accroche || "", titre: k.titre || "",
       debut: k.debut, fin: k.fin, dureeLive: k.dureeLive || 0, debut0: k.debut, fin0: k.fin,
       mise: k.mise, style: k.style, zoom: Boolean(k.zoom), blancs: Boolean(k.blancs), cadre: k.cadre || "", modifications: k.modifications ?? 0,
-      // le cadrage : celui du clip, sinon celui de la chaîne ; envoyé seulement si le clippeur y touche
-      cam: { ...(k.cam || k.camChaine || { x: 0.68, y: 0.6, l: 0.3, h: 0.38 }) }, jeu: { ...(k.jeu || k.jeuChaine || plein) },
-      vertical: { ...(k.vertical || { x: 0.3418, y: 0, l: 0.3164, h: 1 }) }, touche: {}, remettre: false,
+      cam: { ...cam }, jeu: { ...(k.jeu || k.jeuChaine || { x: 0, y: 0, l: 1, h: 1 }) }, vertical: { ...(k.vertical || VERTICAL_DEFAUT) },
+      camChaine: k.camChaine || null, jeuChaine: k.jeuChaine || null, propres: { cam: Boolean(k.cam), jeu: Boolean(k.jeu), vertical: Boolean(k.vertical) },
+      touche: {}, remettre: false,
     };
-    etat.ouverts.add(c.id);
-    rendreMes();
   }
-  // éditer un clip prêt : la coupe, la mise en page et le cadrage, les sous-titres, l'accroche, le titre, les zooms et les blancs
-  function correction(c) {
-    const x = etat.mots[c.id];
-    if (!x) return null;
-    const bloc = el("div", { class: "at-edition" });
-    const rendre = () => vider(bloc, ...contenu());
+  async function pageEdition(id) {
+    document.body.classList.add("at-mode-edition");
+    const page = $("at-edition");
+    page.hidden = false;
+    const boite = $("at-edition-contenu");
+    const d = await appeler("clip", { clip: id });
+    if (d.erreur === "connexion") return vider(boite, el("div", { class: "carte" }, el("p", { text: "Connecte-toi avec Discord pour éditer tes clips." }), el("div", { class: "fm-actions" }, el("a", { class: "btn btn-plein", href: "/api/auth/login?retour=clips", text: "Se connecter avec Discord" }))));
+    if (d.erreur) return vider(boite, message(d.texte || "Ce clip est introuvable.", true));
+    let x = etatEdition(d.clip);
+    let attente = null;
+    const ecran = el("div", { class: "at-edition-ecrans" });
+    const reglages = el("div", { class: "at-edition-reglages" });
+    const barre = el("div", { class: "at-edition-barre" });
+    const rendreEcrans = () => vider(ecran,
+      el("figure", {}, apercuCadrage(x), el("figcaption", { text: "Aperçu du cadrage" })),
+      el("figure", {}, lienSur(x.video) ? el("video", { src: lienSur(x.video), poster: lienSur(x.image) || null, controls: true, playsinline: true, preload: "metadata" }) : el("div", { class: "at-attente" }, "Le clip arrive…"), el("figcaption", { text: "Le clip actuel" })));
     const radio = (nom, valeurs) => el("div", { class: `at-choix${valeurs.length === 2 ? " deux" : ""}` }, valeurs.map(([v, texte]) => el("label", {},
-      el("input", { type: "radio", name: `${nom}-${c.id}`, value: v, checked: x[nom] === v, onchange: () => { x[nom] = v; if (nom === "mise") rendre(); } }),
+      el("input", { type: "radio", name: `ed-${nom}`, value: v, checked: x[nom] === v, onchange: () => { x[nom] = v; if (nom === "mise") rendreReglages(); rendreEcrans(); } }),
       el("span", { text: texte }))));
-    const max = x.dureeLive || 1e9;
-    const borner = () => { x.debut = Math.max(0, Math.min(x.debut, max - 5)); x.fin = Math.max(x.debut + 5, Math.min(x.fin, max, x.debut + 180)); };
-    const pas = (champ, valeurs) => el("div", { class: "at-pas" }, valeurs.map((v) => el("button", { type: "button", "aria-label": `${champ === "debut" ? "Début" : "Fin"} ${v > 0 ? "+" : ""}${v} s`, text: `${v > 0 ? "+" : "−"}${Math.abs(v)}`, onclick: () => { x[champ] = Math.round((x[champ] + v) * 10) / 10; borner(); rendre(); } })));
+    const max = () => x.dureeLive || 1e9;
+    const borner = () => { x.debut = Math.max(0, Math.min(x.debut, max() - 5)); x.fin = Math.max(x.debut + 5, Math.min(x.fin, max(), x.debut + 180)); };
+    const pas = (champ, valeurs) => el("div", { class: "at-pas" }, valeurs.map((v) => el("button", { type: "button", "aria-label": `${champ === "debut" ? "Début" : "Fin"} ${v > 0 ? "+" : ""}${v} s`, text: `${v > 0 ? "+" : "−"}${Math.abs(v)}`, onclick: () => { x[champ] = Math.round((x[champ] + v) * 10) / 10; borner(); rendreReglages(); } })));
     const zones = () => {
-      const t = (cle) => () => { x.touche[cle] = true; x.remettre = false; };
+      const t = (cle) => () => { x.touche[cle] = true; x.remettre = false; rendreEcrans(); };
       if (x.mise === "cam-jeu") return [{ nom: "CAM", couleur: "#ff5aae", z: x.cam, quand: t("cam") }, { nom: "JEU", couleur: "#b07bff", z: x.jeu, quand: t("jeu") }];
       if (x.mise === "jeu") return [{ nom: "JEU", couleur: "#b07bff", z: x.jeu, quand: t("jeu") }];
       return [{ nom: "9:16", couleur: "#ffe14d", z: x.vertical, ratio: 0.3164, quand: t("vertical") }];
     };
-    const aideCadre = { "cam-jeu": "Le cadre rose va en haut (la cam), le violet en bas (le jeu). Ce qui est dans chaque cadre remplit sa partie, centré.", jeu: "Le cadre violet est la partie du jeu montrée au milieu, sur le fond flou.", centre: "Le cadre jaune est ce qui reste dans le clip vertical." };
-    const contenu = () => [
-      el("h4", { text: "Couper" }),
-      el("div", { class: "at-champ" }, el("span", { text: "Début" }), el("div", { class: "at-temps" }, pas("debut", [-5, -1]), el("output", { text: temps(x.debut) }), pas("debut", [1, 5]))),
-      el("div", { class: "at-champ" }, el("span", { text: "Fin" }), el("div", { class: "at-temps" }, pas("fin", [-5, -1]), el("output", { text: temps(x.fin) }), pas("fin", [1, 5]))),
-      el("p", { class: "at-aide", text: `${duree(x.fin - x.debut)}${x.debut !== x.debut0 || x.fin !== x.fin0 ? " · la coupe sera faite à la seconde près, sans la coupe intelligente" : ""}` }),
-      el("h4", { text: "Recadrer" }),
-      radio("mise", [["cam-jeu", "Cam en haut, jeu en bas"], ["jeu", "Jeu en grand, fond flou"], ["centre", "Recadré en vertical"]]),
-      cadreur(x.cadre, zones(), "L'image de ce clip n'est plus là. Elle revient la prochaine fois que le clip est refait."),
-      el("p", { class: "at-aide", text: aideCadre[x.mise] || "" }),
-      el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Revenir au cadrage de la chaîne", onclick: () => { x.remettre = true; x.touche = {}; rendre(); } })),
-      el("h4", { text: "Sous-titres" }),
-      radio("style", [["barhaw", "D.A. Barhaw"], ["simple", "Simple"], ["aucun", "Aucun"]]),
-      x.mots.length ? el("div", { class: "at-mots" }, x.mots.map((m, i) => el("input", { type: "text", value: m, maxlength: 40, style: `--n:${Math.max(2, m.length)}`, "aria-label": `Mot ${i + 1}`, oninput: (e) => { x.mots[i] = e.target.value; e.target.style.setProperty("--n", Math.max(2, e.target.value.length)); } })))
-        : el("p", { class: "at-aide", text: "Pas de mots sur ce clip pour l'instant." }),
-      el("label", { class: "at-champ" }, el("span", { text: "Accroche des 3 premières secondes" }), el("input", { class: "at-texte", type: "text", maxlength: 40, value: x.accroche, oninput: (e) => { x.accroche = e.target.value; } })),
-      el("label", { class: "at-champ" }, el("span", { text: "Titre" }), el("input", { class: "at-texte", type: "text", maxlength: 90, value: x.titre, oninput: (e) => { x.titre = e.target.value; } })),
-      el("h4", { text: "Montage" }),
-      el("div", { class: "at-cases" },
-        el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.zoom, onchange: (e) => { x.zoom = e.target.checked; } }), el("span", {}, el("strong", { text: "Zooms sur les cris" }))),
-        el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs" })))),
-      el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: `Refaire le clip (${x.modifications} modification${x.modifications > 1 ? "s" : ""} possible${x.modifications > 1 ? "s" : ""})`, onclick: async (e) => {
-        e.currentTarget.setAttribute("aria-disabled", "true");
-        const envoi = { clip: c.id, mots: x.mots, accroche: x.accroche, titre: x.titre, mise: x.mise, style: x.style, zoom: x.zoom, blancs: x.blancs };
-        if (x.debut !== x.debut0 || x.fin !== x.fin0) Object.assign(envoi, { debut: x.debut, fin: x.fin });
-        if (x.remettre) Object.assign(envoi, { cam: null, jeu: null, vertical: null });
-        for (const k of ["cam", "jeu", "vertical"]) if (x.touche[k]) envoi[k] = x[k];
-        const d = await appeler("corriger", envoi);
-        if (d.erreur) { e.currentTarget?.removeAttribute("aria-disabled"); return alerteClip(c.id, d.texte); }
-        etat.ouverts.delete(c.id);
-        remplacerClip(d.clip);
-        sonder();
-      } })),
-    ];
-    rendre();
-    return bloc;
+    const aideCadre = { "cam-jeu": "Glisse le cadre rose sur la cam et le violet sur le jeu ; tire le rond pour agrandir. L'aperçu suit.", jeu: "Le cadre violet est la partie du jeu montrée au milieu, sur le fond flou.", centre: "Le cadre jaune est ce qui reste dans le clip vertical." };
+    const remettre = () => {
+      x.remettre = true; x.touche = {};
+      x.cam = { ...(x.camChaine || { x: 0.68, y: 0.6, l: 0.3, h: 0.38 }) }; x.jeu = { ...(x.jeuChaine || { x: 0, y: 0, l: 1, h: 1 }) }; x.vertical = { ...VERTICAL_DEFAUT };
+      rendreReglages(); rendreEcrans();
+    };
+    const rendreReglages = () => vider(reglages,
+      el("section", { class: "carte at-edition-bloc" },
+        el("h3", { text: "Couper" }),
+        el("div", { class: "at-edition-temps" },
+          el("div", { class: "at-champ" }, el("span", { text: "Début" }), el("div", { class: "at-temps" }, pas("debut", [-5, -1]), el("output", { text: temps(x.debut) }), pas("debut", [1, 5]))),
+          el("div", { class: "at-champ" }, el("span", { text: "Fin" }), el("div", { class: "at-temps" }, pas("fin", [-5, -1]), el("output", { text: temps(x.fin) }), pas("fin", [1, 5])))),
+        el("p", { class: "at-aide", text: `Durée : ${duree(x.fin - x.debut)}${x.debut !== x.debut0 || x.fin !== x.fin0 ? " · la coupe sera faite à la seconde près" : ""}` })),
+      el("section", { class: "carte at-edition-bloc" },
+        el("h3", { text: "Recadrer" }),
+        radio("mise", [["cam-jeu", "Cam en haut, jeu en bas"], ["jeu", "Jeu en grand, fond flou"], ["centre", "Recadré en vertical"]]),
+        cadreur(x.cadre, zones(), "L'image de ce clip n'est plus là. Elle revient la prochaine fois que le clip est refait."),
+        el("p", { class: "at-aide", text: aideCadre[x.mise] || "" }),
+        el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Revenir au cadrage de la chaîne", onclick: remettre }))),
+      el("section", { class: "carte at-edition-bloc" },
+        el("h3", { text: "Sous-titres" }),
+        radio("style", [["barhaw", "D.A. Barhaw"], ["simple", "Simple"], ["aucun", "Aucun"]]),
+        x.mots.length ? el("div", { class: "at-mots" }, x.mots.map((m, i) => el("input", { type: "text", value: m, maxlength: 40, style: `--n:${Math.max(2, m.length)}`, "aria-label": `Mot ${i + 1}`, oninput: (e) => { x.mots[i] = e.target.value; e.target.style.setProperty("--n", Math.max(2, e.target.value.length)); } })))
+          : el("p", { class: "at-aide", text: "Pas de mots sur ce clip pour l'instant." }),
+        el("p", { class: "at-aide", text: "Clique sur un mot pour le corriger : le minutage reste le même." })),
+      el("section", { class: "carte at-edition-bloc" },
+        el("h3", { text: "Textes" }),
+        el("label", { class: "at-champ" }, el("span", { text: "Accroche des 3 premières secondes" }), el("input", { class: "at-texte", type: "text", maxlength: 40, value: x.accroche, oninput: (e) => { x.accroche = e.target.value; } })),
+        el("label", { class: "at-champ" }, el("span", { text: "Titre" }), el("input", { class: "at-texte", type: "text", maxlength: 90, value: x.titre, oninput: (e) => { x.titre = e.target.value; } }))),
+      el("section", { class: "carte at-edition-bloc" },
+        el("h3", { text: "Montage" }),
+        el("div", { class: "at-cases" },
+          el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.zoom, onchange: (e) => { x.zoom = e.target.checked; } }), el("span", {}, el("strong", { text: "Zooms sur les cris" }), el("small", { text: "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts." }))),
+          el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs" }), el("small", { text: "Les silences de plus d'une seconde entre deux phrases sont enlevés." }))))));
+    const rendreBarre = (texte = "", erreur = false) => {
+      const enCours = x.etat === "file" || x.etat === "en cours";
+      vider(barre,
+        el("div", { class: "at-edition-etat" },
+          enCours ? el("span", { text: x.etat === "file" ? "Dans la file du bot…" : `${x.etape || "Le bot refait le clip"}… ${x.avance} %` })
+            : el("span", { text: x.modifications > 0 ? `${x.modifications} modification${x.modifications > 1 ? "s" : ""} possible${x.modifications > 1 ? "s" : ""} pour ce clip` : "Ce clip ne peut plus être refait." }),
+          enCours ? el("div", { class: "at-barre" }, el("i", { style: `width:${x.avance}%` })) : null,
+          texte ? message(texte, erreur) : x.note && !enCours ? message(x.note) : null),
+        el("div", { class: "fm-actions" },
+          el("a", { class: "btn btn-contour btn-petit", href: "/clips#at-t-mes", text: "← Tes clips" }),
+          el("button", { type: "button", class: "btn btn-plein", text: "Refaire le clip", "aria-disabled": enCours || x.modifications <= 0 ? "true" : null, onclick: refaire })));
+    };
+    async function refaire() {
+      if (x.etat === "file" || x.etat === "en cours" || x.modifications <= 0) return;
+      const envoi = { clip: x.id, mots: x.mots, accroche: x.accroche, titre: x.titre, mise: x.mise, style: x.style, zoom: x.zoom, blancs: x.blancs };
+      if (x.debut !== x.debut0 || x.fin !== x.fin0) Object.assign(envoi, { debut: x.debut, fin: x.fin });
+      if (x.remettre) Object.assign(envoi, { cam: null, jeu: null, vertical: null });
+      for (const k of ["cam", "jeu", "vertical"]) if (x.touche[k]) envoi[k] = x[k];
+      const r = await appeler("corriger", envoi);
+      if (r.erreur) return rendreBarre(r.texte || "Le clip n'a pas pu être refait.", true);
+      x.etat = r.clip.etat; x.avance = 0;
+      rendreBarre();
+      suivre();
+    }
+    function suivre() {
+      clearTimeout(attente);
+      attente = setTimeout(async () => {
+        const r = await appeler("clip", { clip: x.id });
+        if (r.erreur) { attente = null; return rendreBarre(r.texte, true); }
+        if (r.clip.etat === "file" || r.clip.etat === "en cours") { Object.assign(x, { etat: r.clip.etat, avance: r.clip.avance || 0, etape: r.clip.etape || "" }); rendreBarre(); return suivre(); }
+        // refait : la page repart du nouveau clip
+        x = etatEdition(r.clip);
+        rendreEcrans(); rendreReglages();
+        rendreBarre(r.clip.note ? "" : "C'est refait ✓ Regarde le clip actuel.");
+      }, document.hidden ? 8000 : 2500);
+    }
+    vider($("at-edition-titre"), x.titre || x.titreLive || "Clip");
+    $("at-edition-sous").textContent = `${x.nomChaine} · ${temps(x.debut0)} → ${temps(x.fin0)}`;
+    rendreEcrans(); rendreReglages(); rendreBarre();
+    vider(boite, el("div", { class: "at-edition-grille" }, el("div", { class: "at-edition-gauche" }, ecran), reglages), barre);
+    if (x.etat === "file" || x.etat === "en cours") suivre();
   }
   function alerteClip(id, texte) { const a = $(`clip-${id}`); if (a) a.append(message(texte || "Ça n'a pas marché.", true)); }
   function remplacerClip(c) { const i = etat.clips.findIndex((x) => x.id === c.id); if (i >= 0) etat.clips[i] = c; else etat.clips.unshift(c); rendreMes(); }
@@ -510,8 +589,10 @@
         geste = { mode: e.target.classList.contains("at-poignee") ? "taille" : "bouger", x: e.clientX, y: e.clientY, depart: { ...z }, r: fond.getBoundingClientRect() };
         zone.setPointerCapture(e.pointerId);
         zone.classList.add("actif");
+        document.documentElement.classList.add("at-glisse"); // pas de texte sélectionné en glissant à la souris
         e.preventDefault();
       });
+      zone.addEventListener("mousedown", (e) => e.preventDefault());
       zone.addEventListener("pointermove", (e) => {
         if (!geste) return;
         const dx = (e.clientX - geste.x) / geste.r.width, dy = (e.clientY - geste.y) / geste.r.height;
@@ -529,7 +610,7 @@
         placer();
         zn.quand?.();
       });
-      const lacher = () => { geste = null; zone.classList.remove("actif"); };
+      const lacher = () => { geste = null; zone.classList.remove("actif"); document.documentElement.classList.remove("at-glisse"); };
       zone.addEventListener("pointerup", lacher);
       zone.addEventListener("pointercancel", lacher);
     }
@@ -610,6 +691,9 @@
     return d;
   }
   async function demarrer() {
+    // /clips?editer=<id> : la page d'édition d'un clip
+    const aEditer = new URLSearchParams(location.search).get("editer") || "";
+    if (ID_CLIP.test(aEditer)) return pageEdition(aEditer);
     const d = await chargerMoi();
     if (d.erreur) return;
     chargerLives();
