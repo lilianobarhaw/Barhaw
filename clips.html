@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr" class="sans-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'atelier des clips · Barhaw</title>
+<meta name="description" content="L'atelier des clips de Barhaw : les meilleurs moments des lives trouvés tout seuls, et des clips verticaux prêts pour TikTok, gratuits, pour les clippeurs certifiés par Liliano.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ff4f9a">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barhaw">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-750x1334.png">
+<script src="/appli/appli-tot.js"></script>
+<link rel="stylesheet" href="/polices/polices.css">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/appli/appli.css">
+<script src="/site.js" defer></script>
+<script src="/appli/appli.js" defer></script>
+<script src="/clips.js" defer></script>
+<link rel="stylesheet" href="/clips.css">
+</head>
+<body class="mentions">
+<canvas id="ciel" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<header class="entete" id="entete">
+  <a class="logo" href="/" aria-label="Barhaw, retour au site">
+    <img src="/img/chopper-visage.jpg" alt="" width="36" height="36">
+    <span>BARHAW</span>
+  </a>
+  <div class="entete-droite">
+    <a class="btn btn-contour btn-petit" href="/">← Le site</a>
+  </div>
+</header>
+
+<main id="contenu">
+  <div class="entete-section">
+    <p class="surtitre revele">Pour les clippeurs certifiés</p>
+    <h1 class="titre-section revele">L'atelier des <span class="degrade">clips.</span></h1>
+    <p class="sous revele">Tu choisis un live, le bot trouve les meilleurs moments tout seul, tu règles le début et la fin, et il fabrique le clip vertical prêt pour TikTok, Reels et Shorts : la cam en haut, le jeu en bas, les sous-titres mot par mot. Gratuit, réservé aux clippeurs que Liliano certifie.</p>
+  </div>
+
+  <!-- l'état du compte : se connecter, pas certifié, ou ses clips du jour -->
+  <div class="carte at-compte revele" id="at-compte" aria-live="polite"><p class="note">Chargement…</p></div>
+
+  <div id="at-atelier" hidden>
+    <section class="at-partie" aria-labelledby="at-t-lives">
+      <h2 id="at-t-lives"><span class="at-num">1</span>Choisis un live</h2>
+      <div class="at-lives" id="at-lives"><p class="note">Chargement des lives…</p></div>
+    </section>
+
+    <section class="at-partie" id="at-p-moments" aria-labelledby="at-t-moments" hidden>
+      <h2 id="at-t-moments"><span class="at-num">2</span>Les meilleurs moments</h2>
+      <div id="at-moments" aria-live="polite"></div>
+    </section>
+
+    <section class="at-partie" id="at-p-reglage" aria-labelledby="at-t-reglage" hidden>
+      <h2 id="at-t-reglage"><span class="at-num">3</span>Ton clip</h2>
+      <div class="at-reglage" id="at-reglage"></div>
+    </section>
+
+    <section class="at-partie" aria-labelledby="at-t-mes">
+      <h2 id="at-t-mes"><span class="at-num">4</span>Tes clips</h2>
+      <div class="at-mes" id="at-mes" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <!-- Liliano seulement : certifier, les chaînes et la cam, la limite par jour -->
+  <section class="at-partie at-admin" id="at-admin" aria-labelledby="at-t-admin" hidden>
+    <h2 id="at-t-admin">L'atelier, côté Liliano</h2>
+    <p class="at-chapo">Toi seul vois cette partie.</p>
+    <div class="at-admin-grille" id="at-admin-contenu"></div>
+  </section>
+
+  <section class="at-partie" aria-labelledby="at-t-regles">
+    <h2 id="at-t-regles">Comment ça marche</h2>
+    <div class="at-regles">
+      <div class="carte revele">
+        <h3>Les moments forts</h3>
+        <ul>
+          <li>🔊 <strong>Le son</strong> : le bot mesure seulement le volume du live pour repérer les cris et les rires. Rien n'est enregistré.</li>
+          <li>💬 <strong>Le chat</strong> : il compte les messages par minute pendant le live, sans jamais les lire.</li>
+          <li>✂️ <strong>Les clips des viewers</strong> sur Twitch.</li>
+          <li>Chaque live est analysé une seule fois, pour tous les clippeurs.</li>
+        </ul>
+      </div>
+      <div class="carte revele">
+        <h3>Les règles</h3>
+        <ul>
+          <li>Seulement les lives de Liliano et des potes qui ont dit oui.</li>
+          <li>Un clip dure de 5 secondes à 3 minutes, avec une limite de clips par jour.</li>
+          <li>Les clips restent 7 jours : télécharge-les vite.</li>
+          <li>Garde toujours la mention « twitch: … » de la chaîne clippée.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="pied">
+  <a class="logo" href="/"><img src="/img/chopper-visage.jpg" alt="" width="36" height="36" loading="lazy"><span>BARHAW</span></a>
+  <p class="pied-liens"><a href="/">← Retour au site</a><a href="/mentions">Mentions</a></p>
+  <p class="pied-petit">Les clips sont fabriqués par le bot Barhaw, sur son propre serveur, à partir des lives Twitch publics des chaînes qui ont accepté. Twitch est une marque de Twitch Interactive, Inc., sans lien avec ce projet.</p>
+</footer>
+</body>
+</html>

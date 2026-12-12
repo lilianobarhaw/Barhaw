@@ -1,0 +1,455 @@
+// L'atelier des clips (la page /clips) : pour les clippeurs certifiés par Liliano (et la partie admin pour lui).
+// Tout passe par /api/clips (le bot, lib/atelier.js) ; les vidéos finies viennent du bot lui-même (son adresse sécurisée,
+// liens signés). La page : 1. un live, 2. ses meilleurs moments (analysés une fois par le bot), 3. le réglage du clip
+// (début, fin, mise en page, sous-titres, accroche), 4. ses clips (en file, en fabrication, prêts : regarder, télécharger,
+// copier le titre, corriger les sous-titres).
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  function el(tag, attrs = {}, ...enfants) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") e.className = v;
+      else if (k === "text") e.textContent = v;
+      else if (k === "style") e.setAttribute("style", v);
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const c of enfants.flat()) if (c !== null && c !== undefined && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    return e;
+  }
+  const vider = (e, ...enfants) => { e.replaceChildren(...enfants.flat().filter(Boolean)); return e; };
+  const lienSur = (u) => (/^https:\/\/[^\s<>"]+$/i.test(String(u || "")) ? String(u) : "");
+  const SVG = "http://www.w3.org/2000/svg";
+  const svg = (tag, attrs = {}) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); return e; };
+  function temps(s) {
+    s = Math.max(0, Math.round(Number(s) || 0));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
+  }
+  const duree = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")}` : `${Math.round(s)} s`);
+  function ilYa(t) {
+    const m = Math.max(1, Math.round((Date.now() - Number(t)) / 60_000));
+    if (m < 60) return `il y a ${m} min`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `il y a ${h} h`;
+    const j = Math.round(h / 24);
+    return j === 1 ? "hier" : `il y a ${j} jours`;
+  }
+  const date = (t) => new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  const message = (texte, erreur = false) => el("p", { class: `fm-message${erreur ? " erreur" : ""}`, role: erreur ? "alert" : "status", text: texte });
+
+  const etat = { moi: null, lives: [], vod: null, analyse: null, moment: null, reglage: null, clips: [], ouverts: new Set(), mots: {}, sonde: null, admin: null };
+
+  async function appeler(quoi, extra = {}) {
+    try {
+      const r = await fetch("/api/clips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quoi, ...extra }) });
+      const d = await r.json().catch(() => ({ erreur: "illisible", texte: "Réponse illisible." }));
+      if (r.status === 401) return { erreur: "connexion", texte: d.texte || "Connecte-toi avec Discord." };
+      return d;
+    } catch {
+      return { erreur: "reseau", texte: "Pas de réseau : réessaie dans un instant." };
+    }
+  }
+
+  // ---------- le compte ----------
+  function rendreCompte(d) {
+    const boite = $("at-compte");
+    if (d.erreur === "connexion") {
+      return vider(boite,
+        el("h3", { text: "Connecte-toi pour ouvrir l'atelier" }),
+        el("p", { text: "L'atelier est réservé aux clippeurs certifiés par Liliano. Connecte-toi avec ton compte Discord pour voir s'il t'a certifié." }),
+        el("div", { class: "fm-actions" }, el("a", { class: "btn btn-plein", href: "/api/auth/login?retour=clips", text: "Se connecter avec Discord" })));
+    }
+    if (d.erreur === "certification") {
+      return vider(boite,
+        el("h3", { text: "Tu n'es pas encore certifié" }),
+        el("p", { text: d.texte || "L'atelier des clips est réservé aux clippeurs certifiés par Liliano. Demande-lui sur le Discord." }),
+        el("div", { class: "fm-actions" }, el("a", { class: "btn btn-contour", href: "/#discord", text: "Aller sur le Discord" })));
+    }
+    if (d.erreur) return vider(boite, message(d.texte || d.erreur, true));
+    const m = d.moteur || {};
+    return vider(boite,
+      el("h3", { text: d.chef ? "Ton atelier (sans limite)" : `Il te reste ${d.restants} clip${d.restants > 1 ? "s" : ""} aujourd'hui` }),
+      el("div", { class: "at-etat" },
+        el("span", { class: `at-pastille ${m.sousTitres ? "ok" : "attention"}`, text: m.sousTitres ? "✓ Sous-titres automatiques" : "Sous-titres pas encore installés" }),
+        el("span", { class: `at-pastille ${m.telechargements ? "ok" : "attention"}`, text: m.telechargements ? "✓ Téléchargements" : "Téléchargements pas encore branchés" }),
+        el("span", { class: "at-pastille", text: `${d.chaines.length} chaîne${d.chaines.length > 1 ? "s" : ""} : ${d.chaines.map((c) => c.nom).join(", ")}` }),
+        m.file ? el("span", { class: "at-pastille", text: `${m.file} travail${m.file > 1 ? "x" : ""} en cours au bot` }) : null));
+  }
+
+  // ---------- 1. les lives ----------
+  async function chargerLives() {
+    const d = await appeler("lives");
+    const boite = $("at-lives");
+    if (d.erreur) return vider(boite, message(d.texte || "Les lives n'ont pas pu être chargés.", true));
+    etat.lives = d.lives || [];
+    rendreLives();
+  }
+  function rendreLives() {
+    const boite = $("at-lives");
+    if (!etat.lives.length) return vider(boite, el("p", { class: "carte at-vide", text: "Pas encore de live enregistré sur les chaînes autorisées." }));
+    vider(boite, etat.lives.map((v) => {
+      const a = v.analyse;
+      const statut = v.enCours ? el("span", { class: "at-pastille rose", text: "En live" })
+        : !a ? el("span", { class: "at-pastille", text: "Pas encore analysé" })
+        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s" : ""} trouvés` })
+        : a.etat === "erreur" ? el("span", { class: "at-pastille attention", text: "Analyse ratée" })
+        : el("span", { class: "at-pastille", text: a.etat === "file" ? "En attente d'analyse" : `Analyse… ${a.avance} %` });
+      return el("button", { type: "button", class: "carte at-live", "aria-pressed": String(etat.vod === v.vod), onclick: () => choisirLive(v.vod) },
+        el("div", { class: "at-mini", style: lienSur(v.miniature) ? `background-image:url("${lienSur(v.miniature)}")` : "" }, el("span", { class: "at-duree", text: temps(v.duree) })),
+        el("div", { class: "at-live-corps" },
+          el("span", { class: "at-live-titre", text: v.titre || "Live sans titre" }),
+          el("span", { class: "at-live-meta", text: `${v.nomChaine} · ${date(v.date)}` }),
+          el("span", {}, statut)));
+    }));
+  }
+
+  // ---------- 2. les moments ----------
+  async function choisirLive(vod) {
+    etat.vod = vod;
+    etat.moment = null;
+    rendreLives();
+    $("at-p-moments").hidden = false;
+    $("at-p-reglage").hidden = true;
+    vider($("at-moments"), el("p", { class: "note", text: "Chargement…" }));
+    const d = await appeler("analyse", { vod });
+    etat.analyse = d.analyse || null;
+    rendreMoments();
+    $("at-p-moments").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  async function lancerAnalyse() {
+    const d = await appeler("analyser", { vod: etat.vod });
+    if (d.erreur) return vider($("at-moments"), message(d.texte || "L'analyse n'a pas pu partir.", true));
+    etat.analyse = d.analyse;
+    rendreMoments();
+    sonder();
+  }
+  function rendreMoments() {
+    const boite = $("at-moments");
+    const v = etat.lives.find((x) => x.vod === etat.vod) || {};
+    const a = etat.analyse;
+    if (!a) {
+      return vider(boite, el("div", { class: "carte at-avance" },
+        el("p", { text: `« ${v.titre || "Ce live"} » n'a pas encore été analysé. Le bot écoute le son du live, regarde le chat et les clips des viewers, puis note les meilleurs moments. Ça prend quelques minutes, une seule fois pour tout le monde.` }),
+        el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein", text: "Trouver les meilleurs moments", onclick: lancerAnalyse }))));
+    }
+    if (a.etat === "file" || a.etat === "en cours") {
+      return vider(boite, el("div", { class: "carte at-avance" },
+        el("p", { text: a.etat === "file" ? `En attente : ${a.place ? `${a.place}e dans la file du bot` : "ça arrive"}…` : `${a.etape || "Analyse"}… ${a.avance} %` }),
+        el("div", { class: "at-barre", role: "progressbar", "aria-valuenow": a.avance, "aria-valuemin": 0, "aria-valuemax": 100 }, el("i", { style: `width:${a.avance}%` })),
+        el("p", { class: "at-aide", text: "Tu peux rester sur la page : les moments arrivent tout seuls." })));
+    }
+    if (a.etat === "erreur") {
+      return vider(boite, message(a.erreur || "L'analyse a raté.", true), el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-contour", text: "Réessayer", onclick: lancerAnalyse })));
+    }
+    // la frise du live : l'intensité, et les moments
+    const frise = svg("svg", { class: "at-frise", viewBox: "0 0 240 60", preserveAspectRatio: "none", role: "img", "aria-label": "L'intensité du live, du début à la fin" });
+    const n = a.courbe.length || 1;
+    a.courbe.forEach((h, i) => frise.append(svg("rect", { x: (i * 240) / n + 0.3, y: 58 - (h * 50) / 100, width: Math.max(0.6, 240 / n - 0.6), height: Math.max(1, (h * 50) / 100), rx: 0.6, fill: h > 60 ? "#ff4f9a" : h > 25 ? "#b07bff" : "rgba(255,190,230,0.28)" })));
+    a.moments.forEach((m, i) => {
+      const x = (m.centre / Math.max(1, a.duree)) * 240;
+      frise.append(svg("circle", { cx: x, cy: 6, r: 3.2, fill: "#fff0f7", stroke: "#12050d", "stroke-width": 1 }));
+      const t = svg("text", { x, y: 8, "text-anchor": "middle", "font-size": 4.6, "font-weight": 800, fill: "#12050d" });
+      t.textContent = String(i + 1);
+      frise.append(t);
+    });
+    const liste = el("ol", { class: "at-moments" }, a.moments.map((m, i) => el("li", { class: `carte at-moment${etat.moment === i ? " choisi" : ""}` },
+      el("span", { class: "at-note", "aria-label": `Note ${m.note} sur 100` }, String(m.note), el("small", { text: "/100" })),
+      el("span", { class: "at-moment-temps", text: `n°${i + 1} · ${temps(m.debut)} → ${temps(m.fin)}` }),
+      el("ul", { class: "at-raisons" }, m.raisons.map((r) => el("li", { text: r.texte }))),
+      el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Faire ce clip", onclick: () => choisirMoment(i) })))));
+    vider(boite,
+      frise,
+      el("div", { class: "at-frise-legende" }, el("span", { text: "0:00" }), el("span", { text: `${a.moments.length} moment${a.moments.length > 1 ? "s" : ""} · ${a.clipsViewers} clip${a.clipsViewers > 1 ? "s" : ""} des viewers${a.chatCompte ? "" : " · chat pas compté pour ce live"}` }), el("span", { text: temps(a.duree) })),
+      a.moments.length ? liste : el("p", { class: "carte at-vide", text: "Aucun moment ne sort du lot sur ce live. Tu peux quand même faire un clip à la main." }),
+      el("div", { class: "fm-actions", style: "margin-top:14px" }, el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Faire un clip à la main", onclick: () => choisirMoment(-1) })));
+  }
+
+  // ---------- 3. le réglage ----------
+  function choisirMoment(i) {
+    const a = etat.analyse;
+    const m = i >= 0 ? a.moments[i] : { debut: 0, fin: 60 };
+    etat.moment = i;
+    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", lecteurA: m.debut };
+    rendreMoments();
+    $("at-p-reglage").hidden = false;
+    rendreReglage();
+    $("at-p-reglage").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function lecteur(vod, t) {
+    const s = Math.max(0, Math.floor(t));
+    const q = new URLSearchParams({ video: `v${vod}`, time: `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s`, parent: location.hostname, autoplay: "false" });
+    return el("iframe", { src: `https://player.twitch.tv/?${q}`, title: "Le live, au début du clip", allowfullscreen: true, loading: "lazy" });
+  }
+  function rendreReglage() {
+    const r = etat.reglage;
+    const a = etat.analyse || {};
+    const max = a.duree || 1e9;
+    const borner = () => {
+      r.debut = Math.max(0, Math.min(r.debut, max - 5));
+      r.fin = Math.max(r.debut + 5, Math.min(r.fin, max, r.debut + 180));
+    };
+    const pas = (champ, valeurs) => el("div", { class: "at-pas" }, valeurs.map((v) => el("button", { type: "button", "aria-label": `${champ === "debut" ? "Début" : "Fin"} ${v > 0 ? "+" : ""}${v} s`, text: `${v > 0 ? "+" : "−"}${Math.abs(v)}`, onclick: () => { r[champ] += v; borner(); rendreReglage(); } })));
+    const choix = (nom, valeurs, classe = "") => el("div", { class: `at-choix ${classe}` }, valeurs.map(([v, texte, dessin]) => el("label", {},
+      el("input", { type: "radio", name: nom, value: v, checked: r[nom] === v, onchange: () => { r[nom] = v; } }),
+      el("span", {}, dessin || null, texte))));
+    const camOk = Boolean(etat.moi?.chaines?.find((c) => c.login === a.chaine)?.cam);
+    const boite = $("at-reglage");
+    vider(boite,
+      el("div", { class: "carte at-lecteur" }, lecteur(etat.vod, r.lecteurA), el("p", { text: "Le lecteur démarre au début du clip. Écoute, puis règle le début et la fin à la seconde près." })),
+      el("div", { class: "carte at-options" },
+        el("div", { class: "at-champ" }, el("span", { text: "Début" }),
+          el("div", { class: "at-temps" }, pas("debut", [-5, -1]), el("output", { text: temps(r.debut) }), pas("debut", [1, 5]))),
+        el("div", { class: "at-champ" }, el("span", { text: "Fin" }),
+          el("div", { class: "at-temps" }, pas("fin", [-5, -1]), el("output", { text: temps(r.fin) }), pas("fin", [1, 5]))),
+        el("div", { class: "at-durees" }, el("strong", { text: duree(r.fin - r.debut) }),
+          [30, 62, 90].map((s) => el("button", { type: "button", text: `${s} s`, title: s === 62 ? "62 s et plus : la durée que TikTok rémunère" : "", onclick: () => { r.fin = r.debut + s; borner(); rendreReglage(); } })),
+          el("button", { type: "button", text: "Revoir le début", onclick: () => { r.lecteurA = r.debut; rendreReglage(); } }),
+          el("button", { type: "button", text: "Revoir la fin", onclick: () => { r.lecteurA = Math.max(0, r.fin - 8); rendreReglage(); } })),
+        el("fieldset", { class: "at-champ" }, el("legend", { text: "Mise en page" }),
+          choix("mise", [["cam-jeu", camOk ? "Cam en haut, jeu en bas" : "Cam en haut (pas encore placée)", el("span", { class: "at-schema cam-jeu" }, el("i"), el("i"))], ["jeu", "Jeu en grand, fond flou", el("span", { class: "at-schema jeu" }, el("i"), el("i"), el("i"))], ["centre", "Recadré au centre", el("span", { class: "at-schema centre" }, el("i"))]])),
+        el("fieldset", { class: "at-champ" }, el("legend", { text: "Sous-titres" }),
+          choix("style", [["barhaw", "D.A. Barhaw", el("span", { class: "at-exemple barhaw" }, "IL A ", el("b", { text: "PAS" }), " VU")], ["simple", "Simple", el("span", { class: "at-exemple simple", text: "Il a pas vu" })], ["aucun", "Aucun", el("span", { class: "at-exemple simple", text: "—" })]])),
+        el("label", { class: "at-champ" }, el("span", { text: "Accroche des 3 premières secondes" }),
+          el("input", { class: "at-texte", type: "text", maxlength: 40, value: r.accroche, placeholder: "Vide : l'IA en propose une", oninput: (e) => { r.accroche = e.target.value; } })),
+        el("fieldset", { class: "at-champ" }, el("legend", { text: "Fluidité" }),
+          choix("ips", [[30, "30 images/s (plus rapide)"], [60, "60 images/s (plus fluide)"]], "deux")),
+        el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein", id: "at-fabriquer", text: "Fabriquer le clip", onclick: fabriquer })),
+        el("div", { id: "at-fabriquer-msg" })));
+  }
+  async function fabriquer() {
+    const r = etat.reglage;
+    const bouton = $("at-fabriquer");
+    bouton.setAttribute("aria-disabled", "true");
+    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche });
+    bouton.removeAttribute("aria-disabled");
+    if (d.erreur) return vider($("at-fabriquer-msg"), message(d.texte || "Le clip n'a pas pu partir.", true));
+    vider($("at-fabriquer-msg"), message("C'est parti : ton clip arrive dans « Tes clips »."));
+    if (etat.moi && d.restants !== null && d.restants !== undefined) { etat.moi.restants = d.restants; rendreCompte(etat.moi); }
+    etat.clips.unshift(d.clip);
+    rendreMes();
+    sonder();
+    $("at-t-mes").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------- 4. tes clips ----------
+  function rendreMes() {
+    const boite = $("at-mes");
+    if (!etat.clips.length) return vider(boite, el("p", { class: "carte at-vide", text: "Tes clips apparaîtront ici. Ils restent 7 jours." }));
+    vider(boite, etat.clips.map(carteClip));
+  }
+  function copier(texte, bouton) {
+    navigator.clipboard?.writeText(texte).then(() => { const t = bouton.textContent; bouton.textContent = "Copié ✓"; setTimeout(() => { bouton.textContent = t; }, 1500); }).catch(() => {});
+  }
+  function carteClip(c) {
+    const enAttente = c.etat === "file" || c.etat === "en cours";
+    const ecran = el("div", { class: "at-ecran" },
+      c.etat === "pret" && lienSur(c.video) ? el("video", { src: lienSur(c.video), poster: lienSur(c.image) || null, controls: true, playsinline: true, preload: "none" })
+        : c.etat === "pret" ? el("div", { class: "at-attente" }, el("b", { text: "✓" }), "Clip prêt. Le téléchargement n'est pas encore branché sur le bot.")
+        : c.etat === "erreur" ? el("div", { class: "at-attente" }, el("b", { text: "✗" }), c.erreur || "Le clip a raté.")
+        : el("div", { class: "at-attente" }, el("b", { text: c.etat === "file" ? `${c.place || "…"}e` : `${c.avance} %` }),
+          c.etat === "file" ? "dans la file du bot" : c.etape || "Fabrication…",
+          el("div", { class: "at-barre" }, el("i", { style: `width:${c.avance}%` }))));
+    const actions = [];
+    if (c.etat === "pret") {
+      if (lienSur(c.telecharger)) actions.push(el("a", { class: "btn btn-plein btn-petit", href: lienSur(c.telecharger), download: "", text: "Télécharger" }));
+      if (c.titre) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Copier le titre", onclick: (e) => copier(c.titre, e.currentTarget) }));
+      if (c.description || c.hashtags?.length) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Copier la description", onclick: (e) => copier([c.description, (c.hashtags || []).join(" ")].filter(Boolean).join("\n\n"), e.currentTarget) }));
+      if (c.corrigeable) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", "aria-expanded": String(etat.ouverts.has(c.id)), text: etat.ouverts.has(c.id) ? "Fermer" : "Corriger les sous-titres", onclick: () => ouvrirCorrection(c) }));
+    }
+    if (!enAttente || c.etat === "file") actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Supprimer", onclick: () => supprimer(c) }));
+    return el("article", { class: "carte at-clip", id: `clip-${c.id}` },
+      ecran,
+      el("h3", { text: c.titre || c.titreLive || "Clip" }),
+      el("p", { class: "at-live-meta", text: `${c.nomChaine} · ${temps(c.debut)} → ${temps(c.fin)} · ${duree(c.duree)}${c.fini ? ` · ${ilYa(c.fini)}` : ""}` }),
+      c.note ? el("p", { class: "at-aide", text: c.note }) : null,
+      el("div", { class: "fm-actions" }, actions),
+      etat.ouverts.has(c.id) ? correction(c) : null);
+  }
+  async function ouvrirCorrection(c) {
+    if (etat.ouverts.has(c.id)) { etat.ouverts.delete(c.id); return rendreMes(); }
+    const d = await appeler("clip", { clip: c.id });
+    if (d.erreur) return;
+    etat.mots[c.id] = { mots: (d.clip.mots || []).map((m) => m.texte), accroche: d.clip.accroche || "", titre: d.clip.titre || "" };
+    etat.ouverts.add(c.id);
+    rendreMes();
+  }
+  function correction(c) {
+    const x = etat.mots[c.id];
+    if (!x) return null;
+    return el("div", { class: "at-champ" },
+      el("span", { text: "Les mots des sous-titres (le minutage reste le même)" }),
+      x.mots.length ? el("div", { class: "at-mots" }, x.mots.map((m, i) => el("input", { type: "text", value: m, maxlength: 40, style: `--n:${Math.max(2, m.length)}`, "aria-label": `Mot ${i + 1}`, oninput: (e) => { x.mots[i] = e.target.value; e.target.style.setProperty("--n", Math.max(2, e.target.value.length)); } })))
+        : el("p", { class: "at-aide", text: "Pas de sous-titres sur ce clip." }),
+      el("label", { class: "at-champ" }, el("span", { text: "Accroche" }), el("input", { class: "at-texte", type: "text", maxlength: 40, value: x.accroche, oninput: (e) => { x.accroche = e.target.value; } })),
+      el("label", { class: "at-champ" }, el("span", { text: "Titre" }), el("input", { class: "at-texte", type: "text", maxlength: 90, value: x.titre, oninput: (e) => { x.titre = e.target.value; } })),
+      el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Refaire le clip", onclick: async () => {
+        const d = await appeler("corriger", { clip: c.id, mots: x.mots, accroche: x.accroche, titre: x.titre });
+        if (d.erreur) return alerteClip(c.id, d.texte);
+        etat.ouverts.delete(c.id);
+        remplacerClip(d.clip);
+        sonder();
+      } })));
+  }
+  function alerteClip(id, texte) { const a = $(`clip-${id}`); if (a) a.append(message(texte || "Ça n'a pas marché.", true)); }
+  function remplacerClip(c) { const i = etat.clips.findIndex((x) => x.id === c.id); if (i >= 0) etat.clips[i] = c; else etat.clips.unshift(c); rendreMes(); }
+  async function supprimer(c) {
+    const d = await appeler("supprimer", { clip: c.id });
+    if (d.erreur) return alerteClip(c.id, d.texte);
+    etat.clips = etat.clips.filter((x) => x.id !== c.id);
+    rendreMes();
+  }
+
+  // ---------- ce qui avance tout seul : l'analyse, les clips ----------
+  function sonder() {
+    clearTimeout(etat.sonde);
+    const attenteAnalyse = etat.analyse && (etat.analyse.etat === "file" || etat.analyse.etat === "en cours");
+    const attenteClips = etat.clips.some((c) => c.etat === "file" || c.etat === "en cours");
+    if (!attenteAnalyse && !attenteClips) return;
+    etat.sonde = setTimeout(async () => {
+      if (attenteAnalyse) {
+        const d = await appeler("analyse", { vod: etat.vod });
+        if (d.analyse) { etat.analyse = d.analyse; rendreMoments(); if (d.analyse.etat === "pret") chargerLives(); }
+      }
+      if (attenteClips) {
+        const d = await appeler("moi");
+        if (!d.erreur) { etat.moi = d; const ouverts = etat.clips.filter((c) => etat.ouverts.has(c.id)).map((c) => c.id); etat.clips = d.clips || []; ouverts.forEach((id) => etat.ouverts.add(id)); rendreMes(); }
+      }
+      sonder();
+    }, document.hidden ? 10_000 : 3000);
+  }
+
+  // ---------- la partie de Liliano ----------
+  async function chargerAdmin() {
+    const d = await appeler("admin");
+    if (d.erreur) return;
+    etat.admin = d;
+    $("at-admin").hidden = false;
+    rendreAdmin();
+  }
+  function rendreAdmin() {
+    const d = etat.admin;
+    const recherche = el("div", { class: "at-gens-resultats" });
+    const chercher = async (texte) => {
+      if (texte.trim().length < 2) return vider(recherche);
+      const r = await appeler("chercher", { texte });
+      vider(recherche, el("ul", { class: "at-gens" }, (r.membres || []).map((m) => el("li", {},
+        lienSur(m.avatar) ? el("img", { src: lienSur(m.avatar), alt: "" }) : el("span", { class: "at-initiale", "aria-hidden": "true", text: (m.nom || "?")[0].toUpperCase() }),
+        el("span", { text: m.nom }),
+        m.certifie ? el("span", { class: "at-pastille ok", text: "Certifié" })
+          : el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Certifier", onclick: async () => { const x = await appeler("certifier", { qui: m.id, nomQui: m.nom }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } })))));
+    };
+    let minuteur = null;
+    const carteCertif = el("div", { class: "carte" },
+      el("h3", { text: "Les clippeurs certifiés" }),
+      d.clippeurs.length ? el("ul", { class: "at-gens" }, d.clippeurs.map((c) => el("li", {},
+        el("span", { class: "at-initiale", "aria-hidden": "true", text: (c.nom || "?")[0].toUpperCase() }),
+        el("span", {}, c.nom || c.id, el("small", { text: `certifié ${ilYa(c.depuis)} · ${c.clips} clip${c.clips > 1 ? "s" : ""} · ${c.aujourdhui} aujourd'hui` })),
+        el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Retirer", onclick: async () => { const x = await appeler("decertifier", { qui: c.id }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } }))))
+        : el("p", { class: "at-aide", text: "Personne pour l'instant. Cherche un membre du Discord pour le certifier : il reçoit un message privé avec le lien de l'atelier." }),
+      el("label", { class: "at-champ" }, el("span", { text: "Certifier un membre du Discord" }),
+        el("input", { class: "at-texte", type: "search", placeholder: "Son pseudo…", oninput: (e) => { clearTimeout(minuteur); minuteur = setTimeout(() => chercher(e.target.value), 350); } })),
+      recherche);
+
+    const ajout = el("input", { class: "at-texte", type: "text", placeholder: "Pseudo Twitch d'un pote (ex. veyzo_off)" });
+    const carteChaines = el("div", { class: "carte" },
+      el("h3", { text: "Les chaînes qu'on peut clipper" }),
+      el("ul", { class: "at-gens chaines" }, d.chaines.map((c) => el("li", {},
+        el("span", { class: "at-initiale", "aria-hidden": "true", text: (c.nom || "?")[0].toUpperCase() }),
+        el("span", {}, c.nom, el("small", { text: `${c.toi ? "ta chaîne" : "un pote"} · ${c.cam ? "cam placée" : "cam pas encore placée"}` })),
+        el("span", { class: "fm-actions" },
+          el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Placer la cam", onclick: () => { etat.camOuverte = etat.camOuverte === c.login ? null : c.login; rendreAdmin(); } }),
+          c.toi ? null : el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Retirer", onclick: async () => { const x = await appeler("chaine-retirer", { login: c.login }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } }))))),
+      etat.camOuverte ? editeurCam(d.chaines.find((c) => c.login === etat.camOuverte)) : null,
+      el("div", { class: "at-ligne" }, ajout, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Ajouter", onclick: async () => {
+        const x = await appeler("chaine-ajouter", { login: ajout.value });
+        if (x.erreur) return carteChaines.append(message(x.texte, true));
+        etat.admin = x; rendreAdmin();
+      } })),
+      el("p", { class: "at-aide", text: "Ajoute seulement les potes qui ont dit oui pour être clippés." }));
+
+    const parJour = el("input", { class: "at-texte", type: "number", min: 1, max: 100, value: d.parJour, style: "max-width:110px" });
+    const m = d.moteur || {};
+    const carteReglages = el("div", { class: "carte" },
+      el("h3", { text: "Réglages et file d'attente" }),
+      el("label", { class: "at-champ" }, el("span", { text: "Clips par jour pour chaque clippeur (toi : sans limite)" }),
+        el("div", { class: "at-ligne" }, parJour, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer", onclick: async () => { const x = await appeler("reglages", { parJour: Math.round(Number(parJour.value)) }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } }))),
+      el("div", { class: "at-etat" },
+        el("span", { class: `at-pastille ${m.sousTitres ? "ok" : "attention"}`, text: m.sousTitres ? `✓ Sous-titres (${m.modele})` : "Sous-titres : lance installer-clips.sh" }),
+        el("span", { class: `at-pastille ${m.telechargements ? "ok" : "attention"}`, text: m.telechargements ? "✓ Adresse sécurisée" : "Adresse sécurisée : lance installer-mer.sh" }),
+        el("span", { class: `at-pastille ${m.ia ? "ok" : ""}`, text: m.ia ? "✓ Titres par l'IA" : "Titres : sans IA" })),
+      d.file.length ? el("ol", { class: "at-file" }, d.file.map((j) => el("li", { text: `${j.enCours ? "▶" : "⏳"} ${j.type === "analyse" ? "Analyse" : "Clip"} · ${j.quoi}${j.enCours ? ` · ${j.avance} %` : ""}` })))
+        : el("p", { class: "at-aide", text: "Rien dans la file d'attente." }));
+    vider($("at-admin-contenu"), carteCertif, carteChaines, carteReglages);
+  }
+  // la cam d'une chaîne : un cadre à glisser sur une image de son dernier live
+  function editeurCam(c) {
+    if (!c) return null;
+    const z = { ...(c.cam || { x: 0.68, y: 0.6, l: 0.3, h: 0.38 }) };
+    const fond = el("div", { class: "at-cadre", style: lienSur(c.cadre) ? `background-image:url("${lienSur(c.cadre)}")` : "" });
+    const zone = el("div", { class: "at-zone" }, el("span", { class: "at-poignee", "aria-hidden": "true" }));
+    const placer = () => Object.assign(zone.style, { left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.l * 100}%`, height: `${z.h * 100}%` });
+    placer();
+    if (lienSur(c.cadre)) fond.append(zone);
+    else fond.append(el("div", { class: "at-cadre-vide", text: "Prends d'abord une image du dernier live de la chaîne." }));
+    let geste = null;
+    zone.addEventListener("pointerdown", (e) => {
+      const r = fond.getBoundingClientRect();
+      geste = { mode: e.target.classList.contains("at-poignee") ? "taille" : "bouger", x: e.clientX, y: e.clientY, depart: { ...z }, r };
+      zone.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    zone.addEventListener("pointermove", (e) => {
+      if (!geste) return;
+      const dx = (e.clientX - geste.x) / geste.r.width, dy = (e.clientY - geste.y) / geste.r.height;
+      if (geste.mode === "bouger") {
+        z.x = Math.min(1 - z.l, Math.max(0, geste.depart.x + dx));
+        z.y = Math.min(1 - z.h, Math.max(0, geste.depart.y + dy));
+      } else {
+        z.l = Math.min(1 - z.x, Math.max(0.08, geste.depart.l + dx));
+        z.h = Math.min(1 - z.y, Math.max(0.08, geste.depart.h + dy));
+      }
+      placer();
+    });
+    const lacher = () => { geste = null; };
+    zone.addEventListener("pointerup", lacher);
+    zone.addEventListener("pointercancel", lacher);
+    const info = el("div");
+    return el("div", { class: "at-champ" },
+      el("span", { text: `La cam de ${c.nom} : glisse le cadre sur la cam, tire le rond pour le agrandir` }),
+      fond,
+      el("div", { class: "fm-actions" },
+        el("button", { type: "button", class: "btn btn-contour btn-petit", text: lienSur(c.cadre) ? "Nouvelle image" : "Prendre une image du dernier live", onclick: async (e) => {
+          e.currentTarget.setAttribute("aria-disabled", "true");
+          vider(info, el("p", { class: "note", text: "Le bot prend une image du live…" }));
+          const x = await appeler("chaine-cadre", { login: c.login });
+          if (x.erreur) return vider(info, message(x.texte, true));
+          etat.admin = x; rendreAdmin();
+        } }),
+        lienSur(c.cadre) ? el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer la cam", onclick: async () => { const x = await appeler("chaine-cam", { login: c.login, cam: z }); if (x.erreur) return vider(info, message(x.texte, true)); etat.admin = x; etat.camOuverte = null; rendreAdmin(); chargerMoi(); } }) : null,
+        c.cam ? el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Pas de cam", onclick: async () => { const x = await appeler("chaine-cam", { login: c.login, cam: null }); if (!x.erreur) { etat.admin = x; rendreAdmin(); chargerMoi(); } } }) : null),
+      info);
+  }
+
+  async function chargerMoi() {
+    const d = await appeler("moi");
+    rendreCompte(d);
+    if (d.erreur) { $("at-atelier").hidden = true; return d; }
+    etat.moi = d;
+    etat.clips = d.clips || [];
+    $("at-atelier").hidden = false;
+    rendreMes();
+    return d;
+  }
+  async function demarrer() {
+    const d = await chargerMoi();
+    if (d.erreur) return;
+    chargerLives();
+    if (d.chef) chargerAdmin();
+    sonder();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", demarrer);
+  else demarrer();
+})();
