@@ -5613,7 +5613,7 @@
     marais: [-56, 28, "marais"], cristal: [-26, 30, "cristal"], archipel: [-8, -34, "ciel"], cimetiere: [26, -34, "epaves"],
     horloge: [30, 34, "horloge"], geants: [60, -38, "geants"], forteresse: [72, 30, "fort"],
   };
-  const GL_SOURCES = { messages: "Messages", vocal: "Vocal", site: "Jeux du site", boss: "Boss", faille: "La Faille", twitch: "Twitch", stream: "Sur le live", bosslive: "BOSS LIVE" };
+  const GL_SOURCES = { messages: "Messages", vocal: "Vocal", site: "Jeux du site", boss: "Boss", faille: "La Faille", twitch: "Twitch", stream: "Sur le live", bosslive: "BOSS LIVE", devine: "Devine le perso", duel: "Duel du jour", opening: "Duel d'opening", bourse: "La Bourse" };
   const GL_ACTIONS = [
     ["💬", "Un message sur le Discord", "message", "par minute"],
     ["🎙️", "Une minute en vocal à plusieurs", "vocal", "par personne"],
@@ -5624,6 +5624,11 @@
     ["🎯", "Une game de LoL sur la Faille (S+ : 40)", "faille", "selon la note"],
     ["💜", "Twitch : le chat, les follows, les subs, les bits, les raids", "follow", "follow : 5, sub : 30"],
     ["📺", "Rester sur le live, même sans écrire (Twitch relié)", "stream", "2 par 10 min"],
+    // le coin manga (bot 1.53.2)
+    ["🔎", "Trouver le perso du jour (Devine le perso)", "devine", "10 du premier coup, 4 au 6e essai"],
+    ["🗳️", "Voter au duel du jour", "duel", "2, au verdict"],
+    ["🎵", "Voter au duel d'opening", "opening", "3, au verdict"],
+    ["📈", "Finir sur le podium de la Bourse du mois", "bourse", "100, 60 et 40"],
   ];
   let carteGL = null; // { type: "3d" | "2d", rendu }
   let glVue = false;
@@ -5919,7 +5924,8 @@
       el("ul", { class: "gl-ramer-liste" },
         el("li", {}, el("span", { "aria-hidden": "true", text: "💬" }), el("span", { text: "Les messages et le vocal sur son Discord : ils comptent pour la commu où ils se passent." })),
         el("li", {}, el("span", { "aria-hidden": "true", text: "💜" }), el("span", { text: "Le chat et le temps de live sur la chaîne Twitch de son streamer, et son !boss." })),
-        el("li", {}, el("span", { "aria-hidden": "true", text: "🎮" }), el("span", { text: "Les parties, les votes et le bouton FRAPPER sur le site : ils comptent pour ton équipage." }))),
+        el("li", {}, el("span", { "aria-hidden": "true", text: "🎮" }), el("span", { text: "Les parties, les votes et le bouton FRAPPER sur le site : ils comptent pour ton équipage." })),
+        el("li", {}, el("span", { "aria-hidden": "true", text: "🔎" }), el("span", { text: "Le coin manga (le perso du jour trouvé, les votes aux duels, le podium de la Bourse) : il compte pour ton équipage." }))),
       el("p", { class: "note", text: "Les messages ne sont jamais lus, seulement comptés. Sur les serveurs des potes, le bot ne fait que compter." }));
   }
 
@@ -6585,7 +6591,7 @@
     if (!z || z.childElementCount) return;
     vider(z, el("p", { class: "gl-sur", text: "Comment ramer" }), el("h3", { class: "gl-titre", text: "Ce qui fait avancer le navire" }),
       el("ul", { class: "gl-ramer-liste" }, GL_ACTIONS.map(([e, t, , x]) => el("li", {}, el("span", { "aria-hidden": "true", text: e }), el("span", { text: t }), x ? el("small", { text: x }) : null))),
-      el("p", { class: "note", text: "Pendant les lives de Liliano : vent arrière, tout compte double. Les messages ne sont jamais lus, seulement comptés." }));
+      el("p", { class: "note", text: "Pendant les lives de Liliano : vent arrière, tout compte double. Les messages ne sont jamais lus, seulement comptés. Aux duels, le bot regarde qui a voté, il ne garde pas pour qui." }));
   }
 
   async function agirGL(action, extra = {}) {
