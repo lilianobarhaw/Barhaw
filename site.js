@@ -11823,6 +11823,20 @@
     chargerMonNavire();
     chargerMaFlotte();
     chargerMesFideles();
+    lienAtelier();
+  }
+
+  // l'atelier des clips (/clips) : le lien n'apparaît que pour les clippeurs certifiés par Liliano (et lui)
+  async function lienAtelier() {
+    const lien = document.getElementById("nav-clips");
+    if (!lien) return;
+    lien.hidden = true;
+    if (!moi?.connecte) return;
+    try {
+      const r = await fetch("/api/clips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quoi: "statut" }) });
+      const d = await r.json();
+      lien.hidden = !d?.certifie;
+    } catch {}
   }
 
   // Nala et Simba : l'arbre à chats sur les côtés quand il y a la place, sinon dans le coin de l'écran
