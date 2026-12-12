@@ -119,6 +119,13 @@
     rendreMoments();
     $("at-p-moments").scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  async function reanalyser() {
+    const d = await appeler("reanalyser", { vod: etat.vod });
+    if (d.erreur) return vider($("at-reanalyse-msg"), message(d.texte || "L'analyse n'a pas pu repartir.", true));
+    etat.analyse = d.analyse;
+    rendreMoments();
+    sonder();
+  }
   async function lancerAnalyse() {
     const d = await appeler("analyser", { vod: etat.vod });
     if (d.erreur) return vider($("at-moments"), message(d.texte || "L'analyse n'a pas pu partir.", true));
@@ -175,7 +182,11 @@
       a.ia ? el("p", { class: "at-aide at-ia-note", text: "🧠 L'IA a écouté ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis." }) : null,
       a.moments.length ? paquet : null,
       a.moments.length ? liste : el("p", { class: "carte at-vide", text: "Aucun moment ne sort du lot sur ce live. Tu peux quand même faire un clip à la main." }),
-      el("div", { class: "fm-actions", style: "margin-top:14px" }, el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Faire un clip à la main", onclick: () => choisirMoment(-1) })));
+      el("div", { class: "fm-actions", style: "margin-top:14px" },
+        el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Faire un clip à la main", onclick: () => choisirMoment(-1) }),
+        // Liliano : refaire l'analyse (un live analysé avant que les sous-titres et l'IA soient installés)
+        etat.moi?.chef ? el("button", { type: "button", class: "btn btn-contour btn-petit", text: a.ia ? "Réanalyser ce live" : "🧠 Réanalyser avec l'IA", onclick: reanalyser }) : null),
+      el("div", { id: "at-reanalyse-msg" }));
   }
 
   // ---------- 3. le réglage ----------
@@ -291,7 +302,14 @@
       if (lienSur(c.telecharger)) actions.push(el("a", { class: "btn btn-plein btn-petit", href: lienSur(c.telecharger), download: "", text: "Télécharger" }));
       if (c.titre) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Copier le titre", onclick: (e) => copier(c.titre, e.currentTarget) }));
       if (c.description || c.hashtags?.length) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Copier la description", onclick: (e) => copier([c.description, (c.hashtags || []).join(" ")].filter(Boolean).join("\n\n"), e.currentTarget) }));
-      if (c.corrigeable) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", "aria-expanded": String(etat.ouverts.has(c.id)), text: etat.ouverts.has(c.id) ? "Fermer" : "Corriger les sous-titres", onclick: () => ouvrirCorrection(c) }));
+      if (c.aRefaire) actions.push(el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Ajouter les sous-titres", title: "Le bot refait ce clip avec les sous-titres, la coupe intelligente et le titre de l'IA", onclick: async (e) => {
+        e.currentTarget.setAttribute("aria-disabled", "true");
+        const d = await appeler("corriger", { clip: c.id });
+        if (d.erreur) return alerteClip(c.id, d.texte);
+        remplacerClip(d.clip);
+        sonder();
+      } }));
+      if (c.corrigeable && !c.aRefaire) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", "aria-expanded": String(etat.ouverts.has(c.id)), text: etat.ouverts.has(c.id) ? "Fermer" : "Corriger les sous-titres", onclick: () => ouvrirCorrection(c) }));
     }
     if (!enAttente || c.etat === "file") actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Supprimer", onclick: () => supprimer(c) }));
     return el("article", { class: "carte at-clip", id: `clip-${c.id}` },
