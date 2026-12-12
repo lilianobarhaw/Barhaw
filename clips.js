@@ -94,7 +94,7 @@
       const a = v.analyse;
       const statut = v.enCours ? el("span", { class: "at-pastille rose", text: "En live" })
         : !a ? el("span", { class: "at-pastille", text: "Pas encore analysé" })
-        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s" : ""} trouvés` })
+        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s" : ""} trouvés${a.ia ? " · 🧠 écoutés par l'IA" : ""}` })
         : a.etat === "erreur" ? el("span", { class: "at-pastille attention", text: "Analyse ratée" })
         : el("span", { class: "at-pastille", text: a.etat === "file" ? "En attente d'analyse" : `Analyse… ${a.avance} %` });
       return el("button", { type: "button", class: "carte at-live", "aria-pressed": String(etat.vod === v.vod), onclick: () => choisirLive(v.vod) },
@@ -158,11 +158,22 @@
     const liste = el("ol", { class: "at-moments" }, a.moments.map((m, i) => el("li", { class: `carte at-moment${etat.moment === i ? " choisi" : ""}` },
       el("span", { class: "at-note", "aria-label": `Note ${m.note} sur 100` }, String(m.note), el("small", { text: "/100" })),
       el("span", { class: "at-moment-temps", text: `n°${i + 1} · ${temps(m.debut)} → ${temps(m.fin)}` }),
-      el("ul", { class: "at-raisons" }, m.raisons.map((r) => el("li", { text: r.texte }))),
+      m.titre ? el("strong", { class: "at-moment-titre", text: m.titre }) : null,
+      el("ul", { class: "at-raisons" }, m.raisons.map((r) => el("li", { class: r.type === "ia" ? "ia" : null, text: r.texte }))),
+      m.extrait ? el("p", { class: "at-extrait", text: `« ${m.extrait} »` }) : null,
       el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Faire ce clip", onclick: () => choisirMoment(i) })))));
+    // les meilleurs d'un coup : la D.A. Barhaw, la cam en haut si elle est placée, la coupe intelligente et les zooms
+    const paquet = el("div", { class: "carte at-paquet" },
+      el("div", {},
+        el("strong", { text: "Les meilleurs d'un coup" }),
+        el("p", { class: "at-aide", text: "Le bot fabrique les meilleurs moments de ce live, sans ceux que tu as déjà faits : coupe sur les phrases, zooms sur les cris, ta D.A. en sous-titres." })),
+      el("div", { class: "fm-actions" }, [3, 5].map((nb) => el("button", { type: "button", class: `btn ${nb === 3 ? "btn-plein" : "btn-contour"} btn-petit`, text: `Les ${nb} meilleurs`, onclick: (e) => fabriquerPaquet(nb, e.currentTarget) }))),
+      el("div", { id: "at-paquet-msg" }));
     vider(boite,
       frise,
       el("div", { class: "at-frise-legende" }, el("span", { text: "0:00" }), el("span", { text: `${a.moments.length} moment${a.moments.length > 1 ? "s" : ""} · ${a.clipsViewers} clip${a.clipsViewers > 1 ? "s" : ""} des viewers${a.chatCompte ? "" : " · chat pas compté pour ce live"}` }), el("span", { text: temps(a.duree) })),
+      a.ia ? el("p", { class: "at-aide at-ia-note", text: "🧠 L'IA a écouté ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis." }) : null,
+      a.moments.length ? paquet : null,
       a.moments.length ? liste : el("p", { class: "carte at-vide", text: "Aucun moment ne sort du lot sur ce live. Tu peux quand même faire un clip à la main." }),
       el("div", { class: "fm-actions", style: "margin-top:14px" }, el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Faire un clip à la main", onclick: () => choisirMoment(-1) })));
   }
@@ -172,7 +183,7 @@
     const a = etat.analyse;
     const m = i >= 0 ? a.moments[i] : { debut: 0, fin: 60 };
     etat.moment = i;
-    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", lecteurA: m.debut };
+    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", titre: m.titre || "", coupe: true, zoom: true, blancs: false, lecteurA: m.debut };
     rendreMoments();
     $("at-p-reglage").hidden = false;
     rendreReglage();
@@ -196,6 +207,9 @@
       el("input", { type: "radio", name: nom, value: v, checked: r[nom] === v, onchange: () => { r[nom] = v; } }),
       el("span", {}, dessin || null, texte))));
     const camOk = Boolean(etat.moi?.chaines?.find((c) => c.login === a.chaine)?.cam);
+    const caseACocher = (nom, texte, aide) => el("label", { class: "at-case" },
+      el("input", { type: "checkbox", checked: Boolean(r[nom]), onchange: (e) => { r[nom] = e.target.checked; } }),
+      el("span", {}, el("strong", { text: texte }), el("small", { text: aide })));
     const boite = $("at-reglage");
     vider(boite,
       el("div", { class: "carte at-lecteur" }, lecteur(etat.vod, r.lecteurA), el("p", { text: "Le lecteur démarre au début du clip. Écoute, puis règle le début et la fin à la seconde près." })),
@@ -214,6 +228,11 @@
           choix("style", [["barhaw", "D.A. Barhaw", el("span", { class: "at-exemple barhaw" }, "IL A ", el("b", { text: "PAS" }), " VU")], ["simple", "Simple", el("span", { class: "at-exemple simple", text: "Il a pas vu" })], ["aucun", "Aucun", el("span", { class: "at-exemple simple", text: "—" })]])),
         el("label", { class: "at-champ" }, el("span", { text: "Accroche des 3 premières secondes" }),
           el("input", { class: "at-texte", type: "text", maxlength: 40, value: r.accroche, placeholder: "Vide : l'IA en propose une", oninput: (e) => { r.accroche = e.target.value; } })),
+        el("fieldset", { class: "at-champ" }, el("legend", { text: "Le montage automatique" }),
+          el("div", { class: "at-cases" },
+            caseACocher("coupe", "Coupe intelligente", "Le clip commence au début d'une phrase et finit après la réaction, sans couper un mot."),
+            caseACocher("zoom", "Zooms sur les cris", "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts."),
+            caseACocher("blancs", "Couper les blancs", "Les silences de plus d'une seconde entre deux phrases sont enlevés."))),
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Fluidité" }),
           choix("ips", [[30, "30 images/s (plus rapide)"], [60, "60 images/s (plus fluide)"]], "deux")),
         el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein", id: "at-fabriquer", text: "Fabriquer le clip", onclick: fabriquer })),
@@ -223,12 +242,27 @@
     const r = etat.reglage;
     const bouton = $("at-fabriquer");
     bouton.setAttribute("aria-disabled", "true");
-    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche });
+    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche, titre: r.titre, coupe: r.coupe, zoom: r.zoom, blancs: r.blancs });
     bouton.removeAttribute("aria-disabled");
     if (d.erreur) return vider($("at-fabriquer-msg"), message(d.texte || "Le clip n'a pas pu partir.", true));
     vider($("at-fabriquer-msg"), message("C'est parti : ton clip arrive dans « Tes clips »."));
     if (etat.moi && d.restants !== null && d.restants !== undefined) { etat.moi.restants = d.restants; rendreCompte(etat.moi); }
     etat.clips.unshift(d.clip);
+    rendreMes();
+    sonder();
+    $("at-t-mes").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function fabriquerPaquet(nombre, bouton) {
+    const a = etat.analyse || {};
+    const camOk = Boolean(etat.moi?.chaines?.find((c) => c.login === a.chaine)?.cam);
+    bouton.setAttribute("aria-disabled", "true");
+    const d = await appeler("auto", { vod: etat.vod, nombre, mise: camOk ? "cam-jeu" : "jeu", style: "barhaw", zoom: true, blancs: false });
+    bouton.removeAttribute("aria-disabled");
+    if (d.erreur) return vider($("at-paquet-msg"), message(d.texte || "Les clips n'ont pas pu partir.", true));
+    vider($("at-paquet-msg"), message(`C'est parti : ${d.clips.length} clip${d.clips.length > 1 ? "s arrivent" : " arrive"} dans « Tes clips ».`));
+    if (etat.moi && d.restants !== null && d.restants !== undefined) { etat.moi.restants = d.restants; rendreCompte(etat.moi); }
+    etat.clips.unshift(...d.clips);
     rendreMes();
     sonder();
     $("at-t-mes").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -262,8 +296,9 @@
     if (!enAttente || c.etat === "file") actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Supprimer", onclick: () => supprimer(c) }));
     return el("article", { class: "carte at-clip", id: `clip-${c.id}` },
       ecran,
-      el("h3", { text: c.titre || c.titreLive || "Clip" }),
+      el("h3", {}, c.auto ? el("span", { class: "at-pastille rose", text: "Tout seul" }) : null, c.auto ? " " : null, c.titre || c.titreLive || "Clip"),
       el("p", { class: "at-live-meta", text: `${c.nomChaine} · ${temps(c.debut)} → ${temps(c.fin)} · ${duree(c.duree)}${c.fini ? ` · ${ilYa(c.fini)}` : ""}` }),
+      c.etat === "pret" && (c.blancsCoupes >= 1 || c.zoomsFaits) ? el("p", { class: "at-aide", text: [c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
       c.note ? el("p", { class: "at-aide", text: c.note }) : null,
       el("div", { class: "fm-actions" }, actions),
       etat.ouverts.has(c.id) ? correction(c) : null);
@@ -371,15 +406,24 @@
       el("p", { class: "at-aide", text: "Ajoute seulement les potes qui ont dit oui pour être clippés." }));
 
     const parJour = el("input", { class: "at-texte", type: "number", min: 1, max: 100, value: d.parJour, style: "max-width:110px" });
+    const auto = d.auto || { analyse: true, clips: 5 };
+    const autoAnalyse = el("input", { type: "checkbox", checked: auto.analyse !== false });
+    const autoClips = el("input", { class: "at-texte", type: "number", min: 0, max: 10, value: auto.clips ?? 5, style: "width:90px;flex:none" });
     const m = d.moteur || {};
     const carteReglages = el("div", { class: "carte" },
       el("h3", { text: "Réglages et file d'attente" }),
       el("label", { class: "at-champ" }, el("span", { text: "Clips par jour pour chaque clippeur (toi : sans limite)" }),
         el("div", { class: "at-ligne" }, parJour, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer", onclick: async () => { const x = await appeler("reglages", { parJour: Math.round(Number(parJour.value)) }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } }))),
+      el("label", { class: "at-case" }, autoAnalyse,
+        el("span", {}, el("strong", { text: "Analyser les nouveaux lives tout seul" }), el("small", { text: "Toutes les 15 min, le bot analyse chaque live fini des chaînes autorisées : les moments sont prêts quand les clippeurs arrivent." }))),
+      el("label", { class: "at-champ" }, el("span", { text: "Après chacun de tes lives, tes meilleurs moments montés tout seuls (0 pour arrêter)" }),
+        el("div", { class: "at-ligne" }, autoClips, el("span", { class: "at-aide", text: "clips, puis un message privé quand ils sont prêts" }))),
+      el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer le tout automatique", onclick: async () => { const x = await appeler("reglages", { autoAnalyse: autoAnalyse.checked, autoClips: Math.max(0, Math.min(10, Math.round(Number(autoClips.value) || 0))) }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } })),
       el("div", { class: "at-etat" },
         el("span", { class: `at-pastille ${m.sousTitres ? "ok" : "attention"}`, text: m.sousTitres ? `✓ Sous-titres (${m.modele})` : "Sous-titres : lance installer-clips.sh" }),
         el("span", { class: `at-pastille ${m.telechargements ? "ok" : "attention"}`, text: m.telechargements ? "✓ Adresse sécurisée" : "Adresse sécurisée : lance installer-mer.sh" }),
-        el("span", { class: `at-pastille ${m.ia ? "ok" : ""}`, text: m.ia ? "✓ Titres par l'IA" : "Titres : sans IA" })),
+        el("span", { class: `at-pastille ${m.ia ? "ok" : ""}`, text: m.ia ? "✓ Titres par l'IA" : "Titres : sans IA" }),
+        el("span", { class: `at-pastille ${m.iaMoments ? "ok" : ""}`, text: m.iaMoments ? "✓ L'IA écoute les moments" : "L'IA n'écoute pas les moments (CLE_IA et sous-titres)" })),
       d.file.length ? el("ol", { class: "at-file" }, d.file.map((j) => el("li", { text: `${j.enCours ? "▶" : "⏳"} ${j.type === "analyse" ? "Analyse" : "Clip"} · ${j.quoi}${j.enCours ? ` · ${j.avance} %` : ""}` })))
         : el("p", { class: "at-aide", text: "Rien dans la file d'attente." }));
     vider($("at-admin-contenu"), carteCertif, carteChaines, carteReglages);
@@ -387,7 +431,7 @@
   // la cam d'une chaîne : un cadre à glisser sur une image de son dernier live
   function editeurCam(c) {
     if (!c) return null;
-    const z = { ...(c.cam || { x: 0.68, y: 0.6, l: 0.3, h: 0.38 }) };
+    const z = { ...(etat.camProposee?.login === c.login ? etat.camProposee.cam : c.cam || { x: 0.68, y: 0.6, l: 0.3, h: 0.38 }) };
     const fond = el("div", { class: "at-cadre", style: lienSur(c.cadre) ? `background-image:url("${lienSur(c.cadre)}")` : "" });
     const zone = el("div", { class: "at-zone" }, el("span", { class: "at-poignee", "aria-hidden": "true" }));
     const placer = () => Object.assign(zone.style, { left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.l * 100}%`, height: `${z.h * 100}%` });
@@ -416,7 +460,7 @@
     const lacher = () => { geste = null; };
     zone.addEventListener("pointerup", lacher);
     zone.addEventListener("pointercancel", lacher);
-    const info = el("div");
+    const info = el("div", { id: "at-cam-info" });
     return el("div", { class: "at-champ" },
       el("span", { text: `La cam de ${c.nom} : glisse le cadre sur la cam, tire le rond pour le agrandir` }),
       fond,
@@ -428,7 +472,18 @@
           if (x.erreur) return vider(info, message(x.texte, true));
           etat.admin = x; rendreAdmin();
         } }),
-        lienSur(c.cadre) ? el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer la cam", onclick: async () => { const x = await appeler("chaine-cam", { login: c.login, cam: z }); if (x.erreur) return vider(info, message(x.texte, true)); etat.admin = x; etat.camOuverte = null; rendreAdmin(); chargerMoi(); } }) : null,
+        el("button", { type: "button", class: "btn btn-contour btn-petit", text: "🧠 Trouver la cam", title: "L'IA regarde l'image du live et place le cadre ; tu vérifies avant d'enregistrer", onclick: async (e) => {
+          e.currentTarget.setAttribute("aria-disabled", "true");
+          vider(info, el("p", { class: "note", text: "L'IA regarde l'image du live…" }));
+          const x = await appeler("chaine-cam-auto", { login: c.login });
+          if (x.erreur) return vider(info, message(x.texte, true));
+          etat.admin = x;
+          etat.camProposee = x.proposition;
+          rendreAdmin();
+          const apres = $("at-cam-info");
+          if (apres) vider(apres, message("Voilà où l'IA voit la cam. Ajuste le cadre si besoin, puis enregistre."));
+        } }),
+        lienSur(c.cadre) ? el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer la cam", onclick: async () => { const x = await appeler("chaine-cam", { login: c.login, cam: z }); if (x.erreur) return vider(info, message(x.texte, true)); etat.admin = x; etat.camOuverte = null; etat.camProposee = null; rendreAdmin(); chargerMoi(); } }) : null,
         c.cam ? el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Pas de cam", onclick: async () => { const x = await appeler("chaine-cam", { login: c.login, cam: null }); if (!x.erreur) { etat.admin = x; rendreAdmin(); chargerMoi(); } } }) : null),
       info);
   }

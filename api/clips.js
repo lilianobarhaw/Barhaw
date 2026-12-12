@@ -2,15 +2,16 @@
 // membre connecté avec Discord. Le bot vérifie qu'il est certifié par Liliano (et reconnaît Liliano pour la partie admin).
 //   POST /api/clips { quoi: "statut" | "moi" | "lives" }                         → son atelier, les derniers lives autorisés
 //   POST /api/clips { quoi: "analyser" | "analyse", vod }                         → lancer l'analyse d'un live, en voir l'avancée
-//   POST /api/clips { quoi: "fabriquer", vod, debut, fin, mise, style, ips, accroche, titre }
+//   POST /api/clips { quoi: "fabriquer", vod, debut, fin, mise, style, ips, accroche, titre, coupe, zoom, blancs }
+//   POST /api/clips { quoi: "auto", vod, nombre, mise, style, zoom, blancs }      → les meilleurs moments du live, d'un coup
 //   POST /api/clips { quoi: "clip" | "supprimer", clip }  { quoi: "corriger", clip, mots, accroche, titre, style, mise }
 //   POST /api/clips { quoi: "admin" | "chercher" | "certifier" | "decertifier" | "chaine-ajouter" | "chaine-retirer"
-//                     | "chaine-cam" | "chaine-cadre" | "reglages", … }   → Liliano seulement (le bot vérifie)
+//                     | "chaine-cam" | "chaine-cadre" | "chaine-cam-auto" | "reglages", … }   → Liliano seulement (le bot vérifie)
 // Les vidéos ne passent pas par ici : le bot les sert lui-même par son adresse sécurisée, avec des liens signés.
 import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 
-const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "reglages"]);
+const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "reglages", "auto"]);
 const MISES = new Set(["cam-jeu", "jeu", "centre"]);
 const STYLES = new Set(["barhaw", "simple", "aucun"]);
 const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);
@@ -32,6 +33,17 @@ export async function POST(req) {
     corps.fin = nombre(d.fin, 0, 200_000);
     corps.ips = d.ips === 60 ? 60 : 30;
   }
+  if (quoi === "fabriquer" || quoi === "auto") {
+    // la coupe intelligente et les zooms sont cochés au départ, couper les blancs non
+    corps.zoom = d.zoom !== false;
+    corps.blancs = d.blancs === true;
+    if (quoi === "fabriquer") corps.coupe = d.coupe !== false;
+    else corps.nombre = nombre(d.nombre, 1, 5) || 3;
+  }
+  if (quoi === "auto") {
+    if (MISES.has(d.mise)) corps.mise = d.mise;
+    if (STYLES.has(d.style)) corps.style = d.style;
+  }
   if (quoi === "fabriquer" || quoi === "corriger") {
     if (MISES.has(d.mise)) corps.mise = d.mise;
     if (STYLES.has(d.style)) corps.style = d.style;
@@ -49,7 +61,11 @@ export async function POST(req) {
     corps.cam = d.cam === null ? null : zone(d.cam);
     corps.jeu = d.jeu === null ? null : zone(d.jeu);
   }
-  if (quoi === "reglages" && Number.isInteger(d.parJour)) corps.parJour = d.parJour;
+  if (quoi === "reglages") {
+    if (Number.isInteger(d.parJour)) corps.parJour = d.parJour;
+    if (typeof d.autoAnalyse === "boolean") corps.autoAnalyse = d.autoAnalyse;
+    if (Number.isInteger(d.autoClips)) corps.autoClips = d.autoClips;
+  }
   try {
     const r = await demanderBot("/atelier", { methode: "POST", corps, delai: 25_000 });
     const reponse = await r.json().catch(() => ({ erreur: "Réponse du bot illisible." }));
