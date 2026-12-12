@@ -120,7 +120,8 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-zone.plusieurs { box-shadow: none; }
 .at-zone.actif { z-index: 2; }
 .at-zone::before { content: attr(data-nom); position: absolute; left: 6px; top: 4px; font-family: var(--sfx); font-size: 12px; color: #fff; -webkit-text-stroke: 0.5px #000; }
-.at-poignee { position: absolute; right: -11px; bottom: -11px; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--encre); background: var(--c); cursor: nwse-resize; }
+.at-poignee { position: absolute; right: 3px; bottom: 3px; width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--encre); background: var(--c); cursor: nwse-resize; }
+.at-glisse, .at-glisse * { -webkit-user-select: none !important; user-select: none !important; }
 .at-file { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; color: var(--brume); }
 
 .at-regles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -167,3 +168,39 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-fichier { position: relative; overflow: hidden; }
 .at-fichier input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .at-fichier:focus-within { outline: 3px solid var(--violet-clair); outline-offset: 2px; }
+
+/* la page d'édition d'un clip (/clips?editer=<id>) */
+.at-mode-edition main > :not(#at-edition) { display: none !important; }
+.at-edition-page { padding-top: 8px; }
+.at-edition-h1 { margin: 4px 0 2px; font-family: var(--fort); font-size: clamp(24px, 3.2vw, 38px); line-height: 1.15; overflow-wrap: anywhere; }
+.at-edition-grille { display: grid; gap: 18px; margin-top: 18px; }
+.at-edition-ecrans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.at-edition-ecrans figure { margin: 0; display: grid; gap: 6px; }
+.at-edition-ecrans figcaption { text-align: center; font-size: 13px; color: var(--brume); }
+.at-edition-ecrans video, .at-edition-ecrans .at-attente { width: 100%; aspect-ratio: 9 / 16; border-radius: 14px; border: 2px solid var(--encre); background: #000; object-fit: contain; }
+.at-edition-reglages { display: grid; gap: 14px; min-width: 0; }
+.at-edition-bloc { display: grid; gap: 12px; padding: 16px 18px; min-width: 0; }
+.at-edition-bloc h3 { margin: 0; font-family: var(--fort); font-size: 18px; }
+.at-edition-bloc .at-aide { margin: 0; }
+.at-edition-temps { display: grid; gap: 10px; }
+.at-edition-barre { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin-top: 18px; padding: 12px 16px; border-radius: 16px 16px 0 0; border: 1px solid var(--ligne-douce); border-bottom: 0; background: rgba(18, 5, 13, 0.92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.at-edition-etat { display: grid; gap: 6px; flex: 1 1 260px; font-size: 14px; }
+.at-edition-etat .fm-message { margin: 0; }
+.at-edition-barre .fm-actions { margin: 0; }
+.at-edition-barre [aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+/* l'aperçu du cadrage : le clip vertical refait à partir de l'image du clip et des cadres */
+.at-apercu-vertical { position: relative; width: 100%; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; border: 2px solid var(--encre); background: #000; display: flex; flex-direction: column; }
+.at-apercu-vertical > .at-aide { margin: auto; padding: 14px; text-align: center; }
+.at-apercu-bande { position: relative; width: 100%; flex: none; overflow: hidden; }
+.at-apercu-bande.milieu { position: absolute; left: 0; }
+.at-apercu-morceau { position: absolute; inset: 0; overflow: hidden; }
+.at-apercu-morceau i { position: absolute; display: block; background: center / 100% 100% no-repeat; }
+.at-apercu-flou { position: absolute; inset: -8%; background: center / cover no-repeat; filter: blur(10px) brightness(0.85); }
+.at-apercu-st { position: absolute; left: 50%; translate: -50% -50%; z-index: 2; padding: 2px 8px; white-space: nowrap; font-size: clamp(10px, 1.6vw, 14px); color: #fff; }
+.at-apercu-st.barhaw { font-family: "Dela Gothic One", var(--sfx); -webkit-text-stroke: 1px #000; paint-order: stroke fill; }
+.at-apercu-st.simple { font-weight: 800; text-shadow: 0 1px 3px #000; }
+.at-apercu-credit { position: absolute; left: 3%; top: 11%; z-index: 2; padding: 1px 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 9px; font-weight: 700; }
+@media (min-width: 960px) {
+  .at-edition-grille { grid-template-columns: minmax(380px, 460px) minmax(0, 1fr); align-items: start; }
+  .at-edition-gauche { position: sticky; top: 96px; }
+}

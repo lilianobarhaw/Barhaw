@@ -50,6 +50,14 @@
 </header>
 
 <main id="contenu">
+  <!-- /clips?editer=<id> : la page d'édition d'un clip (le reste de la page est caché) -->
+  <section class="at-edition-page" id="at-edition" aria-labelledby="at-edition-titre" hidden>
+    <p class="surtitre">Éditer le clip</p>
+    <h1 class="at-edition-h1" id="at-edition-titre">Chargement…</h1>
+    <p class="at-chapo" id="at-edition-sous"></p>
+    <div id="at-edition-contenu"><p class="note">Chargement…</p></div>
+  </section>
+
   <div class="entete-section">
     <p class="surtitre revele">Pour les clippeurs certifiés</p>
     <h1 class="titre-section revele">L'atelier des <span class="degrade">clips.</span></h1>
@@ -94,7 +102,8 @@
       <div class="carte revele">
         <h3>Les moments forts</h3>
         <ul>
-          <li>🔊 <strong>Le son</strong> : le bot mesure seulement le volume du live pour repérer les cris et les rires. Rien n'est enregistré.</li>
+          <li>🔊 <strong>Le son</strong> : le bot repère les cris et les rires au volume du live. Le son n'est gardé que le temps de l'analyse.</li>
+          <li>🧠 <strong>L'IA</strong> : le bot écrit ce qui se dit dans les meilleurs moments, et l'IA lit ce texte pour les noter.</li>
           <li>💬 <strong>Le chat</strong> : il compte les messages par minute pendant le live, sans jamais les lire.</li>
           <li>✂️ <strong>Les clips des viewers</strong> sur Twitch.</li>
           <li>Chaque live est analysé une seule fois, pour tous les clippeurs.</li>
