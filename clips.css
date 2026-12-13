@@ -232,3 +232,7 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-tuile-son { flex: 1; min-width: 0; padding: 9px 10px; border: 0; background: transparent; color: var(--papier); font: inherit; font-size: 13px; font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .at-tuile-plus { flex: none; width: 38px; border: 0; border-left: 1px solid var(--ligne-douce); background: rgba(255, 90, 174, 0.16); color: var(--papier); font-size: 18px; font-weight: 800; cursor: pointer; }
 .at-tuile-plus:hover, .at-tuile-son:hover { background: rgba(255, 90, 174, 0.3); }
+
+/* le hook (bot 1.56.0) */
+.at-hook-moment { display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--rose); background: rgba(255, 90, 174, 0.08); }
+.at-hook-texte { margin: 0; font-family: var(--fort); font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }

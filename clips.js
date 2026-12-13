@@ -209,7 +209,7 @@
     const a = etat.analyse;
     const m = i >= 0 ? a.moments[i] : { debut: 0, fin: 60 };
     etat.moment = i;
-    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", titre: m.titre || "", coupe: true, zoom: true, blancs: false, son: true, lecteurA: m.debut };
+    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", titre: m.titre || "", coupe: true, zoom: true, blancs: false, son: true, hook: true, lecteurA: m.debut };
     rendreMoments();
     $("at-p-reglage").hidden = false;
     rendreReglage();
@@ -259,7 +259,8 @@
             caseACocher("coupe", "Coupe intelligente", "Le clip commence au début d'une phrase et finit après la réaction, sans couper un mot."),
             caseACocher("zoom", "Zooms sur les cris", "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts."),
             caseACocher("blancs", "Couper les blancs", "Les silences de plus d'une seconde entre deux phrases sont enlevés."),
-            caseACocher("son", "Musique et bruitages", "Le bot ajoute une musique et des bruitages. Le clip sort aussi sans : tu choisis au téléchargement."))),
+            caseACocher("son", "Musique et bruitages", "Le bot ajoute une musique et des bruitages. Le clip sort aussi sans : tu choisis au téléchargement."),
+            caseACocher("hook", "Hook au début", "Le moment le plus fort est montré dans les premières secondes, puis le clip repart du début."))),
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Fluidité" }),
           choix("ips", [[30, "30 images/s (plus rapide)"], [60, "60 images/s (plus fluide)"]], "deux")),
         el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein", id: "at-fabriquer", text: "Fabriquer le clip", onclick: fabriquer })),
@@ -269,7 +270,7 @@
     const r = etat.reglage;
     const bouton = $("at-fabriquer");
     bouton.setAttribute("aria-disabled", "true");
-    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche, titre: r.titre, coupe: r.coupe, zoom: r.zoom, blancs: r.blancs, son: r.son });
+    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche, titre: r.titre, coupe: r.coupe, zoom: r.zoom, blancs: r.blancs, son: r.son, hook: r.hook });
     bouton.removeAttribute("aria-disabled");
     if (d.erreur) return vider($("at-fabriquer-msg"), message(d.texte || "Le clip n'a pas pu partir.", true));
     vider($("at-fabriquer-msg"), message("C'est parti : ton clip arrive dans « Tes clips »."));
@@ -284,7 +285,7 @@
     const a = etat.analyse || {};
     const camOk = Boolean(etat.moi?.chaines?.find((c) => c.login === a.chaine)?.cam);
     bouton.setAttribute("aria-disabled", "true");
-    const d = await appeler("auto", { vod: etat.vod, nombre, mise: camOk ? "cam-jeu" : "jeu", style: "barhaw", zoom: true, blancs: false, son: true });
+    const d = await appeler("auto", { vod: etat.vod, nombre, mise: camOk ? "cam-jeu" : "jeu", style: "barhaw", zoom: true, blancs: false, son: true, hook: true });
     bouton.removeAttribute("aria-disabled");
     if (d.erreur) return vider($("at-paquet-msg"), message(d.texte || "Les clips n'ont pas pu partir.", true));
     vider($("at-paquet-msg"), message(`C'est parti : ${d.clips.length} clip${d.clips.length > 1 ? "s arrivent" : " arrive"} dans « Tes clips ».`));
@@ -351,7 +352,7 @@
       lecteur?.bascule || null,
       el("h3", {}, c.auto ? el("span", { class: "at-pastille rose", text: "Tout seul" }) : null, c.auto ? " " : null, c.titre || c.titreLive || "Clip"),
       el("p", { class: "at-live-meta", text: `${c.nomChaine} · ${temps(c.debut)} → ${temps(c.fin)} · ${duree(c.duree)}${c.fini ? ` · ${ilYa(c.fini)}` : ""}` }),
-      c.etat === "pret" && (c.blancsCoupes >= 1 || c.zoomsFaits || c.musique || c.bruitagesFaits) ? el("p", { class: "at-aide", text: [c.musique ? "🎵 musique" : "", c.bruitagesFaits ? `${c.bruitagesFaits} bruitage${c.bruitagesFaits > 1 ? "s" : ""}` : "", c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
+      c.etat === "pret" && (c.aHook || c.blancsCoupes >= 1 || c.zoomsFaits || c.musique || c.bruitagesFaits) ? el("p", { class: "at-aide", text: [c.aHook ? "⚡ hook" : "", c.musique ? "🎵 musique" : "", c.bruitagesFaits ? `${c.bruitagesFaits} bruitage${c.bruitagesFaits > 1 ? "s" : ""}` : "", c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
       c.note ? el("p", { class: "at-aide", text: c.note }) : null,
       el("div", { class: "fm-actions" }, actions),
 );
@@ -408,6 +409,9 @@
         bruitages: (k.son?.bruitages || []).map((b) => ({ ...b, volume: nomVolume(b.volume) })),
       },
       sonMode: null, choisirMusique: false, cherche: "",
+      // le hook : dans le clip sans le hook (0 = le début du clip) ; hookFait = sa durée devant le clip
+      hook: k.hook ? { debut: k.hook.debut, fin: k.hook.fin, texte: k.hook.texte || "", pourquoi: k.hook.pourquoi || "", par: k.hook.par || "" } : null,
+      hookFait: Number(k.hookFait) || 0, dureeClip: Number(k.dureeClip) || Number(k.duree) || 0, hookPossible: k.hookPossible !== false, hookMode: null,
     };
   }
   async function pageEdition(id) {
@@ -460,7 +464,8 @@
         el("div", { class: "at-edition-temps" },
           el("div", { class: "at-champ" }, el("span", { text: "Début" }), el("div", { class: "at-temps" }, pas("debut", [-5, -1]), el("output", { text: temps(x.debut) }), pas("debut", [1, 5]))),
           el("div", { class: "at-champ" }, el("span", { text: "Fin" }), el("div", { class: "at-temps" }, pas("fin", [-5, -1]), el("output", { text: temps(x.fin) }), pas("fin", [1, 5])))),
-        el("p", { class: "at-aide", text: `Durée : ${duree(x.fin - x.debut)}${x.debut !== x.debut0 || x.fin !== x.fin0 ? " · la coupe sera faite à la seconde près" : ""}` })),
+        el("p", { class: "at-aide", text: `Durée : ${duree(x.fin - x.debut)}${x.debut !== x.debut0 || x.fin !== x.fin0 ? " · la coupe sera faite à la seconde près (le hook sera rechoisi)" : ""}` })),
+      blocHook(),
       el("section", { class: "carte at-edition-bloc" },
         el("h3", { text: "Recadrer" }),
         radio("mise", [["cam-jeu", "Cam en haut, jeu en bas"], ["jeu", "Jeu en grand, fond flou"], ["centre", "Recadré en vertical"]]),
@@ -483,6 +488,45 @@
         el("div", { class: "at-cases" },
           el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.zoom, onchange: (e) => { x.zoom = e.target.checked; } }), el("span", {}, el("strong", { text: "Zooms sur les cris" }), el("small", { text: "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts." }))),
           el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs" }), el("small", { text: "Les silences de plus d'une seconde entre deux phrases sont enlevés." }))))));
+    // ---------- le hook : le moment le plus fort, montré au tout début ----------
+    const hookChange = (mode = "manuel") => { x.hookMode = mode; rendreReglages(); };
+    function blocHook() {
+      const h = x.hook;
+      const bornes = () => {
+        h.debut = Math.max(2.5, Math.min(h.debut, x.dureeClip - 1.5));
+        h.fin = Math.max(h.debut + 1, Math.min(h.fin, h.debut + 5, x.dureeClip - 0.5));
+      };
+      const pasHook = (champ, v) => el("button", { type: "button", "aria-label": `${champ === "debut" ? "Début" : "Fin"} du hook ${v > 0 ? "+" : ""}${v} s`, text: v > 0 ? "+" : "−", onclick: () => { h[champ] = Math.round((h[champ] + v) * 10) / 10; bornes(); h.texte = ""; hookChange(); } });
+      const etatHook = x.hookMode === "auto" ? "🧠 L'IA va rechoisir le hook quand tu refais le clip."
+        : x.hookMode === "aucun" ? "Pas de hook : le clip commencera directement."
+        : h ? `Le clip commence par ce moment${x.hookFait ? ` (${duree(x.hookFait)})` : ""}, avec un flash, puis il repart du début.` : "Pas de hook sur ce clip.";
+      const actions = [];
+      if (h && x.hookMode !== "aucun") {
+        actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "▶ Revoir le hook", onclick: () => { if (x.videoEl && x.hookFait) { x.videoEl.currentTime = 0; x.videoEl.play().catch(() => {}); } } }),
+          el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Enlever le hook", onclick: () => { x.hook = null; hookChange("aucun"); } }));
+      } else {
+        actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Hook à partir de la vidéo", title: "Mets la vidéo du clip actuel au début du moment voulu, puis clique ici", onclick: () => {
+          const t = Math.round(((x.videoEl?.currentTime || 0) - x.hookFait) * 10) / 10;
+          x.hook = { debut: t, fin: t + 3, texte: "", pourquoi: "", par: "clippeur" };
+          const hh = x.hook;
+          hh.debut = Math.max(2.5, Math.min(hh.debut, x.dureeClip - 1.5)); hh.fin = Math.min(hh.debut + 3, x.dureeClip - 0.5);
+          hookChange();
+        } }));
+      }
+      actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "🧠 L'IA choisit", onclick: () => hookChange("auto") }));
+      return el("section", { class: "carte at-edition-bloc at-hook" },
+        el("h3", { text: "Hook" }),
+        el("p", { class: "at-aide", text: etatHook }),
+        h && x.hookMode !== "aucun" ? el("div", { class: "at-hook-moment" },
+          h.texte ? el("p", { class: "at-hook-texte", text: `« ${h.texte} »` }) : null,
+          h.pourquoi && h.par === "ia" ? el("p", { class: "at-aide", text: `🧠 ${h.pourquoi}` }) : null,
+          el("div", { class: "at-edition-temps" },
+            el("div", { class: "at-champ" }, el("span", { text: "Début du hook (dans le clip)" }), el("div", { class: "at-temps" }, el("div", { class: "at-pas" }, pasHook("debut", -0.5)), el("output", { text: secondes(h.debut) }), el("div", { class: "at-pas" }, pasHook("debut", 0.5)))),
+            el("div", { class: "at-champ" }, el("span", { text: "Fin du hook" }), el("div", { class: "at-temps" }, el("div", { class: "at-pas" }, pasHook("fin", -0.5)), el("output", { text: secondes(h.fin) }), el("div", { class: "at-pas" }, pasHook("fin", 0.5))))),
+          el("p", { class: "at-aide", text: `Le hook dure ${duree(h.fin - h.debut)}.` })) : null,
+        el("div", { class: "fm-actions" }, actions),
+        x.hookPossible ? null : el("p", { class: "at-aide", text: "Ce clip date d'avant le hook : le changer refait le clip en entier." }));
+    }
     // ---------- le son : la musique, les bruitages placés, la soundboard ----------
     const sonChange = (mode = "manuel") => { x.sonMode = mode; rendreReglages(); };
     const boutonEcoute = (son) => el("button", { type: "button", class: "at-ecoute", "aria-label": `Écouter ${son.nom}`, text: "▶", onclick: (e) => ecouter(son.ecoute, e.currentTarget) });
@@ -496,7 +540,8 @@
       vider(board, trouves.slice(0, 160).map((b) => el("div", { class: "at-tuile" },
         el("button", { type: "button", class: "at-tuile-son", title: `Écouter (${Math.round(b.duree * 10) / 10} s)`, text: b.nom, onclick: (e) => ecouter(b.ecoute, e.currentTarget) }),
         el("button", { type: "button", class: "at-tuile-plus", "aria-label": `Ajouter ${b.nom} au moment de la vidéo`, text: "＋", onclick: () => {
-          const t = Math.max(0, Math.min(Math.max(0, x.duree - 0.3), Math.round((x.videoEl?.currentTime || 0) * 10) / 10));
+          // la vidéo commence par le hook : on retire sa durée pour placer le son dans le clip
+          const t = Math.max(0, Math.min(Math.max(0, x.dureeClip - 0.3), Math.round(((x.videoEl?.currentTime || 0) - x.hookFait) * 10) / 10));
           x.son.bruitages.push({ ...b, t, volume: "normal" });
           x.son.bruitages.sort((a, c) => a.t - c.t);
           sonChange();
@@ -534,8 +579,8 @@
         x.son.bruitages.length ? el("ul", { class: "at-fx" }, x.son.bruitages.map((b, i) => el("li", {},
           el("div", { class: "at-pas" },
             el("button", { type: "button", "aria-label": `${b.nom} : 0,5 s plus tôt`, text: "−", onclick: () => { b.t = Math.max(0, Math.round((b.t - 0.5) * 10) / 10); x.son.bruitages.sort((a, c) => a.t - c.t); sonChange(); } }),
-            el("output", { text: secondes(b.t) }),
-            el("button", { type: "button", "aria-label": `${b.nom} : 0,5 s plus tard`, text: "+", onclick: () => { b.t = Math.min(Math.max(0, x.duree - 0.3), Math.round((b.t + 0.5) * 10) / 10); x.son.bruitages.sort((a, c) => a.t - c.t); sonChange(); } })),
+            el("output", { text: secondes(b.t + x.hookFait) }),
+            el("button", { type: "button", "aria-label": `${b.nom} : 0,5 s plus tard`, text: "+", onclick: () => { b.t = Math.min(Math.max(0, x.dureeClip - 0.3), Math.round((b.t + 0.5) * 10) / 10); x.son.bruitages.sort((a, c) => a.t - c.t); sonChange(); } })),
           boutonEcoute(b),
           el("span", { class: "at-son-nom", text: b.nom }),
           choixVolume(b),
@@ -568,6 +613,9 @@
       if (x.debut !== x.debut0 || x.fin !== x.fin0) Object.assign(envoi, { debut: x.debut, fin: x.fin });
       if (x.remettre) Object.assign(envoi, { cam: null, jeu: null, vertical: null });
       for (const k of ["cam", "jeu", "vertical"]) if (x.touche[k]) envoi[k] = x[k];
+      if (x.hookMode === "auto") envoi.hook = "auto";
+      else if (x.hookMode === "aucun") envoi.hook = null;
+      else if (x.hookMode === "manuel" && x.hook) envoi.hook = { debut: x.hook.debut, fin: x.hook.fin };
       if (x.sonMode === "auto") envoi.son = "auto";
       else if (x.sonMode === "aucun") envoi.son = null;
       else if (x.sonMode === "manuel") envoi.son = { musique: x.son.musique ? { id: x.son.musique.id, volume: x.son.musique.volume } : null, bruitages: x.son.bruitages.map((b) => ({ id: b.id, t: b.t, volume: b.volume })) };
