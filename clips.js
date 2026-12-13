@@ -411,7 +411,7 @@
       sonMode: null, choisirMusique: false, cherche: "",
       // le hook : dans le clip sans le hook (0 = le début du clip) ; hookFait = sa durée devant le clip
       hook: k.hook ? { debut: k.hook.debut, fin: k.hook.fin, texte: k.hook.texte || "", pourquoi: k.hook.pourquoi || "", par: k.hook.par || "" } : null,
-      hookFait: Number(k.hookFait) || 0, dureeClip: Number(k.dureeClip) || Number(k.duree) || 0, hookPossible: k.hookPossible !== false, hookMode: null,
+      hookFait: Number(k.hookFait) || 0, dureeClip: Number(k.dureeClip) || Number(k.duree) || 0, hookPossible: k.hookPossible !== false, hookConnu: "hookPossible" in k, hookMode: null,
     };
   }
   async function pageEdition(id) {
@@ -491,6 +491,7 @@
     // ---------- le hook : le moment le plus fort, montré au tout début ----------
     const hookChange = (mode = "manuel") => { x.hookMode = mode; rendreReglages(); };
     function blocHook() {
+      if (!x.hookConnu) return null; // un bot d'avant la 1.56.0 : pas de hook
       const h = x.hook;
       const bornes = () => {
         h.debut = Math.max(2.5, Math.min(h.debut, x.dureeClip - 1.5));
