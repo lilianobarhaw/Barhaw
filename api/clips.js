@@ -7,6 +7,7 @@
 //   POST /api/clips { quoi: "auto", vod, nombre, mise, style, zoom, blancs, son } → les meilleurs moments du live, d'un coup
 //   POST /api/clips { quoi: "sons" }                                              → la bibliothèque de sons (bot 1.55.0)
 //   corriger { …, son: "auto" | null | { musique: { id, volume } | null, bruitages: [{ id, t, volume }] } } → le son du clip
+//   corriger { …, hook: "auto" | null | { debut, fin } }                          → le hook du clip (bot 1.56.0)
 //   POST /api/clips { quoi: "clip" | "supprimer", clip }
 //   POST /api/clips { quoi: "corriger", clip, mots, accroche, titre, style, mise, debut, fin, cam, jeu, vertical, zoom, blancs }
 //                                                                              → éditer le clip (bot 1.54.2 pour la coupe et le cadrage)
@@ -43,6 +44,7 @@ export async function POST(req) {
     corps.zoom = d.zoom !== false;
     corps.blancs = d.blancs === true;
     corps.son = d.son !== false; // la musique et les bruitages proposés par le bot (le clip sort aussi sans)
+    corps.hook = d.hook !== false; // le hook : le moment le plus fort montré au tout début (bot 1.56.0)
     if (quoi === "fabriquer") corps.coupe = d.coupe !== false;
     else corps.nombre = nombre(d.nombre, 1, 5) || 3;
   }
@@ -75,6 +77,12 @@ export async function POST(req) {
         bruitages: (Array.isArray(d.son.bruitages) ? d.son.bruitages : []).slice(0, 20).map((b) => ({ id: id(b?.id), t: nombre(Number(b?.t), 0, 200), volume: vol(b?.volume) })).filter((b) => b.id && b.t !== null),
       };
     }
+  }
+  // le hook : « auto » (le bot rechoisit), null (pas de hook), ou { debut, fin } dans le clip
+  if (quoi === "corriger" && (d.hook === "auto" || d.hook === null)) corps.hook = d.hook;
+  else if (quoi === "corriger" && d.hook && typeof d.hook === "object") {
+    const debut = nombre(Number(d.hook.debut), 0, 200), fin = nombre(Number(d.hook.fin), 0, 200);
+    if (debut !== null && fin !== null) corps.hook = { debut, fin };
   }
   if (quoi === "son-proposer") { corps.son = /^[0-9a-f]{12}$/.test(String(d.son || "")) ? String(d.son) : ""; corps.propose = d.propose === true; }
   // l'image du live envoyée par Liliano pour placer la cam (un JPEG en base64, refait par la page en 1280 × 720)
