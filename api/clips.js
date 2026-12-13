@@ -4,7 +4,9 @@
 //   POST /api/clips { quoi: "analyser" | "analyse", vod }                         → lancer l'analyse d'un live, en voir l'avancée
 //   POST /api/clips { quoi: "reanalyser", vod }                                   → la refaire (Liliano seulement, bot 1.54.1)
 //   POST /api/clips { quoi: "fabriquer", vod, debut, fin, mise, style, ips, accroche, titre, coupe, zoom, blancs }
-//   POST /api/clips { quoi: "auto", vod, nombre, mise, style, zoom, blancs }      → les meilleurs moments du live, d'un coup
+//   POST /api/clips { quoi: "auto", vod, nombre, mise, style, zoom, blancs, son } → les meilleurs moments du live, d'un coup
+//   POST /api/clips { quoi: "sons" }                                              → la bibliothèque de sons (bot 1.55.0)
+//   corriger { …, son: "auto" | null | { musique: { id, volume } | null, bruitages: [{ id, t, volume }] } } → le son du clip
 //   POST /api/clips { quoi: "clip" | "supprimer", clip }
 //   POST /api/clips { quoi: "corriger", clip, mots, accroche, titre, style, mise, debut, fin, cam, jeu, vertical, zoom, blancs }
 //                                                                              → éditer le clip (bot 1.54.2 pour la coupe et le cadrage)
@@ -14,7 +16,7 @@
 import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 
-const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "chaine-image", "reglages", "auto", "reanalyser"]);
+const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "chaine-image", "reglages", "auto", "reanalyser", "sons", "sons-ranger", "son-proposer"]);
 const MISES = new Set(["cam-jeu", "jeu", "centre"]);
 const STYLES = new Set(["barhaw", "simple", "aucun"]);
 const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);
@@ -40,6 +42,7 @@ export async function POST(req) {
     // la coupe intelligente et les zooms sont cochés au départ, couper les blancs non
     corps.zoom = d.zoom !== false;
     corps.blancs = d.blancs === true;
+    corps.son = d.son !== false; // la musique et les bruitages proposés par le bot (le clip sort aussi sans)
     if (quoi === "fabriquer") corps.coupe = d.coupe !== false;
     else corps.nombre = nombre(d.nombre, 1, 5) || 3;
   }
@@ -61,7 +64,19 @@ export async function POST(req) {
     for (const k of ["cam", "jeu", "vertical"]) if (d[k] !== undefined) corps[k] = d[k] === null ? null : zone(d[k]);
     if (typeof d.zoom === "boolean") corps.zoom = d.zoom;
     if (typeof d.blancs === "boolean") corps.blancs = d.blancs;
+    // le son : « auto » (le bot repropose), null (sans son ajouté), ou la musique et les bruitages choisis
+    if (d.son === "auto" || d.son === null) corps.son = d.son;
+    else if (d.son && typeof d.son === "object") {
+      const id = (v) => (/^[0-9a-f]{12}$/.test(String(v || "")) ? String(v) : "");
+      const vol = (v) => (["doux", "normal", "fort"].includes(v) ? v : "normal");
+      const m = d.son.musique && id(d.son.musique.id);
+      corps.son = {
+        musique: m ? { id: m, volume: vol(d.son.musique.volume) } : null,
+        bruitages: (Array.isArray(d.son.bruitages) ? d.son.bruitages : []).slice(0, 20).map((b) => ({ id: id(b?.id), t: nombre(Number(b?.t), 0, 200), volume: vol(b?.volume) })).filter((b) => b.id && b.t !== null),
+      };
+    }
   }
+  if (quoi === "son-proposer") { corps.son = /^[0-9a-f]{12}$/.test(String(d.son || "")) ? String(d.son) : ""; corps.propose = d.propose === true; }
   // l'image du live envoyée par Liliano pour placer la cam (un JPEG en base64, refait par la page en 1280 × 720)
   if (quoi === "chaine-image") corps.image = typeof d.image === "string" && d.image.length <= 2_000_000 && /^[A-Za-z0-9+/]+={0,2}$/.test(d.image) ? d.image : "";
   if (quoi === "chercher") corps.texte = texte(d.texte, 32);
