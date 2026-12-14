@@ -209,7 +209,7 @@
     const a = etat.analyse;
     const m = i >= 0 ? a.moments[i] : { debut: 0, fin: 60 };
     etat.moment = i;
-    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", titre: m.titre || "", coupe: true, zoom: true, blancs: false, son: true, hook: true, lecteurA: m.debut };
+    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", titre: m.titre || "", coupe: true, zoom: true, blancs: true, son: true, hook: true, lecteurA: m.debut };
     rendreMoments();
     $("at-p-reglage").hidden = false;
     rendreReglage();
@@ -258,7 +258,7 @@
           el("div", { class: "at-cases" },
             caseACocher("coupe", "Coupe intelligente", "Le clip commence au début d'une phrase et finit après la réaction, sans couper un mot."),
             caseACocher("zoom", "Zooms sur les cris", "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts."),
-            caseACocher("blancs", "Couper les blancs", "Les silences de plus d'une seconde entre deux phrases sont enlevés."),
+            caseACocher("blancs", "Couper les blancs et les « euh »", "Les « euh », les bégaiements et les silences sont enlevés dans tout le clip, comme dans un montage. Les sous-titres suivent."),
             caseACocher("son", "Musique et bruitages", "Le bot ajoute une musique et des bruitages. Le clip sort aussi sans : tu choisis au téléchargement."),
             caseACocher("hook", "Hook au début", "Le moment le plus fort est montré dans les premières secondes, puis le clip repart du début."))),
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Fluidité" }),
@@ -285,7 +285,7 @@
     const a = etat.analyse || {};
     const camOk = Boolean(etat.moi?.chaines?.find((c) => c.login === a.chaine)?.cam);
     bouton.setAttribute("aria-disabled", "true");
-    const d = await appeler("auto", { vod: etat.vod, nombre, mise: camOk ? "cam-jeu" : "jeu", style: "barhaw", zoom: true, blancs: false, son: true, hook: true });
+    const d = await appeler("auto", { vod: etat.vod, nombre, mise: camOk ? "cam-jeu" : "jeu", style: "barhaw", zoom: true, blancs: true, son: true, hook: true });
     bouton.removeAttribute("aria-disabled");
     if (d.erreur) return vider($("at-paquet-msg"), message(d.texte || "Les clips n'ont pas pu partir.", true));
     vider($("at-paquet-msg"), message(`C'est parti : ${d.clips.length} clip${d.clips.length > 1 ? "s arrivent" : " arrive"} dans « Tes clips ».`));
@@ -352,7 +352,7 @@
       lecteur?.bascule || null,
       el("h3", {}, c.auto ? el("span", { class: "at-pastille rose", text: "Tout seul" }) : null, c.auto ? " " : null, c.titre || c.titreLive || "Clip"),
       el("p", { class: "at-live-meta", text: `${c.nomChaine} · ${temps(c.debut)} → ${temps(c.fin)} · ${duree(c.duree)}${c.fini ? ` · ${ilYa(c.fini)}` : ""}` }),
-      c.etat === "pret" && (c.aHook || c.blancsCoupes >= 1 || c.zoomsFaits || c.musique || c.bruitagesFaits) ? el("p", { class: "at-aide", text: [c.aHook ? "⚡ hook" : "", c.musique ? "🎵 musique" : "", c.bruitagesFaits ? `${c.bruitagesFaits} bruitage${c.bruitagesFaits > 1 ? "s" : ""}` : "", c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
+      c.etat === "pret" && (c.aHook || c.blancsCoupes >= 1 || c.zoomsFaits || c.musique || c.bruitagesFaits) ? el("p", { class: "at-aide", text: [c.aHook ? "⚡ hook" : "", c.musique ? "🎵 musique" : "", c.bruitagesFaits ? `${c.bruitagesFaits} bruitage${c.bruitagesFaits > 1 ? "s" : ""}` : "", c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs et de « euh » coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
       c.note ? el("p", { class: "at-aide", text: c.note }) : null,
       el("div", { class: "fm-actions" }, actions),
 );
@@ -487,7 +487,7 @@
         el("h3", { text: "Montage" }),
         el("div", { class: "at-cases" },
           el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.zoom, onchange: (e) => { x.zoom = e.target.checked; } }), el("span", {}, el("strong", { text: "Zooms sur les cris" }), el("small", { text: "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts." }))),
-          el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs" }), el("small", { text: "Les silences de plus d'une seconde entre deux phrases sont enlevés." }))))));
+          el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs et les « euh »" }), el("small", { text: "Les « euh », les bégaiements et les silences sont enlevés dans tout le clip, comme dans un montage. Les sous-titres suivent." }))))));
     // ---------- le hook : le moment le plus fort, montré au tout début ----------
     const hookChange = (mode = "manuel") => { x.hookMode = mode; rendreReglages(); };
     function blocHook() {
