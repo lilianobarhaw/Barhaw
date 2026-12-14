@@ -11,9 +11,11 @@
 #   blender --background --factory-startup --python barhaw_chats_v4.py -- <dossier de sortie> <travail> [<travail> ...]
 #   travaux : scene:apercu | scene:final | sprite:<chat>:<expression>:<angle> | saut:<chat>:<pose>:<angle>
 #             | arbre:poteau | arbre:plateforme
+#             | vie:<chat>:tout (toutes les images de la vie des chats, 30 i/s) | vie:<chat>:<n° du groupe> | vie:tele
+#             | vieimg:<chat>:<anim>:<n°,n°> (quelques images pour un essai) ; puis : vie_images.py
 #   poses de saut (pour l'arbre à chats du site) : elan, monte, descend, recep ; angles : face, gauche, droite
 #   « sauts:tous » fait les 16 images de saut du site (2 chats x 4 poses x gauche/droite), puis : mascottes_images.py
-import bpy, bmesh, math, os, sys, json, time, random
+import bpy, bmesh, math, os, sys, json, time, random, copy
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
@@ -827,24 +829,69 @@ def _coude(S, W, L1, L2, pli):
     return S + u * a + p * h, S + u * L
 
 
+POSES_VIE = {}   # les poses de la vie des chats (bas du site, OBS) : voir poses_vie plus bas
+
+
+def pose_def(C):
+    """La définition de la pose d'un chat : un nom (POSES_SAUT ou POSES_VIE) ou directement un dict."""
+    po = C["pose"]
+    if isinstance(po, dict):
+        return po
+    return POSES_SAUT[po] if po in POSES_SAUT else POSES_VIE[po]
+
+
 def squelette(C):
-    """Les os de la pose de saut (des matrices 4x4 : de la pose assise vers la pose voulue)."""
-    po = POSES_SAUT[C["pose"]]
+    """Les os de la pose (des matrices 4x4 : de la pose assise vers la pose voulue). Le bassin et le buste roulent
+    (« roule », autour de l'axe du dos) et tournent (« lacet ») chacun de leur côté : la colonne se tord quand il marche.
+    Chaque oreille a son os (« oreilles » : {côté: (rabattue, tournée)}), les omoplates montent quand la patte porte."""
+    po = pose_def(C)
+    C0 = {k: v for k, v in C.items() if k != "_os"}
     g = po.get("corps", {})
     racine = Matrix.Translation((0.0, g.get("dy", 0.0), g.get("dz", 0.0))) @ _rot(J_VENTRE, g.get("rot", 0.0))
     R0 = racine.to_3x3().to_4x4()
     OS = {"racine": racine}
-    OS["bassin"] = racine @ _rot(J_BASSIN, po.get("bassin", 0.0))
+    ba = po.get("bassin", 0.0)
+    ba = ba if isinstance(ba, dict) else dict(rot=ba)
+    # « w » : un déplacement dans le repère de la pièce (après l'inclinaison du chat entier)
+    OS["bassin"] = (Matrix.Translation(ba.get("w", (0.0, 0.0, 0.0))) @ racine
+                    @ _rot(J_BASSIN, ba.get("rot", 0.0), ba.get("roule", 0.0), ba.get("lacet", 0.0)))
     b = po.get("buste", {})
-    OS["buste"] = racine @ Matrix.Translation((0.0, b.get("dy", 0.0), b.get("dz", 0.0))) @ _rot(J_DOS, b.get("rot", 0.0))
+    OS["buste"] = (Matrix.Translation(b.get("w", (0.0, 0.0, 0.0))) @ racine @ Matrix.Translation((0.0, b.get("dy", 0.0), b.get("dz", 0.0)))
+                   @ _rot(J_DOS, b.get("rot", 0.0), b.get("roule", 0.0), b.get("lacet", 0.0)))
+    qa, qb, qc = po.get("queue_rot", (0.0, 0.0, 0.0))
+    OS["queue"] = OS["bassin"] @ _rot(Vector((0.0, 0.36, 0.14)), qa, qb, qc)
     t = po.get("tete", {})
-    OS["tete"] = OS["buste"] @ _rot(PIVOT, t.get("rot", 0.0), t.get("penche", 0.0), t.get("tourne", 0.0))
+    Mt = OS["buste"] @ _rot(PIVOT, t.get("rot", 0.0), t.get("penche", 0.0), t.get("tourne", 0.0))
+    if t.get("lacet"):   # tourner la tête (autour de la verticale de la pièce, au niveau du cou)
+        pp = Mt @ PIVOT
+        Mt = Matrix.Translation(pp) @ Matrix.Rotation(t["lacet"], 4, "Z") @ Matrix.Translation(-pp) @ Mt
+    OS["tete"] = Matrix.Translation(t.get("w", (0.0, 0.0, 0.0))) @ Mt
+    # les oreilles : rabattues vers l'arrière, et tournées sur elles-mêmes (l'ouverture vers le côté)
+    Rt = tete_mat(C0)
+    orl = po.get("oreilles", {}) or {}
+    for s in (-1, 1):
+        k = "-" if s < 0 else "+"
+        rabat, pivot = orl.get(s, (0.0, 0.0))
+        Bo = TT(C0, (s * 0.18, -0.03, 1.18))
+        a = (TT(C0, (s * 0.28, 0.01, C0.get("oreille", 1.46))) - Bo).normalized()
+        xh = Rt @ Vector((1.0, 0.0, 0.0))
+        OS["oreille" + k] = (OS["tete"] @ Matrix.Translation(Bo) @ Matrix.Rotation(s * pivot, 4, a)
+                             @ Matrix.Rotation(-rabat, 4, xh) @ Matrix.Translation(-Bo))
     av, ar = po["avant"], po["arriere"]
+    omo = po.get("omoplate", {}) or {}
     for s in (-1, 1):
         k = "-" if s < 0 else "+"
         S, E, W = j_epaule(s), j_coude(s), j_poignet(s)
-        S1 = OS["buste"] @ S
-        if "sol" in av:
+        S1 = OS["buste"] @ (S + Vector((0.0, 0.0, omo.get(s, 0.0))))
+        jambes = po.get("jambes", 1.0)   # > 1 : l'avant-bras et le jarret s'allongent (le chat se tient plus haut)
+        if "pieds" in av:   # le poignet va à une place donnée (dans le repère du chat), la patte à plat (ou penchée)
+            cx, cy, cz, *pe = av["pieds"][s]
+            pli = Vector(pe[1]) if len(pe) > 1 else Vector((0.0, 1.0, 0.1))
+            E1, W1 = _coude(S1, Vector((cx, cy, cz)), (E - S).length, (W - E).length * jambes, pli)
+            OS["epaule" + k] = _vers(S, E, S1, E1)
+            OS["coude" + k] = _vers(E, W, E1, E1 + (W1 - E1).normalized() * (W - E).length)
+            OS["main" + k] = Matrix.Translation(W1) @ Matrix.Rotation(pe[0] if pe else 0.0, 4, "X") @ Matrix.Translation(-W)
+        elif "sol" in av:
             dy, dz, ecart = av["sol"]
             Wv = racine @ (W + Vector((s * ecart, dy, dz)))
             E1, W1 = _coude(S1, Wv, (E - S).length, (W - E).length, racine.to_3x3() @ Vector((0.0, 1.0, 0.1)))
@@ -858,7 +905,15 @@ def squelette(C):
             OS["coude" + k] = OS["epaule" + k] @ _rot(E, a2)
             OS["main" + k] = OS["coude" + k] @ _rot(W, a3)
         H, K, T = j_hanche(s), j_genou(s), j_talon(s)
-        if ar == "sol":
+        if isinstance(ar, dict):   # le talon va à une place donnée, le genou plie vers l'avant
+            cx, cy, cz, *pe = ar["pieds"][s]
+            pli = Vector(pe[1]) if len(pe) > 1 else Vector((0.0, -1.0, 0.1))
+            H1 = OS["bassin"] @ H
+            K1, T1 = _coude(H1, Vector((cx, cy, cz)), (K - H).length, (T - K).length * po.get("jambes_ar", jambes), pli)
+            OS["cuisse" + k] = _vers(H, K, H1, K1)
+            OS["jarret" + k] = _vers(K, T, K1, K1 + (T1 - K1).normalized() * (T - K).length)
+            OS["pied" + k] = Matrix.Translation(T1) @ Matrix.Rotation(pe[0] if pe else 0.0, 4, "X") @ Matrix.Translation(-T)
+        elif ar == "sol":
             OS["cuisse" + k] = OS["bassin"]
             OS["pied" + k] = racine
             OS["jarret" + k] = _vers(K, T, OS["bassin"] @ K, racine @ T)
@@ -868,6 +923,485 @@ def squelette(C):
             OS["jarret" + k] = OS["cuisse" + k] @ _rot(K, gg)
             OS["pied" + k] = OS["jarret" + k] @ _rot(T, cc)
     return OS
+
+
+# ---------------------------------------------------------------- la vie des chats : poses et mouvements (30 i/s)
+# Chaque mouvement est fait partie par partie : chaque patte a sa trajectoire (elle se lève, se plie, avance, se tend,
+# se pose), le bassin et les épaules montent, roulent et tournent selon les pattes qui portent, la tête reste stable,
+# les oreilles bougent seules, la queue ondule du bout. Et chaque partie a son propre moment (la tête part d'abord,
+# le corps suit, la queue arrive en dernier).
+def poses_vie():
+    debout = dict(
+        corps=dict(rot=1.45),
+        bassin=dict(rot=0.12, w=(0.0, 0.02, -0.04)),
+        buste=dict(rot=-0.1, w=(0.0, 0.0, 0.14)),
+        tete=dict(rot=-1.35, lacet=-0.3, w=(0.0, -0.02, 0.15)),
+        avant=dict(pieds={-1: (-0.1, -0.12, 0.095), 1: (0.1, -0.12, 0.095)}),
+        arriere=dict(pieds={-1: (-0.18, 0.34, 0.06), 1: (0.18, 0.34, 0.06)}),
+        jambes=1.45, jambes_ar=1.6, cuisse=0.82,
+        ventre=(0.95, 1.0, 1.0),
+        queue=[(0, 0.36, 0.14), (0.0, 0.5, 0.12), (0.02, 0.64, 0.16), (0.05, 0.76, 0.26), (0.08, 0.84, 0.4), (0.1, 0.86, 0.54)],
+        expr="ouvert", sol=True)
+    POSES_VIE["debout"] = debout
+    # assis (comme le chat de base, mais avec le squelette)
+    q_assis = [(0, 0.36, 0.14), (0.18, 0.37, 0.06), (0.34, 0.2, 0.052), (0.38, -0.04, 0.052), (0.33, -0.22, 0.056), (0.24, -0.33, 0.075), (0.2, -0.38, 0.11)]
+    assis = dict(avant=dict(pieds={s: (s * 0.108, -0.22, 0.095) for s in (-1, 1)}), arriere="sol", queue=q_assis, expr="ouvert", sol=True)
+    POSES_VIE["assis"] = assis
+    # assis devant la télé (vu de dos) : la queue posée par terre derrière lui
+    POSES_VIE["assis_tv"] = dict(assis, queue=[(0, 0.36, 0.14), (0.02, 0.5, 0.06), (0.06, 0.66, 0.042), (0.1, 0.82, 0.042),
+                                               (0.13, 0.97, 0.046), (0.15, 1.1, 0.06), (0.16, 1.2, 0.085)])
+    # la toilette : une patte avant montée à la bouche (il la lèche), puis sur l'oreille ; la tête suit
+    bas_ = (0.0, 0.25, -1.0)   # le coude d'une patte levée pointe vers le bas
+    for i, (main, tete) in enumerate((((-0.035, -0.39, 0.74, -1.25, bas_), dict(rot=0.22, penche=0.08)),
+                                      ((-0.045, -0.4, 0.8, -1.45, bas_), dict(rot=0.3, penche=0.14)),
+                                      ((-0.16, -0.32, 0.96, -1.7, bas_), dict(rot=0.16, penche=-0.26)))):
+        POSES_VIE[f"toilette{i}"] = dict(assis, avant=dict(pieds={-1: main, 1: (0.108, -0.22, 0.095)}), tete=tete)
+    # couché en boule pour dormir : le corps posé au sol, les pattes repliées dessous, la queue autour
+    POSES_VIE["couche"] = dict(
+        corps=dict(rot=1.5),
+        bassin=dict(rot=0.1, w=(0.0, 0.0, -0.17)),
+        buste=dict(rot=-0.05, w=(0.0, 0.0, -0.02)),
+        tete=dict(rot=-1.0, penche=0.14, lacet=-0.2, w=(0.0, 0.03, -0.08)),
+        avant=dict(pieds={s: (s * 0.1, -0.36, 0.075) for s in (-1, 1)}),
+        arriere=dict(pieds={s: (s * 0.24, 0.14, 0.05) for s in (-1, 1)}),
+        jambes=1.0, jambes_ar=1.0, cuisse=0.92, ventre=(1.04, 1.0, 1.0), oreilles={-1: (0.1, 0.0), 1: (0.1, 0.0)},
+        queue=[(0, 0.36, 0.14), (0.06, -0.102, -0.006), (0.2, -0.16, 0.056), (0.34, -0.16, 0.256), (0.4, -0.153, 0.495), (0.36, -0.141, 0.715), (0.26, -0.127, 0.855)],
+        expr="dodo", sol=True)
+    # il s'étire : les pattes avant loin devant, le poitrail au sol, les fesses en l'air
+    POSES_VIE["etire"] = dict(
+        debout, bassin=dict(rot=0.25, w=(0.0, 0.04, 0.0)), buste=dict(rot=-0.3, w=(0.0, -0.06, -0.06)),
+        arriere=dict(pieds={-1: (-0.18, 0.3, 0.06), 1: (0.18, 0.3, 0.06)}), jambes_ar=1.75,
+        tete=dict(rot=-1.05, lacet=-0.3, w=(0.0, -0.06, -0.02)),
+        avant=dict(pieds={s: (s * 0.1, -0.66, 0.095) for s in (-1, 1)}),
+        queue=[(0, 0.36, 0.14), (0.0, 0.52, 0.14), (0.0, 0.68, 0.14), (0.02, 0.84, 0.14), (0.03, 0.98, 0.16), (0.04, 1.1, 0.2)],
+        expr="content")
+
+
+poses_vie()
+
+
+def _queue7(q):
+    """La queue en 7 points (pour mélanger deux poses dont les queues n'ont pas le même nombre de points)."""
+    q = [tuple(v) for v in q]
+    out = []
+    for i in range(7):
+        u = i / 6 * (len(q) - 1)
+        j = min(int(u), len(q) - 2)
+        f = u - j
+        out.append(tuple(a + (b - a) * f for a, b in zip(q[j], q[j + 1])))
+    return out
+
+
+def normaliser(po):
+    """Une pose avec toutes ses valeurs (les absentes par défaut) : deux poses normalisées se mélangent."""
+    po = pose_def({"pose": po}) if isinstance(po, str) else po
+    ba = po.get("bassin", 0.0)
+    ba = ba if isinstance(ba, dict) else dict(rot=ba)
+
+    def pieds(src, pli, defaut):
+        out = {}
+        for s in (-1, 1):
+            v = tuple(src[s]) if src else defaut(s)
+            out[s] = (float(v[0]), float(v[1]), float(v[2]), float(v[3]) if len(v) > 3 else 0.0, tuple(v[4]) if len(v) > 4 else pli)
+        return out
+    ar = po["arriere"]
+    return dict(
+        corps=dict(dict(rot=0.0, dy=0.0, dz=0.0), **po.get("corps", {})),
+        bassin=dict(dict(rot=0.0, roule=0.0, lacet=0.0, w=(0.0, 0.0, 0.0)), **ba),
+        buste=dict(dict(rot=0.0, dy=0.0, dz=0.0, roule=0.0, lacet=0.0, w=(0.0, 0.0, 0.0)), **po.get("buste", {})),
+        tete=dict(dict(rot=0.0, penche=0.0, tourne=0.0, lacet=0.0, w=(0.0, 0.0, 0.0)), **po.get("tete", {})),
+        oreilles={**{-1: (0.0, 0.0), 1: (0.0, 0.0)}, **(po.get("oreilles") or {})},
+        omoplate={**{-1: 0.0, 1: 0.0}, **(po.get("omoplate") or {})},
+        avant=dict(pieds=pieds(po["avant"]["pieds"], (0.0, 1.0, 0.1), None)),
+        arriere=dict(pieds=pieds(None if ar == "sol" else ar["pieds"], (0.0, -1.0, 0.1), lambda s: (s * 0.25, 0.09, 0.06))),
+        jambes=po.get("jambes", 1.0), jambes_ar=po.get("jambes_ar", po.get("jambes", 1.0)), cuisse=po.get("cuisse", 1.0),
+        ventre=tuple(po.get("ventre", (1.0, 1.0, 1.0))),
+        queue=_queue7(po["queue"]), queue_rot=tuple(po.get("queue_rot", (0.0, 0.0, 0.0))),
+        expr=po.get("expr", "ouvert"), sol=True)
+
+
+def melange(a, b, k):
+    """Entre deux poses normalisées : k = 0 -> a, k = 1 -> b."""
+    if isinstance(a, bool) or isinstance(a, str):
+        return a if k < 0.5 else b
+    if isinstance(a, (int, float)):
+        return a + (b - a) * k
+    if isinstance(a, dict):
+        return {c: melange(a[c], b[c], k) for c in a}
+    if isinstance(a, (tuple, list)):
+        return type(a)(melange(x, y, k) for x, y in zip(a, b))
+    return a
+
+
+def _lisse(k):
+    return k * k * (3 - 2 * k)
+
+
+def _cl(x):
+    return max(0.0, min(1.0, x))
+
+
+def _fen(k, a, b):
+    """Où en est une partie qui bouge entre les moments a et b (0 avant, 1 après, en douceur)."""
+    return _lisse(_cl((k - a) / (b - a)))
+
+
+def _bosse(k, a, b):
+    """Une bosse douce entre a et b (0 en dehors)."""
+    return math.sin(math.pi * (k - a) / (b - a)) ** 2 if a < k < b else 0.0
+
+
+def _rebond(x, c=1.1):
+    """Arrive un peu trop loin, puis revient (x de 0 à 1)."""
+    x = _cl(x)
+    return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
+
+
+def _courbe(cles, v):
+    """Une courbe douce qui passe par des clés (v, valeur) (Catmull-Rom)."""
+    v = _cl(v)
+    for j in range(len(cles) - 1):
+        if v <= cles[j + 1][0] or j == len(cles) - 2:
+            break
+    x0, y0 = cles[j]
+    x1, y1 = cles[j + 1]
+    ym = cles[j - 1][1] if j > 0 else y0 - (y1 - y0)
+    yp = cles[j + 2][1] if j + 2 < len(cles) else y1 + (y1 - y0)
+    xm = cles[j - 1][0] if j > 0 else x0 - (x1 - x0)
+    xp = cles[j + 2][0] if j + 2 < len(cles) else x1 + (x1 - x0)
+    t = (v - x0) / max(1e-9, x1 - x0)
+    m0 = (y1 - ym) / (x1 - xm) * (x1 - x0)
+    m1 = (yp - y0) / (xp - x0) * (x1 - x0)
+    t2, t3 = t * t, t * t * t
+    return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * m1
+
+
+def _mel(a, b, k, **parts):
+    """Comme melange, mais chaque partie du corps a son propre moment (« parts » : un k par partie ; pour les pattes,
+    un k par côté)."""
+    out = {}
+    for c in a:
+        kk = parts.get(c, k)
+        if c in ("avant", "arriere") and isinstance(kk, dict):
+            out[c] = dict(pieds={s: melange(a[c]["pieds"][s], b[c]["pieds"][s], kk[s]) for s in (-1, 1)})
+        else:
+            out[c] = melange(a[c], b[c], kk)
+    return out
+
+
+def _ajoute(v, d):
+    return tuple(x + y for x, y in zip(v, d))
+
+
+def _patte(po, cote, s, dz=0.0, dy=0.0, dpe=0.0, dx=0.0):
+    """Bouge une patte (cote : avant ou arriere) d'une pose normalisée."""
+    x, y, z, pe, pli = po[cote]["pieds"][s]
+    po[cote]["pieds"][s] = (x + dx, y + dy, z + dz, pe + dpe, pli)
+
+
+def _queue_onde(po, lat, haut=0.0, phase=0.0, vit=0.9, exp=1.4):
+    """La queue ondule : la vague part de la base et va jusqu'au bout (plus ample au bout)."""
+    q = []
+    for i, (x, y, z) in enumerate(po["queue"]):
+        w = (i / 6) ** exp
+        q.append((x + lat * w * math.sin(phase - vit * i), y, z + haut * w * math.sin(2 * phase - vit * i)))
+    po["queue"] = q
+
+
+_N = {}
+
+
+def N_(nom):
+    """Une pose de base, normalisée (gardée)."""
+    if nom not in _N:
+        _N[nom] = normaliser(POSES_VIE[nom])
+    return copy.deepcopy(_N[nom])
+
+
+R_MARCHE = 1.15           # debout, le chat regarde vers la droite (3/4) ; le site le retourne pour aller à gauche
+R_DOS = math.pi - 0.35    # assis de dos (devant la télé)
+MARCHE_N, ASSIS_N, DODO_N, TV_N = 32, 40, 48, 48
+MARCHE_PAS, MARCHE_APPUI = 0.26, 0.62    # une patte recule de 0,26 m quand elle porte (62 % du cycle)
+MARCHE_CYCLE = MARCHE_PAS / MARCHE_APPUI   # le chat avance de 0,42 m par cycle (32 images)
+
+
+def pose_marche(ph):
+    """Une image de la marche (ph de 0 à 1). L'ordre des pattes d'un chat qui marche : arrière gauche, avant gauche,
+    arrière droite, avant droite. Une patte qui porte recule sous le corps ; à la fin, l'arrière pousse (le talon se
+    lève, les doigts restent au sol) et le poignet de l'avant commence à plier. En l'air, la patte avant se replie
+    (le dessous vers l'arrière), avance, se tend devant et se pose ; la patte arrière part du bout des doigts, monte,
+    avance et se pose talon bas. Les épaules et le bassin montent sur la patte qui porte, roulent et tournent avec
+    les pas ; la tête reste presque immobile ; la queue ondule ; les oreilles bougent à peine."""
+    S, D = MARCHE_PAS, MARCHE_APPUI
+    d = N_("debout")
+    po = copy.deepcopy(d)
+    charge, ypied = {}, {}
+    for s in (-1, 1):
+        for avant_, dec in ((True, 0.25 if s < 0 else 0.75), (False, 0.0 if s < 0 else 0.5)):
+            cote = "avant" if avant_ else "arriere"
+            x, y, z, pe0, pli = d[cote]["pieds"][s]
+            u = (ph - dec) % 1.0
+            if u < D:
+                k = u / D
+                yy, zz, pe, xx = y - S / 2 + S * k, z, 0.0, x
+                if not avant_:
+                    e = _fen(k, 0.7, 1.0)   # la poussée
+                    zz, pe = z + 0.06 * e, math.asin(min(0.9, 0.06 * e / 0.285))
+                else:
+                    e = _fen(k, 0.78, 1.0)   # le poignet plie : la patte roule sur les doigts avant de quitter le sol
+                    pe = 0.35 * e
+                    zz = z + 0.13 * math.sin(pe)
+                charge[(cote, s)] = math.sin(math.pi * k)
+            else:
+                v = (u - D) / (1 - D)
+                charge[(cote, s)] = 0.0
+                a = _courbe(((0, 0), (0.25, 0.14), (0.55, 0.6), (0.8, 0.94), (1, 1)), v)
+                yy = y + S / 2 - S * a
+                xx = x * (1 - 0.12 * math.sin(math.pi * v))   # la patte passe un peu sous le corps
+                if avant_:
+                    zz = z + _courbe(((0, 0.13 * math.sin(0.35)), (0.25, 0.105), (0.5, 0.115), (0.75, 0.07), (0.9, 0.028), (1, 0.0)), v)
+                    pe = _courbe(((0, 0.35), (0.28, 1.3), (0.55, 0.6), (0.8, -0.1), (1, 0.0)), v)
+                else:
+                    zz = z + _courbe(((0, 0.06), (0.3, 0.16), (0.6, 0.12), (0.85, 0.04), (1, 0.0)), v)
+                    pe = _courbe(((0, math.asin(0.06 / 0.285)), (0.25, 0.35), (0.6, 0.12), (0.85, -0.08), (1, 0.0)), v)
+            ypied[(cote, s)] = yy
+            po[cote]["pieds"][s] = (xx, yy, zz, pe, pli)
+    Lf = (charge[("avant", -1)], charge[("avant", 1)])
+    Lh = (charge[("arriere", -1)], charge[("arriere", 1)])
+    zf = 0.013 * (Lf[0] + Lf[1] - 0.95)
+    zh = 0.011 * (Lh[0] + Lh[1] - 0.95)
+    po["buste"]["w"] = _ajoute(d["buste"]["w"], (0.0, 0.0, zf))
+    po["bassin"]["w"] = _ajoute(d["bassin"]["w"], (0.0, 0.0, zh))
+    po["buste"]["roule"] = 0.05 * (Lf[1] - Lf[0])
+    po["bassin"]["roule"] = 0.045 * (Lh[1] - Lh[0])
+    po["buste"]["lacet"] = 0.06 * (ypied[("avant", 1)] - ypied[("avant", -1)]) / S
+    po["bassin"]["lacet"] = -0.05 * (ypied[("arriere", 1)] - ypied[("arriere", -1)]) / S
+    po["omoplate"] = {-1: 0.022 * Lf[0], 1: 0.022 * Lf[1]}
+    # la tête : elle compense presque tout (un chat garde les yeux stables)
+    t = po["tete"]
+    t["w"] = _ajoute(d["tete"]["w"], (0.0, 0.0, -0.7 * zf + 0.003 * math.sin(4 * math.pi * ph + 0.9)))
+    t["tourne"] = -0.6 * po["buste"]["roule"]
+    t["rot"] = d["tete"]["rot"] + 0.018 * math.sin(4 * math.pi * ph + 0.5)
+    t["lacet"] = d["tete"]["lacet"] - 0.5 * po["buste"]["lacet"]
+    po["oreilles"] = {s: (0.04 * math.sin(4 * math.pi * ph + 1.4 + 0.4 * s), 0.05 * math.sin(2 * math.pi * ph + s)) for s in (-1, 1)}
+    _queue_onde(po, 0.075, 0.025, TAU * ph)
+    po["queue_rot"] = (0.02 * math.sin(4 * math.pi * ph), 0.0, 0.0)
+    return po
+
+
+def pose_assis_vie(t):
+    """Assis, il vit (t de 0 à 1, une boucle) : il respire, la tête bouge à peine, une oreille se tourne vers un bruit,
+    le bout de la queue se soulève deux fois. Tout est au repos à t = 0 (là où il cligne des yeux)."""
+    po = N_("assis")
+    b = math.sin(TAU * t)
+    po["buste"]["w"] = (0.0, 0.0, 0.006 * b)
+    po["buste"]["rot"] = -0.012 * b
+    po["bassin"]["w"] = (0.0, 0.0, 0.002 * b)
+    po["tete"]["lacet"] = 0.05 * math.sin(TAU * t)
+    po["tete"]["penche"] = 0.03 * math.sin(2 * TAU * t)
+    po["tete"]["rot"] = 0.015 * math.sin(TAU * t + 0.0) * math.sin(TAU * t)
+    e = _bosse(t, 0.55, 0.7)
+    po["oreilles"] = {-1: (0.0, 0.0), 1: (0.16 * e, 0.42 * e)}
+    f = _bosse(t, 0.18, 0.34) + 0.6 * _bosse(t, 0.34, 0.46)
+    q = list(po["queue"])
+    for i in (4, 5, 6):
+        w = (i - 3) / 3
+        x, y, z = q[i]
+        q[i] = (x - 0.02 * f * w, y, z + 0.06 * f * w)
+    po["queue"] = q
+    return po
+
+
+def pose_tourne(k):
+    """Il tourne la tête (k de 0 à 1) : les oreilles d'abord, puis la tête (un peu trop loin, puis revient), le corps
+    suit un peu."""
+    po = N_("assis")
+    kh = _rebond(k * 1.12, 1.0)
+    ke = _fen(k, 0.0, 0.5)
+    kb = _fen(k, 0.2, 1.0)
+    po["tete"]["lacet"] = 0.58 * kh
+    po["tete"]["penche"] = 0.07 * kh
+    po["tete"]["rot"] = -0.04 * kh
+    po["oreilles"] = {-1: (0.0, -0.1 * ke), 1: (0.05 * ke, 0.3 * ke)}
+    po["buste"]["lacet"] = 0.07 * kb
+    return po
+
+
+def rot_lever(k):
+    return R_MARCHE * _fen(k, 0.08, 0.9)
+
+
+def pose_lever(k):
+    """Il se lève (k de 0 à 1 : assis -> debout, en se tournant de 3/4) : la tête regarde où il va, les épaules se
+    lèvent, une patte avant puis l'autre fait un pas, l'arrière se soulève, les pattes arrière se replacent, la queue
+    se relève en dernier."""
+    a, b = N_("assis"), N_("debout")
+    kf = _fen(k, 0.05, 0.8)
+    kb = _fen(k, 0.2, 0.95)
+    po = _mel(a, b, kf, bassin=kb, arriere={-1: _fen(k, 0.55, 1.0), 1: _fen(k, 0.4, 0.88)},
+              avant={-1: _fen(k, 0.3, 0.75), 1: _fen(k, 0.1, 0.55)}, tete=_fen(k, 0.0, 0.7), queue=_fen(k, 0.35, 1.0),
+              jambes=kb, cuisse=kb, corps=_fen(k, 0.1, 0.9))
+    po["tete"]["lacet"] += 0.35 * _bosse(k, 0.0, 0.75)   # elle part d'abord vers où il va
+    for s, (a0, b0) in ((1, (0.1, 0.55)), (-1, (0.3, 0.75))):
+        e = _bosse(k, a0, b0)
+        _patte(po, "avant", s, dz=0.06 * e, dpe=0.7 * e)
+    for s, (a0, b0) in ((1, (0.4, 0.88)), (-1, (0.55, 1.0))):
+        e = _bosse(k, a0, b0)
+        _patte(po, "arriere", s, dz=0.05 * e, dpe=0.4 * e)
+    po["oreilles"] = {s: (0.0, 0.2 * _bosse(k, 0.0, 0.6)) for s in (-1, 1)}
+    return po
+
+
+def pose_coucher(k):
+    """Il se couche en boule (k de 0 à 1) : l'avant plie d'abord, puis l'arrière descend et se replie sous lui, la
+    queue fait le tour, la tête se pose en dernier."""
+    a, b = N_("debout"), N_("couche")
+    kf = _fen(k, 0.0, 0.6)
+    kb = _fen(k, 0.2, 0.85)
+    po = _mel(a, b, kf, bassin=kb, arriere=kb, avant=kf, buste=kf, queue=_fen(k, 0.4, 1.0), tete=_fen(k, 0.35, 1.0),
+              jambes=kb, cuisse=kb, corps=0.5 * (kf + kb))
+    for s, (a0, b0) in ((1, (0.05, 0.45)), (-1, (0.15, 0.55))):
+        e = _bosse(k, a0, b0)
+        _patte(po, "avant", s, dz=0.03 * e, dpe=0.5 * e)
+    return po
+
+
+def pose_releve(k):
+    """Il se relève (k de 0 à 1 : couché, la tête levée (la fin du réveil) -> debout) : la tête d'abord, puis il
+    pousse sur ses pattes avant, et l'arrière se lève en dernier."""
+    a, b = pose_reveil(1.0), N_("debout")
+    kf = _fen(k, 0.1, 0.6)
+    kb = _fen(k, 0.4, 1.0)
+    po = _mel(a, b, kf, bassin=kb, arriere=kb, avant=kf, buste=kf, queue=_fen(k, 0.5, 1.0), tete=_fen(k, 0.0, 0.5),
+              jambes=kb, cuisse=kb, corps=0.5 * (kf + kb))
+    for s, (a0, b0) in ((1, (0.1, 0.45)), (-1, (0.2, 0.55))):
+        e = _bosse(k, a0, b0)
+        _patte(po, "avant", s, dz=0.04 * e, dpe=0.6 * e)
+    for s, (a0, b0) in ((1, (0.5, 0.85)), (-1, (0.6, 0.95))):
+        e = _bosse(k, a0, b0)
+        _patte(po, "arriere", s, dz=0.04 * e, dpe=0.4 * e)
+    return po
+
+
+def pose_reveil(k):
+    """Couché, il se réveille (k de 0 à 1) : il lève la tête, les oreilles se dressent, il regarde vers nous."""
+    po = N_("couche")
+    kh = _rebond(k * 1.1, 0.8)
+    po["tete"]["rot"] += -0.28 * kh
+    po["tete"]["penche"] += -0.1 * kh
+    po["tete"]["lacet"] += -0.25 * _fen(k, 0.3, 1.0)
+    po["tete"]["w"] = _ajoute(po["tete"]["w"], (0.0, -0.02 * kh, 0.06 * kh))
+    po["buste"]["w"] = _ajoute(po["buste"]["w"], (0.0, 0.0, 0.03 * _fen(k, 0.1, 0.8)))
+    po["oreilles"] = {s: (0.1 - 0.16 * _fen(k, 0.0, 0.5), 0.25 * _bosse(k, 0.2, 0.7) * (1 if s > 0 else 0.4)) for s in (-1, 1)}
+    return po
+
+
+def pose_etire(k):
+    """Il s'étire (k de 0 à 1 : debout -> étiré -> debout) : les pattes avant glissent loin devant, le poitrail
+    descend, les fesses montent, la queue se tend et tremble au bout ; il tient, puis revient."""
+    a, b = N_("debout"), N_("etire")
+    e = _fen(k, 0.0, 0.36) - _fen(k, 0.68, 1.0)
+    ea = _fen(k, 0.0, 0.28) - _fen(k, 0.74, 1.0)    # les pattes avant partent d'abord et reviennent en dernier
+    eb = _fen(k, 0.08, 0.4) - _fen(k, 0.66, 0.96)
+    po = _mel(a, b, e, avant={-1: ea, 1: _fen(k, 0.04, 0.32) - _fen(k, 0.72, 0.98)}, bassin=eb, queue=eb)
+    tenue = _bosse(k, 0.36, 0.7)   # pendant qu'il tient : encore un peu plus loin
+    for s in (-1, 1):
+        _patte(po, "avant", s, dy=-0.03 * tenue, dpe=-0.15 * tenue)
+    po["bassin"]["w"] = _ajoute(po["bassin"]["w"], (0.0, 0.0, 0.015 * tenue))
+    po["tete"]["rot"] += -0.12 * tenue
+    po["oreilles"] = {s: (0.25 * e, -0.15 * e) for s in (-1, 1)}
+    _queue_onde(po, 0.012 * tenue, 0.0, TAU * 6 * k, vit=1.4)
+    return po
+
+
+def pose_dodo(t):
+    """Il dort (une boucle) : il respire lentement, une oreille tressaille, le bout de la queue bouge une fois."""
+    po = N_("couche")
+    b = math.sin(TAU * t)
+    po["bassin"]["w"] = _ajoute(po["bassin"]["w"], (0.0, 0.0, 0.007 * b))
+    po["buste"]["w"] = _ajoute(po["buste"]["w"], (0.0, 0.0, 0.005 * b))
+    po["buste"]["rot"] += 0.008 * b
+    po["tete"]["w"] = _ajoute(po["tete"]["w"], (0.0, 0.0, 0.002 * b))
+    e = _bosse(t, 0.7, 0.8)
+    po["oreilles"] = {-1: (0.1, 0.0), 1: (0.1 + 0.12 * e, 0.3 * e)}
+    f = _bosse(t, 0.3, 0.45)
+    q = list(po["queue"])
+    for i in (5, 6):
+        x, y, z = q[i]
+        q[i] = (x + 0.03 * f * (i - 4) / 2, y, z + 0.02 * f * (i - 4) / 2)
+    po["queue"] = q
+    return po
+
+
+def pose_tv(t, graine=0):
+    """Assis de dos devant la télé (une boucle) : il respire, la tête penche d'un côté puis de l'autre, les oreilles
+    se tournent l'une après l'autre, la queue balaie le sol."""
+    po = N_("assis_tv")
+    b = math.sin(TAU * t)
+    po["buste"]["w"] = (0.0, 0.0, 0.006 * b)
+    po["buste"]["rot"] = -0.01 * b
+    po["tete"]["penche"] = 0.12 * math.sin(TAU * t + graine)
+    po["tete"]["lacet"] = 0.05 * math.sin(2 * TAU * t + graine)
+    po["oreilles"] = {1: (0.05 * _bosse(t, 0.1, 0.4), 0.35 * _bosse(t, 0.1, 0.4)),
+                      -1: (0.05 * _bosse(t, 0.55, 0.85), 0.35 * _bosse(t, 0.55, 0.85))}
+    _queue_onde(po, 0.14, 0.012, TAU * t + graine, vit=0.7, exp=1.6)
+    return po
+
+
+def pose_toilette(nom, k):
+    """La toilette. leve : la patte monte à la bouche (la patte d'abord, la tête vient la chercher) ; leche : il
+    lèche (une boucle) ; oreille : il passe la patte sur l'oreille (elle se rabat)."""
+    if nom == "leve":
+        a, b = N_("assis"), N_("toilette0")
+        return _mel(a, b, _fen(k, 0.0, 0.75), tete=_fen(k, 0.3, 1.0))
+    a, b = N_("toilette0"), N_("toilette1" if nom == "leche" else "toilette2")
+    m = 0.5 - 0.5 * math.cos(TAU * k) if nom == "leche" else math.sin(math.pi * k)
+    po = melange(a, b, m)
+    if nom == "leche":
+        po["tete"]["rot"] += 0.04 * math.sin(TAU * k)
+    else:
+        po["oreilles"] = {-1: (0.55 * m, 0.1 * m), 1: (0.0, 0.0)}
+        po["tete"]["penche"] += -0.05 * math.sin(2 * math.pi * k)
+    return po
+
+
+def vie_travaux():
+    """Les animations (30 i/s), groupées par chat de base : chaque groupe est fabriqué une fois (pose de base +
+    expression) puis bougé image par image. Chaque image : (nom de l'animation, n°, pose, angle du chat)."""
+    T = []
+    # assis, yeux ouverts : se lever (1re moitié), assis qui vit, tourner la tête
+    im = [("lever", i, pose_lever(i / 15), rot_lever(i / 15)) for i in range(8)]
+    im += [("assis", i, pose_assis_vie(i / ASSIS_N), 0.0) for i in range(ASSIS_N)]
+    im += [("tourne", i, pose_tourne(i / 11), 0.0) for i in range(12)]
+    T.append(dict(base=N_("assis"), expr="ouvert", images=im))
+    # assis, yeux plissés : le clin d'œil, la toilette
+    im = [("content", 0, N_("assis"), 0.0)]
+    im += [("toilette-leve", i, pose_toilette("leve", i / 9), 0.0) for i in range(10)]
+    im += [("toilette-leche", i, pose_toilette("leche", i / 12), 0.0) for i in range(12)]
+    im += [("toilette-oreille", i, pose_toilette("oreille", i / 15), 0.0) for i in range(16)]
+    T.append(dict(base=N_("assis"), expr="content", images=im))
+    # debout : se lever (2e moitié), marcher, le début du coucher, la fin du relever
+    im = [("lever", i, pose_lever(i / 15), rot_lever(i / 15)) for i in range(8, 16)]
+    im += [("marche", i, pose_marche(i / MARCHE_N), R_MARCHE) for i in range(MARCHE_N)]
+    im += [("coucher", i, pose_coucher(i / 23), R_MARCHE) for i in range(12)]
+    im += [("releve", i, pose_releve(i / 19), R_MARCHE) for i in range(10, 20)]
+    T.append(dict(base=N_("debout"), expr="ouvert", images=im))
+    # couché, yeux ouverts : la fin du coucher, le début du relever, le réveil
+    base = N_("couche")
+    base["expr"] = "ouvert"
+    im = [("coucher", i, pose_coucher(i / 23), R_MARCHE) for i in range(12, 24)]
+    im += [("releve", i, pose_releve(i / 19), R_MARCHE) for i in range(10)]
+    im += [("reveil", i, pose_reveil(i / 11), R_MARCHE) for i in range(12)]
+    T.append(dict(base=base, expr="ouvert", images=im))
+    # il dort (yeux fermés)
+    T.append(dict(base=N_("couche"), expr="dodo", images=[("dodo", i, pose_dodo(i / DODO_N), R_MARCHE) for i in range(DODO_N)]))
+    # il s'étire (yeux plissés) : fabriqué à mi-chemin entre debout et étiré
+    T.append(dict(base=melange(N_("debout"), N_("etire"), 0.5), expr="content",
+                  images=[("etire", i, pose_etire(i / 29), R_MARCHE) for i in range(30)]))
+    # devant la télé, de dos
+    T.append(dict(base=N_("assis_tv"), expr="ouvert", tele=True,
+                  images=[("tv", i, pose_tv(i / TV_N), R_DOS) for i in range(TV_N)]))
+    return T
 
 
 def poser_partie(p, OS):
@@ -932,20 +1466,21 @@ def chat_parties(C):
     for s in (-1, 1):
         base = TT(C0, (s * 0.18, -0.03, 1.18))
         pointe = TT(C0, (s * 0.28, 0.01, C["oreille"]))
-        P.append(("oreille", "o", (base, pointe, s, Rt), "oreille", 0.011, 0.15, "tete"))
+        P.append(("oreille", "o", (base, pointe, s, Rt), "oreille", 0.011, 0.15, ("oreille-" if s < 0 else "oreille+") if OS else "tete"))
     P.append(("cou", "e", ((0, -0.04, 0.79), (0.2, 0.2, 0.16)), "bas", 0.055, 0.5, "buste"))
     P.append(("poitrail", "e", ((0, -0.12, 0.6), (0.22, 0.17, 0.25)), "bas", 0.066, 0.55, "buste"))
     if not OS:
         P.append(("corps", "e", ((0, 0.06, 0.52), (0.3, 0.31, 0.4)), "dos", 0.044, 0.3, "bassin"))
     for s in (-1, 1):
         k = "-" if s < 0 else "+"
-        P.append(("cuisse", "e", ((s * 0.19, 0.14, 0.22), (0.17, 0.27, 0.21)), "dos", 0.042, 0.3, "cuisse" + k))
+        cu = pose_def(C).get("cuisse", 1.0) if OS else 1.0
+        P.append(("cuisse", "e", ((s * 0.19, 0.14, 0.22), (0.17 * cu, 0.27 * cu, 0.21 * cu)), "dos", 0.042, 0.3, "cuisse" + k))
         if OS:
             # la patte avant en deux (bras, avant-bras) et le jarret caché dans la cuisse quand il est assis
             S, E, W = j_epaule(s), j_coude(s), j_poignet(s)
             P.append(("patte", "c", (S, E, 0.078, 0.071), "bas", 0.024, 0.25, "epaule" + k))
-            P.append(("patte", "c", (E, W, 0.071, 0.064), "bas", 0.024, 0.25, "coude" + k))
-            P.append(("jarret", "c", (j_genou(s), j_talon(s), 0.062, 0.046), "dos", 0.03, 0.3, "jarret" + k))
+            P.append(("patte", "c", (E, W, 0.071, 0.064), "bas", 0.024, 0.25, "coude" + k, "main" + k))
+            P.append(("jarret", "c", (j_genou(s), j_talon(s), 0.062, 0.046), "dos", 0.03, 0.3, "jarret" + k, "pied" + k))
         else:
             P.append(("patte", "c", ((s * 0.112, -0.12, 0.52), (s * 0.108, -0.22, 0.095), 0.078, 0.064), "bas", 0.024, 0.25, "buste"))
         P.append(("pied", "e", ((s * 0.108, -0.275, 0.05), (0.08, 0.1, 0.054)), "avant", 0.016, 0.25, "main" + k))
@@ -955,11 +1490,11 @@ def chat_parties(C):
         for j in range(3):
             P.append(("doigt", "e", ((s * 0.25 + (j - 1) * 0.03, -0.195, 0.027), (0.02, 0.025, 0.025)), "avant", 0.013, 0.2, "pied" + k))
     if OS:
-        q = POSES_SAUT[C["pose"]]["queue"]
+        q = pose_def(C)["queue"]
     else:
         q = [(0, 0.36, 0.14), (0.18, 0.37, 0.06), (0.34, 0.2, 0.052), (0.38, -0.04, 0.052), (0.33, -0.22, 0.056), (0.24, -0.33, 0.075), (0.2, -0.38, 0.11)]
     q = [Vector((x * sx_q, y, z)) for x, y, z in q]
-    P.append(("queue", "q", (q, 0.062, 0.045), "queue", 0.05, 0.45, "bassin"))
+    P.append(("queue", "q", (q, 0.062, 0.045), "queue", 0.05, 0.45, "queue"))
     if OS:
         P = [poser_partie(p, OS) for p in P] + corps_souple(C, OS)
     return P
@@ -968,7 +1503,7 @@ def chat_parties(C):
 def corps_souple(C, OS, n=12):
     """Le corps dans une pose de saut : un tube lisse le long d'une colonne souple (une courbe qui part du bassin et
     arrive au buste), avec l'épaisseur du corps assis. Pas de bourrelets quand il s'étire ou se plie."""
-    vx = POSES_SAUT[C["pose"]].get("ventre", (1.0, 1.0, 1.0))[0]
+    vx = pose_def(C).get("ventre", (1.0, 1.0, 1.0))[0]
     z0, z1 = 0.22, 0.82
     P0 = OS["bassin"] @ Vector((0.0, 0.06, z0))
     P3 = OS["buste"] @ Vector((0.0, 0.06, z1))
@@ -1661,7 +2196,10 @@ def construire_chat(C, cam_monde):
                 def pres(p, decal=0.0):
                     loc, nrm, _, _ = bvh0.find_nearest(Vector(p))
                     return loc + nrm * decal, nrm
-                Mb = C["_os"]["buste"]
+                # il suit le cou : entre le buste et la tête (sinon, chat debout, il fait le tour du poitrail)
+                Ob, Ot = C["_os"]["buste"], C["_os"]["tete"]
+                q = Ob.to_quaternion().slerp(Ot.to_quaternion(), 0.45)
+                Mb = Matrix.Translation(Ob @ c0) @ q.to_matrix().to_4x4() @ Matrix.Translation(-c0)
             Pc = []
             e1, e2, _ = cadre_de(axe, Vector((1, 0, 0)))
             for i in range(96):
@@ -1685,6 +2223,136 @@ def construire_chat(C, cam_monde):
         elif acc == "tricorne":
             tricorne(cadre, TT(C, (0.01, -0.15, 1.275)), C)
     return cadre
+
+
+class Animateur:
+    """Le chat est fabriqué une seule fois, dans une pose de base. Pour chaque image d'une animation, la peau, la
+    fourrure, les yeux, le collier... suivent les os (chaque point suit un mélange des os autour de lui) sans refaire
+    les poils : d'une image à l'autre, la fourrure ne scintille pas. La queue est une chaîne d'os (un par morceau) :
+    elle prend la forme de chaque pose en gardant sa longueur, et ondule."""
+
+    def __init__(self, cadre, C):
+        E = EXPRESSIONS.get(C.get("expr", "ouvert"), {})
+        if "leve" in E:
+            C = dict(C, leve=C.get("leve", 0.0) + E["leve"])
+        self.C = {k: v for k, v in C.items() if k != "_os"}
+        self.OS0 = squelette(self.C)
+        self.parts = chat_parties(dict(self.C, _os=self.OS0))
+        # la queue : ses morceaux, chacun sur son os (partagé avec le suivant, pour que la peau plie en douceur)
+        iq = next(i for i, p in enumerate(self.parts) if p[1] == "q")
+        pq = self.parts[iq]
+        self.Qb = [Vector(v) for v in pq[2][0]]
+        self.nq = len(self.Qb) - 1
+        r0, r1 = pq[2][1], pq[2][2]
+        segs = []
+        for i in range(self.nq):
+            ra, rb = r0 + (r1 - r0) * i / self.nq, r0 + (r1 - r0) * (i + 1) / self.nq
+            segs.append(("queue", "c", (self.Qb[i], self.Qb[i + 1], ra, rb), pq[3], pq[4], pq[5], f"queue{i}", f"queue{min(i + 1, self.nq - 1)}"))
+        self.parts = self.parts[:iq] + segs + self.parts[iq + 1:]
+        self.OS0 = dict(self.OS0, **{f"queue{i}": Matrix.Identity(4) for i in range(self.nq)})
+        self.noms = sorted(self.OS0)
+        self.cadre = cadre
+        bpy.context.view_layer.update()
+        self.Mc = np.array(cadre.matrix_world)
+        Mci = np.linalg.inv(self.Mc)
+        a_faire, vus = list(cadre.children), []
+        while a_faire:   # les parents avant les enfants
+            o = a_faire.pop(0)
+            vus.append(o)
+            a_faire += list(o.children)
+        self.objets = []
+        for o in vus:
+            A = Mci @ np.array(o.matrix_world)
+            if o.type == "MESH" and o.name.endswith("-peau"):
+                n = len(o.data.vertices)
+                co = np.empty(n * 3, np.float32)
+                o.data.vertices.foreach_get("co", co)
+                P = co.reshape(-1, 3).astype(np.float64) @ A[:3, :3].T + A[:3, 3]
+                self.objets.append(("peau", o, A, P, self.poids(P), None))
+            elif o.type == "CURVES":
+                at = o.data.attributes["position"]
+                n = len(at.data)
+                co = np.empty(n * 3, np.float32)
+                at.data.foreach_get("vector", co)
+                P = co.reshape(-1, 3).astype(np.float64) @ A[:3, :3].T + A[:3, 3]
+                off = np.empty(len(o.data.curves) + 1, np.int32)
+                o.data.curve_offset_data.foreach_get("value", off)
+                quel = np.repeat(np.arange(len(off) - 1), np.diff(off))   # la courbe de chaque point
+                self.objets.append(("courbes", o, A, P, self.poids(P[off[:-1]]), quel))
+            elif o.type == "MESH":
+                n = len(o.data.vertices)
+                co = np.empty(n * 3, np.float32)
+                o.data.vertices.foreach_get("co", co)
+                c = (co.reshape(-1, 3).mean(axis=0) if n else np.zeros(3)) @ A[:3, :3].T + A[:3, 3]
+                self.objets.append(("rigide", o, np.array(o.matrix_world), None, self.poids(c[None, :]), None))
+
+    def poids(self, P):
+        """(n, os) : le mélange des os pour chaque point (les formes les plus proches comptent le plus). La queue et le
+        reste du corps ne se mélangent pas (sauf à la racine de la queue) : quand le bout de la queue est posé près
+        d'une patte, la patte qui se lève n'emporte pas la queue (et la queue qui bouge n'emporte pas la patte)."""
+        D = distances(self.parts, P)
+        q = np.array([p[0] == "queue" for p in self.parts])
+        racine = np.array([p[0] == "queue" and p[6] == "queue0" for p in self.parts])
+        proche = D.argmin(axis=1)
+        dans_queue = q[proche] & ~racine[proche]
+        hors = np.where(dans_queue[:, None], ~q[None, :], q[None, :] & ~racine[None, :]) & ~racine[proche][:, None]
+        D = np.where(hors, np.inf, D)
+        W = np.exp(-(D - D.min(axis=1, keepdims=True)) / 0.02)
+        W /= W.sum(axis=1, keepdims=True)
+        Wo = np.zeros((len(P), len(self.noms)))
+        ix = {n: i for i, n in enumerate(self.noms)}
+        for i, p in enumerate(self.parts):
+            if p[1] == "c" and len(p) > 7:   # une forme entre deux os : partagée selon la place le long de la forme
+                a, b = np.array(tuple(p[2][0])), np.array(tuple(p[2][1]))
+                t = np.clip(((P - a) @ (b - a)) / max(1e-9, (b - a) @ (b - a)), 0, 1)
+                Wo[:, ix[p[6]]] += W[:, i] * (1 - t)
+                Wo[:, ix[p[7]]] += W[:, i] * t
+            else:
+                Wo[:, ix[p[6]]] += W[:, i]
+        return Wo
+
+    def os_pose(self, pose):
+        """Les os d'une pose, avec ceux de la queue (sa forme dans la pose, à la longueur de la queue fabriquée)."""
+        OS = squelette(dict(self.C, pose=pose))
+        po = pose_def({"pose": pose})
+        sx = self.C["queue"]
+        q = _queue7(po["queue"]) if len(po["queue"]) != self.nq + 1 else po["queue"]
+        Qt = [OS["queue"] @ Vector((x * sx, y, z)) for x, y, z in q]
+        N = [Qt[0]]
+        for i in range(self.nq):
+            N.append(N[-1] + (Qt[i + 1] - Qt[i]).normalized() * (self.Qb[i + 1] - self.Qb[i]).length)
+        for i in range(self.nq):
+            OS[f"queue{i}"] = _vers(self.Qb[i], self.Qb[i + 1], N[i], N[i + 1])
+        return OS
+
+    def poser(self, pose, rot=None):
+        OS = self.os_pose(pose)
+        Dm = np.stack([np.array(OS[n] @ self.OS0[n].inverted()) for n in self.noms])
+        Mc = self.Mc
+        if rot is not None:   # le chat entier tourne sur place (son cadre), le reste le suit
+            self.cadre.matrix_world = Matrix.Translation((self.C["x"], self.C["y"], 0.0)) @ Matrix.Rotation(rot, 4, "Z")
+            bpy.context.view_layer.update()
+            Mc = np.array(self.cadre.matrix_world)
+        for genre, o, A, P, W, quel in self.objets:
+            M = np.einsum("nb,bij->nij", W, Dm)
+            if genre == "rigide":   # (le mélange des os, redressé : l'objet garde sa forme)
+                Mr = M[0].copy()
+                U, _, Vt = np.linalg.svd(Mr[:3, :3])
+                Mr[:3, :3] = U @ Vt
+                o.matrix_world = Matrix((Mc @ Mr @ np.linalg.inv(self.Mc) @ A).tolist())
+                continue
+            if genre == "courbes":
+                M = M[quel]
+            Q = np.einsum("nij,nj->ni", M[:, :3, :3], P) + M[:, :3, 3]
+            Ai = np.linalg.inv(A)
+            Q = (Q @ Ai[:3, :3].T + Ai[:3, 3]).astype(np.float32).reshape(-1)
+            if genre == "peau":
+                o.data.vertices.foreach_set("co", Q)
+                o.data.update()
+            else:
+                o.data.attributes["position"].data.foreach_set("vector", Q)
+                o.data.update_tag()
+        bpy.context.view_layer.update()
 
 
 def tricorne(cadre, centre, C):
@@ -2097,6 +2765,115 @@ def scene_sprite(nom, expr, angle, taille=900, pose=None):
     return f"sprite-{nom}-{expr}-{angle}.png"
 
 
+# ---------------------------------------------------------------- la vie des chats : la scène « ligne »
+# Les chats posés sur une ligne (le bas du site, le bas de l'écran dans OBS), rendus un par un, fond transparent avec
+# leur ombre au sol, dans une lumière de studio avec les reflets rose et violet du site. Le cadrage est serré autour
+# du chat (LIGNE_COTE), toujours le même : le site garde la même échelle pour toutes les images.
+LIGNE_CIBLE = Vector((0.0, 0.0, 0.62))
+LIGNE_DIST = 13.0
+LIGNE_PENTE = math.radians(8.0)            # la caméra regarde un peu d'en haut
+LIGNE_COTE = 2.6                           # la largeur filmée autour d'un chat (m)
+LIGNE_PX = 640                             # en pixels
+TV_ROT = {"nala": math.pi - 0.35, "simba": math.pi + 0.35}      # de dos, chacun tourné vers la télé
+TV_PLACE = {"tele": (0.0, 1.5), "nala": (-0.9, 0.0), "simba": (0.9, 0.0)}
+ECRAN = (-0.4, 0.24, 0.25, 0.75)           # l'écran de la télé : x de, x à, z de, z à (sur sa face avant)
+
+
+def ligne_camera(cible=LIGNE_CIBLE):
+    return Vector(cible) + Vector((0.0, -math.cos(LIGNE_PENTE), math.sin(LIGNE_PENTE))) * LIGNE_DIST
+
+
+def lumiere_ligne(tele=None):
+    """La lumière : le studio (avec le sol qui attrape les ombres), les reflets rose et violet, une flaque chaude.
+    tele : la place de la télé (sa lueur éclaire le chat de face)."""
+    B.studio3(0.0, 0.85, 1.2, sol_z=0.0)
+    if "dessus" in bpy.data.objects:
+        bpy.data.objects["dessus"].data.energy *= 0.6
+    projecteur("aura-violet", (-2.4, 2.8, 2.6), (-0.6, 0.0, 0.8), 2600, math.radians(48), (0.6, 0.42, 1.0))
+    projecteur("aura-rose", (2.5, 2.8, 2.6), (0.6, 0.0, 0.8), 2600, math.radians(48), (1.0, 0.42, 0.75))
+    B.lampe("reflet", (0.2, -6.5, 2.6), (0.0, 0.0, 0.9), 140, 1.2, (1.0, 1.0, 1.0))
+    B.lampe("chaleur", (0.0, -0.5, 3.4), (0.0, 0.0, 0.0), 260, 3.0, (1.0, 0.82, 0.62))
+    if tele is not None:
+        B.lampe("tele", tele, (0.0, 0.0, 0.7), 240, 0.8, (0.72, 0.82, 1.0))
+    fond_sombre("#120a20", 0.8)
+
+
+def tele_modele():
+    """Une petite télé à l'ancienne (inventée) : un boîtier violet aux coins ronds, l'écran bombé qui luit, deux
+    boutons dorés et une grille, quatre petits pieds, deux antennes avec des boules roses."""
+    corps = mat_simple("tele-corps", "#4a2f86", rough=0.35, coat=0.6)
+    cadre_ = mat_simple("tele-cadre", "#26183f", rough=0.45, coat=0.3)
+    ecran = mat_simple("tele-ecran", "#1d2a63", rough=0.08, coat=1.0, lumiere=1.6)
+    or_ = mat_simple("tele-or", "#e0ad4a", rough=0.25, metal=1.0)
+    rose = mat_simple("tele-rose", "#ff5fb4", rough=0.3, coat=0.8, lumiere=0.4)
+    pied = mat_simple("tele-pied", "#2b1d33", rough=0.5)
+    for x in (-0.38, 0.38):
+        for y in (-0.22, 0.22):
+            V, F = tube([Vector((x, y, 0.0)), Vector((x * 1.04, y * 1.04, 0.12))], [0.028, 0.022], 16)
+            creer("tele-pied", V, F, pied, sub=1)
+    boite("tele-boitier", (0.0, 0.0, 0.5), (1.02, 0.7, 0.78), corps, biseau=0.09)
+    boite("tele-facade", (0.0, -0.352, 0.5), (0.96, 0.02, 0.72), cadre_, biseau=0.03)
+    x0, x1, z0, z1 = ECRAN
+    boite("tele-ecran", ((x0 + x1) / 2, -0.366, (z0 + z1) / 2), (x1 - x0, 0.016, z1 - z0), ecran, biseau=0.045)
+    for z in (0.66, 0.5):   # les deux boutons
+        V, F = tube([Vector((0.36, -0.36, z)), Vector((0.36, -0.4, z))], [0.05, 0.045], 24)
+        creer("tele-bouton", V, F, or_, sub=1)
+    for i in range(4):     # la grille du haut-parleur
+        boite("tele-grille", (0.36, -0.364, 0.27 + i * 0.035), (0.13, 0.01, 0.012), or_, biseau=0.004)
+    ellipsoide_ob = creer("tele-dome", *ellipsoide(Vector((0.0, 0.04, 0.89)), (0.1, 0.08, 0.06)), cadre_, sub=1)
+    for s in (-1, 1):      # les antennes
+        bout = Vector((s * 0.34, 0.1, 1.45))
+        V, F = tube([Vector((s * 0.03, 0.04, 0.9)), bout], [0.012, 0.008], 12)
+        creer("tele-antenne", V, F, or_, sub=1)
+        creer("tele-boule", *ellipsoide(bout, (0.04, 0.04, 0.04)), rose, sub=1)
+    creer("tele-voyant", *ellipsoide(Vector((0.36, -0.37, 0.18)), (0.016, 0.01, 0.016)), mat_simple("tele-voyant", "#ff2a55", lumiere=6.0), sub=1)
+    return ellipsoide_ob
+
+
+def scene_vie_chat(nom, groupe, final=True, seulement=None):
+    """Un chat sur la ligne, fond transparent avec son ombre, pour chaque image d'un groupe d'animations (seulement :
+    quelques images (anim, n°), pour un essai)."""
+    g = vie_travaux()[groupe]
+    sc = B.scene_neuve()
+    Q.update(voxel=0.0062 if final else 0.009, poils=1.0 if final else 0.25, rayon=1.0 if final else 1.6, touffes=240 if final else 100)
+    tele = None
+    if g.get("tele"):
+        (tx, ty), (cx, cy) = TV_PLACE["tele"], TV_PLACE[nom]
+        tele = (tx - cx, ty - cy, 0.75)
+    lumiere_ligne(tele)
+    cam = ligne_camera()
+    r0 = TV_ROT[nom] if g.get("tele") else g["images"][0][3]
+    C = dict(CHATS[nom], x=0.0, y=0.0, expr=g["expr"], rot=r0, pose=dict(g["base"], expr=g["expr"]))
+    cadre = construire_chat(C, cam)
+    anim_ = Animateur(cadre, C)
+    px = LIGNE_PX if final else LIGNE_PX // 2
+    camera(cam, LIGNE_CIBLE, px, px, math.degrees(2 * math.atan(LIGNE_COTE / 2 / LIGNE_DIST)))
+    sc.cycles.samples = 72 if final else 24
+    sc.render.film_transparent = True
+    fin = "" if final else "-apercu"
+    return [(lambda p=pose, r=(r0 if g.get("tele") else rot): anim_.poser(p, r), f"vie-{nom}-{anim}-{i}{fin}.png")
+            for anim, i, pose, rot in g["images"] if seulement is None or (anim, i) in seulement]
+
+
+def scene_tele(final=True):
+    """La télé seule (fond transparent avec son ombre), et la place de son écran dans l'image (tele.json)."""
+    from bpy_extras.object_utils import world_to_camera_view
+    sc = B.scene_neuve()
+    lumiere_ligne()
+    tele_modele()
+    cam = ligne_camera()
+    px = LIGNE_PX if final else LIGNE_PX // 2
+    camera(cam, LIGNE_CIBLE, px, px, math.degrees(2 * math.atan(LIGNE_COTE / 2 / LIGNE_DIST)))
+    sc.cycles.samples = 160 if final else 32
+    sc.render.film_transparent = True
+    bpy.context.view_layer.update()
+    x0, x1, z0, z1 = ECRAN
+    coins = [world_to_camera_view(sc, sc.camera, Vector(p)) for p in ((x0, -0.375, z1), (x1, -0.375, z1), (x1, -0.375, z0), (x0, -0.375, z0))]
+    with open(os.path.join(SORTIE, "tele.json"), "w", encoding="utf-8") as f:
+        json.dump({"ecran": [[round(c.x * px, 1), round((1 - c.y) * px, 1)] for c in coins], "taille": px}, f)
+    return "vie-tele.png" if final else "vie-tele-apercu.png"
+
+
 def scene_arbre(piece):
     """Les morceaux de l'arbre à chats du site : un poteau en sisal (raccordable en hauteur) et une plateforme en peluche."""
     sc = B.scene_neuve()
@@ -2183,7 +2960,16 @@ def principal():
     travaux = []
     for travail in TRAVAUX:   # « sauts:tous » (ou sauts:nala) : toutes les poses de saut, vers la gauche et vers la droite
         bout = travail.split(":")
-        if bout[0] == "sauts":
+        if bout[0] == "vie" and len(bout) > 2 and bout[2] == "tout":   # vie:<chat>:tout[:apercu]
+            travaux += [f"vie:{bout[1]}:{g}" + (":apercu" if bout[-1] == "apercu" else "") for g in range(len(vie_travaux()))]
+        elif bout[0] == "vieimg":   # vieimg:<chat>:<anim>:<n°,n°,...> : quelques images, pour un essai
+            groupes = {}
+            for gi, g in enumerate(vie_travaux()):
+                for a, i, *_ in g["images"]:
+                    if a == bout[2] and str(i) in bout[3].split(","):
+                        groupes.setdefault(gi, []).append(i)
+            travaux += [f"vieimg:{bout[1]}:{bout[2]}:{','.join(map(str, l))}:{gi}" for gi, l in groupes.items()]
+        elif bout[0] == "sauts":
             for chat in (("nala", "simba") if bout[1] == "tous" else (bout[1],)):
                 travaux += [f"saut:{chat}:{pose}:{angle}" for pose in POSES_SAUT for angle in ("gauche", "droite")]
         else:
@@ -2198,6 +2984,11 @@ def principal():
                 nom = scene_sprite(bout[1], bout[2], bout[3], int(bout[4]) if len(bout) > 4 else 900)
             elif bout[0] == "saut":   # saut:<chat>:<pose>:<angle>  (pose : elan, monte, descend, recep)
                 nom = scene_sprite(bout[1], "ouvert", bout[3], int(bout[4]) if len(bout) > 4 else 900, pose=bout[2])
+            elif bout[0] == "vieimg":
+                nom = scene_vie_chat(bout[1], int(bout[4]), True, {(bout[2], int(i)) for i in bout[3].split(",")})
+            elif bout[0] == "vie":   # vie:tele[:apercu]  |  vie:<chat>:<n° du groupe>[:apercu]
+                apercu = bout[-1] == "apercu"
+                nom = scene_tele(not apercu) if bout[1] == "tele" else scene_vie_chat(bout[1], int(bout[2]), not apercu)
             else:
                 nom = scene_arbre(bout[1])
             sc = bpy.context.scene
@@ -2209,10 +3000,15 @@ def principal():
             sc.cycles.adaptive_threshold = 0.01
             sc.cycles.max_bounces = 12
             sc.cycles.transmission_bounces = 14
-            sc.render.filepath = os.path.join(SORTIE, nom)
-            note(f"rendu {nom}")
-            bpy.ops.render.render(write_still=True)
-            INFO.setdefault("fichiers", []).append([nom, round(time.time() - t0, 1)])
+            for avant, nom_ in ([(None, nom)] if isinstance(nom, str) else nom):   # une ou plusieurs images
+                if bout[-1] == "garder" and os.path.exists(os.path.join(SORTIE, nom_)):
+                    continue
+                if avant:
+                    avant()
+                sc.render.filepath = os.path.join(SORTIE, nom_)
+                note(f"rendu {nom_}")
+                bpy.ops.render.render(write_still=True)
+                INFO.setdefault("fichiers", []).append([nom_, round(time.time() - t0, 1)])
         except Exception:
             import traceback
             INFO.setdefault("erreurs", []).append([travail, traceback.format_exc()[-3000:]])

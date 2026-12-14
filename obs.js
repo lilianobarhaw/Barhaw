@@ -39,6 +39,8 @@
 // LA PAGE DES EFFETS : ?effets (et l'ancienne adresse ?bonk), une seule source pour le BONK (une récompense de points de
 // chaîne : un marteau gonflable tombe sur la tête du streamer) et « !replay » (les dernières secondes au ralenti, par la
 // télécommande d'OBS) ; envoyés par le bot, dans toutes les scènes : js/obs-effets.js. ?essai=effets, ?essai=bonk, ?essai=replay.
+// NALA ET SIMBA : ?chats=debut|pause|fin (les deux mascottes vivent en bas de l'écran de début, de pause ou de fin ;
+// ?taille=, ?sol= ; js/obs-chats.js) · ?essai=chats : comme ?chats=debut.
 // LES SONS QUI FONT PEUR : ?peur=<chaîne> (une récompense de points de chaîne → un son dans le micro du jeu, par OBS et un
 // câble audio virtuel : js/obs-peur.js) ; rien à l'écran. ?essai=peur : un son toutes les 8 s, pour régler le câble.
 (() => {
@@ -62,6 +64,12 @@
   if (P.has("chat") || ESSAI === "chat") {
     document.documentElement.classList.add("w-chat");
     import("/js/obs-chat.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
+    return;
+  }
+  // NALA ET SIMBA (les mascottes) en bas des écrans de début, de pause et de fin : ?chats=debut|pause|fin (js/obs-chats.js)
+  if (P.has("chats") || ESSAI === "chats") {
+    document.documentElement.classList.add("w-chats");
+    import("/js/obs-chats.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
     return;
   }
   if (P.has("party") || ESSAI === "party") {
