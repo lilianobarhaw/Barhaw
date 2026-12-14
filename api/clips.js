@@ -40,7 +40,8 @@ export async function POST(req) {
     corps.ips = d.ips === 60 ? 60 : 30;
   }
   if (quoi === "fabriquer" || quoi === "auto") {
-    // la coupe intelligente et les zooms sont cochés au départ, couper les blancs non
+    // la coupe intelligente et les zooms sont cochés au départ ; « Couper les blancs et les « euh » » aussi depuis le bot 1.59.0
+    // (la page l'envoie cochée ; une vieille page qui ne l'envoie pas garde l'ancien réglage : non)
     corps.zoom = d.zoom !== false;
     corps.blancs = d.blancs === true;
     corps.son = d.son !== false; // la musique et les bruitages proposés par le bot (le clip sort aussi sans)
