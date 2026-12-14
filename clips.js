@@ -109,7 +109,7 @@
       const a = v.analyse;
       const statut = v.enCours ? el("span", { class: "at-pastille rose", text: "En live" })
         : !a ? el("span", { class: "at-pastille", text: "Pas encore analysé" })
-        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s" : ""} trouvés${a.ia ? " · 🧠 écoutés par l'IA" : ""}` })
+        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s" : ""} trouvés${a.ia ? (a.vue ? " · 🧠 écoutés et regardés par l'IA" : " · 🧠 écoutés par l'IA") : ""}` })
         : a.etat === "erreur" ? el("span", { class: "at-pastille attention", text: "Analyse ratée" })
         : el("span", { class: "at-pastille", text: a.etat === "file" ? "En attente d'analyse" : `Analyse… ${a.avance} %` });
       return el("button", { type: "button", class: "carte at-live", "aria-pressed": String(etat.vod === v.vod), onclick: () => choisirLive(v.vod) },
@@ -179,22 +179,22 @@
     });
     const liste = el("ol", { class: "at-moments" }, a.moments.map((m, i) => el("li", { class: `carte at-moment${etat.moment === i ? " choisi" : ""}` },
       el("span", { class: "at-note", "aria-label": `Note ${m.note} sur 100` }, String(m.note), el("small", { text: "/100" })),
-      el("span", { class: "at-moment-temps", text: `n°${i + 1} · ${temps(m.debut)} → ${temps(m.fin)}` }),
+      el("span", { class: "at-moment-temps", text: `n°${i + 1} · ${temps(m.debut)} → ${temps(m.fin)} · ${Math.round(m.fin - m.debut)} s` }),
       m.titre ? el("strong", { class: "at-moment-titre", text: m.titre }) : null,
-      el("ul", { class: "at-raisons" }, m.raisons.map((r) => el("li", { class: r.type === "ia" ? "ia" : null, text: r.texte }))),
+      el("ul", { class: "at-raisons" }, m.raisons.map((r) => el("li", { class: ["ia", "image", "coupe"].includes(r.type) ? "ia" : null, text: r.texte }))),
       m.extrait ? el("p", { class: "at-extrait", text: `« ${m.extrait} »` }) : null,
       el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Faire ce clip", onclick: () => choisirMoment(i) })))));
     // les meilleurs d'un coup : la D.A. Barhaw, la cam en haut si elle est placée, la coupe intelligente et les zooms
     const paquet = el("div", { class: "carte at-paquet" },
       el("div", {},
         el("strong", { text: "Les meilleurs d'un coup" }),
-        el("p", { class: "at-aide", text: "Le bot fabrique les meilleurs moments de ce live, sans ceux que tu as déjà faits : coupe sur les phrases, zooms sur les cris, ta D.A. en sous-titres." })),
+        el("p", { class: "at-aide", text: `Le bot fabrique les meilleurs moments de ce live, sans ceux que tu as déjà faits : ${a.coupes ? "coupés au bon endroit par l'IA" : "coupe sur les phrases"}, zooms sur les cris, ta D.A. en sous-titres.` })),
       el("div", { class: "fm-actions" }, [3, 5].map((nb) => el("button", { type: "button", class: `btn ${nb === 3 ? "btn-plein" : "btn-contour"} btn-petit`, text: `Les ${nb} meilleurs`, onclick: (e) => fabriquerPaquet(nb, e.currentTarget) }))),
       el("div", { id: "at-paquet-msg" }));
     vider(boite,
       frise,
       el("div", { class: "at-frise-legende" }, el("span", { text: "0:00" }), el("span", { text: `${a.moments.length} moment${a.moments.length > 1 ? "s" : ""} · ${a.clipsViewers} clip${a.clipsViewers > 1 ? "s" : ""} des viewers${a.chatCompte ? "" : " · chat pas compté pour ce live"}` }), el("span", { text: temps(a.duree) })),
-      a.ia ? el("p", { class: "at-aide at-ia-note", text: "🧠 L'IA a écouté ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis." }) : null,
+      a.ia ? el("p", { class: "at-aide at-ia-note", text: `🧠 L'IA a ${a.vue ? "écouté et regardé" : "écouté"} ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis.${a.coupes ? ` Elle a aussi coupé ${a.coupes > 1 ? `${a.coupes} moments` : "un moment"} au bon endroit : du début de l'histoire à juste après la chute.` : ""}` }) : null,
       a.moments.length ? paquet : null,
       a.moments.length ? liste : el("p", { class: "carte at-vide", text: "Aucun moment ne sort du lot sur ce live. Tu peux quand même faire un clip à la main." }),
       el("div", { class: "fm-actions", style: "margin-top:14px" },
@@ -739,7 +739,9 @@
         el("span", { class: `at-pastille ${m.sousTitres ? "ok" : "attention"}`, text: m.sousTitres ? `✓ Sous-titres (${m.modele})` : "Sous-titres : lance installer-clips.sh" }),
         el("span", { class: `at-pastille ${m.telechargements ? "ok" : "attention"}`, text: m.telechargements ? "✓ Adresse sécurisée" : "Adresse sécurisée : lance installer-mer.sh" }),
         el("span", { class: `at-pastille ${m.ia ? "ok" : ""}`, text: m.ia ? "✓ Titres par l'IA" : "Titres : sans IA" }),
-        el("span", { class: `at-pastille ${m.iaMoments ? "ok" : ""}`, text: m.iaMoments ? "✓ L'IA écoute les moments" : "L'IA n'écoute pas les moments (CLE_IA et sous-titres)" })),
+        el("span", { class: `at-pastille ${m.iaMoments ? "ok" : ""}`, text: !m.iaMoments ? "L'IA n'écoute pas les moments (CLE_IA et sous-titres)"
+          : m.iaVoit ? (m.iaEcoute ? "✓ L'IA écoute, regarde et coupe les moments" : "✓ L'IA regarde et coupe les moments (sans sous-titres, elle n'écoute pas)")
+          : "✓ L'IA écoute les moments" })),
       d.file.length ? el("ol", { class: "at-file" }, d.file.map((j) => el("li", { text: `${j.enCours ? "▶" : "⏳"} ${j.type === "analyse" ? "Analyse" : "Clip"} · ${j.quoi}${j.enCours ? ` · ${j.avance} %` : ""}` })))
         : el("p", { class: "at-aide", text: "Rien dans la file d'attente." }));
     const so = d.sons;
