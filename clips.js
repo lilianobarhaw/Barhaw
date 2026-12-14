@@ -731,7 +731,7 @@
       el("label", { class: "at-champ" }, el("span", { text: "Clips par jour pour chaque clippeur (toi : sans limite)" }),
         el("div", { class: "at-ligne" }, parJour, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer", onclick: async () => { const x = await appeler("reglages", { parJour: Math.round(Number(parJour.value)) }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } }))),
       el("label", { class: "at-case" }, autoAnalyse,
-        el("span", {}, el("strong", { text: "Analyser les nouveaux lives tout seul" }), el("small", { text: "Toutes les 15 min, le bot analyse chaque live fini des chaînes autorisées : les moments sont prêts quand les clippeurs arrivent." }))),
+        el("span", {}, el("strong", { text: "Analyser mes lives tout seul" }), el("small", { text: "Dès qu'un de tes lives est fini, le bot l'analyse (il regarde toutes les 5 min) : tes moments sont prêts sans rien faire. Les lives de tes potes sont analysés seulement quand quelqu'un clique sur « Analyser »." }))),
       el("label", { class: "at-champ" }, el("span", { text: "Après chacun de tes lives, tes meilleurs moments montés tout seuls (0 pour arrêter)" }),
         el("div", { class: "at-ligne" }, autoClips, el("span", { class: "at-aide", text: "clips, puis un message privé quand ils sont prêts" }))),
       el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer le tout automatique", onclick: async () => { const x = await appeler("reglages", { autoAnalyse: autoAnalyse.checked, autoClips: Math.max(0, Math.min(10, Math.round(Number(autoClips.value) || 0))) }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } })),
