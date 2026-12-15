@@ -146,6 +146,10 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-moment-titre { font-family: var(--fort); font-size: 15.5px; line-height: 1.25; }
 .at-raisons li.ia { border-color: var(--violet-clair); color: var(--papier); background: rgba(176, 123, 255, 0.22); }
 .at-extrait { margin: 0 0 4px; font-size: 13px; line-height: 1.4; color: var(--brume); font-style: italic; overflow-wrap: anywhere; }
+/* (bot 1.61.0) l'accroche que l'IA a déjà écrite pour ce moment */
+.at-accroche-pret { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 0 4px; font-size: 13px; line-height: 1.35; }
+.at-accroche-pret span { color: var(--brume); font-size: 12px; }
+.at-accroche-pret strong { color: var(--papier); letter-spacing: 0.02em; overflow-wrap: anywhere; }
 .at-ia-note { margin: 10px 0 0; }
 .at-paquet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 14px 16px; margin: 12px 0; border-color: var(--rose); }
 .at-paquet > div:first-child { flex: 1 1 280px; }
