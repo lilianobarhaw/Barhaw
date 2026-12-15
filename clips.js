@@ -96,7 +96,7 @@
       const a = v.analyse;
       const statut = v.enCours ? el("span", { class: "at-pastille rose", text: "En live" })
         : !a ? el("span", { class: "at-pastille", text: "Pas encore analysé" })
-        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s" : ""} trouvés${a.lu ? " · 📖 tout le live lu par l'IA" : a.ia ? (a.vue ? " · 🧠 écoutés et regardés par l'IA" : " · 🧠 écoutés par l'IA") : ""}` })
+        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s trouvés" : " trouvé"}${a.lu ? " · 📖 tout le live lu par l'IA" : a.ia ? (a.vue ? " · 🧠 écoutés et regardés par l'IA" : " · 🧠 écoutés par l'IA") : ""}` })
         : a.etat === "erreur" ? el("span", { class: "at-pastille attention", text: "Analyse arrêtée" })
         : a.etat === "attente" ? el("span", { class: "at-pastille", text: "Analyse en pause, elle reprend toute seule" })
         : el("span", { class: "at-pastille", text: a.etat === "file" ? "En attente d'analyse" : `Analyse… ${a.avance} %` });
@@ -183,6 +183,10 @@
     vider(boite,
       frise,
       el("div", { class: "at-frise-legende" }, el("span", { text: "0:00" }), el("span", { text: `${a.moments.length} moment${a.moments.length > 1 ? "s" : ""} · ${a.clipsViewers} clip${a.clipsViewers > 1 ? "s" : ""} des viewers${a.chatCompte ? "" : " · chat pas compté pour ce live"}` }), el("span", { text: temps(a.duree) })),
+      a.plafond ? el("p", { class: "at-aide at-ia-note", text: a.niveau === "econome" ? "💸 Plafond de l'IA du mois : un modèle moins cher a lu le live, et Sonnet a quand même choisi et coupé les meilleurs moments."
+        : a.niveau === "lecture" ? "💸 Plafond de l'IA du mois : l'IA a lu le live, sans regarder ni couper les meilleurs moments (pas d'accroche ni de hook prêts)."
+        : a.niveau === "gratuit" ? "💸 Plafond de l'IA du mois atteint : ces moments ont été trouvés sans l'IA, avec le son, le chat et les clips des viewers."
+        : "💸 Le plafond de l'IA du mois a arrêté l'analyse en route : une partie du live n'a pas été lue." }) : null,
       a.lu ? el("p", { class: "at-aide at-ia-note", text: `📖 L'IA a lu tout le live${a.motsLive ? ` (${a.motsLive.toLocaleString("fr-FR")} mots)` : ""}, même les passages calmes, puis ${a.vue ? "regardé et " : ""}coupé les meilleurs moments. L'accroche, les mots forts et le hook de chaque clip sont déjà prêts : tes clips sortent plus vite.${Number.isFinite(a.cout) ? ` Coût de l'IA pour ce live : ${a.cout.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $.` : ""}` })
         : a.ia ? el("p", { class: "at-aide at-ia-note", text: `🧠 L'IA a ${a.vue ? "écouté et regardé" : "écouté"} ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis.${a.coupes ? ` Elle a aussi coupé ${a.coupes > 1 ? `${a.coupes} moments` : "un moment"} au bon endroit : du début de l'histoire à juste après la chute.` : ""}` }) : null,
       a.moments.length ? paquet : null,
@@ -610,8 +614,20 @@
     const autoAnalyse = el("input", { type: "checkbox", checked: auto.analyse !== false });
     const autoClips = el("input", { class: "at-texte", type: "number", min: 0, max: 10, value: auto.clips ?? 5, style: "width:90px;flex:none" });
     const m = d.moteur || {};
+    // (bot 1.62.0) le plafond de toute l'IA du mois : l'atelier et l'IA du chat ensemble
+    const b = d.budget;
+    const usd = (x) => `${(Number(x) || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+    const part = b?.plafond ? Math.min(100, Math.round((100 * b.total) / b.plafond)) : 0;
+    const blocBudget = b?.plafond ? el("div", { class: "at-budget" },
+      el("p", {}, el("strong", { text: `L'IA ce mois-ci : ${usd(b.total)} sur ${usd(b.plafond)}` }), el("span", { class: "at-aide", text: ` (l'atelier ${usd(b.atelier)}, le chat ${usd(b.chat)})` })),
+      el("div", { class: `at-barre${b.atteint ? " pleine" : ""}`, role: "progressbar", "aria-label": "Le plafond de l'IA du mois", "aria-valuenow": part, "aria-valuemin": 0, "aria-valuemax": 100 }, el("i", { style: `width:${part}%` })),
+      el("p", { class: "at-aide", text: b.atteint
+        ? "Plafond atteint : jusqu'au 1er du mois, les moments sont trouvés sans l'IA et le chat répond avec ses répliques toutes prêtes."
+        : "Quand il reste peu, un modèle moins cher lit les lives (Sonnet choisit toujours les meilleurs moments). Les lives des potes ne prennent pas les 30 derniers pour cent : ils sont gardés pour les tiens." }))
+      : null;
     const carteReglages = el("div", { class: "carte" },
       el("h3", { text: "Réglages et file d'attente" }),
+      blocBudget,
       el("label", { class: "at-champ" }, el("span", { text: "Clips par jour pour chaque clippeur (toi : sans limite)" }),
         el("div", { class: "at-ligne" }, parJour, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer", onclick: async () => { const x = await appeler("reglages", { parJour: Math.round(Number(parJour.value)) }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } }))),
       el("label", { class: "at-case" }, autoAnalyse,

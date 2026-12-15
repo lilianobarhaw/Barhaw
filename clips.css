@@ -146,6 +146,10 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-moment-titre { font-family: var(--fort); font-size: 15.5px; line-height: 1.25; }
 .at-raisons li.ia { border-color: var(--violet-clair); color: var(--papier); background: rgba(176, 123, 255, 0.22); }
 .at-extrait { margin: 0 0 4px; font-size: 13px; line-height: 1.4; color: var(--brume); font-style: italic; overflow-wrap: anywhere; }
+/* (bot 1.62.0) le plafond de l'IA du mois, dans l'admin */
+.at-budget { margin: 0 0 14px; }
+.at-budget p { margin: 0 0 6px; }
+.at-barre.pleine i { background: #ff6b6b; }
 /* (bot 1.61.0) l'accroche que l'IA a déjà écrite pour ce moment */
 .at-accroche-pret { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 0 4px; font-size: 13px; line-height: 1.35; }
 .at-accroche-pret span { color: var(--brume); font-size: 12px; }
