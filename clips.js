@@ -96,8 +96,9 @@
       const a = v.analyse;
       const statut = v.enCours ? el("span", { class: "at-pastille rose", text: "En live" })
         : !a ? el("span", { class: "at-pastille", text: "Pas encore analysé" })
-        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s" : ""} trouvés${a.ia ? (a.vue ? " · 🧠 écoutés et regardés par l'IA" : " · 🧠 écoutés par l'IA") : ""}` })
-        : a.etat === "erreur" ? el("span", { class: "at-pastille attention", text: "Analyse ratée" })
+        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s" : ""} trouvés${a.lu ? " · 📖 tout le live lu par l'IA" : a.ia ? (a.vue ? " · 🧠 écoutés et regardés par l'IA" : " · 🧠 écoutés par l'IA") : ""}` })
+        : a.etat === "erreur" ? el("span", { class: "at-pastille attention", text: "Analyse arrêtée" })
+        : a.etat === "attente" ? el("span", { class: "at-pastille", text: "Analyse en pause, elle reprend toute seule" })
         : el("span", { class: "at-pastille", text: a.etat === "file" ? "En attente d'analyse" : `Analyse… ${a.avance} %` });
       return el("button", { type: "button", class: "carte at-live", "aria-pressed": String(etat.vod === v.vod), onclick: () => choisirLive(v.vod) },
         el("div", { class: "at-mini", style: lienSur(v.miniature) ? `background-image:url("${lienSur(v.miniature)}")` : "" }, el("span", { class: "at-duree", text: temps(v.duree) })),
@@ -121,13 +122,6 @@
     rendreMoments();
     $("at-p-moments").scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  async function reanalyser() {
-    const d = await appeler("reanalyser", { vod: etat.vod });
-    if (d.erreur) return vider($("at-reanalyse-msg"), message(d.texte || "L'analyse n'a pas pu repartir.", true));
-    etat.analyse = d.analyse;
-    rendreMoments();
-    sonder();
-  }
   async function lancerAnalyse() {
     const d = await appeler("analyser", { vod: etat.vod });
     if (d.erreur) return vider($("at-moments"), message(d.texte || "L'analyse n'a pas pu partir.", true));
@@ -141,17 +135,24 @@
     const a = etat.analyse;
     if (!a) {
       return vider(boite, el("div", { class: "carte at-avance" },
-        el("p", { text: `« ${v.titre || "Ce live"} » n'a pas encore été analysé. Le bot écoute le son du live, regarde le chat et les clips des viewers, puis note les meilleurs moments. Ça prend quelques minutes, une seule fois pour tout le monde.` }),
+        el("p", { text: etat.moi?.moteur?.iaLit
+          ? `« ${v.titre || "Ce live"} » n'a pas encore été analysé. Le bot écrit tout ce qui se dit dans le live, l'IA le lit en entier (avec les cris, le chat et les clips des viewers), puis regarde et coupe les meilleurs moments. Une seule fois pour tout le monde : compte de 20 min à 1 h 30 pour un live de 4 h.`
+          : `« ${v.titre || "Ce live"} » n'a pas encore été analysé. Le bot écoute le son du live, regarde le chat et les clips des viewers, puis note les meilleurs moments. Ça prend quelques minutes, une seule fois pour tout le monde.` }),
         el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein", text: "Trouver les meilleurs moments", onclick: lancerAnalyse }))));
     }
-    if (a.etat === "file" || a.etat === "en cours") {
+    if (a.etat === "file" || a.etat === "en cours" || a.etat === "attente") {
+      // « attente » : l'IA ou Twitch n'a pas répondu, l'analyse reprend toute seule où elle en était
+      const texte = a.etat === "attente" ? a.etape || "L'analyse est en pause : elle reprend toute seule."
+        : a.etat === "file" ? `${a.etape ? `${a.etape}. ` : ""}En attente : ${a.place ? `${a.place}e dans la file du bot` : "ça arrive"}…`
+        : `${a.etape || "Analyse"}… ${a.avance} %`;
       return vider(boite, el("div", { class: "carte at-avance" },
-        el("p", { text: a.etat === "file" ? `En attente : ${a.place ? `${a.place}e dans la file du bot` : "ça arrive"}…` : `${a.etape || "Analyse"}… ${a.avance} %` }),
+        el("p", { text: texte }),
         el("div", { class: "at-barre", role: "progressbar", "aria-valuenow": a.avance, "aria-valuemin": 0, "aria-valuemax": 100 }, el("i", { style: `width:${a.avance}%` })),
-        el("p", { class: "at-aide", text: "Tu peux rester sur la page : les moments arrivent tout seuls." })));
+        el("p", { class: "at-aide", text: a.complet ? "Tu peux fermer la page et revenir plus tard : tout est gardé, et les moments arrivent tout seuls." : "Tu peux rester sur la page : les moments arrivent tout seuls." })));
     }
     if (a.etat === "erreur") {
-      return vider(boite, message(a.erreur || "L'analyse a raté.", true), el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-contour", text: "Réessayer", onclick: lancerAnalyse })));
+      return vider(boite, message(a.erreur || "L'analyse a raté.", true), el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-contour", text: a.complet ? "Reprendre l'analyse" : "Réessayer", onclick: lancerAnalyse })),
+        a.complet ? el("p", { class: "at-aide", text: "Elle repart là où elle s'était arrêtée : rien n'est refait." }) : null);
     }
     // la frise du live : l'intensité, et les moments
     const frise = svg("svg", { class: "at-frise", viewBox: "0 0 240 60", preserveAspectRatio: "none", role: "img", "aria-label": "L'intensité du live, du début à la fin" });
@@ -168,7 +169,8 @@
       el("span", { class: "at-note", "aria-label": `Note ${m.note} sur 100` }, String(m.note), el("small", { text: "/100" })),
       el("span", { class: "at-moment-temps", text: `n°${i + 1} · ${temps(m.debut)} → ${temps(m.fin)} · ${Math.round(m.fin - m.debut)} s` }),
       m.titre ? el("strong", { class: "at-moment-titre", text: m.titre }) : null,
-      el("ul", { class: "at-raisons" }, m.raisons.map((r) => el("li", { class: ["ia", "image", "coupe"].includes(r.type) ? "ia" : null, text: r.texte }))),
+      el("ul", { class: "at-raisons" }, m.raisons.map((r) => el("li", { class: ["ia", "image", "coupe", "lu"].includes(r.type) ? "ia" : null, text: r.texte }))),
+      m.accroche ? el("p", { class: "at-accroche-pret" }, el("span", { text: "Accroche prête" }), el("strong", { text: m.accroche })) : null,
       m.extrait ? el("p", { class: "at-extrait", text: `« ${m.extrait} »` }) : null,
       el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Faire ce clip", onclick: () => choisirMoment(i) })))));
     // les meilleurs d'un coup : la D.A. Barhaw, la cam en haut si elle est placée, la coupe intelligente et les zooms
@@ -181,14 +183,12 @@
     vider(boite,
       frise,
       el("div", { class: "at-frise-legende" }, el("span", { text: "0:00" }), el("span", { text: `${a.moments.length} moment${a.moments.length > 1 ? "s" : ""} · ${a.clipsViewers} clip${a.clipsViewers > 1 ? "s" : ""} des viewers${a.chatCompte ? "" : " · chat pas compté pour ce live"}` }), el("span", { text: temps(a.duree) })),
-      a.ia ? el("p", { class: "at-aide at-ia-note", text: `🧠 L'IA a ${a.vue ? "écouté et regardé" : "écouté"} ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis.${a.coupes ? ` Elle a aussi coupé ${a.coupes > 1 ? `${a.coupes} moments` : "un moment"} au bon endroit : du début de l'histoire à juste après la chute.` : ""}` }) : null,
+      a.lu ? el("p", { class: "at-aide at-ia-note", text: `📖 L'IA a lu tout le live${a.motsLive ? ` (${a.motsLive.toLocaleString("fr-FR")} mots)` : ""}, même les passages calmes, puis ${a.vue ? "regardé et " : ""}coupé les meilleurs moments. L'accroche, les mots forts et le hook de chaque clip sont déjà prêts : tes clips sortent plus vite.${Number.isFinite(a.cout) ? ` Coût de l'IA pour ce live : ${a.cout.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $.` : ""}` })
+        : a.ia ? el("p", { class: "at-aide at-ia-note", text: `🧠 L'IA a ${a.vue ? "écouté et regardé" : "écouté"} ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis.${a.coupes ? ` Elle a aussi coupé ${a.coupes > 1 ? `${a.coupes} moments` : "un moment"} au bon endroit : du début de l'histoire à juste après la chute.` : ""}` }) : null,
       a.moments.length ? paquet : null,
       a.moments.length ? liste : el("p", { class: "carte at-vide", text: "Aucun moment ne sort du lot sur ce live. Tu peux quand même faire un clip à la main." }),
       el("div", { class: "fm-actions", style: "margin-top:14px" },
-        el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Faire un clip à la main", onclick: () => choisirMoment(-1) }),
-        // Liliano : refaire l'analyse (un live analysé avant que les sous-titres et l'IA soient installés)
-        etat.moi?.chef ? el("button", { type: "button", class: "btn btn-contour btn-petit", text: a.ia ? "Réanalyser ce live" : "🧠 Réanalyser avec l'IA", onclick: reanalyser }) : null),
-      el("div", { id: "at-reanalyse-msg" }));
+        el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Faire un clip à la main", onclick: () => choisirMoment(-1) })));
   }
 
   // ---------- 3. le réglage ----------
@@ -196,7 +196,7 @@
     const a = etat.analyse;
     const m = i >= 0 ? a.moments[i] : { debut: 0, fin: 60 };
     etat.moment = i;
-    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: "", titre: m.titre || "", coupe: true, zoom: true, blancs: true, hook: true, lecteurA: m.debut };
+    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: m.accroche || "", titre: m.titre || "", coupe: true, zoom: true, blancs: true, hook: true, lecteurA: m.debut };
     rendreMoments();
     $("at-p-reglage").hidden = false;
     rendreReglage();
@@ -540,7 +540,7 @@
   // ---------- ce qui avance tout seul : l'analyse, les clips ----------
   function sonder() {
     clearTimeout(etat.sonde);
-    const attenteAnalyse = etat.analyse && (etat.analyse.etat === "file" || etat.analyse.etat === "en cours");
+    const attenteAnalyse = etat.analyse && ["file", "en cours", "attente"].includes(etat.analyse.etat);
     const attenteClips = etat.clips.some((c) => c.etat === "file" || c.etat === "en cours");
     if (!attenteAnalyse && !attenteClips) return;
     etat.sonde = setTimeout(async () => {
@@ -624,6 +624,7 @@
         el("span", { class: `at-pastille ${m.telechargements ? "ok" : "attention"}`, text: m.telechargements ? "✓ Adresse sécurisée" : "Adresse sécurisée : lance installer-mer.sh" }),
         el("span", { class: `at-pastille ${m.ia ? "ok" : ""}`, text: m.ia ? "✓ Accroches par l'IA" : "Accroches : sans IA" }),
         el("span", { class: `at-pastille ${m.iaMoments ? "ok" : ""}`, text: !m.iaMoments ? "L'IA n'écoute pas les moments (CLE_IA et sous-titres)"
+          : m.iaLit ? "✓ L'IA lit tout le live, puis regarde et coupe les meilleurs moments"
           : m.iaVoit ? (m.iaEcoute ? "✓ L'IA écoute, regarde et coupe les moments" : "✓ L'IA regarde et coupe les moments (sans sous-titres, elle n'écoute pas)")
           : "✓ L'IA écoute les moments" })),
       d.file.length ? el("ol", { class: "at-file" }, d.file.map((j) => el("li", { text: `${j.enCours ? "▶" : "⏳"} ${j.type === "analyse" ? "Analyse" : "Clip"} · ${j.quoi}${j.enCours ? ` · ${j.avance} %` : ""}` })))
