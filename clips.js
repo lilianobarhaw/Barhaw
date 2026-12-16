@@ -208,7 +208,7 @@
     const a = etat.analyse;
     const m = i >= 0 ? a.moments[i] : { debut: 0, fin: 60 };
     etat.moment = i;
-    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 30, accroche: m.accroche || "", titre: m.titre || "", coupe: true, zoom: true, blancs: true, hook: true, lecteurA: m.debut };
+    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 60, accroche: m.accroche || "", titre: m.titre || "", coupe: true, zoom: true, blancs: true, hook: true, lecteurA: m.debut };
     rendreMoments();
     $("at-p-reglage").hidden = false;
     rendreReglage();
@@ -260,7 +260,8 @@
             caseACocher("blancs", "Couper les blancs et les « euh »", "Les « euh », les bégaiements et les silences sont enlevés dans tout le clip, comme dans un montage. Les sous-titres suivent."),
             caseACocher("hook", "Hook au début", "Le moment le plus fort est montré dans les premières secondes, puis le clip repart du début."))),
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Fluidité" }),
-          choix("ips", [[30, "30 images/s (plus rapide)"], [60, "60 images/s (plus fluide)"]], "deux")),
+          choix("ips", [[60, "60 images/s (plus fluide)"], [30, "30 images/s (plus rapide)"]], "deux"),
+          el("p", { class: "at-aide", text: "Si le live est en 30 images/s, le clip reste en 30 (le bot 1.63.3 le voit tout seul)." })),
         el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein", id: "at-fabriquer", text: "Fabriquer le clip", onclick: fabriquer })),
         el("div", { id: "at-fabriquer-msg" })));
   }
