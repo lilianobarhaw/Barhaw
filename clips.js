@@ -158,6 +158,12 @@
     const frise = svg("svg", { class: "at-frise", viewBox: "0 0 240 60", preserveAspectRatio: "none", role: "img", "aria-label": "L'intensité du live, du début à la fin" });
     const n = a.courbe.length || 1;
     a.courbe.forEach((h, i) => frise.append(svg("rect", { x: (i * 240) / n + 0.3, y: 58 - (h * 50) / 100, width: Math.max(0.6, 240 / n - 0.6), height: Math.max(1, (h * 50) / 100), rx: 0.6, fill: h > 60 ? "#ff4f9a" : h > 25 ? "#b07bff" : "rgba(255,190,230,0.28)" })));
+    // (bot 1.63.0) le début et la fin du live, où le bot ne cherche pas de moments
+    if (a.zone && a.duree > 0) {
+      for (const [de, a2] of [[0, a.zone.a], [a.zone.b, a.duree]]) {
+        if (a2 - de > 0) frise.append(svg("rect", { x: (de / a.duree) * 240, y: 0, width: ((a2 - de) / a.duree) * 240, height: 60, fill: "rgba(18,5,13,0.55)" }));
+      }
+    }
     a.moments.forEach((m, i) => {
       const x = (m.centre / Math.max(1, a.duree)) * 240;
       frise.append(svg("circle", { cx: x, cy: 6, r: 3.2, fill: "#fff0f7", stroke: "#12050d", "stroke-width": 1 }));
@@ -180,9 +186,11 @@
         el("p", { class: "at-aide", text: `Le bot fabrique les meilleurs moments de ce live, sans ceux que tu as déjà faits : ${a.coupes ? "coupés au bon endroit par l'IA" : "coupe sur les phrases"}, zooms sur les cris, ta D.A. en sous-titres.` })),
       el("div", { class: "fm-actions" }, [3, 5].map((nb) => el("button", { type: "button", class: `btn ${nb === 3 ? "btn-plein" : "btn-contour"} btn-petit`, text: `Les ${nb} meilleurs`, onclick: (e) => fabriquerPaquet(nb, e.currentTarget) }))),
       el("div", { id: "at-paquet-msg" }));
+    const minutes = (x) => `${Math.round(x / 60)} min`;
     vider(boite,
       frise,
       el("div", { class: "at-frise-legende" }, el("span", { text: "0:00" }), el("span", { text: `${a.moments.length} moment${a.moments.length > 1 ? "s" : ""} · ${a.clipsViewers} clip${a.clipsViewers > 1 ? "s" : ""} des viewers${a.chatCompte ? "" : " · chat pas compté pour ce live"}` }), el("span", { text: temps(a.duree) })),
+      a.zone && (a.zone.a > 0 || a.zone.b < a.duree) ? el("p", { class: "at-aide", text: `Le début (${minutes(a.zone.a)}) et la fin (${minutes(a.duree - a.zone.b)}) du live, en sombre, sont mis de côté : les bonjours et les au revoir font s'emballer le chat, pas de bons clips. Tu peux toujours y faire un clip à la main.` }) : null,
       a.plafond ? el("p", { class: "at-aide at-ia-note", text: a.niveau === "econome" ? "💸 Plafond de l'IA du mois : un modèle moins cher a lu le live, et Sonnet a quand même choisi et coupé les meilleurs moments."
         : a.niveau === "lecture" ? "💸 Plafond de l'IA du mois : l'IA a lu le live, sans regarder ni couper les meilleurs moments (pas d'accroche ni de hook prêts)."
         : a.niveau === "gratuit" ? "💸 Plafond de l'IA du mois atteint : ces moments ont été trouvés sans l'IA, avec le son, le chat et les clips des viewers."
@@ -613,6 +621,9 @@
     const auto = d.auto || { analyse: true, clips: 5 };
     const autoAnalyse = el("input", { type: "checkbox", checked: auto.analyse !== false });
     const autoClips = el("input", { class: "at-texte", type: "number", min: 0, max: 10, value: auto.clips ?? 5, style: "width:90px;flex:none" });
+    // (bot 1.63.0) le début et la fin du live, où le bot ne cherche pas de moments
+    const ignorerDebut = el("input", { class: "at-texte", type: "number", min: 0, max: 60, value: auto.ignorerDebut ?? 15, style: "width:90px;flex:none", "aria-label": "Minutes mises de côté au début du live" });
+    const ignorerFin = el("input", { class: "at-texte", type: "number", min: 0, max: 60, value: auto.ignorerFin ?? 10, style: "width:90px;flex:none", "aria-label": "Minutes mises de côté à la fin du live" });
     const m = d.moteur || {};
     // (bot 1.62.0) le plafond de toute l'IA du mois : l'atelier et l'IA du chat ensemble
     const b = d.budget;
@@ -634,7 +645,13 @@
         el("span", {}, el("strong", { text: "Analyser mes lives tout seul" }), el("small", { text: "Dès qu'un de tes lives est fini, le bot l'analyse (il regarde toutes les 5 min) : tes moments sont prêts sans rien faire. Les lives de tes potes sont analysés seulement quand quelqu'un clique sur « Analyser »." }))),
       el("label", { class: "at-champ" }, el("span", { text: "Après chacun de tes lives, tes meilleurs moments montés tout seuls (0 pour arrêter)" }),
         el("div", { class: "at-ligne" }, autoClips, el("span", { class: "at-aide", text: "clips, puis un message privé quand ils sont prêts" }))),
-      el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer le tout automatique", onclick: async () => { const x = await appeler("reglages", { autoAnalyse: autoAnalyse.checked, autoClips: Math.max(0, Math.min(10, Math.round(Number(autoClips.value) || 0))) }); if (!x.erreur) { etat.admin = x; rendreAdmin(); } } })),
+      auto.ignorerDebut !== undefined ? el("div", { class: "at-champ" }, el("span", { text: "Pas de moments au début ni à la fin du live (les bonjours, les au revoir, le raid)" }),
+        el("div", { class: "at-ligne" }, ignorerDebut, el("span", { class: "at-aide", text: "min au début" }), ignorerFin, el("span", { class: "at-aide", text: "min à la fin (15 % du live au plus de chaque côté)" }))) : null,
+      el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer le tout automatique", onclick: async () => {
+        const minutesDe = (champ, defaut) => { const x = Math.round(Number(champ.value)); return Number.isFinite(x) ? Math.max(0, Math.min(60, x)) : defaut; };
+        const x = await appeler("reglages", { autoAnalyse: autoAnalyse.checked, autoClips: Math.max(0, Math.min(10, Math.round(Number(autoClips.value) || 0))), ...(auto.ignorerDebut !== undefined ? { ignorerDebut: minutesDe(ignorerDebut, 15), ignorerFin: minutesDe(ignorerFin, 10) } : {}) });
+        if (!x.erreur) { etat.admin = x; rendreAdmin(); }
+      } })),
       el("div", { class: "at-etat" },
         el("span", { class: `at-pastille ${m.sousTitres ? "ok" : "attention"}`, text: m.sousTitres ? `✓ Sous-titres (${m.modele})` : "Sous-titres : lance installer-clips.sh" }),
         el("span", { class: `at-pastille ${m.telechargements ? "ok" : "attention"}`, text: m.telechargements ? "✓ Adresse sécurisée" : "Adresse sécurisée : lance installer-mer.sh" }),
