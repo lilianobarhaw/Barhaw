@@ -197,6 +197,10 @@
         : "💸 Le plafond de l'IA du mois a arrêté l'analyse en route : une partie du live n'a pas été lue." }) : null,
       a.lu ? el("p", { class: "at-aide at-ia-note", text: `📖 L'IA a lu tout le live${a.motsLive ? ` (${a.motsLive.toLocaleString("fr-FR")} mots)` : ""}, même les passages calmes, puis ${a.vue ? "regardé et " : ""}coupé les meilleurs moments. L'accroche, les mots forts et le hook de chaque clip sont déjà prêts : tes clips sortent plus vite.${Number.isFinite(a.cout) ? ` Coût de l'IA pour ce live : ${a.cout.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $.` : ""}` })
         : a.ia ? el("p", { class: "at-aide at-ia-note", text: `🧠 L'IA a ${a.vue ? "écouté et regardé" : "écouté"} ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis.${a.coupes ? ` Elle a aussi coupé ${a.coupes > 1 ? `${a.coupes} moments` : "un moment"} au bon endroit : du début de l'histoire à juste après la chute.` : ""}` }) : null,
+      // (bot 1.65.0) ce que les outils gratuits du VPS ont repéré dans tout le live
+      a.reperes && (a.reperes.rires || a.reperes.cris || a.reperes.images) ? el("p", { class: "at-aide", text: `🧰 Repéré gratuitement dans tout le live : ${[
+        a.reperes.rires ? `${a.reperes.rires} rire${a.reperes.rires > 1 ? "s" : ""}` : "", a.reperes.cris ? `${a.reperes.cris} cri${a.reperes.cris > 1 ? "s" : ""}` : "",
+        a.reperes.images ? `${a.reperes.images} changement${a.reperes.images > 1 ? "s" : ""} d'image d'un coup` : ""].filter(Boolean).join(", ")}. L'IA les a lus à leur place, et ils comptent dans la note des moments.` }) : null,
       a.moments.length ? paquet : null,
       a.moments.length ? liste : el("p", { class: "carte at-vide", text: "Aucun moment ne sort du lot sur ce live. Tu peux quand même faire un clip à la main." }),
       el("div", { class: "fm-actions", style: "margin-top:14px" },
@@ -705,7 +709,11 @@
         el("span", { class: `at-pastille ${m.iaMoments ? "ok" : ""}`, text: !m.iaMoments ? "L'IA n'écoute pas les moments (CLE_IA et sous-titres)"
           : m.iaLit ? "✓ L'IA lit tout le live, puis regarde et coupe les meilleurs moments"
           : m.iaVoit ? (m.iaEcoute ? "✓ L'IA écoute, regarde et coupe les moments" : "✓ L'IA regarde et coupe les moments (sans sous-titres, elle n'écoute pas)")
-          : "✓ L'IA écoute les moments" })),
+          : "✓ L'IA écoute les moments" }),
+        // (bot 1.65.0) les outils gratuits : les rires et les cris, les visages, l'image qui change, la cam plus nette
+        m.outils ? el("span", { class: `at-pastille ${m.outils.rires && m.outils.visages ? "ok" : "attention"}`, text: m.outils.rires && m.outils.visages
+          ? `✓ Outils gratuits : rires et cris, visages${m.outils.yunet ? "" : " (sans YuNet)"}${m.outils.images ? ", image qui change" : ""}${m.outils.nettete ? ", cam plus nette" : ""}`
+          : "Outils gratuits : lance installer-outils.sh" }) : null),
       d.file.length ? el("ol", { class: "at-file" }, d.file.map((j) => el("li", { text: `${j.enCours ? "▶" : "⏳"} ${j.type === "analyse" ? "Analyse" : "Clip"} · ${j.quoi}${j.enCours ? ` · ${j.avance} %` : ""}` })))
         : el("p", { class: "at-aide", text: "Rien dans la file d'attente." }));
     vider($("at-admin-contenu"), carteCertif, carteChaines, carteReglages);
@@ -802,16 +810,16 @@
           if (x.erreur) return vider(info, message(x.texte, true));
           etat.admin = x; rendreAdmin();
         } }),
-        el("button", { type: "button", class: "btn btn-contour btn-petit", text: "🧠 Trouver la cam", title: "L'IA regarde l'image du live et place le cadre ; tu vérifies avant d'enregistrer", onclick: async (e) => {
+        el("button", { type: "button", class: "btn btn-contour btn-petit", text: "🔎 Trouver la cam", title: "Le bot cherche ton visage et le cadre de la cam (gratuit), l'IA seulement s'il ne trouve pas ; tu vérifies avant d'enregistrer", onclick: async (e) => {
           e.currentTarget.setAttribute("aria-disabled", "true");
-          vider(info, el("p", { class: "note", text: "L'IA regarde l'image du live…" }));
+          vider(info, el("p", { class: "note", text: etat.admin?.moteur?.outils?.visages ? "Le bot cherche la cam sur l'image du live…" : "L'IA regarde l'image du live…" }));
           const x = await appeler("chaine-cam-auto", { login: c.login });
           if (x.erreur) return vider(info, message(x.texte, true));
           etat.admin = x;
           etat.camProposee = x.proposition;
           rendreAdmin();
           const apres = $("at-cam-info");
-          if (apres) vider(apres, message("Voilà où l'IA voit la cam. Ajuste le cadre si besoin, puis enregistre."));
+          if (apres) vider(apres, message(x.proposition?.source === "visage" ? "Le bot a trouvé la cam autour de ton visage (gratuit). Ajuste le cadre si besoin, puis enregistre." : "Voilà où l'IA voit la cam. Ajuste le cadre si besoin, puis enregistre."));
         } }),
         lienSur(c.cadre) ? el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer la cam", onclick: async () => { const x = await appeler("chaine-cam", { login: c.login, cam: z }); if (x.erreur) return vider(info, message(x.texte, true)); etat.admin = x; etat.camOuverte = null; etat.camProposee = null; rendreAdmin(); chargerMoi(); } }) : null,
         c.cam ? el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Pas de cam", onclick: async () => { const x = await appeler("chaine-cam", { login: c.login, cam: null }); if (!x.erreur) { etat.admin = x; rendreAdmin(); chargerMoi(); } } }) : null),
