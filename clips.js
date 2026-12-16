@@ -252,7 +252,7 @@
           el("button", { type: "button", text: "Revoir le début", onclick: () => { r.lecteurA = r.debut; rendreReglage(); } }),
           el("button", { type: "button", text: "Revoir la fin", onclick: () => { r.lecteurA = Math.max(0, r.fin - 8); rendreReglage(); } })),
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Mise en page" }),
-          choix("mise", [["cam-jeu", camOk ? "Cam en haut, jeu en bas" : "Cam en haut (pas encore placée)", el("span", { class: "at-schema cam-jeu" }, el("i"), el("i"))], ["jeu", "Jeu en grand, fond flou", el("span", { class: "at-schema jeu" }, el("i"), el("i"), el("i"))], ["centre", "Recadré au centre", el("span", { class: "at-schema centre" }, el("i"))]])),
+          choix("mise", [["cam-jeu", camOk ? "Cam en haut, jeu en bas" : "Cam en haut (pas encore placée)", el("span", { class: "at-schema cam-jeu" }, el("i"), el("i"))], ["jeu", "Jeu en grand, fond flou", el("span", { class: "at-schema jeu" }, el("i"), el("i"), el("i"))], ["centre", "Recadré en vertical (suit la tête)", el("span", { class: "at-schema centre" }, el("i"))]])),
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Sous-titres" }),
           choix("style", [["barhaw", "D.A. Barhaw", el("span", { class: "at-exemple barhaw" }, "IL A ", el("b", { text: "PAS" }), " VU")], ["simple", "Simple", el("span", { class: "at-exemple simple", text: "Il a pas vu" })], ["aucun", "Aucun", el("span", { class: "at-exemple simple", text: "—" })]])),
         el("label", { class: "at-champ" }, el("span", { text: "Accroche des 3 premières secondes" }),
@@ -425,7 +425,7 @@
       if (x.mise === "jeu") return [{ nom: "JEU", couleur: "#b07bff", z: x.jeu, quand: t("jeu") }];
       return [{ nom: "9:16", couleur: "#ffe14d", z: x.vertical, ratio: 0.3164, quand: t("vertical") }];
     };
-    const aideCadre = { "cam-jeu": "Glisse le cadre rose sur la cam et le violet sur le jeu ; tire le rond pour agrandir. L'aperçu suit.", jeu: "Le cadre violet est la partie du jeu montrée au milieu, sur le fond flou.", centre: "Le cadre jaune est ce qui reste dans le clip vertical." };
+    const aideCadre = { "cam-jeu": "Glisse le cadre rose sur la cam et le violet sur le jeu ; tire le rond pour agrandir. L'aperçu suit.", jeu: "Le cadre violet est la partie du jeu montrée au milieu, sur le fond flou.", centre: "Le cadre jaune est ce qui reste dans le clip vertical. Sans y toucher, le cadre suit la tête tout seul (bot 1.65.1) ; si tu le places, il reste où tu le mets." };
     const remettre = () => {
       x.remettre = true; x.touche = {};
       x.cam = { ...(x.camChaine || { x: 0.68, y: 0.6, l: 0.3, h: 0.38 }) }; x.jeu = { ...(x.jeuChaine || { x: 0, y: 0, l: 1, h: 1 }) }; x.vertical = { ...VERTICAL_DEFAUT };
