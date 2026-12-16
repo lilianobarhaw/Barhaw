@@ -576,6 +576,51 @@
     etat.admin = d;
     $("at-admin").hidden = false;
     rendreAdmin();
+    chargerDirect();
+  }
+
+  // (bot 1.64.0) EN DIRECT : qui est sur la page, ce que le bot fabrique et pour qui, la file, les dernières 24 h.
+  // Rafraîchi toutes les 5 s (30 s quand l'onglet est caché) ; avec un bot plus ancien, le panneau reste caché.
+  let minuteurDirect = null;
+  async function chargerDirect() {
+    clearTimeout(minuteurDirect);
+    const d = await appeler("direct");
+    if (!d.direct) { if (d.erreur !== "reseau") $("at-direct").hidden = true; else minuteurDirect = setTimeout(chargerDirect, 15_000); return; }
+    rendreDirect(d.direct);
+    minuteurDirect = setTimeout(chargerDirect, document.hidden ? 30_000 : 5000);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("at-direct").hidden) chargerDirect(); });
+  function rendreDirect(x) {
+    const heure = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    // toi : « Tu analyses », « Tu as lancé »
+    const nom = (q) => el("strong", { class: q?.toi ? "at-qui toi" : q?.bot ? "at-qui bot" : "at-qui", text: q?.toi ? "Tu" : q?.nom || "?" });
+    const travail = (w) => w.type === "analyse"
+      ? [nom(w.qui), ` ${w.qui?.toi ? "analyses" : "analyse"} « ${w.titre} »`, w.chaine ? ` (${w.chaine})` : ""]
+      : [nom(w.qui), ` ${w.qui?.toi ? "fabriques" : "fabrique"} un clip${w.duree ? ` de ${w.duree} s` : ""}${w.live ? ` dans « ${w.live} »` : ""}`, w.chaine ? ` (${w.chaine})` : ""];
+    const ETATS = { pret: ["ok", "prêt"], erreur: ["attention", "raté"], "en cours": ["", "en cours"], file: ["", "en attente"], attente: ["", "en pause"] };
+    const e = x.enCours;
+    vider($("at-direct"),
+      el("div", { class: "at-direct-tete" }, el("h3", { text: "En direct" }), el("span", { class: "at-aide", text: `mis à jour à ${heure(x.maintenant)}` })),
+      e ? el("div", { class: "at-direct-bloc" },
+        el("p", { class: "at-direct-maintenant" }, el("span", { "aria-hidden": "true", text: e.type === "analyse" ? "🧠 " : "✂️ " }), ...travail(e)),
+        el("p", { class: "at-aide", text: `${e.etape || "Ça démarre"} · ${e.avance} %${e.depuis ? ` · commencé ${ilYa(e.depuis)}` : ""}` }),
+        el("div", { class: "at-barre", role: "progressbar", "aria-label": "Avancement du travail en cours", "aria-valuenow": e.avance, "aria-valuemin": 0, "aria-valuemax": 100 }, el("i", { style: `width:${e.avance}%` })))
+        : el("p", { class: "at-aide", text: "Le bot ne fabrique rien en ce moment." }),
+      x.file.length ? el("div", { class: "at-direct-bloc" }, el("h4", { text: `En attente (${x.file.length})` }),
+        el("ol", { class: "at-direct-liste" }, x.file.map((w) => el("li", {}, ...travail(w))))) : null,
+      x.enPause.length ? el("div", { class: "at-direct-bloc" }, el("h4", { text: "En pause" }),
+        el("ul", { class: "at-direct-liste" }, x.enPause.map((p) => el("li", {}, nom(p.qui), ` « ${p.titre} » : ${p.etape}`)))) : null,
+      el("div", { class: "at-direct-bloc" }, el("h4", { text: "Sur la page en ce moment" }),
+        x.presents.length ? el("ul", { class: "at-direct-liste" }, x.presents.map((p) => el("li", {}, nom(p), ` ${p.page}${p.live ? ` (« ${p.live} »)` : ""}`)))
+          : el("p", { class: "at-aide", text: "Aucun clippeur sur l'atelier depuis 2 minutes." })),
+      x.aujourdhui.length ? el("div", { class: "at-direct-bloc" }, el("h4", { text: "Aujourd'hui" }),
+        el("ul", { class: "at-direct-liste" }, x.aujourdhui.map((q) => el("li", {}, q.toi ? el("strong", { class: "at-qui toi", text: "Toi" }) : nom(q), ` : ${q.clips} clip${q.clips > 1 ? "s" : ""}, ${q.analyses} analyse${q.analyses > 1 ? "s" : ""}`)))) : null,
+      el("details", { class: "at-direct-bloc" }, el("summary", { text: `Les dernières 24 h (${x.journal.length})` }),
+        x.journal.length ? el("ul", { class: "at-direct-liste" }, x.journal.map((j) => {
+          const [cl, mot] = ETATS[j.etat] || ["", j.etat || ""];
+          return el("li", {}, el("span", { class: "at-direct-heure", text: heure(j.t) }), nom(j.qui), ` ${j.qui?.toi ? "as" : "a"} lancé ${j.texte}${j.chaine ? ` (${j.chaine})` : ""} `, mot ? el("span", { class: `at-pastille ${cl}`, text: mot }) : null);
+        })) : el("p", { class: "at-aide", text: "Rien dans les dernières 24 h." })));
+    $("at-direct").hidden = false;
   }
   function rendreAdmin() {
     const d = etat.admin;

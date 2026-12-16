@@ -1,5 +1,6 @@
 // L'atelier des clips (la page /clips) : tout passe par le bot (lib/atelier.js du bot, route POST /atelier), au nom du
 // membre connecté avec Discord. Le bot vérifie qu'il est certifié par Liliano (et reconnaît Liliano pour la partie admin).
+//   POST /api/clips { quoi: "direct" }                                            → en direct : ce que font les clippeurs (Liliano, bot 1.64.0)
 //   POST /api/clips { quoi: "statut" | "moi" | "lives" }                         → son atelier, les derniers lives autorisés
 //   POST /api/clips { quoi: "analyser" | "analyse", vod }                         → lancer l'analyse d'un live, en voir l'avancée
 //   POST /api/clips { quoi: "fabriquer", vod, debut, fin, mise, style, ips, accroche, titre, coupe, zoom, blancs }
@@ -16,7 +17,7 @@
 import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 
-const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "chaine-image", "reglages", "auto"]);
+const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "chaine-image", "reglages", "auto", "direct"]);
 const MISES = new Set(["cam-jeu", "jeu", "centre"]);
 const STYLES = new Set(["barhaw", "simple", "aucun"]);
 const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);
