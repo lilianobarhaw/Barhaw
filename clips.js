@@ -318,9 +318,14 @@
   }
   function rendreMes() {
     rendrePartages();
+    // (bot 1.66.0) les clips partagés vont dans leur partie à eux, « Tes clips partagés »
+    const partages = etat.clips.filter((c) => c.partageAvec?.length);
+    const autres = etat.clips.filter((c) => !c.partageAvec?.length);
+    const partie = $("at-p-mes-partages");
+    if (partie) { partie.hidden = !partages.length; vider($("at-mes-partages"), partages.map(carteClip)); }
     const boite = $("at-mes");
-    if (!etat.clips.length) return vider(boite, el("p", { class: "carte at-vide", text: "Tes clips apparaîtront ici. Ils restent 7 jours." }));
-    vider(boite, etat.clips.map(carteClip));
+    if (!autres.length) return vider(boite, el("p", { class: "carte at-vide", text: partages.length ? "Tous tes clips sont partagés : ils sont juste en dessous, dans « Clips partagés »." : "Tes clips apparaîtront ici. Ils restent 7 jours." }));
+    vider(boite, autres.map(carteClip));
   }
   // le lecteur d'un clip prêt
   function lecteurClip(c) {
@@ -385,6 +390,8 @@
         if (d.erreur) { e.currentTarget.removeAttribute("aria-disabled"); return vider(info, message(d.texte, true)); }
         etat.partageOuvert = null;
         remplacerClip(d.clip);
+        // le clip change de partie (partagé ou plus) : on le suit
+        $(`clip-${c.id}`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       } })),
       info);
   }
