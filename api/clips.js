@@ -24,6 +24,7 @@ const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice
 // (bot 1.67.0) l'accroche peut avoir des emojis (2 à 11 unités chacun) : plus de place, sans couper un emoji en deux ; le bot
 // garde 40 caractères visibles et 3 emojis au plus
 const texteAvecEmojis = (v, max) => { const t = texte(v, max); return /[\ud800-\udbff]$/.test(t) ? t.slice(0, -1) : t; };
+const SONS_JEU = new Set(["baisse", "normal", "coupe"]);
 const nombre = (v, min, max) => (Number.isFinite(v) && v >= min && v <= max ? v : null);
 const zone = (z) => (z && typeof z === "object" ? Object.fromEntries(["x", "y", "l", "h"].map((k) => [k, nombre(Number(z[k]), 0, 1)])) : null);
 
@@ -56,6 +57,8 @@ export async function POST(req) {
     if (MISES.has(d.mise)) corps.mise = d.mise;
     if (STYLES.has(d.style)) corps.style = d.style;
   }
+  // (bot 1.68.0) le son du jeu : baissé (la voix devant), normal ou coupé (la voix seule)
+  if ((quoi === "fabriquer" || quoi === "auto" || quoi === "corriger") && SONS_JEU.has(d.sonJeu)) corps.sonJeu = d.sonJeu;
   if (quoi === "fabriquer" || quoi === "corriger") {
     if (MISES.has(d.mise)) corps.mise = d.mise;
     if (STYLES.has(d.style)) corps.style = d.style;
