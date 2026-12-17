@@ -498,7 +498,9 @@
     const page = $("at-edition");
     page.hidden = false;
     const boite = $("at-edition-contenu");
-    const d = await appeler("clip", { clip: id });
+    // (bot 1.67.0) l'atelier aussi (en même temps) : la liste des emojis de l'accroche et les outils du bot
+    const [d, moi] = await Promise.all([appeler("clip", { clip: id }), etat.moi ? null : appeler("moi")]);
+    if (moi && !moi.erreur) etat.moi = moi;
     if (d.erreur === "connexion") return vider(boite, el("div", { class: "carte" }, el("p", { text: "Connecte-toi avec Discord pour éditer tes clips." }), el("div", { class: "fm-actions" }, el("a", { class: "btn btn-plein", href: "/api/auth/login?retour=clips", text: "Se connecter avec Discord" }))));
     if (d.erreur) return vider(boite, message(d.texte || "Ce clip est introuvable.", true));
     let x = etatEdition(d.clip);
