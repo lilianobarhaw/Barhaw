@@ -265,7 +265,7 @@
     const a = etat.analyse;
     const m = i >= 0 ? a.moments[i] : { debut: 0, fin: 60 };
     etat.moment = i;
-    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 60, accroche: m.accroche || "", titre: m.titre || "", coupe: true, zoom: true, blancs: true, hook: true, sonJeu: "baisse", lecteurA: m.debut };
+    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 60, accroche: m.accroche || "", titre: m.titre || "", coupe: true, zoom: true, blancs: true, hook: true, sonJeu: "baisse", action: true, lecteurA: m.debut };
     rendreMoments();
     $("at-p-reglage").hidden = false;
     rendreReglage();
@@ -314,7 +314,9 @@
             caseACocher("coupe", "Coupe intelligente", "Le clip commence au début d'une phrase et finit après la réaction, sans couper un mot."),
             caseACocher("zoom", "Zooms sur les cris", "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts."),
             caseACocher("blancs", "Couper les blancs et les « euh »", "Les « euh », les bégaiements et les silences sont enlevés dans tout le clip, comme dans un montage. Les sous-titres suivent."),
-            caseACocher("hook", "Hook au début", "Le moment le plus fort est montré dans les premières secondes, puis le clip repart du début."))),
+            caseACocher("hook", "Hook au début", "Le moment le plus fort est montré dans les premières secondes, puis le clip repart du début."),
+            // (bot 1.70.0) le zoom qui suit l'action du jeu
+            caseACocher("action", "Le zoom suit l'action", "En mise « Jeu en grand » : le cadre se resserre là où ça bouge dans le jeu (un combat, un kill), puis revient au plan large. Les zooms sur les cris ne s'ajoutent pas."))),
         voixOk() ? el("fieldset", { class: "at-champ" }, el("legend", { text: "Le son du jeu" }),
           choix("sonJeu", SONS_JEU),
           el("p", { class: "at-aide", text: AIDE_SON_JEU })) : null,
@@ -328,7 +330,7 @@
     const r = etat.reglage;
     const bouton = $("at-fabriquer");
     bouton.setAttribute("aria-disabled", "true");
-    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche, titre: r.titre, coupe: r.coupe, zoom: r.zoom, blancs: r.blancs, son: false, hook: r.hook, ...(voixOk() ? { sonJeu: r.sonJeu || "baisse" } : {}) });
+    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche, titre: r.titre, coupe: r.coupe, zoom: r.zoom, blancs: r.blancs, son: false, hook: r.hook, action: r.action !== false, ...(voixOk() ? { sonJeu: r.sonJeu || "baisse" } : {}) });
     bouton.removeAttribute("aria-disabled");
     if (d.erreur) return vider($("at-fabriquer-msg"), message(d.texte || "Le clip n'a pas pu partir.", true));
     vider($("at-fabriquer-msg"), message("C'est parti : ton clip arrive dans « Tes clips »."));
@@ -493,6 +495,7 @@
       debut: k.debut, fin: k.fin, dureeLive: k.dureeLive || 0, debut0: k.debut, fin0: k.fin,
       mise: k.mise, style: k.style, zoom: Boolean(k.zoom), blancs: Boolean(k.blancs), cadre: k.cadre || "", modifications: k.modifications ?? 0,
       sonJeu: k.sonJeu || "normal", sonJeuFait: k.sonJeuFait || "normal",
+      action: k.action !== false, actionConnue: "action" in k, actionFaite: Boolean(k.actionFaite),
       cam: { ...cam }, jeu: { ...(k.jeu || k.jeuChaine || { x: 0, y: 0, l: 1, h: 1 }) }, vertical: { ...(k.vertical || VERTICAL_DEFAUT) },
       camChaine: k.camChaine || null, jeuChaine: k.jeuChaine || null, propres: { cam: Boolean(k.cam), jeu: Boolean(k.jeu), vertical: Boolean(k.vertical) },
       touche: {}, remettre: false,
@@ -570,7 +573,9 @@
         el("h3", { text: "Montage" }),
         el("div", { class: "at-cases" },
           el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.zoom, onchange: (e) => { x.zoom = e.target.checked; } }), el("span", {}, el("strong", { text: "Zooms sur les cris" }), el("small", { text: "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts." }))),
-          el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs et les « euh »" }), el("small", { text: "Les « euh », les bégaiements et les silences sont enlevés dans tout le clip, comme dans un montage. Les sous-titres suivent." })))),
+          el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs et les « euh »" }), el("small", { text: "Les « euh », les bégaiements et les silences sont enlevés dans tout le clip, comme dans un montage. Les sous-titres suivent." }))),
+          // (bot 1.70.0) le zoom qui suit l'action ; fait ou pas (il faut « Jeu en grand » et une action assez nette)
+          x.actionConnue ? el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.action, onchange: (e) => { x.action = e.target.checked; } }), el("span", {}, el("strong", { text: "Le zoom suit l'action" }), el("small", { text: x.etat === "pret" && x.action && x.mise === "jeu" && !x.actionFaite ? "Aucune action assez nette dans ce clip : le cadre est resté fixe." : "En mise « Jeu en grand » : le cadre se resserre là où ça bouge dans le jeu (un combat, un kill), puis revient au plan large. Les zooms sur les cris ne s'ajoutent pas." }))) : null),
         voixOk() ? el("div", { class: "at-champ" }, el("strong", { class: "at-sous-titre", text: "Le son du jeu" }), radio("sonJeu", SONS_JEU),
           el("p", { class: "at-aide", text: x.etat === "pret" && x.sonJeu !== "normal" && x.sonJeuFait === "normal" ? "⚠️ La voix n'a pas pu être séparée pour ce clip : il a gardé le son du live. Refais le clip pour réessayer." : AIDE_SON_JEU })) : null));
     // ---------- le hook : le moment le plus fort, montré au tout début ----------
@@ -628,7 +633,7 @@
     };
     async function refaire() {
       if (x.etat === "file" || x.etat === "en cours") return;
-      const envoi = { clip: x.id, mots: x.mots, accroche: x.accroche, mise: x.mise, style: x.style, zoom: x.zoom, blancs: x.blancs, ...(voixOk() ? { sonJeu: x.sonJeu } : {}) };
+      const envoi = { clip: x.id, mots: x.mots, accroche: x.accroche, mise: x.mise, style: x.style, zoom: x.zoom, blancs: x.blancs, ...(x.actionConnue ? { action: x.action } : {}), ...(voixOk() ? { sonJeu: x.sonJeu } : {}) };
       if (x.debut !== x.debut0 || x.fin !== x.fin0) Object.assign(envoi, { debut: x.debut, fin: x.fin });
       if (x.remettre) Object.assign(envoi, { cam: null, jeu: null, vertical: null });
       for (const k of ["cam", "jeu", "vertical"]) if (x.touche[k]) envoi[k] = x[k];
