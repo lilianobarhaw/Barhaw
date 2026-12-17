@@ -30,6 +30,10 @@
   const estEmoji = (g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(g);
   const cleEmoji = (g) => Array.from(g, (c) => c.codePointAt(0)).filter((cp) => cp !== 0xfe0f && cp !== 0xfe0e && !(cp >= 0x1f3fb && cp <= 0x1f3ff)).map((cp) => cp.toString(16)).join("-");
   const EMOJIS_FAVORIS = 16;
+  // (bot 1.68.0) LE SON DU JEU : avec la voix séparée du jeu (Demucs, installer-outils.sh), le jeu baissé, normal ou coupé
+  const voixOk = () => Boolean(etat.moi?.moteur?.outils?.voix);
+  const SONS_JEU = [["baisse", "Baissé : ta voix devant"], ["normal", "Normal : le son du live"], ["coupe", "Coupé : ta voix seule"]];
+  const AIDE_SON_JEU = "Le bot sépare ta voix du son du jeu : les sous-titres sont écrits sur ta voix seule. Baisser la musique du jeu réduit le risque que TikTok coupe le son. Le clip prend 1 à 2 min de plus.";
   const EMOJIS_MAX = 3;
   function champAccroche({ libelle, valeur, placeholder = null, surChange }) {
     const liste = Array.isArray(etat.moi?.emojis) ? etat.moi.emojis : [];
@@ -261,7 +265,7 @@
     const a = etat.analyse;
     const m = i >= 0 ? a.moments[i] : { debut: 0, fin: 60 };
     etat.moment = i;
-    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 60, accroche: m.accroche || "", titre: m.titre || "", coupe: true, zoom: true, blancs: true, hook: true, lecteurA: m.debut };
+    etat.reglage = { debut: m.debut, fin: m.fin, mise: etat.moi?.chaines?.find((c) => c.login === a?.chaine)?.cam ? "cam-jeu" : "jeu", style: "barhaw", ips: 60, accroche: m.accroche || "", titre: m.titre || "", coupe: true, zoom: true, blancs: true, hook: true, sonJeu: "baisse", lecteurA: m.debut };
     rendreMoments();
     $("at-p-reglage").hidden = false;
     rendreReglage();
@@ -311,6 +315,9 @@
             caseACocher("zoom", "Zooms sur les cris", "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts."),
             caseACocher("blancs", "Couper les blancs et les « euh »", "Les « euh », les bégaiements et les silences sont enlevés dans tout le clip, comme dans un montage. Les sous-titres suivent."),
             caseACocher("hook", "Hook au début", "Le moment le plus fort est montré dans les premières secondes, puis le clip repart du début."))),
+        voixOk() ? el("fieldset", { class: "at-champ" }, el("legend", { text: "Le son du jeu" }),
+          choix("sonJeu", SONS_JEU),
+          el("p", { class: "at-aide", text: AIDE_SON_JEU })) : null,
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Fluidité" }),
           choix("ips", [[60, "60 images/s (plus fluide)"], [30, "30 images/s (plus rapide)"]], "deux"),
           el("p", { class: "at-aide", text: "Si le live est en 30 images/s, le clip reste en 30 (le bot 1.63.3 le voit tout seul)." })),
@@ -321,7 +328,7 @@
     const r = etat.reglage;
     const bouton = $("at-fabriquer");
     bouton.setAttribute("aria-disabled", "true");
-    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche, titre: r.titre, coupe: r.coupe, zoom: r.zoom, blancs: r.blancs, son: false, hook: r.hook });
+    const d = await appeler("fabriquer", { vod: etat.vod, debut: r.debut, fin: r.fin, mise: r.mise, style: r.style, ips: r.ips, accroche: r.accroche, titre: r.titre, coupe: r.coupe, zoom: r.zoom, blancs: r.blancs, son: false, hook: r.hook, ...(voixOk() ? { sonJeu: r.sonJeu || "baisse" } : {}) });
     bouton.removeAttribute("aria-disabled");
     if (d.erreur) return vider($("at-fabriquer-msg"), message(d.texte || "Le clip n'a pas pu partir.", true));
     vider($("at-fabriquer-msg"), message("C'est parti : ton clip arrive dans « Tes clips »."));
@@ -485,6 +492,7 @@
       mots: (k.mots || []).map((m) => m.texte), accroche: k.accroche || "", titre: k.titre || "",
       debut: k.debut, fin: k.fin, dureeLive: k.dureeLive || 0, debut0: k.debut, fin0: k.fin,
       mise: k.mise, style: k.style, zoom: Boolean(k.zoom), blancs: Boolean(k.blancs), cadre: k.cadre || "", modifications: k.modifications ?? 0,
+      sonJeu: k.sonJeu || "normal", sonJeuFait: k.sonJeuFait || "normal",
       cam: { ...cam }, jeu: { ...(k.jeu || k.jeuChaine || { x: 0, y: 0, l: 1, h: 1 }) }, vertical: { ...(k.vertical || VERTICAL_DEFAUT) },
       camChaine: k.camChaine || null, jeuChaine: k.jeuChaine || null, propres: { cam: Boolean(k.cam), jeu: Boolean(k.jeu), vertical: Boolean(k.vertical) },
       touche: {}, remettre: false,
@@ -562,7 +570,9 @@
         el("h3", { text: "Montage" }),
         el("div", { class: "at-cases" },
           el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.zoom, onchange: (e) => { x.zoom = e.target.checked; } }), el("span", {}, el("strong", { text: "Zooms sur les cris" }), el("small", { text: "Un zoom sec sur la cam (ou le jeu) aux moments les plus forts." }))),
-          el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs et les « euh »" }), el("small", { text: "Les « euh », les bégaiements et les silences sont enlevés dans tout le clip, comme dans un montage. Les sous-titres suivent." }))))));
+          el("label", { class: "at-case" }, el("input", { type: "checkbox", checked: x.blancs, onchange: (e) => { x.blancs = e.target.checked; } }), el("span", {}, el("strong", { text: "Couper les blancs et les « euh »" }), el("small", { text: "Les « euh », les bégaiements et les silences sont enlevés dans tout le clip, comme dans un montage. Les sous-titres suivent." })))),
+        voixOk() ? el("div", { class: "at-champ" }, el("strong", { class: "at-sous-titre", text: "Le son du jeu" }), radio("sonJeu", SONS_JEU),
+          el("p", { class: "at-aide", text: x.etat === "pret" && x.sonJeu !== "normal" && x.sonJeuFait === "normal" ? "⚠️ La voix n'a pas pu être séparée pour ce clip : il a gardé le son du live. Refais le clip pour réessayer." : AIDE_SON_JEU })) : null));
     // ---------- le hook : le moment le plus fort, montré au tout début ----------
     const secondes = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
     const hookChange = (mode = "manuel") => { x.hookMode = mode; rendreReglages(); };
@@ -618,7 +628,7 @@
     };
     async function refaire() {
       if (x.etat === "file" || x.etat === "en cours") return;
-      const envoi = { clip: x.id, mots: x.mots, accroche: x.accroche, mise: x.mise, style: x.style, zoom: x.zoom, blancs: x.blancs };
+      const envoi = { clip: x.id, mots: x.mots, accroche: x.accroche, mise: x.mise, style: x.style, zoom: x.zoom, blancs: x.blancs, ...(voixOk() ? { sonJeu: x.sonJeu } : {}) };
       if (x.debut !== x.debut0 || x.fin !== x.fin0) Object.assign(envoi, { debut: x.debut, fin: x.fin });
       if (x.remettre) Object.assign(envoi, { cam: null, jeu: null, vertical: null });
       for (const k of ["cam", "jeu", "vertical"]) if (x.touche[k]) envoi[k] = x[k];

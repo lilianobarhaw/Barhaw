@@ -93,6 +93,8 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-emojis-tous { max-height: 214px; overflow-y: auto; margin-top: 8px; padding: 6px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); }
 .at-emoji-alerte { color: #ffcf5c; }
 .at-emoji-alerte:empty { display: none; }
+/* (bot 1.68.0) le son du jeu */
+.at-sous-titre { font-family: var(--fort); font-weight: 800; font-size: 13px; color: var(--violet-clair); }
 @media (prefers-reduced-motion: reduce) { .at-emoji:active { transform: none; } }
 .at-aide { margin: 0; color: var(--terne); font-size: 12.5px; }
 
