@@ -95,7 +95,7 @@
   const message = (texte, erreur = false) => el("p", { class: `fm-message${erreur ? " erreur" : ""}`, role: erreur ? "alert" : "status", text: texte });
 
 
-  const etat = { moi: null, lives: [], vod: null, analyse: null, moment: null, reglage: null, clips: [], ouverts: new Set(), mots: {}, sonde: null, admin: null, partageOuvert: null, partageChoix: {} };
+  const etat = { moi: null, lives: [], chainesOuvertes: new Set(), vod: null, analyse: null, moment: null, reglage: null, clips: [], ouverts: new Set(), mots: {}, sonde: null, admin: null, partageOuvert: null, partageChoix: {} };
 
   async function appeler(quoi, extra = {}) {
     try {
@@ -142,24 +142,55 @@
     etat.lives = d.lives || [];
     rendreLives();
   }
+  // les lives rangés par streameur : celui qui a fait le live le plus récent d'abord ; pour chacun, une rangée de lives
+  // (les plus récents) et « Voir ses N autres lives » pour le reste
+  // (4 sur un écran large, 2 sur un téléphone, où les lives sont l'un sous l'autre)
+  const LIVES_PAR_CHAINE = 4;
+  const livesParChaine = () => (window.matchMedia?.("(max-width: 520px)").matches ? 2 : LIVES_PAR_CHAINE);
   function rendreLives() {
     const boite = $("at-lives");
     if (!etat.lives.length) return vider(boite, el("p", { class: "carte at-vide", text: "Pas encore de live enregistré sur les chaînes autorisées." }));
-    vider(boite, etat.lives.map((v) => {
-      const a = v.analyse;
-      const statut = v.enCours ? el("span", { class: "at-pastille rose", text: "En live" })
-        : !a ? el("span", { class: "at-pastille", text: "Pas encore analysé" })
-        : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s trouvés" : " trouvé"}${a.lu ? " · 📖 tout le live lu par l'IA" : a.ia ? (a.vue ? " · 🧠 écoutés et regardés par l'IA" : " · 🧠 écoutés par l'IA") : ""}` })
-        : a.etat === "erreur" ? el("span", { class: "at-pastille attention", text: "Analyse arrêtée" })
-        : a.etat === "attente" ? el("span", { class: "at-pastille", text: "Analyse en pause, elle reprend toute seule" })
-        : el("span", { class: "at-pastille", text: a.etat === "file" ? "En attente d'analyse" : `Analyse… ${a.avance} %` });
-      return el("button", { type: "button", class: "carte at-live", "aria-pressed": String(etat.vod === v.vod), onclick: () => choisirLive(v.vod) },
-        el("div", { class: "at-mini", style: lienSur(v.miniature) ? `background-image:url("${lienSur(v.miniature)}")` : "" }, el("span", { class: "at-duree", text: temps(v.duree) })),
-        el("div", { class: "at-live-corps" },
-          el("span", { class: "at-live-titre", text: v.titre || "Live sans titre" }),
-          el("span", { class: "at-live-meta", text: `${v.nomChaine} · ${date(v.date)}` }),
-          el("span", {}, statut)));
+    const groupes = new Map();
+    for (const v of etat.lives) {
+      const cle = String(v.chaine || v.nomChaine || "").toLowerCase();
+      if (!groupes.has(cle)) groupes.set(cle, { cle, nom: v.nomChaine || v.chaine || "Chaîne", lives: [] });
+      groupes.get(cle).lives.push(v);
+    }
+    const plusRecent = (g) => Math.max(...g.lives.map((v) => Number(v.date) || 0));
+    const parChaine = livesParChaine();
+    vider(boite, [...groupes.values()].sort((a, b) => plusRecent(b) - plusRecent(a)).map((g, i) => {
+      const lives = [...g.lives].sort((a, b) => (Number(b.date) || 0) - (Number(a.date) || 0));
+      // le live choisi reste visible, même s'il est plus loin dans la liste
+      const ouvert = etat.chainesOuvertes.has(g.cle) || lives.findIndex((v) => v.vod === etat.vod) >= parChaine;
+      const montres = ouvert ? lives : lives.slice(0, parChaine);
+      const reste = lives.length - parChaine;
+      const analyses = lives.filter((v) => v.analyse?.etat === "pret").length;
+      const id = `at-chaine-${i}`;
+      return el("div", { class: "at-chaine", role: "group", "aria-labelledby": id },
+        el("div", { class: "at-chaine-tete" },
+          el("h3", { id, text: g.nom }),
+          el("span", { class: "at-chaine-compte", text: `${lives.length} live${lives.length > 1 ? "s" : ""}${analyses ? ` · ${analyses} analysé${analyses > 1 ? "s" : ""}` : ""}` })),
+        el("div", { class: "at-lives" }, montres.map(carteLive)),
+        reste > 0 ? el("button", { type: "button", class: "btn btn-contour at-chaine-plus", "aria-expanded": String(ouvert),
+          text: ouvert ? "Voir moins" : `Voir ses ${reste} autre${reste > 1 ? "s" : ""} live${reste > 1 ? "s" : ""}`,
+          onclick: () => { if (ouvert) etat.chainesOuvertes.delete(g.cle); else etat.chainesOuvertes.add(g.cle); rendreLives(); } }) : null);
     }));
+  }
+  function carteLive(v) {
+    const a = v.analyse;
+    const statut = v.enCours ? el("span", { class: "at-pastille rose", text: "En live" })
+      : !a ? el("span", { class: "at-pastille", text: "Pas encore analysé" })
+      : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s trouvés" : " trouvé"}${a.lu ? " · 📖 tout le live lu par l'IA" : a.ia ? (a.vue ? " · 🧠 écoutés et regardés par l'IA" : " · 🧠 écoutés par l'IA") : ""}` })
+      : a.etat === "erreur" ? el("span", { class: "at-pastille attention", text: "Analyse arrêtée" })
+      : a.etat === "attente" ? el("span", { class: "at-pastille", text: "Analyse en pause, elle reprend toute seule" })
+      : el("span", { class: "at-pastille", text: a.etat === "file" ? "En attente d'analyse" : `Analyse… ${a.avance} %` });
+    return el("button", { type: "button", class: "carte at-live", "aria-pressed": String(etat.vod === v.vod), onclick: () => choisirLive(v.vod) },
+      el("div", { class: "at-mini", style: lienSur(v.miniature) ? `background-image:url("${lienSur(v.miniature)}")` : "" }, el("span", { class: "at-duree", text: temps(v.duree) })),
+      el("div", { class: "at-live-corps" },
+        el("span", { class: "at-live-titre", text: v.titre || "Live sans titre" }),
+        // le nom du streameur est déjà en tête de sa rangée : la date seule
+        el("span", { class: "at-live-meta", text: date(v.date) }),
+        el("span", {}, statut)));
   }
 
   // ---------- 2. les moments ----------
