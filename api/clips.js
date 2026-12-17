@@ -50,6 +50,7 @@ export async function POST(req) {
     corps.blancs = d.blancs === true;
     corps.son = false; // le dérush seulement : jamais de musique ni de bruitages ajoutés
     corps.hook = d.hook !== false; // le hook : le moment le plus fort montré au tout début (bot 1.56.0)
+    corps.action = d.action !== false; // (bot 1.70.0) le zoom qui suit l'action du jeu, en mise « jeu en grand »
     if (quoi === "fabriquer") corps.coupe = d.coupe !== false;
     else corps.nombre = nombre(d.nombre, 1, 5) || 3;
   }
@@ -73,6 +74,7 @@ export async function POST(req) {
     for (const k of ["cam", "jeu", "vertical"]) if (d[k] !== undefined) corps[k] = d[k] === null ? null : zone(d[k]);
     if (typeof d.zoom === "boolean") corps.zoom = d.zoom;
     if (typeof d.blancs === "boolean") corps.blancs = d.blancs;
+    if (typeof d.action === "boolean") corps.action = d.action;
   }
   // le hook : « auto » (le bot rechoisit), null (pas de hook), ou { debut, fin } dans le clip
   if (quoi === "corriger" && (d.hook === "auto" || d.hook === null)) corps.hook = d.hook;
