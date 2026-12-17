@@ -257,3 +257,8 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-partage-gens { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .at-partage-gens .at-case { padding: 8px 10px; align-items: center; }
 .at-partage-qui { color: var(--brume); }
+/* (bot 1.72.0) un live lu sur 1 h ou 2 h : ce qui a été lu, et lire la suite */
+.at-portee { display: grid; gap: 8px; padding: 14px 16px; margin: 10px 0; }
+.at-portee p { margin: 0; }
+/* les choix de ce que l'IA lit passent à la ligne sur un petit écran (au lieu de déborder de la carte) */
+.at-avance .fm-actions .btn, .at-portee .fm-actions .btn { white-space: normal; text-align: center; max-width: 100%; }

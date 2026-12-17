@@ -82,6 +82,19 @@
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
   }
+  // (bot 1.72.0) un instant du live, en heures et minutes (« 1h15 »)
+  const heure = (s) => { const m = Math.round(Math.max(0, Number(s) || 0) / 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`; };
+  // (bot 1.72.0) ce que l'IA lit d'un live : la 1re heure, les 2 premières heures ou tout le live (moins long, moins cher)
+  const PORTEES = [["1h", "La 1re heure", 3600], ["2h", "Les 2 premières heures", 7200], ["tout", "Tout le live", 0]];
+  const NOM_PORTEE = { "1h": "la 1re heure", "2h": "les 2 premières heures", tout: "tout le live" };
+  // une portée plus courte n'est proposée que si elle lit vraiment moins (au moins 5 min) que tout le live ; un bot plus
+  // ancien ne connaît que « tout le live »
+  function porteesPour(d) {
+    if (!Array.isArray(etat.moi?.moteur?.portees)) return [];
+    d = Number(d) || 0;
+    const a = Math.min(15 * 60, 0.15 * d), b = d - Math.min(10 * 60, 0.15 * d);
+    return PORTEES.filter(([, , s]) => !s || a + s < b - 5 * 60);
+  }
   const duree = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")}` : `${Math.round(s)} s`);
   function ilYa(t) {
     const m = Math.max(1, Math.round((Date.now() - Number(t)) / 60_000));
@@ -180,7 +193,7 @@
     const a = v.analyse;
     const statut = v.enCours ? el("span", { class: "at-pastille rose", text: "En live" })
       : !a ? el("span", { class: "at-pastille", text: "Pas encore analysé" })
-      : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s trouvés" : " trouvé"}${a.lu ? " · 📖 tout le live lu par l'IA" : a.ia ? (a.vue ? " · 🧠 écoutés et regardés par l'IA" : " · 🧠 écoutés par l'IA") : ""}` })
+      : a.etat === "pret" ? el("span", { class: "at-pastille ok", text: `${a.moments} moment${a.moments > 1 ? "s trouvés" : " trouvé"}${a.lu ? (a.portee === "1h" ? " · 📖 1re heure lue par l'IA" : a.portee === "2h" ? " · 📖 2 premières heures lues par l'IA" : " · 📖 tout le live lu par l'IA") : a.ia ? (a.vue ? " · 🧠 écoutés et regardés par l'IA" : " · 🧠 écoutés par l'IA") : ""}` })
       : a.etat === "erreur" ? el("span", { class: "at-pastille attention", text: "Analyse arrêtée" })
       : a.etat === "attente" ? el("span", { class: "at-pastille", text: "Analyse en pause, elle reprend toute seule" })
       : el("span", { class: "at-pastille", text: a.etat === "file" ? "En attente d'analyse" : `Analyse… ${a.avance} %` });
@@ -206,8 +219,8 @@
     rendreMoments();
     $("at-p-moments").scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  async function lancerAnalyse() {
-    const d = await appeler("analyser", { vod: etat.vod });
+  async function lancerAnalyse(portee) {
+    const d = await appeler("analyser", { vod: etat.vod, ...(typeof portee === "string" ? { portee } : {}) });
     if (d.erreur) return vider($("at-moments"), message(d.texte || "L'analyse n'a pas pu partir.", true));
     etat.analyse = d.analyse;
     rendreMoments();
@@ -218,11 +231,15 @@
     const v = etat.lives.find((x) => x.vod === etat.vod) || {};
     const a = etat.analyse;
     if (!a) {
+      const choix = porteesPour(v.duree);
       return vider(boite, el("div", { class: "carte at-avance" },
         el("p", { text: etat.moi?.moteur?.iaLit
-          ? `« ${v.titre || "Ce live"} » n'a pas encore été analysé. Le bot écrit tout ce qui se dit dans le live, l'IA le lit en entier (avec les cris, le chat et les clips des viewers), puis regarde et coupe les meilleurs moments. Une seule fois pour tout le monde : compte de 20 min à 1 h 30 pour un live de 4 h.`
+          ? `« ${v.titre || "Ce live"} » n'a pas encore été analysé. Le bot écrit tout ce qui se dit dans le live, l'IA le lit (avec les cris, le chat et les clips des viewers), puis regarde et coupe les meilleurs moments. Une seule fois pour tout le monde : compte de 20 min à 1 h 30 pour un live de 4 h.`
           : `« ${v.titre || "Ce live"} » n'a pas encore été analysé. Le bot écoute le son du live, regarde le chat et les clips des viewers, puis note les meilleurs moments. Ça prend quelques minutes, une seule fois pour tout le monde.` }),
-        el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein", text: "Trouver les meilleurs moments", onclick: lancerAnalyse }))));
+        choix.length > 1 ? el("p", { class: "at-aide", text: "Choisis ce que l'IA lit : moins c'est long, moins ça coûte et plus c'est rapide. Les 15 premières minutes (les bonjours) sont toujours sautées. Tu pourras lire la suite plus tard." }) : null,
+        el("div", { class: "fm-actions" }, choix.length > 1
+          ? choix.map(([p, texte, s]) => el("button", { type: "button", class: `btn ${p === "tout" ? "btn-plein" : "btn-contour"}`, text: s ? `${texte} (${heure(Math.min(15 * 60, 0.15 * v.duree))} → ${heure(Math.min(15 * 60, 0.15 * v.duree) + s)})` : texte, onclick: () => lancerAnalyse(p) }))
+          : el("button", { type: "button", class: "btn btn-plein", text: "Trouver les meilleurs moments", onclick: lancerAnalyse }))));
     }
     if (a.etat === "file" || a.etat === "en cours" || a.etat === "attente") {
       // « attente » : l'IA ou Twitch n'a pas répondu, l'analyse reprend toute seule où elle en était
@@ -235,7 +252,7 @@
         el("p", { class: "at-aide", text: a.complet ? "Tu peux fermer la page et revenir plus tard : tout est gardé, et les moments arrivent tout seuls." : "Tu peux rester sur la page : les moments arrivent tout seuls." })));
     }
     if (a.etat === "erreur") {
-      return vider(boite, message(a.erreur || "L'analyse a raté.", true), el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-contour", text: a.complet ? "Reprendre l'analyse" : "Réessayer", onclick: lancerAnalyse })),
+      return vider(boite, message(a.erreur || "L'analyse a raté.", true), el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-contour", text: a.complet ? "Reprendre l'analyse" : "Réessayer", onclick: () => lancerAnalyse(a.portee) })),
         a.complet ? el("p", { class: "at-aide", text: "Elle repart là où elle s'était arrêtée : rien n'est refait." }) : null);
     }
     // la frise du live : l'intensité, et les moments
@@ -271,18 +288,26 @@
       el("div", { class: "fm-actions" }, [3, 5].map((nb) => el("button", { type: "button", class: `btn ${nb === 3 ? "btn-plein" : "btn-contour"} btn-petit`, text: `Les ${nb} meilleurs`, onclick: (e) => fabriquerPaquet(nb, e.currentTarget) }))),
       el("div", { id: "at-paquet-msg" }));
     const minutes = (x) => `${Math.round(x / 60)} min`;
+    // (bot 1.72.0) lu sur 1 h ou 2 h : la suite peut être lue plus tard
+    const partiel = a.portee === "1h" || a.portee === "2h";
+    const plusLoin = partiel ? porteesPour(a.duree).filter(([p]) => (a.portee === "1h" ? p !== "1h" : p === "tout")) : [];
+    const lu = NOM_PORTEE[a.portee] || NOM_PORTEE.tout;
     vider(boite,
       frise,
       el("div", { class: "at-frise-legende" }, el("span", { text: "0:00" }), el("span", { text: `${a.moments.length} moment${a.moments.length > 1 ? "s" : ""} · ${a.clipsViewers} clip${a.clipsViewers > 1 ? "s" : ""} des viewers${a.chatCompte ? "" : " · chat pas compté pour ce live"}` }), el("span", { text: temps(a.duree) })),
-      a.zone && (a.zone.a > 0 || a.zone.b < a.duree) ? el("p", { class: "at-aide", text: `Le début (${minutes(a.zone.a)}) et la fin (${minutes(a.duree - a.zone.b)}) du live, en sombre, sont mis de côté : les bonjours et les au revoir font s'emballer le chat, pas de bons clips. Tu peux toujours y faire un clip à la main.` }) : null,
+      partiel && a.zone ? el("div", { class: "carte at-portee" },
+        el("p", { text: `⏱️ Seule ${lu} du live ${a.portee === "1h" ? "a été lue" : "ont été lues"}, de ${heure(a.zone.a)} à ${heure(a.zone.b)}. Le reste, en sombre sur la frise, n'a pas été analysé : tu peux toujours y faire un clip à la main, ou lire la suite.` }),
+        plusLoin.length ? el("div", { class: "fm-actions" }, plusLoin.map(([p, texte]) => el("button", { type: "button", class: `btn ${p === "tout" ? "btn-plein" : "btn-contour"} btn-petit`, text: `Lire ${texte.toLowerCase()}`, onclick: () => lancerAnalyse(p) }))) : null,
+        plusLoin.length ? el("p", { class: "at-aide", text: "Les mots déjà écrits sont gardés ; l'IA relit tout ce qui est choisi et revoit les meilleurs moments." }) : null)
+        : a.zone && (a.zone.a > 0 || a.zone.b < a.duree) ? el("p", { class: "at-aide", text: `Le début (${minutes(a.zone.a)}) et la fin (${minutes(a.duree - a.zone.b)}) du live, en sombre, sont mis de côté : les bonjours et les au revoir font s'emballer le chat, pas de bons clips. Tu peux toujours y faire un clip à la main.` }) : null,
       a.plafond ? el("p", { class: "at-aide at-ia-note", text: a.niveau === "econome" ? "💸 Plafond de l'IA du mois : un modèle moins cher a lu le live, et Sonnet a quand même choisi et coupé les meilleurs moments."
         : a.niveau === "lecture" ? "💸 Plafond de l'IA du mois : l'IA a lu le live, sans regarder ni couper les meilleurs moments (pas d'accroche ni de hook prêts)."
         : a.niveau === "gratuit" ? "💸 Plafond de l'IA du mois atteint : ces moments ont été trouvés sans l'IA, avec le son, le chat et les clips des viewers."
         : "💸 Le plafond de l'IA du mois a arrêté l'analyse en route : une partie du live n'a pas été lue." }) : null,
-      a.lu ? el("p", { class: "at-aide at-ia-note", text: `📖 L'IA a lu tout le live${a.motsLive ? ` (${a.motsLive.toLocaleString("fr-FR")} mots)` : ""}, même les passages calmes, puis ${a.vue ? "regardé et " : ""}coupé les meilleurs moments. L'accroche, les mots forts et le hook de chaque clip sont déjà prêts : tes clips sortent plus vite.${Number.isFinite(a.cout) ? ` Coût de l'IA pour ce live : ${a.cout.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $.` : ""}` })
+      a.lu ? el("p", { class: "at-aide at-ia-note", text: `📖 L'IA a lu ${lu}${a.motsLive ? ` (${a.motsLive.toLocaleString("fr-FR")} mots)` : ""}, même les passages calmes, puis ${a.vue ? "regardé et " : ""}coupé les meilleurs moments. L'accroche, les mots forts et le hook de chaque clip sont déjà prêts : tes clips sortent plus vite.${Number.isFinite(a.cout) ? ` Coût de l'IA pour ce live : ${a.cout.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $.` : ""}` })
         : a.ia ? el("p", { class: "at-aide at-ia-note", text: `🧠 L'IA a ${a.vue ? "écouté et regardé" : "écouté"} ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis.${a.coupes ? ` Elle a aussi coupé ${a.coupes > 1 ? `${a.coupes} moments` : "un moment"} au bon endroit : du début de l'histoire à juste après la chute.` : ""}` }) : null,
       // (bot 1.65.0) ce que les outils gratuits du VPS ont repéré dans tout le live
-      a.reperes && (a.reperes.rires || a.reperes.cris || a.reperes.images) ? el("p", { class: "at-aide", text: `🧰 Repéré gratuitement dans tout le live : ${[
+      a.reperes && (a.reperes.rires || a.reperes.cris || a.reperes.images) ? el("p", { class: "at-aide", text: `🧰 Repéré gratuitement dans ${partiel ? "la partie lue" : "tout le live"} : ${[
         a.reperes.rires ? `${a.reperes.rires} rire${a.reperes.rires > 1 ? "s" : ""}` : "", a.reperes.cris ? `${a.reperes.cris} cri${a.reperes.cris > 1 ? "s" : ""}` : "",
         a.reperes.images ? `${a.reperes.images} changement${a.reperes.images > 1 ? "s" : ""} d'image d'un coup` : ""].filter(Boolean).join(", ")}. L'IA les a lus à leur place, et ils comptent dans la note des moments.` }) : null,
       a.moments.length ? paquet : null,
