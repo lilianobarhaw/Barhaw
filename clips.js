@@ -381,7 +381,7 @@
     const partie = $("at-p-mes-partages");
     if (partie) { partie.hidden = !partages.length; vider($("at-mes-partages"), partages.map(carteClip)); }
     const boite = $("at-mes");
-    if (!autres.length) return vider(boite, el("p", { class: "carte at-vide", text: partages.length ? "Tous tes clips sont partagés : ils sont juste en dessous, dans « Clips partagés »." : "Tes clips apparaîtront ici. Ils restent 7 jours." }));
+    if (!autres.length) return vider(boite, el("p", { class: "carte at-vide", text: partages.length ? "Tous tes clips sont partagés : ils sont juste en dessous, dans « Clips partagés »." : "Tes clips apparaîtront ici. Ils restent 3 jours." }));
     vider(boite, autres.map(carteClip));
   }
   // le lecteur d'un clip prêt
@@ -440,7 +440,7 @@
         const boite = el("input", { type: "checkbox", checked: choix.has(g.id), onchange: (e) => { if (e.currentTarget.checked) choix.add(g.id); else choix.delete(g.id); } });
         return el("label", { class: "at-case" }, boite, el("span", { text: g.nom }));
       })),
-      el("p", { class: "at-aide", text: "Ils peuvent le regarder et le télécharger (pas le modifier). Le bot les prévient par message privé. Un clip partagé reste 7 jours après le partage." }),
+      el("p", { class: "at-aide", text: "Ils peuvent le regarder et le télécharger (pas le modifier). Le bot les prévient par message privé. Un clip partagé reste 3 jours après le partage." }),
       el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer le partage", onclick: async (e) => {
         e.currentTarget.setAttribute("aria-disabled", "true");
         const d = await appeler("partager", { clip: c.id, qui: [...choix] });
