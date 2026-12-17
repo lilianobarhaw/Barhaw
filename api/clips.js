@@ -77,6 +77,8 @@ export async function POST(req) {
   // l'image du live envoyée par Liliano pour placer la cam (un JPEG en base64, refait par la page en 1280 × 720)
   if (quoi === "chaine-image") corps.image = typeof d.image === "string" && d.image.length <= 2_000_000 && /^[A-Za-z0-9+/]+={0,2}$/.test(d.image) ? d.image : "";
   if (quoi === "chercher") corps.texte = texte(d.texte, 32);
+  // (bot 1.66.0) partager un clip : la liste des clippeurs (identifiants Discord) qui le voient ; vide = plus partagé
+  if (quoi === "partager") corps.qui = Array.isArray(d.qui) ? [...new Set(d.qui.map(String).filter((x) => /^\d{5,25}$/.test(x)))].slice(0, 50) : [];
   if (quoi === "certifier" || quoi === "decertifier") {
     corps.qui = /^\d{5,25}$/.test(String(d.qui || "")) ? String(d.qui) : "";
     corps.nomQui = texte(d.nomQui, 40);
