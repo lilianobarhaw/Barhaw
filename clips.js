@@ -21,6 +21,55 @@
     return e;
   }
   const vider = (e, ...enfants) => { e.replaceChildren(...enfants.flat().filter(Boolean)); return e; };
+
+  // (bot 1.67.0) LES EMOJIS DE L'ACCROCHE : jusqu'à 3, en couleur sur la vidéo. Sous la case : les plus utilisés en un clic
+  // et « Plus d'emojis » pour tous ceux du bot (etat.moi.emojis, dans l'ordre). Un emoji que le bot n'a pas en image est
+  // signalé : il serait enlevé de la vidéo. Avec un bot plus ancien (pas de liste) : la case seule, comme avant.
+  const decoupe = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("fr", { granularity: "grapheme" }) : null;
+  const graphemes = (t) => (decoupe ? Array.from(decoupe.segment(String(t || "")), (x) => x.segment) : Array.from(String(t || "")));
+  const estEmoji = (g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(g);
+  const cleEmoji = (g) => Array.from(g, (c) => c.codePointAt(0)).filter((cp) => cp !== 0xfe0f && cp !== 0xfe0e && !(cp >= 0x1f3fb && cp <= 0x1f3ff)).map((cp) => cp.toString(16)).join("-");
+  const EMOJIS_FAVORIS = 16;
+  const EMOJIS_MAX = 3;
+  function champAccroche({ libelle, valeur, placeholder = null, surChange }) {
+    const liste = Array.isArray(etat.moi?.emojis) ? etat.moi.emojis : [];
+    const input = el("input", { class: "at-texte", type: "text", maxlength: 80, value: valeur || "", placeholder, oninput: () => { surChange(input.value); verifier(); } });
+    if (!liste.length) return el("label", { class: "at-champ" }, el("span", { text: libelle }), input);
+    const connus = new Set(liste.map(cleEmoji));
+    const alerte = el("p", { class: "at-aide at-emoji-alerte", role: "status" });
+    function verifier() {
+      const em = graphemes(input.value).filter(estEmoji);
+      const absents = [...new Set(em.filter((g) => !connus.has(cleEmoji(g))))];
+      alerte.textContent = [
+        absents.length ? `${absents.join(" ")} : pas dans la liste du bot, ${absents.length > 1 ? "ils ne s'afficheront" : "il ne s'affichera"} pas sur la vidéo.` : "",
+        em.length > EMOJIS_MAX ? `${EMOJIS_MAX} emojis au plus : les suivants seront enlevés.` : "",
+      ].filter(Boolean).join(" ");
+    }
+    // l'emoji arrive là où est le curseur (avec un espace devant s'il touche un mot)
+    function inserer(e) {
+      const a = input.selectionStart ?? input.value.length, b = input.selectionEnd ?? a;
+      const avant = input.value.slice(0, a), apres = input.value.slice(b);
+      const morceau = `${avant && !/\s$/.test(avant) ? " " : ""}${e}`;
+      input.value = `${avant}${morceau}${apres}`;
+      const pos = avant.length + morceau.length;
+      input.focus();
+      try { input.setSelectionRange(pos, pos); } catch {}
+      surChange(input.value);
+      verifier();
+    }
+    // mousedown sans effet : le curseur reste dans la case pendant le clic
+    const bouton = (e) => el("button", { type: "button", class: "at-emoji", text: e, "aria-label": `Ajouter ${e}`, onmousedown: (ev) => ev.preventDefault(), onclick: () => inserer(e) });
+    const grille = el("div", { class: "at-emojis at-emojis-tous" });
+    const plus = el("details", { class: "at-emojis-plus", ontoggle: () => { if (plus.open && !grille.childElementCount) grille.append(...liste.slice(EMOJIS_FAVORIS).map(bouton)); } },
+      el("summary", { text: `Plus d'emojis (${liste.length})` }), grille);
+    verifier();
+    return el("div", { class: "at-champ" },
+      el("label", { class: "at-champ" }, el("span", { text: libelle }), input),
+      el("div", { class: "at-emojis", role: "group", "aria-label": "Ajouter un emoji à l'accroche" }, liste.slice(0, EMOJIS_FAVORIS).map(bouton)),
+      plus,
+      el("p", { class: "at-aide", text: `Jusqu'à ${EMOJIS_MAX} emojis, en couleur sur la vidéo. L'IA en met un à la fin de ses accroches : change-le ou efface-le si tu veux.` }),
+      alerte);
+  }
   const lienSur = (u) => (/^https:\/\/[^\s<>"]+$/i.test(String(u || "")) ? String(u) : "");
   const SVG = "http://www.w3.org/2000/svg";
   const svg = (tag, attrs = {}) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); return e; };
@@ -255,8 +304,7 @@
           choix("mise", [["cam-jeu", camOk ? "Cam en haut, jeu en bas" : "Cam en haut (pas encore placée)", el("span", { class: "at-schema cam-jeu" }, el("i"), el("i"))], ["jeu", "Jeu en grand, fond flou", el("span", { class: "at-schema jeu" }, el("i"), el("i"), el("i"))], ["centre", "Recadré en vertical (suit la tête)", el("span", { class: "at-schema centre" }, el("i"))]])),
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Sous-titres" }),
           choix("style", [["barhaw", "D.A. Barhaw", el("span", { class: "at-exemple barhaw" }, "IL A ", el("b", { text: "PAS" }), " VU")], ["simple", "Simple", el("span", { class: "at-exemple simple", text: "Il a pas vu" })], ["aucun", "Aucun", el("span", { class: "at-exemple simple", text: "—" })]])),
-        el("label", { class: "at-champ" }, el("span", { text: "Accroche des 3 premières secondes" }),
-          el("input", { class: "at-texte", type: "text", maxlength: 40, value: r.accroche, placeholder: "Vide : l'IA en propose une", oninput: (e) => { r.accroche = e.target.value; } })),
+        champAccroche({ libelle: "Accroche des 3 premières secondes", valeur: r.accroche, placeholder: "Vide : l'IA en propose une", surChange: (v) => { r.accroche = v; } }),
         el("fieldset", { class: "at-champ" }, el("legend", { text: "Le montage automatique" }),
           el("div", { class: "at-cases" },
             caseACocher("coupe", "Coupe intelligente", "Le clip commence au début d'une phrase et finit après la réaction, sans couper un mot."),
@@ -507,7 +555,7 @@
         el("p", { class: "at-aide", text: "Clique sur un mot pour le corriger : le minutage reste le même." })),
       el("section", { class: "carte at-edition-bloc" },
         el("h3", { text: "Accroche" }),
-        el("label", { class: "at-champ" }, el("span", { text: "Le texte des 3 premières secondes" }), el("input", { class: "at-texte", type: "text", maxlength: 40, value: x.accroche, oninput: (e) => { x.accroche = e.target.value; } }))),
+        champAccroche({ libelle: "Le texte des 3 premières secondes", valeur: x.accroche, surChange: (v) => { x.accroche = v; } })),
       el("section", { class: "carte at-edition-bloc" },
         el("h3", { text: "Montage" }),
         el("div", { class: "at-cases" },

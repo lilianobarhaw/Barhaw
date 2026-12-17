@@ -83,6 +83,17 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 .at-texte { width: 100%; padding: 11px 14px; border-radius: 12px; border: 2px solid var(--ligne); background: rgba(255, 255, 255, 0.06); color: var(--blanc); font: inherit; font-weight: 600; }
 .at-texte:focus-visible { outline: 3px solid var(--violet-clair); outline-offset: 2px; border-color: var(--rose); }
 .at-texte::placeholder { color: var(--terne); }
+/* (bot 1.67.0) les emojis de l'accroche */
+.at-emojis { display: flex; flex-wrap: wrap; gap: 4px; }
+.at-emoji { width: 38px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-size: 21px; line-height: 38px; cursor: pointer; }
+.at-emoji:hover { background: rgba(255, 255, 255, 0.16); }
+.at-emoji:focus-visible { outline: 3px solid var(--violet-clair); outline-offset: 1px; }
+.at-emoji:active { transform: scale(0.9); }
+.at-emojis-plus summary { width: fit-content; cursor: pointer; font-family: var(--fort); font-weight: 800; font-size: 13px; color: var(--violet-clair); }
+.at-emojis-tous { max-height: 214px; overflow-y: auto; margin-top: 8px; padding: 6px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); }
+.at-emoji-alerte { color: #ffcf5c; }
+.at-emoji-alerte:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .at-emoji:active { transform: none; } }
 .at-aide { margin: 0; color: var(--terne); font-size: 12.5px; }
 
 /* 4. tes clips */

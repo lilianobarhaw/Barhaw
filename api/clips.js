@@ -21,6 +21,9 @@ const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabrique
 const MISES = new Set(["cam-jeu", "jeu", "centre"]);
 const STYLES = new Set(["barhaw", "simple", "aucun"]);
 const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);
+// (bot 1.67.0) l'accroche peut avoir des emojis (2 à 11 unités chacun) : plus de place, sans couper un emoji en deux ; le bot
+// garde 40 caractères visibles et 3 emojis au plus
+const texteAvecEmojis = (v, max) => { const t = texte(v, max); return /[\ud800-\udbff]$/.test(t) ? t.slice(0, -1) : t; };
 const nombre = (v, min, max) => (Number.isFinite(v) && v >= min && v <= max ? v : null);
 const zone = (z) => (z && typeof z === "object" ? Object.fromEntries(["x", "y", "l", "h"].map((k) => [k, nombre(Number(z[k]), 0, 1)])) : null);
 
@@ -56,7 +59,7 @@ export async function POST(req) {
   if (quoi === "fabriquer" || quoi === "corriger") {
     if (MISES.has(d.mise)) corps.mise = d.mise;
     if (STYLES.has(d.style)) corps.style = d.style;
-    if (typeof d.accroche === "string") corps.accroche = texte(d.accroche, 40);
+    if (typeof d.accroche === "string") corps.accroche = texteAvecEmojis(d.accroche, 120);
     if (typeof d.titre === "string") corps.titre = texte(d.titre, 90);
   }
   if (quoi === "corriger" && Array.isArray(d.mots)) corps.mots = d.mots.slice(0, 2000).map((m) => texte(m, 40));
