@@ -3,6 +3,7 @@
 //   POST /api/clips { quoi: "direct" }                                            → en direct : ce que font les clippeurs (Liliano, bot 1.64.0)
 //   POST /api/clips { quoi: "statut" | "moi" | "lives" }                         → son atelier, les derniers lives autorisés
 //   POST /api/clips { quoi: "analyser" | "analyse", vod }                         → lancer l'analyse d'un live, en voir l'avancée
+//   analyser { …, portee: "1h" | "2h" | "tout" }                                → ce que l'IA lit (bot 1.72.0)
 //   POST /api/clips { quoi: "fabriquer", vod, debut, fin, mise, style, ips, accroche, titre, coupe, zoom, blancs }
 //   POST /api/clips { quoi: "auto", vod, nombre, mise, style, zoom, blancs }      → les meilleurs moments du live, d'un coup
 //   corriger { …, hook: "auto" | null | { debut, fin } }                          → le hook du clip (bot 1.56.0)
@@ -25,6 +26,7 @@ const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice
 // garde 40 caractères visibles et 3 emojis au plus
 const texteAvecEmojis = (v, max) => { const t = texte(v, max); return /[\ud800-\udbff]$/.test(t) ? t.slice(0, -1) : t; };
 const SONS_JEU = new Set(["baisse", "normal", "coupe"]);
+const PORTEES = new Set(["1h", "2h", "tout"]);
 const nombre = (v, min, max) => (Number.isFinite(v) && v >= min && v <= max ? v : null);
 const zone = (z) => (z && typeof z === "object" ? Object.fromEntries(["x", "y", "l", "h"].map((k) => [k, nombre(Number(z[k]), 0, 1)])) : null);
 
@@ -85,6 +87,8 @@ export async function POST(req) {
   // l'image du live envoyée par Liliano pour placer la cam (un JPEG en base64, refait par la page en 1280 × 720)
   if (quoi === "chaine-image") corps.image = typeof d.image === "string" && d.image.length <= 2_000_000 && /^[A-Za-z0-9+/]+={0,2}$/.test(d.image) ? d.image : "";
   if (quoi === "chercher") corps.texte = texte(d.texte, 32);
+  // (bot 1.72.0) ce que l'IA lit : la 1re heure, les 2 premières heures ou tout le live
+  if (quoi === "analyser" && PORTEES.has(d.portee)) corps.portee = d.portee;
   // (bot 1.66.0) partager un clip : la liste des clippeurs (identifiants Discord) qui le voient ; vide = plus partagé
   if (quoi === "partager") corps.qui = Array.isArray(d.qui) ? [...new Set(d.qui.map(String).filter((x) => /^\d{5,25}$/.test(x)))].slice(0, 50) : [];
   if (quoi === "certifier" || quoi === "decertifier") {
