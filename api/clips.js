@@ -17,7 +17,7 @@
 import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 
-const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "chaine-image", "reglages", "auto", "direct"]);
+const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "chaine-image", "reglages", "auto", "direct", "partager"]);
 const MISES = new Set(["cam-jeu", "jeu", "centre"]);
 const STYLES = new Set(["barhaw", "simple", "aucun"]);
 const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);

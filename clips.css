@@ -230,3 +230,10 @@ fieldset.at-champ { margin: 0; border: 0; padding: 0; min-width: 0; }
 /* le hook (bot 1.56.0) */
 .at-hook-moment { display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--rose); background: rgba(255, 90, 174, 0.08); }
 .at-hook-texte { margin: 0; font-family: var(--fort); font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+
+/* (bot 1.66.0) partager un clip */
+.at-partage { display: grid; gap: 10px; padding: 12px; border-radius: 14px; border: 1.5px dashed var(--ligne-douce); background: var(--verre); }
+.at-partage-titre { margin: 0; font-family: var(--fort); font-weight: 800; font-size: 14px; }
+.at-partage-gens { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.at-partage-gens .at-case { padding: 8px 10px; align-items: center; }
+.at-partage-qui { color: var(--brume); }
