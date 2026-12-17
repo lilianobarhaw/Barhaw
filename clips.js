@@ -42,7 +42,7 @@
   const message = (texte, erreur = false) => el("p", { class: `fm-message${erreur ? " erreur" : ""}`, role: erreur ? "alert" : "status", text: texte });
 
 
-  const etat = { moi: null, lives: [], vod: null, analyse: null, moment: null, reglage: null, clips: [], ouverts: new Set(), mots: {}, sonde: null, admin: null };
+  const etat = { moi: null, lives: [], vod: null, analyse: null, moment: null, reglage: null, clips: [], ouverts: new Set(), mots: {}, sonde: null, admin: null, partageOuvert: null, partageChoix: {} };
 
   async function appeler(quoi, extra = {}) {
     try {
@@ -300,7 +300,24 @@
   }
 
   // ---------- 4. tes clips ----------
+  // (bot 1.66.0) les clips que Liliano m'a partagés : les regarder et les télécharger
+  function rendrePartages() {
+    const liste = etat.moi?.partages || [];
+    const partie = $("at-p-partages");
+    if (!partie) return;
+    partie.hidden = !liste.length;
+    if (!liste.length) return;
+    const jour = (t) => new Date(t).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    vider($("at-partages"), liste.map((c) => el("article", { class: "carte at-clip", id: `partage-${c.id}` },
+      el("div", { class: "at-ecran" }, lienSur(c.video) ? el("video", { src: lienSur(c.video), poster: lienSur(c.image) || null, controls: true, playsinline: true, preload: "none" })
+        : el("div", { class: "at-attente" }, el("b", { text: "✓" }), "Clip prêt. Le téléchargement n'est pas encore branché sur le bot.")),
+      el("h3", { text: c.titre || "Clip" }),
+      el("p", { class: "at-live-meta", text: `${c.nomChaine} · ${temps(c.debut)} → ${temps(c.fin)} · ${duree(c.duree)}${c.partageLe ? ` · partagé ${ilYa(c.partageLe)}` : ""}` }),
+      c.jusqua ? el("p", { class: "at-aide", text: `Disponible jusqu'au ${jour(c.jusqua)} : télécharge-le avant.` }) : null,
+      el("div", { class: "fm-actions" }, lienSur(c.telecharger) ? el("a", { class: "btn btn-plein btn-petit", href: lienSur(c.telecharger), download: "", text: "Télécharger" }) : null))));
+  }
   function rendreMes() {
+    rendrePartages();
     const boite = $("at-mes");
     if (!etat.clips.length) return vider(boite, el("p", { class: "carte at-vide", text: "Tes clips apparaîtront ici. Ils restent 7 jours." }));
     vider(boite, etat.clips.map(carteClip));
@@ -330,6 +347,12 @@
         sonder();
       } }));
       if (c.corrigeable && !c.aRefaire) actions.push(el("a", { class: "btn btn-contour btn-petit", href: `/clips?editer=${encodeURIComponent(c.id)}`, text: "✂️ Éditer le clip" }));
+      // (bot 1.66.0) Liliano : partager le clip avec des clippeurs (ils le voient dans « Partagés avec toi »)
+      if (etat.moi?.chef && Array.isArray(etat.moi.destinataires)) actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", "aria-expanded": String(etat.partageOuvert === c.id), text: "📤 Partager", onclick: () => {
+        etat.partageOuvert = etat.partageOuvert === c.id ? null : c.id;
+        etat.partageChoix[c.id] = new Set((c.partageAvec || []).map((x) => x.id));
+        rendreMes();
+      } }));
     }
     if (!enAttente || c.etat === "file") actions.push(el("button", { type: "button", class: "btn btn-contour btn-petit", text: "Supprimer", onclick: () => supprimer(c) }));
     return el("article", { class: "carte at-clip", id: `clip-${c.id}` },
@@ -338,8 +361,32 @@
       el("p", { class: "at-live-meta", text: `${c.nomChaine} · ${temps(c.debut)} → ${temps(c.fin)} · ${duree(c.duree)}${c.fini ? ` · ${ilYa(c.fini)}` : ""}` }),
       c.etat === "pret" && (c.aHook || c.blancsCoupes >= 1 || c.zoomsFaits) ? el("p", { class: "at-aide", text: [c.aHook ? "⚡ hook" : "", c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs et de « euh » coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
       c.note ? el("p", { class: "at-aide", text: c.note }) : null,
+      c.partageAvec?.length ? el("p", { class: "at-aide at-partage-qui", text: `📤 Partagé avec ${c.partageAvec.map((x) => x.nom).join(", ")}` }) : null,
       el("div", { class: "fm-actions" }, actions),
+      etat.partageOuvert === c.id && c.etat === "pret" ? panneauPartage(c) : null,
 );
+  }
+  // le choix des clippeurs à qui partager un clip ; « Enregistrer » envoie la liste entière (personne = plus partagé)
+  function panneauPartage(c) {
+    const choix = etat.partageChoix[c.id] || (etat.partageChoix[c.id] = new Set((c.partageAvec || []).map((x) => x.id)));
+    const gens = etat.moi?.destinataires || [];
+    const info = el("div", { "aria-live": "polite" });
+    if (!gens.length) return el("div", { class: "at-partage" }, el("p", { class: "at-aide", text: "Aucun clippeur certifié pour l'instant : certifie quelqu'un dans ton admin, en bas de la page." }));
+    return el("div", { class: "at-partage" },
+      el("p", { class: "at-partage-titre", text: "Qui voit ce clip dans « Partagés avec toi » ?" }),
+      el("div", { class: "at-partage-gens" }, gens.map((g) => {
+        const boite = el("input", { type: "checkbox", checked: choix.has(g.id), onchange: (e) => { if (e.currentTarget.checked) choix.add(g.id); else choix.delete(g.id); } });
+        return el("label", { class: "at-case" }, boite, el("span", { text: g.nom }));
+      })),
+      el("p", { class: "at-aide", text: "Ils peuvent le regarder et le télécharger (pas le modifier). Le bot les prévient par message privé. Un clip partagé reste 7 jours après le partage." }),
+      el("div", { class: "fm-actions" }, el("button", { type: "button", class: "btn btn-plein btn-petit", text: "Enregistrer le partage", onclick: async (e) => {
+        e.currentTarget.setAttribute("aria-disabled", "true");
+        const d = await appeler("partager", { clip: c.id, qui: [...choix] });
+        if (d.erreur) { e.currentTarget.removeAttribute("aria-disabled"); return vider(info, message(d.texte, true)); }
+        etat.partageOuvert = null;
+        remplacerClip(d.clip);
+      } })),
+      info);
   }
   // ---------- la page d'édition d'un clip (/clips?editer=<id>) ----------
   // à gauche : l'aperçu du cadrage (il bouge avec les cadres) et le clip actuel ; à droite : couper, recadrer, les
