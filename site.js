@@ -368,6 +368,8 @@
     const id = decodeURIComponent(location.hash.slice(1));
     const cible = id && (document.getElementById(id) || (/^grandline-[a-z0-9]{2,20}$/.test(id) ? document.getElementById("grandline") : null));
     if (!cible) return;
+    // dans le monde de la VF 1.0, js/lieux.js a déjà ouvert la bonne île : on ne descend que vers un détail de la partie
+    if (document.documentElement.classList.contains("monde") && cible.matches("main > section")) return;
     rendreToutesLesParties(2500);
     requestAnimationFrame(() => cible.scrollIntoView({ block: "start", behavior: "instant" }));
   }

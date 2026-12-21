@@ -85,6 +85,8 @@ html.monde:not(.monde-dedans) .entete { background: none; border-color: transpar
 html.monde:not(.monde-dedans) .entete .logo span { text-shadow: 0 1px 10px rgba(6, 6, 26, 0.9); }
 html.monde #nav .rubrique.ici .rubrique-bouton { color: var(--blanc); background: rgba(255, 79, 154, 0.2); border-color: rgba(255, 120, 190, 0.45); }
 html.monde .pied { position: relative; z-index: 4; background: var(--vide); }
+html.monde #nav .rubrique-bouton, html.monde #nav > .nav-accueil { white-space: nowrap; }
+@media (min-width: 901px) and (max-width: 1130px) { html.monde .entete { gap: 14px; } html.monde #nav :is(.rubrique-icone, .accueil-icone) { display: none; } html.monde #nav .rubrique-point { left: 2px; } }
 
 /* ---------- dans une île : l'île en haut, la partie du site dessous, bordée de vagues de théâtre ---------- */
 html.monde-dedans .monde-ombre { background: linear-gradient(180deg, rgba(6, 6, 26, 0.6), transparent 18%, transparent 30%, rgba(6, 6, 26, 0.55) 62%); }
