@@ -504,11 +504,23 @@ export async function creerMonde(canvas, options = {}) {
   function alleger() { // le dernier recours : ni lissage, ni reflets de la scène dans l'eau (le ciel s'y reflète toujours)
     allegee = true; Q.reflet = 0; mer.uniforms.uAvecReflet.value = 0; post.lisser(0);
   }
+  // quand le navigateur sait dire combien de temps la carte graphique a vraiment travaillé (Chrome, Edge), on s'y fie : une page
+  // ralentie par autre chose (un onglet mis de côté, un PC occupé) ne perd pas sa finesse
+  const gl = rendu.getContext(), chrono = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  let requete = null, travail = null, images = 0;
+  function chronometrer(f) {
+    if (!chrono) { f(); return; }
+    if (requete) {
+      f();
+      if (gl.getQueryParameter(requete, gl.QUERY_RESULT_AVAILABLE)) { if (!gl.getParameter(chrono.GPU_DISJOINT_EXT)) travail = gl.getQueryParameter(requete, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(requete); requete = null; }
+    } else if (images++ % 24 === 0) { requete = gl.createQuery(); gl.beginQuery(chrono.TIME_ELAPSED_EXT, requete); f(); gl.endQuery(chrono.TIME_ELAPSED_EXT); } else f();
+  }
   function mesurer(ms, d) {
     if (d > 160 || ms < repos) return;
     moyenne += (d - moyenne) * 0.06;
     if (++comptees < 70) return;
     comptees = 0;
+    if (travail !== null && travail < 9) { if (ratio < RATIO0 && travail < 5) { ratio = Math.min(RATIO0, ratio * 1.15); repos = ms + 3000; taille(); } return; }
     if (avantBaisse) { sansGain = moyenne > avantBaisse * 0.93 ? sansGain + 1 : 0; avantBaisse = 0; }
     // deux baisses pour rien : ce n'est pas la carte graphique, c'est l'appareil qui se limite (un iPhone en économie d'énergie
     // reste à 30 images par seconde) : on rend sa finesse à l'image et on n'y touche plus
@@ -525,7 +537,7 @@ export async function creerMonde(canvas, options = {}) {
     const d = ms - dernier, dt = Math.min(0.1, d / 1000 || 0.016); dernier = ms; temps += dt;
     if (ms - minuteHeure > 20000) { minuteHeure = ms; heure(); }
     mesurer(ms, d);
-    dessiner(temps, dt);
+    chronometrer(() => dessiner(temps, dt));
   }
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); marche = false; monde.surPerte?.(); });
   const rayon = V(0, 0, 0);
@@ -539,7 +551,7 @@ export async function creerMonde(canvas, options = {}) {
   const monde = {
     scene, camera, rendu, communs: C, mer, ciel, post, iles, navires, lettres, qualite: niveau,
     taille, heure, dessiner,
-    get etape() { return voulu; }, get position() { return u; }, get enMarche() { return marche; },
+    get etape() { return voulu; }, get position() { return u; }, get enMarche() { return marche; }, get travail() { return { gpu: travail, ratio, allegee }; },
     aller(x, { net = false } = {}) { voulu = borne(x, 0, ETAPES.length - 1); if (net) { u = voulu; for (const n of navires) if (n.guide) { n.u = Math.round(u); n.v = 0; n.cap = capDe(n.guide, n.u); } } },
     cadrer(c, { net = false } = {}) { cadre = c ? [V(...c[0]), V(...c[1]), c[2]] : null; if (net) { entree = cadre ? 1 : 0; dernierCadre = cadre; } },
     marges(liste) { marges = liste; }, // par étape : de combien la vue remonte (une part de la hauteur)
