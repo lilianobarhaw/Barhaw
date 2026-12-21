@@ -1275,7 +1275,7 @@
     const choc = (vientDeCommencer || premierChargement) && lireSession(cleChoc) !== "vu";
     z.classList.toggle("impact", vientDeCommencer || choc);
     z.hidden = false;
-    if (choc) { ecrireSession(cleChoc, "vu"); chocLive(); }
+    if (choc) { ecrireSession(cleChoc, "vu"); if (!document.documentElement.classList.contains("monde")) chocLive(); } // en mer, c'est le phare qui s'allume
   }
 
   // tout l'écran en case de manga pendant 2 s : lignes de vitesse, flash, « ドドドドド », et le tampon « EN LIVE ! » qui claque puis file vers la case
@@ -7117,7 +7117,7 @@
     brancherCommandesTV(o);
     document.addEventListener("keydown", toucheTV);
     document.addEventListener("keyup", relacheTV);
-    window.addEventListener("resize", tailleTV);
+    window.addEventListener("resize", surTailleTV);
     tailleTV();
     ecranTV("accueil");
     fermer.focus({ preventScroll: true });
@@ -7130,7 +7130,7 @@
     tv.etat = "ferme";
     document.removeEventListener("keydown", toucheTV);
     document.removeEventListener("keyup", relacheTV);
-    window.removeEventListener("resize", tailleTV);
+    window.removeEventListener("resize", surTailleTV);
     try { tv.rendu?.detruire?.(); } catch {}
     tv.rendu = null;
     tv.ctx = null;
@@ -7194,6 +7194,7 @@
     apercuTV();
     if (tv.etat === "accueil") ecranTV("accueil");
   }
+  const surTailleTV = () => tailleTV(); // (l'évènement ne doit pas être pris pour le dessin)
   function tailleTV(rendu = tv.rendu) {
     const s = $("tv-scene");
     const toile = $("tv-toile");

@@ -539,7 +539,7 @@ export async function creerMonde(canvas, options = {}) {
   const monde = {
     scene, camera, rendu, communs: C, mer, ciel, post, iles, navires, lettres, qualite: niveau,
     taille, heure, dessiner,
-    get etape() { return voulu; }, get position() { return u; },
+    get etape() { return voulu; }, get position() { return u; }, get enMarche() { return marche; },
     aller(x, { net = false } = {}) { voulu = borne(x, 0, ETAPES.length - 1); if (net) { u = voulu; for (const n of navires) if (n.guide) { n.u = Math.round(u); n.v = 0; n.cap = capDe(n.guide, n.u); } } },
     cadrer(c, { net = false } = {}) { cadre = c ? [V(...c[0]), V(...c[1]), c[2]] : null; if (net) { entree = cadre ? 1 : 0; dernierCadre = cadre; } },
     marges(liste) { marges = liste; }, // par étape : de combien la vue remonte (une part de la hauteur)

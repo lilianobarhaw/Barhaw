@@ -185,8 +185,10 @@ export function creerLieux(api) {
     const boss = d.bosslive?.combat || d.chasse?.boss;
     dire("etat-jeux", d.faille?.enGame?.length ? `${d.faille.enGame.length} ${d.faille.enGame.length > 1 ? "potes en game" : "pote en game"} en ce moment` : boss?.nom ? `Le boss de la semaine : ${boss.nom}` : "", Boolean(d.faille?.enGame?.length));
     dire("etat-commu", amis.length ? `${amis.length > 1 ? `${amis.length} potes sont en live` : `${amis[0].nom} est en live`}${d.discord?.enLigne ? `, ${nombre(d.discord.enLigne)} en ligne sur le Discord` : ""}` : d.discord?.enLigne ? `${nombre(d.discord.enLigne)} en ligne sur le Discord, sur ${nombre(d.discord.membres)}` : "", amis.length > 0);
-    const b = $("etape-live-lien");
-    if (b) { b.hidden = !live; b.textContent = "Liliano est en live"; }
+    // pendant un live, l'arrivée le dit, et regarder le live passe avant le voyage
+    dire("etat-accueil", live ? `Liliano est en live${c.jeu ? ` sur ${c.jeu}` : ""}${c.viewers ? `, ${nombre(c.viewers)} viewers` : ""}` : "", live);
+    const b = $("etape-live-lien"), depart = $("etape-depart");
+    if (b && depart) { b.hidden = !live; depart.classList.toggle("btn-plein", !live); depart.classList.toggle("btn-contour", live); }
     html.classList.toggle("phare-allume", live);
     if (live && enLive === false) bouquet(6); // il vient de commencer, sous nos yeux
     if (donnees() && !d.horsLigne) enLive = live;
@@ -245,6 +247,7 @@ export function creerLieux(api) {
       m.allumer(reduit.matches ? -60 : undefined);
       regler();
       if (FETES.some(([a, b]) => Date.now() >= a && Date.now() < b)) setTimeout(bouquet, 3600);
+      else if (enLive && !dejaFete(donnees()?.chaine?.depuis)) setTimeout(() => bouquet(4), 3600);
       const souffler = () => new Promise((ok) => ("requestIdleCallback" in window ? requestIdleCallback(ok, { timeout: 900 }) : setTimeout(ok, 160)));
       for (const nom of ["phare", "port", "cristal", "champignons", "tresor", "arbre"]) { if (vite.includes(nom)) continue; await souffler(); await m.charger([nom]); if (reduit.matches) regler(); }
       await souffler(); await m.alliance().catch(() => {});
@@ -310,6 +313,8 @@ export function creerLieux(api) {
 
   // les soirs de fête (l'ouverture de la VF 1.0, le nouvel an), et quand un live commence : un bouquet au-dessus de l'enseigne
   const FETES = [["2026-12-22T20:30:00Z", "2026-12-23T02:00:00Z"], ["2026-12-24T17:00:00Z", "2026-12-25T23:00:00Z"], ["2026-12-31T22:59:00Z", "2027-01-01T03:00:00Z"]].map((x) => x.map((d) => Date.parse(d)));
+  // arriver pendant un live : quatre fusées, une seule fois par live et par visite
+  function dejaFete(depuis) { try { const cle = `barhaw-fusees:${depuis || "live"}`; if (sessionStorage.getItem(cle)) return true; sessionStorage.setItem(cle, "vu"); } catch { /* sans stockage : tant pis */ } return false; }
   function bouquet(nb = 11) {
     if (!monde || reduit.matches) return;
     let k = 0;
@@ -333,6 +338,8 @@ export function creerLieux(api) {
     addEventListener("hashchange", () => router(), o);
     addEventListener("popstate", () => { if (!location.hash) router(); }, o);
     document.addEventListener("visibilitychange", regler, o);
+    // la salle 3D de GRAND LINE, La Traversée… : la mer s'arrête tant qu'elles couvrent l'écran (une seule 3D à la fois)
+    { let avant = null; const v = new MutationObserver(() => { const c = cachee(); if (c !== avant) { avant = c; regler(); } }); v.observe(html, { attributes: true, attributeFilter: ["class"] }); ecoutes.signal.addEventListener("abort", () => v.disconnect()); }
     if ("ResizeObserver" in window) { const r = new ResizeObserver(() => mesurerMarges()); etapes.forEach((e) => r.observe(e)); ecoutes.signal.addEventListener("abort", () => r.disconnect()); }
     let tailles = 0;
     addEventListener("resize", () => { cancelAnimationFrame(tailles); tailles = requestAnimationFrame(() => { if (!monde) return; monde.taille(); mesurerMarges(); if (mode === "dedans") monde.cadrer(cadreDe(lieuDe(partie))); if (reduit.matches || cachee()) regler(); }); }, passif);

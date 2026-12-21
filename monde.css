@@ -29,7 +29,7 @@ html.monde-jour .monde-fond { background-image: url(/img/monde/arrivee-jour-l.we
 html.monde-image-seule .monde-fond { background-image: url(/img/monde/enseigne-l.webp); }
 @media (max-aspect-ratio: 85/100) { html.monde-image-seule .monde-fond { background-image: url(/img/monde/enseigne-p.webp); } }
 /* l'ombre sous les textes : on lit toujours, même sur la traînée de la lune */
-.monde-ombre { position: fixed; inset: 0; z-index: 1; height: 100lvh; pointer-events: none; background: radial-gradient(90% 74% at 0% 100%, rgba(6, 6, 26, 0.88), rgba(6, 6, 26, 0.5) 46%, transparent 74%), linear-gradient(180deg, rgba(6, 6, 26, 0.55), transparent 15%); transition: opacity 0.5s; }
+.monde-ombre { position: fixed; inset: 0; z-index: 1; height: 100lvh; pointer-events: none; background: radial-gradient(90% 74% at 0% 100%, rgba(6, 6, 26, 0.88), rgba(6, 6, 26, 0.5) 46%, transparent 74%), linear-gradient(180deg, rgba(6, 6, 26, 0.78), rgba(6, 6, 26, 0.5) 8%, transparent 19%); transition: opacity 0.5s; }
 .voyage { height: 420vh; height: calc(100lvh + 4 * 80lvh); pointer-events: none; }
 
 /* l'image de l'île où l'on est, avant que la 3D soit prête (la nuit) ou à sa place (un appareil sans WebGL) */
@@ -84,7 +84,7 @@ html.monde-fondu .etape { opacity: 0; transition-duration: 0.18s; }
 
 /* ---------- en bas à droite : qui est en mer, et la fusée ---------- */
 .monde-coin { position: fixed; right: clamp(16px, 2.4vw, 38px); bottom: 84px; z-index: 3; display: flex; align-items: center; gap: 16px; }
-.presence { margin: 0; font-size: 14.5px; font-weight: 700; color: #ffe2bd; text-shadow: 0 1px 8px rgba(6, 6, 26, 0.95); }
+.presence { margin: 0; padding: 5px 11px; border-radius: 9px; background: rgba(10, 8, 34, 0.5); font-size: 14.5px; font-weight: 700; color: #ffe2bd; text-shadow: 0 1px 8px rgba(6, 6, 26, 0.95); }
 .presence[hidden] { display: none; }
 .fusee { flex: none; white-space: nowrap; min-height: 44px; padding: 8px 18px; border: 2px solid rgba(255, 208, 138, 0.75); border-radius: 12px; background: rgba(24, 14, 52, 0.72); color: #fff0d8; font: 800 14.5px/1.2 var(--texte); cursor: pointer; transition: background 0.2s, translate 0.15s; }
 .fusee:hover { background: rgba(70, 30, 110, 0.85); }
@@ -92,8 +92,21 @@ html.monde-fondu .etape { opacity: 0; transition-duration: 0.18s; }
 html.monde-image-seule .fusee, html.monde:not(.monde-pret) .fusee { display: none; }
 @media (min-width: 901px) { html.monde:not(.monde-dedans) .musique-zone { left: auto; right: clamp(16px, 2.4vw, 38px); bottom: 22px; } }
 
+/* ---------- les bulles du site, quand on est en mer : elles ne cachent ni BARHAW, ni le nom de l'île, ni où aller ---------- */
+/* un live de Liliano : le phare s'allume et l'arrivée le dit, la grosse case et le bandeau n'ont plus rien à ajouter */
+html.monde .case-live, html.monde:not(.monde-dedans) .flottant-live { display: none; }
+#etat-accueil.vif::before, #etat-live.vif::before { background: #ff5a86; box-shadow: 0 0 10px 3px rgba(255, 50, 110, 0.9); animation: point-live 1.6s ease-in-out infinite; }
+@keyframes point-live { 50% { box-shadow: 0 0 4px 1px rgba(255, 50, 110, 0.6); } }
+@media (min-width: 901px) {
+  html.monde:not(.monde-dedans) .pote-live, html.monde:not(.monde-dedans) .jl-lecteur { left: auto; right: clamp(16px, 2.4vw, 38px); bottom: 148px; }
+}
+@media (max-width: 900px) {
+  html.monde:not(.monde-dedans) :is(.pote-live, .bl-alerte, .appli-invite) { top: calc(var(--entete) + 6px); bottom: auto; }
+}
+
 /* ---------- l'en-tête, posé sur la mer ---------- */
 html.monde:not(.monde-dedans) .entete { background: none; border-color: transparent; }
+html.monde:not(.monde-dedans) #nav :is(.rubrique-bouton, .nav-accueil) { color: #fff; text-shadow: 0 1px 8px rgba(6, 6, 26, 0.95); }
 html.monde:not(.monde-dedans) .entete .logo span { text-shadow: 0 1px 10px rgba(6, 6, 26, 0.9); }
 html.monde #nav .rubrique.ici .rubrique-bouton { color: var(--blanc); background: rgba(255, 79, 154, 0.2); border-color: rgba(255, 120, 190, 0.45); }
 html.monde .pied { position: relative; z-index: 4; background: var(--vide); }
@@ -135,10 +148,12 @@ html:not(.monde-dedans) .lieu-vagues i { animation-play-state: paused; }
   .etape-accueil .etape-titre { font-size: clamp(27px, 7.6vw, 40px); }
   .etape-texte { font-size: 16px; line-height: 1.45; margin-bottom: 10px; }
   .etape-etat { font-size: 14.5px; margin-bottom: 12px; }
+  .etape-boutons { gap: 10px; }
+  .etape-boutons .btn { padding-left: 19px; padding-right: 19px; }
   .etape-liens { flex-wrap: nowrap; gap: 0 20px; margin: 8px -18px 0; padding: 0 18px; overflow-x: auto; scrollbar-width: none; }
   .etape-liens::-webkit-scrollbar { display: none; }
   .etape-liens li { flex: none; }
-  .monde-ombre { background: linear-gradient(0deg, rgba(6, 6, 26, 0.93) 6%, rgba(6, 6, 26, 0.66) 27%, transparent 49%), linear-gradient(180deg, rgba(6, 6, 26, 0.6), transparent 13%); }
+  .monde-ombre { background: linear-gradient(0deg, rgba(6, 6, 26, 0.93) 6%, rgba(6, 6, 26, 0.66) 27%, transparent 49%), linear-gradient(180deg, rgba(6, 6, 26, 0.72), rgba(6, 6, 26, 0.42) 9%, transparent 17%); }
   .monde-coin { left: 18px; right: 14px; top: calc(var(--entete) + 2px); bottom: auto; justify-content: space-between; }
   .presence { font-size: 13.5px; }
   .fusee { padding: 8px 14px; font-size: 13.5px; margin-left: auto; }
@@ -165,5 +180,6 @@ html:not(.monde-dedans) .lieu-vagues i { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .etape.ici .mot i, .lieu-nom .mot i, .lieu-vagues i, html.monde-dedans main { animation: none; }
   .monde-fond, .monde-fond canvas, .etape { transition-duration: 0.01s; }
+  #etat-accueil.vif::before, #etat-live.vif::before { animation: none; }
 }
 @media print { #monde { display: none; } }
