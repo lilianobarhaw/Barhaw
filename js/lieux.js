@@ -20,7 +20,7 @@ function el(nom, attrs = {}, ...enfants) {
 // l'ordre du voyage ; « cadre » : la vue une fois entré (écran large, puis téléphone) : la caméra, ce qu'elle regarde, l'ouverture
 const LIEUX = [
   { id: "live", etape: 1, nom: "Le Phare", dans: "Au Phare", cadre: { l: [[-70, 13, -34], [-99, 15.5, -61], 40], p: [[-74, 13, -28], [-98, 11, -58], 58] } },
-  { id: "aventure", etape: 2, nom: "GRAND LINE", dans: "Sur GRAND LINE", cadre: { l: [[-58, 5.2, -154], [-71.5, -1.6, -200], 44], p: [[-125, 6, -125], [-77.8, -19.8, -205.1], 58] } },
+  { id: "aventure", etape: 2, nom: "GRAND LINE", dans: "Sur GRAND LINE", cadre: { l: [[-58, 5.2, -154], [-74.4, -1.6, -200], 44], p: [[-125, 6, -125], [-77.8, -19.8, -205.1], 58] } },
   { id: "jeux", etape: 3, nom: "L'Île aux Champignons", dans: "Sur l'Île aux Champignons", cadre: { l: [[139, 7.4, -140], [166, 5.4, -169], 44], p: [[137, 8, -134], [166, 3.6, -165], 58] } },
   { id: "commu", etape: 4, nom: "Port Barhaw", dans: "À Port Barhaw", cadre: { l: [[47, 7.2, -57], [66, 5.6, -95], 44], p: [[48, 8.4, -56], [65, 2.6, -92], 58] } },
 ];
