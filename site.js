@@ -506,6 +506,31 @@
     if (ouverte) { ouvrirRubrique(null); ouverte.focus(); }
   });
 
+  // ---------- la VF 1.0 : LE MONDE. L'accueil est une mer en 3D, chaque île est une rubrique (js/lieux.js, js/monde.js) ----------
+  // Si le monde ne peut pas s'ouvrir (fichier introuvable, vieux navigateur), la longue page de la VF reste là, entière.
+  // « ?page=longue » dans l'adresse la montre exprès (et « ?page=monde » revient).
+  const monde3 = { lieux: null, attente: false };
+  function mondeVoulu() {
+    let choix = "";
+    try {
+      const p = new URLSearchParams(location.search).get("page");
+      if (p === "longue" || p === "monde") localStorage.setItem("barhaw-page", p);
+      choix = localStorage.getItem("barhaw-page") || "";
+    } catch {}
+    return document.documentElement.classList.contains("v4") && choix !== "longue" && Boolean($("monde")) && Boolean($("accueil"));
+  }
+  function rendreMonde() {
+    if (!mondeVoulu()) { monde3.lieux?.fermer(); document.documentElement.classList.remove("monde", "monde-dedans"); return; }
+    if (monde3.lieux) { if (monde3.lieux.ouvert) monde3.lieux.maj(); else monde3.lieux.ouvrir(); return; }
+    if (monde3.attente) return;
+    monde3.attente = true;
+    rendreMenuVF();
+    import("/js/lieux.js").then((m) => {
+      monde3.lieux = m.creerLieux({ rubriques: RUBRIQUES_VF, reduit, jouerSon, donnees: () => donnees, toutRendre: rendreToutesLesParties });
+      if (mondeVoulu()) monde3.lieux.ouvrir();
+    }).catch(() => document.documentElement.classList.remove("monde", "monde-dedans")).finally(() => { monde3.attente = false; });
+  }
+
   // ---------- la VF 1.0 : l'accueil, une carte postale vivante de Port Barhaw (rendue dans Blender, 6 s qui bouclent) ----------
   // L'image fixe d'abord ; la vidéo (moins de 400 ko) ne se charge qu'après la page, et jamais avec « réduire les animations »
   // ou en économie de données, ni sur une connexion lente (3G ou moins).
@@ -556,6 +581,7 @@
     if (donnees) rendreTout();
     else {
       document.documentElement.classList.toggle("v4", v4Ouverte());
+      rendreMonde();
       rendreMenuVF();
       rendreAccueilVF();
     }
@@ -9394,6 +9420,7 @@
     if (vfRendue === false && vf) vfEnDirect();
     vfRendue = vf;
     document.documentElement.classList.toggle("v4", vf);
+    rendreMonde();
     rendreMenuVF();
     rendreAccueilVF();
     rendreCaritatif();
@@ -11888,6 +11915,7 @@
     arbreChats();
     // la V4 : la classe v4 dès le départ (selon la date), puis à l'heure pile ; les liens directs vers un navire
     document.documentElement.classList.toggle("v4", v4Ouverte());
+    rendreMonde();
     const avantV4 = V4_OUVERTURE - Date.now();
     if (avantV4 > 0 && avantV4 < 2 ** 31 - 1) setTimeout(charger, avantV4 + 1500);
     lienDirectFlotte();

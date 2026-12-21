@@ -42,6 +42,7 @@
 <link rel="preload" href="/polices/v1/m-plus-rounded-1c-800-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/polices/polices.css">
 <link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/monde.css">
 <link rel="stylesheet" href="/appli/appli.css">
 <script src="/site.js" defer></script>
 <script src="/appli/appli.js" defer></script>
@@ -111,6 +112,57 @@
   <span class="point" aria-hidden="true"></span>
   <span><strong>En live</strong> <span id="flottant-titre"></span></span>
 </a>
+
+<!-- ===================== LA VF 1.0 : LE MONDE (js/lieux.js, js/monde.js, monde.css) =====================
+     On arrive en mer ; faire défiler fait voguer d'île en île. Chaque île est une rubrique du site, ses parties sont dans <main>. -->
+<div id="monde" class="vf-seul">
+  <div class="monde-fond" id="monde-fond" aria-hidden="true"><canvas id="monde-toile"></canvas></div>
+  <div class="monde-ombre" aria-hidden="true"></div>
+  <div class="etapes" id="etapes">
+    <section class="etape etape-accueil ici" data-etape="0" aria-labelledby="etape-0">
+      <h1 class="etape-titre" id="etape-0" data-allume>La commu de LilianoBarhaw</h1>
+      <p class="etape-texte">Chaque île est un bout de la commu. Chaque lanterne sur l'eau, c'est quelqu'un qui est là en même temps que toi.</p>
+      <div class="etape-boutons"><button class="btn btn-plein" type="button" data-vers="1">Prendre la mer</button><a class="btn btn-contour" id="etape-live-lien" href="#chaine" hidden>Liliano est en live</a></div>
+    </section>
+    <section class="etape" data-etape="1" data-lieu="live" aria-labelledby="etape-1">
+      <h2 class="etape-titre" id="etape-1" data-allume>Le Phare</h2>
+      <p class="etape-texte">Dès que Liliano lance un live, il s'allume et on le voit de toute la mer.</p>
+      <p class="etape-etat" id="etat-live" hidden></p>
+      <div class="etape-boutons"><a class="btn btn-plein" href="#chaine">Monter au phare</a></div>
+      <ul class="etape-liens" aria-label="Au Phare"></ul>
+    </section>
+    <section class="etape" data-etape="2" data-lieu="aventure" aria-labelledby="etape-2">
+      <h2 class="etape-titre" id="etape-2" data-allume>GRAND LINE</h2>
+      <p class="etape-texte">Trois équipages, une seule route. Un message, une game, un live : tout ce que tu fais pousse ton navire.</p>
+      <p class="etape-etat" id="etat-aventure" hidden></p>
+      <div class="etape-boutons"><a class="btn btn-plein" href="#grandline">Monter à bord</a></div>
+      <ul class="etape-liens" aria-label="Sur GRAND LINE"></ul>
+    </section>
+    <section class="etape" data-etape="3" data-lieu="jeux" aria-labelledby="etape-3">
+      <h2 class="etape-titre" id="etape-3" data-allume>L'Île aux Champignons</h2>
+      <p class="etape-texte">Cinq mini-jeux, la Faille entre potes, et des records à faire tomber.</p>
+      <p class="etape-etat" id="etat-jeux" hidden></p>
+      <div class="etape-boutons"><a class="btn btn-plein" href="#jeux">Aller jouer</a></div>
+      <ul class="etape-liens" aria-label="Sur l'Île aux Champignons"></ul>
+    </section>
+    <section class="etape" data-etape="4" data-lieu="commu" aria-labelledby="etape-4">
+      <h2 class="etape-titre" id="etape-4" data-allume>Port Barhaw</h2>
+      <p class="etape-texte">Les potes, les vidéos, le coin manga et le Discord. Plus il y a de monde en ligne, plus il y a de fenêtres allumées.</p>
+      <p class="etape-etat" id="etat-commu" hidden></p>
+      <div class="etape-boutons"><a class="btn btn-plein" href="#discord">Descendre au port</a></div>
+      <ul class="etape-liens" aria-label="À Port Barhaw"></ul>
+    </section>
+  </div>
+  <nav class="route" id="route" aria-label="Le voyage">
+    <button type="button" data-vers="0" aria-current="true"><span>Barhaw</span></button>
+    <button type="button" data-vers="1"><span>Le Phare</span></button>
+    <button type="button" data-vers="2"><span>GRAND LINE</span></button>
+    <button type="button" data-vers="3"><span>L'Île aux Champignons</span></button>
+    <button type="button" data-vers="4"><span>Port Barhaw</span></button>
+  </nav>
+  <div class="monde-coin"><p class="presence" id="presence" hidden></p><button class="fusee" id="fusee" type="button">Tirer une fusée</button></div>
+  <div class="voyage" id="voyage" aria-hidden="true"></div>
+</div>
 
 <main id="contenu">
 

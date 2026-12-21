@@ -9,7 +9,7 @@ import { astres, cielDe, creerCiel } from "./monde-ciel.js";
 import { creerMer, eau, MAX_ILES, MAX_SILLAGES } from "./monde-mer.js";
 import { creerRendu } from "./monde-rendu.js";
 import { creerCommuns, avecCommuns, COMMUNS, matiereCuite, matiereUnie, matiereVitres, matiereLumiere, matiereRivage, matiereLettre, matiereNeon, matiereAmpoules, matierePortrait, creerHalos, preparerModele, numeroter, animer } from "./monde-matieres.js";
-import { creerFumees, creerFaisceau, creerFeux } from "./monde-vie.js";
+import { creerFumees, creerFaisceau, creerFeux, creerBarques, MAX_BARQUES, TEINTES_FEU } from "./monde-vie.js";
 
 THREE.ColorManagement.enabled = false;
 
@@ -21,12 +21,12 @@ const hasard = (g) => () => { g = (g * 16807) % 2147483647; return (g - 1) / 214
 
 // ---------- où sont les choses (x, z, échelle, orientation) ; r : le rayon de l'île, pour l'eau claire autour ----------
 export const ILES = {
-  port: { modele: "ile-port-v5", x: 66, z: -92, e: 2.6, a: 0.42, r: 26 },
+  port: { modele: "ile-port-v5", x: 66, z: -92, e: 2.6, a: -0.5, r: 26 },
   phare: { modele: "ile-phare-v5", x: -98, z: -58, e: 2.7, a: 0.7, r: 23 },
   tresor: { modele: "ile-tresor-v5", x: -150, z: -250, e: 2.6, a: -0.5, r: 22 },
   cristal: { modele: "ile-cristal-v5", x: -58, z: -268, e: 2.6, a: 0.2, r: 22 },
   arbre: { modele: "ile-arbre-v5", x: 26, z: -238, e: 2.7, a: 0.4, r: 21 },
-  champignons: { modele: "ile-champignons-v5", x: 168, z: -166, e: 2.8, a: -0.35, r: 23 },
+  champignons: { modele: "ile-champignons-v5", x: 168, z: -166, e: 2.8, a: -0.75, r: 23 },
 };
 // ---------- le voyage : une étape par partie du site, et un point de passage entre deux. « l » : écran large, « p » : téléphone
 // (la place du texte change). Chaque point : [la caméra, ce qu'elle regarde, l'ouverture] ----------
@@ -34,13 +34,13 @@ export const ETAPES = ["accueil", "live", "aventure", "jeux", "commu"];
 const TRAJET = {
   l: [
     [V(-20, 4.6, 80), V(10.2, 10.4, 0), 45], [V(-58, 9, 52), V(-88, 13, -40), 44],
-    [V(-66, 6.5, -14), V(-104, 14.5, -62), 46], [V(-74, 24, -92), V(-60, 8, -190), 50],
+    [V(-66, 6.5, -14), V(-108.5, 14, -56.5), 46], [V(-74, 24, -92), V(-60, 8, -190), 50],
     [V(-52, 6.4, -146), V(-66, 9.5, -212), 46], [V(46, 32, -168), V(140, 8, -170), 50],
-    [V(124, 6.2, -122), V(176, 11.5, -168), 46], [V(122, 22, -58), V(90, 9, -80), 48],
-    [V(38, 7.2, -46), V(74, 12, -96), 46],
+    [V(124, 6.2, -122), V(161, 11, -172), 46], [V(122, 22, -58), V(90, 9, -80), 48],
+    [V(38, 7.2, -46), V(61.5, 11.6, -101), 46],
   ],
   p: [
-    [V(-6, 5.4, 78), V(0, 14.5, 0), 56], [V(-56, 10, 48), V(-88, 14, -40), 58],
+    [V(-3, 9.5, 97), V(0.4, 8.6, 0), 56], [V(-56, 10, 48), V(-88, 14, -40), 58],
     [V(-70, 7, -8), V(-97, 11.5, -58), 58], [V(-74, 26, -92), V(-60, 8, -190), 60],
     [V(-54, 7, -138), V(-60, 8.5, -200), 60], [V(46, 34, -166), V(140, 8, -170), 60],
     [V(126, 7, -112), V(168, 10, -166), 60], [V(120, 24, -52), V(90, 9, -80), 60],
@@ -49,8 +49,10 @@ const TRAJET = {
 };
 // le galion de Barhaw : sa route (un point tous les 0,5 étape, à partir du large) et son cap une fois mouillé
 const GUIDE = {
-  route: [[66, 24], [17.5, 45.5], [-18, 42], [-82, -20], [-60, -92], [-66, -196], [36, -192], [140, -134], [120, -96], [50, -56]],
-  caps: [2.98, -2.4, -0.5, 2.6, -2.3],
+  // sur téléphone, le galion mouille au pied de l'enseigne
+  arrivee: [[30, 40], [2.6, 53], [-24, 44]], capArrivee: 2.72,
+  route: [[66, 24], [17.5, 45.5], [-18, 42], [-124, -26], [-66, -110], [-70, -200], [36, -196], [128, -178], [122, -104], [90, -56]],
+  caps: [2.98, 0.35, -0.35, 0.15, -2.75],
 };
 // les points de contrôle se suivent tous les 0,5 : une courbe de Catmull-Rom passe par tous, sans à-coup
 function surTrajet(liste, u, pos, but) {
@@ -124,7 +126,7 @@ export async function creerMonde(canvas, options = {}) {
       else if (nom === "vitre") m.material = garder("vitre", () => matiereVitres(C));
       else if (nom === "lumiere" || nom === "feu") m.material = garder(nom, () => matiereLumiere(C, nom === "feu" ? 0xff8a2a : 0xffb65c, nom === "feu" ? 9 : 8, { jour: 0.9 }));
       else if (nom === "luciole") m.material = garder(nom, () => matiereLumiere(C, 0xd8ff7a, 6, { jour: 0.8, bat: 0.35 }));
-      else if (nom === "astre") m.material = garder(nom, () => matiereLumiere(C, 0x7a48ff, 1.15, { jour: 0.9, bat: 0.2 }));
+      else if (nom === "astre") m.material = garder(nom, () => matiereLumiere(C, 0x8a4dff, 0.8, { jour: 0.9, bat: 0.12 }));
       else if (nom === "ecume" || nom === "ombre_eau") { m.material = garder(nom, () => matiereRivage(C, nom === "ecume")); m.renderOrder = 2; }
       else if (toiles && ["voile", "voile_b", "drapeau", "flamme"].includes(nom)) m.material = toiles(nom);
       else m.material = garder(nom, () => { const g = matiereUnie(C, couleurs[nom] || 0xc9a66b, { deux: true, flotte: nom.startsWith("fanion"), lueur: 0.05 }); return g; });
@@ -232,9 +234,10 @@ export async function creerMonde(canvas, options = {}) {
     navires.push(n);
     return n;
   }
+  const capDe = (g, k) => (camera.aspect < 0.85 && k === 0 ? g.capArrivee : g.caps[borne(k, 0, g.caps.length - 1)]);
   // la route du guide : un point tous les 0,5, à partir de -0,5 (il arrive du large)
   function surRoute(g, u, p, t) {
-    const n = g.route.length - 1, x = borne((u + 0.5) * 2, 0, n), i = Math.min(n - 1, Math.floor(x)), f = x - i, P = (k) => g.route[borne(k, 0, n)], a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2);
+    const debout = camera.aspect < 0.85, n = g.route.length - 1, x = borne((u + 0.5) * 2, 0, n), i = Math.min(n - 1, Math.floor(x)), f = x - i, P = (k) => (k = borne(k, 0, n), debout && k < 3 ? g.arrivee[k] : g.route[k]), a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2);
     const f2 = f * f, f3 = f2 * f, k = [-0.5 * f3 + f2 - 0.5 * f, 1.5 * f3 - 2.5 * f2 + 1, -1.5 * f3 + 2 * f2 + 0.5 * f, 0.5 * f3 - 0.5 * f2], q = [-1.5 * f2 + 2 * f - 0.5, 4.5 * f2 - 5 * f, -4.5 * f2 + 4 * f + 0.5, 1.5 * f2 - f];
     p.set(a[0] * k[0] + b[0] * k[1] + c[0] * k[2] + d[0] * k[3], 0, a[1] * k[0] + b[1] * k[1] + c[1] * k[2] + d[1] * k[3]);
     t.set(a[0] * q[0] + b[0] * q[1] + c[0] * q[2] + d[0] * q[3], 0, a[1] * q[0] + b[1] * q[1] + c[1] * q[2] + d[1] * q[3]);
@@ -247,7 +250,7 @@ export async function creerMonde(canvas, options = {}) {
       if (n.guide) {
         const g = n.guide, but = Math.round(voulu), reste = but - n.u, large_ = surRoute(g, n.u, n.p, n.t), vmax = 21 / large_;
         n.v += (borne(reste * 0.95, -vmax, vmax) - n.v) * (1 - Math.exp(-dt * 1.5)); n.u += n.v * dt;
-        const vite = borne(Math.abs(n.v) * large_ / 5), sens = n.v >= 0 ? 1 : -1, mouille = g.caps[borne(but, 0, g.caps.length - 1)] + Math.sin(s * 0.11) * 0.05;
+        const vite = borne(Math.abs(n.v) * large_ / 5), sens = n.v >= 0 ? 1 : -1, mouille = capDe(g, but) + Math.sin(s * 0.11) * 0.05;
         const route = Math.atan2(-n.t.z * sens, n.t.x * sens), pres = borne(1 - Math.abs(reste) * 7);
         n.cap = dansSens(n.cap, dansSens(route, mouille, Math.max(pres, 1 - vite)), 1 - Math.exp(-dt * (0.7 + vite * 1.4)));
         n.allure = 0.25 + 0.75 * vite; n.t.set(Math.cos(n.cap), 0, -Math.sin(n.cap));
@@ -256,6 +259,7 @@ export async function creerMonde(canvas, options = {}) {
         n.courbe.getPointAt(u, n.p); n.courbe.getTangentAt(u, n.t);
         n.cap = Math.atan2(-n.t.z, n.t.x);
       }
+      if (n.guide) n.porteur.scale.setScalar(camera.aspect < 0.85 ? 0.68 : 1);
       const L = n.long * 0.38;
       eau(n.p.x + n.t.x * L, n.p.z + n.t.z * L, s, E); eau(n.p.x - n.t.x * L, n.p.z - n.t.z * L, s, E2);
       n.porteur.position.set(n.p.x, (E.y + E2.y) * 0.5 - 0.1, n.p.z);
@@ -267,16 +271,50 @@ export async function creerMonde(canvas, options = {}) {
     }
   }
 
+  // ---------- les barques à lanterne : la tienne et celles des autres visiteurs. Chacune a sa place devant l'île que son
+  // visiteur regarde ; quand il vogue, elle suit la route des navires ----------
+  const PLACES = [[-6, 41, 19, 13], [-75, -33, 12, 8], [-55, -178, 14, 13], [143, -143, 13, 9], [51, -62, 11, 7]], PLACE_TEL = [-3, 61, 8, 15]; // le centre, les demi-largeurs
+  const TEINTES = [[1, 0.56, 0.2], [1, 0.3, 0.56], [0.62, 0.36, 1], [0.24, 0.86, 0.74], [1, 0.78, 0.4], [0.5, 0.72, 1]];
+  let flottille = null, haloBarques = null, barques = [];
+  async function poserBarques() {
+    const m = await lireModele(`${DOSSIER}monde-barque.glb`, { anisotropie: 2 });
+    flottille = creerBarques(C, m, { eau });
+    haloBarques = creerHalos(C, Array.from({ length: MAX_BARQUES }, () => ({ x: 0, y: -50, z: 0, r: 1 }))); haloBarques.geometry.instanceCount = 0;
+    scene.add(flottille.groupe, haloBarques);
+  }
+  const placeDe = (b) => {
+    const [cx, cz, rx, rz] = camera.aspect < 0.85 && b.etape === 0 ? PLACE_TEL : PLACES[b.etape] || PLACES[0];
+    if (b.moi) return [cx + rx * 0.25, cz + rz * (b.etape === 0 ? 0.35 : 0.1)];
+    return [cx + rx * (((b.place * 7.31) % 1) * 2 - 1), cz + rz * (((b.place * 23.7) % 1) * 2 - 1)];
+  };
+  const pB = V(0, 0, 0), tB = V(0, 0, 0);
+  function bougerBarques(s, dt) {
+    if (!flottille) return;
+    for (const b of barques) {
+      const but = borne(b.etape, 0, ETAPES.length - 1), [px, pz] = placeDe(b);
+      if (b.u === undefined) { b.u = but; b.x = px; b.z = pz; b.ph = (b.place * 100) % 6.28; b.cap = b.ph; b.teinte = TEINTES[(b.couleur || 0) % TEINTES.length]; b.e = b.moi ? 1.15 : 0.9 + ((b.place * 41) % 1) * 0.2; }
+      const long = surRoute(GUIDE, b.u, pB, tB), reste = but - b.u;
+      b.u += borne(reste, (-26 / long) * dt, (26 / long) * dt);
+      const w = doux(borne(1 - Math.abs(reste) * 2.6)), ecart = (b.place - 0.5) * 22, ax = pB.x - tB.z * ecart, az = pB.z + tB.x * ecart;
+      const nx = ax + (px - ax) * w + Math.sin(s * 0.13 + b.ph) * 1.3, nz = az + (pz - az) * w + Math.cos(s * 0.11 + b.ph * 1.7) * 1.1, dx = nx - b.x, dz = nz - b.z, v = Math.hypot(dx, dz) / Math.max(dt, 0.001);
+      if (v > 0.35 && v < 400) { const c = Math.atan2(-dz, dx); b.cap += Math.atan2(Math.sin(c - b.cap), Math.cos(c - b.cap)) * (1 - Math.exp(-dt * Math.min(2.5, v * 0.4))); }
+      b.x = nx; b.z = nz;
+    }
+    flottille.poser(barques, s, haloBarques);
+  }
+
   // ---------- BARHAW : les lettres sculptées dans Blender (outils/blender/barhaw_lettres_v1.py), leurs néons, leurs ampoules,
   // les deux chats assis là-haut ----------
   const LETTRES_E = 2.6, NEONS = [0xff6fae, 0xff4f94, 0xff2f6e, 0xf52fae, 0xa63dff, 0x6a4dff];
   const allume = Array.from({ length: 7 }, () => ({ value: 1 })); // six lettres, puis ce qui les relie
-  const chats = [];
+  const chats = [], groupes = [], coupes = allume.map(() => ({ value: -99 }));
+  let echafaudage = null, liens = [], places = [], debout = null; // debout : la disposition téléphone (BAR au-dessus de HAW)
   let depuis = null; // l'heure où elles se sont allumées
+  const frappes = [-9, -9, -9, -9, -9, -9];
   async function poserLettres() {
     const url = chemin("monde-lettres");
     const [{ racine, atlas }, nuit] = await Promise.all([lireModele(url, { anisotropie: niveau > 1 ? 8 : 4 }), lireImage(url.replace(/\.glb$/, "-nuit.webp"), { srgb: false, anisotropie: 4 })]);
-    const corps = allume.map((a) => matiereLettre(C, atlas, nuit, a)), ampoules = allume.map((a) => matiereAmpoules(C, a)), neons = NEONS.map((c, k) => matiereNeon(C, c, allume[k]));
+    const corps = allume.map((a) => matiereLettre(C, atlas, nuit, a, { coupe: coupes[allume.indexOf(a)] })), ampoules = allume.map((a) => matiereAmpoules(C, a)), neons = NEONS.map((c, k) => matiereNeon(C, c, allume[k]));
     const reperes = [];
     racine.traverse((m) => {
       if (m.userData.role === "repere") { reperes.push(m); return; }
@@ -291,15 +329,65 @@ export async function creerMonde(canvas, options = {}) {
       else m.material = garder(nom, () => matiereUnie(C, couleurs[nom] || 0xc9a66b, { deux: true, flotte: nom.startsWith("fanion"), lueur: 0.05 }));
       if (!geo.attributes.normal) geo.computeVertexNormals();
     });
-    const g = new THREE.Group(); g.add(racine); g.scale.setScalar(LETTRES_E); scene.add(g); g.updateMatrixWorld(true);
+    // chaque lettre est un îlot à elle : ses morceaux vont dans son groupe, que l'on peut déplacer (l'écran d'un téléphone)
+    for (let k = 0; k < 6; k++) { groupes.push(new THREE.Group()); groupes[k].matrixAutoUpdate = false; }
+    for (const n of [...racine.children]) { if (n.userData.lettre !== undefined) groupes[n.userData.lettre].add(n); else liens.push(n); }
+    racine.add(...groupes);
+    const g = new THREE.Group(); g.add(racine); g.scale.setScalar(LETTRES_E); scene.add(g);
     vies.push(animer(racine));
     lettres.push(g);
-    for (const r of reperes) {
-      const u = r.userData, p = r.getWorldPosition(V(0, 0, 0));
-      if (u.anim === "fumees") fumees.push({ x: p.x, y: p.y, z: p.z, g: (u.grosseur || 0.5) * LETTRES_E * 0.8 });
-      if (u.anim === "chat") poserChat(u.chat, p).catch((e) => console.warn(e));
+    for (const r of reperes) places.push({ r, u: r.userData, p: V(0, 0, 0), f: null });
+    disposerLettres(camera.aspect < 0.85);
+    for (const l of places) if (l.u.anim === "chat") poserChat(l.u.chat, l.p).catch((e) => console.warn(e));
+    return g;
+  }
+  // Le mot tient en une ligne sur un écran large. Sur un téléphone, il s'empile : BAR sur un grand échafaudage, au-dessus de HAW.
+  const X_LETTRES = [-13.009, -8.539, -3.748, 0.878, 5.761, 11.69];
+  const PILE = [[-5.72, 6.35, -2.3, 1.2], [-0.02, 6.35, -2.5, 1.2], [5.86, 6.35, -2.3, 1.2], [-6.2, 0, 1.5, 1], [-1.35, 0, 1.3, 1], [4.75, 0, 1.5, 1]]; // x, y, z, échelle
+  function disposerLettres(oui) {
+    if (!groupes.length || oui === debout) return;
+    debout = oui;
+    const ancienne = new THREE.Matrix4(), neuve = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = V(0, 1, 0);
+    groupes.forEach((g, k) => {
+      const x = X_LETTRES[k];
+      if (!oui) g.matrix.identity();
+      else {
+        const [nx, ny, nz, e] = PILE[k];
+        ancienne.compose(V(x, 0, 0.00867 * x * x), q.setFromAxisAngle(Y, -0.01733 * x), V(1, 1, 1)).invert();
+        neuve.compose(V(nx, ny, nz), q.setFromAxisAngle(Y, -nx * 0.012), V(e, e, e));
+        g.matrix.multiplyMatrices(neuve, ancienne);
+      }
+      const haute = oui && k < 3;
+      coupes[k].value = haute ? (6.35 + 0.78 * 1.2) * LETTRES_E : -99;
+      for (const n of g.children) if (n.name.endsWith("_rivage")) n.visible = !haute;
+    });
+    for (const n of liens) n.visible = !oui;
+    if (oui && !echafaudage) { echafaudage = faireEchafaudage(); lettres[0].children[0].add(echafaudage); }
+    if (echafaudage) echafaudage.visible = oui;
+    lettres[0].updateMatrixWorld(true);
+    for (const l of places) {
+      l.r.getWorldPosition(l.p);
+      if (l.u.anim !== "fumees") continue;
+      if (!l.f) { l.f = { g: (l.u.grosseur || 0.5) * LETTRES_E * 0.8 }; fumees.push(l.f); }
+      l.f.x = l.p.x; l.f.y = l.p.y; l.f.z = l.p.z;
     }
     faireFumer();
+  }
+  // l'échafaudage : des pieux plantés dans la mer, des croix, un plancher ; quelques lanternes dessus
+  function faireEchafaudage() {
+    const g = new THREE.Group(), R = hasard(733), bois = matiereUnie(C, 0x6b4a30, { lueur: 0.02 }), clair = matiereUnie(C, 0x8a6647, { lueur: 0.02 });
+    const poutre = (a, b, e, m) => { const l = a.distanceTo(b), p = new THREE.Mesh(new THREE.BoxGeometry(e, l, e), m); p.position.copy(a).add(b).multiplyScalar(0.5); p.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); g.add(p); };
+    const xs = [-8.2, -5.1, -1.9, 1.4, 4.6, 8.1], y0 = -0.8, y1 = 7.2;
+    for (const z of [-1.0, -3.7]) {
+      xs.forEach((x, i) => {
+        const h = V(x + (R() - 0.5) * 0.16, y0, z), t = V(x + (R() - 0.5) * 0.16, y1, z); poutre(h, t, 0.3 + R() * 0.08, bois);
+        if (i) { const x0 = xs[i - 1]; poutre(V(x0, 0.6 + R() * 0.5, z + 0.14), V(x, 3.4 + R() * 0.4, z + 0.14), 0.15, clair); poutre(V(x0, 6.7, z + 0.14), V(x, 3.7 + R() * 0.4, z + 0.14), 0.15, clair); }
+      });
+      for (const y of [3.55, 6.95]) poutre(V(-8.7, y, z + 0.06), V(8.6, y + (R() - 0.5) * 0.14, z + 0.06), 0.24, bois);
+    }
+    for (let x = -9; x < 9; x += 0.62) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 3.9 + R() * 0.5), R() > 0.5 ? clair : bois); p.position.set(x + 0.3, 7.22 + R() * 0.03, -2.35 + (R() - 0.5) * 0.2); p.rotation.y = (R() - 0.5) * 0.03; g.add(p); }
+    const feu = matiereLumiere(C, 0xffb65c, 7, { jour: 0.9 });
+    for (const x of [-8.5, -2.9, 2.6, 8.4]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), feu); l.position.set(x, 6.62, -0.72); g.add(l); }
     return g;
   }
   // Nala et Simba : leurs images (img/chats), toujours tournées vers nous ; elles suivent le doigt ou la souris des yeux
@@ -331,6 +419,7 @@ export async function creerMonde(canvas, options = {}) {
       let f = t < 0 ? 0 : t < 0.12 ? 0.75 : t < 0.42 ? 0.12 : t < 1.1 ? 0.12 + 0.88 * doux((t - 0.42) / 0.68) : 1;
       if (o.calme && t >= 0) f = borne(t / 0.8);
       if (k === 3 && f === 1) { const c = (s * 0.071) % 1; if (c > 0.955) f = 0.55 + 0.45 * Math.abs(Math.cos((c - 0.955) * 140)); }
+      if (k < 6) { const c = s - frappes[k]; if (c >= 0 && c < 1.4) f *= c < 0.45 ? 0.06 : doux(borne((c - 0.45) / 0.5)); }
       allume[k].value = f; if (k < 6) somme += f / 6;
     }
     C.uEnseigne.value = somme * 0.85;
@@ -370,11 +459,12 @@ export async function creerMonde(canvas, options = {}) {
     post.taille(Math.round(large * ratio), Math.round(haute * ratio)); feux.uPx.value = haute * ratio * 0.5;
     if (Q.reflet) mer.taille(large * ratio * Q.reflet, haute * ratio * Q.reflet); else mer.uniforms.uAvecReflet.value = 0;
     camera.aspect = large / haute; camera.updateProjectionMatrix();
+    disposerLettres(camera.aspect < 0.85);
   }
   function dessiner(s, dt) {
     C.uTemps.value = s; temps = s;
     placerCamera(s, dt);
-    bougerNavires(s, dt);
+    bougerNavires(s, dt); bougerBarques(s, dt);
     for (const v of vies) v(s);
     eclairerLettres(s); feux.lumiere(s);
     // le phare : une veilleuse ; quand Liliano est en live, il s'allume pour de bon et tourne plus vite
@@ -390,13 +480,30 @@ export async function creerMonde(canvas, options = {}) {
     tours++;
     rendu.info.reset();
   }
+  // la qualité se règle toute seule : si la carte graphique peine, l'image est dessinée un peu moins fine (et l'inverse)
+  let moyenne = 16, comptees = 0, repos = 0;
+  const RATIO0 = ratio;
+  function mesurer(ms, d) {
+    if (d > 120 || ms < repos) return;
+    moyenne += (d - moyenne) * 0.06;
+    if (++comptees < 70) return;
+    comptees = 0;
+    if (moyenne > 22 && ratio > RATIO0 * 0.5) { ratio = Math.max(RATIO0 * 0.5, ratio * (moyenne > 34 ? 0.72 : 0.85)); repos = ms + 1500; taille(); }
+    else if (moyenne < 12.5 && ratio < RATIO0) { ratio = Math.min(RATIO0, ratio * 1.1); repos = ms + 6000; taille(); }
+  }
   function image(ms) {
     if (!marche) return;
     requestAnimationFrame(image);
-    const dt = Math.min(0.1, (ms - dernier) / 1000 || 0.016); dernier = ms; temps += dt;
+    if (ms - dernier < 10.4) return; // 90 images par seconde suffisent, même sur un écran à 144 Hz
+    const d = ms - dernier, dt = Math.min(0.1, d / 1000 || 0.016); dernier = ms; temps += dt;
     if (ms - minuteHeure > 20000) { minuteHeure = ms; heure(); }
+    mesurer(ms, d);
     dessiner(temps, dt);
   }
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); marche = false; monde.surPerte?.(); });
+  const rayon = V(0, 0, 0);
+  const versRayon = (x, y) => rayon.set(x, y, 0.5).unproject(camera).sub(camera.position).normalize();
+  const auCiel = (r, d = 78) => { const p = camera.position.clone().addScaledVector(r, d); p.y = borne(p.y, 17, 62); return { x: p.x, y: p.y, z: p.z }; };
 
   heure(o.heure ?? Date.now());
   C.uPhare.value.set(ILES.phare.x, ILES.phare.z, 0, 0.7);
@@ -406,7 +513,7 @@ export async function creerMonde(canvas, options = {}) {
     scene, camera, rendu, communs: C, mer, ciel, post, iles, navires, lettres, qualite: niveau,
     taille, heure, dessiner,
     get etape() { return voulu; }, get position() { return u; },
-    aller(x, { net = false } = {}) { voulu = borne(x, 0, ETAPES.length - 1); if (net) { u = voulu; for (const n of navires) if (n.guide) { n.u = Math.round(u); n.v = 0; n.cap = n.guide.caps[n.u]; } } },
+    aller(x, { net = false } = {}) { voulu = borne(x, 0, ETAPES.length - 1); if (net) { u = voulu; for (const n of navires) if (n.guide) { n.u = Math.round(u); n.v = 0; n.cap = capDe(n.guide, n.u); } } },
     cadrer(c, { net = false } = {}) { cadre = c ? [V(...c[0]), V(...c[1]), c[2]] : null; if (net) { entree = cadre ? 1 : 0; dernierCadre = cadre; } },
     regarder(x, y) { regard.vx = x; regard.vy = y; },
     poserIle, poserNavire,
@@ -422,11 +529,39 @@ export async function creerMonde(canvas, options = {}) {
     },
     poserLettres, feux,
     direct(oui) { direct = !!oui; },
-    fusee(x, y, z, options = {}) { feux.lancer(temps, { x, y, z, ...options }); },
+    fenetres(x) { C.uFenetres.value = x; }, // la part des fenêtres allumées : celle des membres en ligne
+    fusee(x, y, z, { forme = "boule", couleur = 0 } = {}) { feux.lancer(temps, { x, y, z, forme, teinte: TEINTES_FEU[couleur % TEINTES_FEU.length], seconde: forme === "boule" ? TEINTES_FEU[(couleur + 2) % TEINTES_FEU.length] : null }); },
+    auHasard: () => auCiel(versRayon(Math.random() * 1.2 - 0.6, 0.3 + Math.random() * 0.5)),
+    poserBarques,
+    barques(liste) { barques = liste.slice(0, MAX_BARQUES); },
+    // ce que l'on touche (x, y de -1 à 1) : un chat, une lettre, une île, la mer ou le ciel
+    toucher(x, y) {
+      const r = versRayon(x, y).clone(), o0 = camera.position, q = V(0, 0, 0);
+      const pres = (cx, cy, cz, R) => { q.set(cx, cy, cz).sub(o0); const t = q.dot(r); return t > 0 && q.addScaledVector(r, -t).length() < R ? t : Infinity; };
+      for (const c of chats) if (pres(c.m.position.x, c.m.position.y + c.h * 0.5, c.m.position.z, 2) < 1e9) { c.joie = temps; return { chat: c.nom }; }
+      if (lettres.length && u < 0.6) {
+        const e = LETTRES_E;
+        for (let k = 0; k < 6; k++) { const [px, py, pz, pe] = debout ? PILE[k] : [X_LETTRES[k], 0, 0.00867 * X_LETTRES[k] ** 2, 1]; if (pres(px * e, (py + 3.7 * pe) * e, pz * e, 6.4 * pe) < 1e9) { frappes[k] = temps; feux.lancer(temps + 0.1, { x: px * e, y: (py + 7 * pe) * e + 9, z: pz * e - 4, teinte: k < 2 ? [1, 0.3, 0.6] : k < 4 ? [1, 0.12, 0.5] : [0.45, 0.2, 1], force: 0.8 }); return { lettre: k }; } }
+      }
+      let proche = Infinity, id = null;
+      for (const [nom, lieu] of [["port", "commu"], ["phare", "live"], ["champignons", "jeux"], ["cristal", "aventure"], ["tresor", "aventure"]]) { const i = ILES[nom], t = iles[nom] ? pres(i.x, 7, i.z, i.r * 0.72) : Infinity; if (t < proche && t < 210) { proche = t; id = lieu; } }
+      for (const n of navires) { const t = pres(n.porteur.position.x, 6, n.porteur.position.z, 7); if (t < proche && u > 1.4 && u < 2.6) { proche = t; id = "aventure"; } }
+      if (id) return { ile: id };
+      if (r.y < -0.012) { const t = -o0.y / r.y; if (t < 300) mer.onde(o0.x + r.x * t, o0.z + r.z * t, temps, 1); return { mer: true }; }
+      return { ciel: auCiel(r) };
+    },
+    dessinerUneFois() { dessiner(temps, 0.016); },
+    // « réduire les animations » : une image fixe, redessinée seulement quand on change de lieu
+    figer() { if (u !== voulu) u = voulu; entree = cadre ? 1 : 0; for (const n of navires) if (n.guide) { n.u = Math.round(u); n.v = 0; n.cap = capDe(n.guide, n.u); } tours = 0; dessiner(temps, 0.001); },
+    surPerte: null,
     allumer(s = temps) { if (depuis === null) depuis = s; },
-    demarrer() { if (marche) return; marche = true; dernier = performance.now(); requestAnimationFrame(image); },
+    demarrer() { if (marche) return; marche = true; dernier = performance.now(); repos = dernier + 4000; requestAnimationFrame(image); },
     arreter() { marche = false; },
-    detruire() { marche = false; mer.detruire(); ciel.detruire(); post.detruire(); rendu.dispose(); },
+    detruire() {
+      marche = false; mer.detruire(); ciel.detruire(); post.detruire();
+      scene.traverse((m) => { m.geometry?.dispose(); for (const x of [].concat(m.material || [])) { for (const v of Object.values(x.uniforms || {})) if (v?.value?.isTexture) v.value.dispose(); x.dispose(); } });
+      rendu.dispose();
+    },
   };
   return monde;
 }

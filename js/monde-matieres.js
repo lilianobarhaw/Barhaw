@@ -80,14 +80,15 @@ export function matiereCuite(communs, atlas, { vent = false, teinte = null, lueu
 }
 // ---------- les lettres de BARHAW : deux images. Le jour cuit par Blender, et la lumière de leurs propres néons, ampoules et
 // fenêtres, cuite à part dans le noir complet : chaque lettre peut donc s'allumer, grésiller ou s'éteindre toute seule ----------
-export function matiereLettre(communs, jour, nuit, allume, { force = 1 } = {}) {
+export function matiereLettre(communs, jour, nuit, allume, { force = 1, coupe = { value: -99 } } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: avec(communs, { uAtlas: { value: jour }, uPropre: { value: nuit }, uAllume: allume, uForce: { value: force } }),
+    uniforms: avec(communs, { uAtlas: { value: jour }, uPropre: { value: nuit }, uAllume: allume, uForce: { value: force }, uCoupe: coupe }),
     vertexShader: `varying vec2 vUv; varying vec3 vP, vN;
       void main() { vUv = uv; ${POSE} vec4 w = pose * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(pose) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `${COMMUNS}
-      uniform sampler2D uAtlas, uPropre; uniform float uAllume, uForce; varying vec2 vUv; varying vec3 vP, vN;
+      uniform sampler2D uAtlas, uPropre; uniform float uAllume, uForce, uCoupe; varying vec2 vUv; varying vec3 vP, vN;
       void main() {
+        if (vP.y < uCoupe) discard; // sur téléphone, BAR est monté sur son échafaudage : ses rochers restent en bas
         vec3 base = texture2D(uAtlas, vUv).rgb, l = texture2D(uPropre, vUv).rgb; l *= l * 6.0; // l'image garde la racine de la lumière
         l = l * 1.9 / (1.0 + max(l.r, max(l.g, l.b)) * 1.5) * mix(0.26, 1.2, smoothstep(0.03, 0.42, dot(base, vec3(0.33)))); // les néons n'écrasent pas la peinture : on voit encore le bois nu et la rouille
         vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;

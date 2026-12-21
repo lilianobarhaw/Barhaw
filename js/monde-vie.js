@@ -123,3 +123,64 @@ export function creerFeux(communs) {
   }
   return { maille: m, lancer, lumiere, uPx };
 }
+
+// ---------- les barques à lanterne : une par visiteur, sur la même mer ----------
+export const MAX_BARQUES = 160;
+export function creerBarques(communs, { racine, atlas }, { eau, e = 1.5 }) {
+  const n = MAX_BARQUES, corps = [], g = new THREE.Group(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), P = new THREE.Vector3(), E = new THREE.Vector3(1, 1, 1), eul = new THREE.Euler(0, 0, 0, "YXZ");
+  const teintes = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  const lanterne = new THREE.Vector3();
+  racine.updateMatrixWorld(true);
+  racine.traverse((m) => {
+    if (!m.isMesh) return;
+    const nom = m.userData.matiere, geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    geo.setAttribute("teinte", teintes);
+    if (nom === "lumiere") { geo.computeBoundingSphere(); lanterne.copy(geo.boundingSphere.center); }
+    corps.push([nom, geo]);
+  });
+  const uL = { value: lanterne };
+  for (const [nom, geo] of corps) {
+    const genre = nom.startsWith("atlas") ? 0 : nom === "lumiere" ? 2 : 1;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: avecCommuns(communs, { uAtlas: { value: atlas }, uLanterne: uL }), defines: { GENRE: genre },
+      vertexShader: `attribute vec3 teinte; uniform vec3 uLanterne; varying vec2 vUv; varying vec3 vP, vN, vT; varying float vL;
+        void main() { vUv = uv; vT = teinte; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+          vec3 l = uLanterne - position; float d = length(l); vL = (0.35 + 0.65 * max(dot(normalize(normal), l / d), 0.0)) / (0.25 + d * d * 3.4); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `${COMMUNS} uniform sampler2D uAtlas; varying vec2 vUv; varying vec3 vP, vN, vT; varying float vL;
+        void main() { vec3 N = normalize(vN);
+          #if GENRE == 2
+            vec3 c = mix(vT * 0.9 + 0.3, (vT * 0.8 + 0.2) * 6.5 * (0.9 + 0.1 * sin(uTemps * 5.0 + vP.x * 3.0)), uNuit);
+          #else
+            #if GENRE == 0
+              vec3 b = texture2D(uAtlas, vUv).rgb;
+            #else
+              vec3 b = vT * 0.8;
+            #endif
+            vec3 c = mix(b * (mix(uAmbHaut * 0.5 + uAstre * 0.42, vec3(1.18), 0.45)), b * (mix(uAmbBas, uAmbHaut, N.y * 0.5 + 0.5) + uAstre * max(dot(N, uAstreDir), 0.0) * 0.6 + vT * vec3(1.0, 0.8, 0.7) * vL * 1.5 + uFeux * 0.6 + enseigne(vP, N)), uNuit);
+          #endif
+          gl_FragColor = vec4(brume(c, vP), 1.0); }`,
+    });
+    const im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im);
+  }
+  const E1 = { y: 0, px: 0, pz: 0 }, v = new THREE.Vector3();
+  // liste : [{ x, z, cap, teinte: [r, v, b], e, salut }] ; halos : le maillage de creerHalos (monde-matieres.js)
+  function poser(liste, s, halos) {
+    const nb = Math.min(n, liste.length);
+    for (let k = 0; k < nb; k++) {
+      const b = liste[k], ech = e * (b.e || 1);
+      eau(b.x, b.z, s, E1);
+      const c = Math.cos(b.cap), si = Math.sin(b.cap), avant = E1.px * c - E1.pz * si, cote = E1.px * si + E1.pz * c;
+      eul.set(-cote * 0.7 + Math.sin(s * 1.1 + b.ph) * 0.05, b.cap, Math.atan(avant) * 0.8 + Math.sin(s * 0.9 + b.ph * 2) * 0.04);
+      q.setFromEuler(eul); P.set(b.x, E1.y + 0.05, b.z); E.setScalar(ech); M.compose(P, q, E);
+      for (const im of g.children) im.setMatrixAt(k, M);
+      teintes.setXYZ(k, b.teinte[0], b.teinte[1], b.teinte[2]);
+      v.copy(lanterne).applyMatrix4(M); b.lx = v.x; b.ly = v.y; b.lz = v.z;
+      if (halos) { const f = 1 + (b.salut > 0 ? Math.sin(Math.min(1, b.salut) * Math.PI) * 2.2 : 0); halos.userData.lieu.set([v.x, v.y, v.z, 1.5 * (b.e || 1) * f], k * 4); halos.userData.teinte.set([b.teinte[0] * 0.95, b.teinte[1] * 0.85, b.teinte[2] * 0.85], k * 3); }
+    }
+    for (const im of g.children) { im.count = nb; im.instanceMatrix.needsUpdate = true; }
+    teintes.needsUpdate = true;
+    if (halos) { halos.geometry.instanceCount = nb; halos.userData.maj(); }
+  }
+  return { groupe: g, poser };
+}

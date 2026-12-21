@@ -96,7 +96,8 @@ export function creerCiel({ bruit, largeur = 1024, hauteur = 512, pas = 10 }) {
             teinte = mix(teinte, vec3(0.26, 0.08, 0.95), smoothstep(0.35, 0.9, fk));
             au += teinte * rideau * stries * montee;
           }
-          float zone = smoothstep(0.03, 0.2, y) * smoothstep(0.98, 0.5, y) * (0.35 + 0.65 * smoothstep(0.25, 0.6, n1(d.xz * 0.11 + 0.2 + t * 0.5)));
+          float zone = smoothstep(0.03, 0.2, y) * smoothstep(0.8, 0.3, y) * (0.35 + 0.65 * smoothstep(0.25, 0.6, n1(d.xz * 0.11 + 0.2 + t * 0.5)));
+          au = max(mix(vec3(dot(au, vec3(0.34))), au, 1.75), 0.0); au /= 1.0 + max(au.r, max(au.g, au.b)) * 0.16; // plusieurs rideaux l'un sur l'autre restent colorés
           col += au * zone * uAurore * (3.5 + uFete * 2.4) / float(${pas});
         }
         // de fins nuages en nappes, éclairés par l'astre
