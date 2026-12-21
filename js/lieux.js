@@ -20,7 +20,7 @@ function el(nom, attrs = {}, ...enfants) {
 // l'ordre du voyage ; « cadre » : la vue une fois entré (écran large, puis téléphone) : la caméra, ce qu'elle regarde, l'ouverture
 const LIEUX = [
   { id: "live", etape: 1, nom: "Le Phare", dans: "Au Phare", cadre: { l: [[-70, 13, -34], [-99, 15.5, -61], 40], p: [[-74, 13, -28], [-98, 11, -58], 58] } },
-  { id: "aventure", etape: 2, nom: "GRAND LINE", dans: "Sur GRAND LINE", cadre: { l: [[-46, 5.6, -174], [-64, 2.6, -212], 44], p: [[-50, 6, -166], [-63, 1.5, -205], 58] } },
+  { id: "aventure", etape: 2, nom: "GRAND LINE", dans: "Sur GRAND LINE", cadre: { l: [[-58, 5.2, -154], [-71.5, -1.6, -200], 44], p: [[-125, 6, -125], [-77.8, -19.8, -205.1], 58] } },
   { id: "jeux", etape: 3, nom: "L'Île aux Champignons", dans: "Sur l'Île aux Champignons", cadre: { l: [[139, 7.4, -140], [166, 5.4, -169], 44], p: [[137, 8, -134], [166, 3.6, -165], 58] } },
   { id: "commu", etape: 4, nom: "Port Barhaw", dans: "À Port Barhaw", cadre: { l: [[47, 7.2, -57], [66, 5.6, -95], 44], p: [[48, 8.4, -56], [65, 2.6, -92], 58] } },
 ];
@@ -236,7 +236,7 @@ export function creerLieux(api) {
       const toile = $("monde-toile");
       const m = await creerMonde(toile, { calme: reduit.matches });
       if (!ouvert) { m.detruire(); return; }
-      m.surPerte = () => { sansTrois = true; html.classList.add("monde-image-seule"); html.classList.remove("monde-pret"); monde = null; };
+      m.surPerte = () => { sansTrois = true; html.classList.add("monde-image-seule"); html.classList.remove("monde-pret", "monde-pose"); monde = null; };
       m.aller(mode === "dedans" ? lieuDe(partie).etape : uDe(scrollY), { net: true });
       if (mode === "dedans") m.cadrer(cadreDe(lieuDe(partie)), { net: true });
       // d'abord ce qu'on voit tout de suite ; le reste des îles ensuite, une par une, sans bloquer la page
@@ -249,6 +249,7 @@ export function creerLieux(api) {
       m.dessinerUneFois();
       if (!m.visible() && !m.simplifier()) { monde = null; m.detruire(); throw new Error("image vide"); }
       html.classList.add("monde-pret");
+      setTimeout(() => { if (ouvert && monde) html.classList.add("monde-pose"); }, 1100); // l'image d'attente reste dessous le temps du fondu
       m.allumer(reduit.matches ? -60 : undefined);
       regler();
       prechargerSons(SONS);
@@ -409,7 +410,7 @@ export function creerLieux(api) {
     ouvert = false;
     if (entendue) { entendue = false; merSon(false); }
     ecoutes?.abort(); ensemble?.fermer(); ensemble = null;
-    html.classList.remove("monde", "monde-dedans", "monde-pret", "monde-fondu", "monde-image-seule");
+    html.classList.remove("monde", "monde-dedans", "monde-pret", "monde-pose", "monde-fondu", "monde-image-seule");
     delete html.dataset.lieu; delete html.dataset.etape;
     for (const s of parties) s.classList.remove("lieu-ici");
     monde?.detruire(); monde = null; chargement = null;

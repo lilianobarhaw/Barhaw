@@ -20,7 +20,7 @@ html.monde-dedans .arbre-chats { clip-path: inset(clamp(300px, 52svh, 560px) -80
 .monde-fond { position: fixed; inset: 0; z-index: 0; height: 100lvh; background: var(--mer) url(/img/monde/arrivee-l.webp) center / cover no-repeat; transition: opacity 0.24s linear; }
 .monde-fond canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.9s ease-out; touch-action: pan-y; }
 html.monde-pret .monde-fond canvas { opacity: 1; }
-html.monde-pret .monde-fond { background-image: none; }
+html.monde-pose .monde-fond { background-image: none; } /* une fois la 3D entièrement apparue */
 html.monde-fondu .monde-fond { opacity: 0; }
 @media (max-aspect-ratio: 85/100) { .monde-fond { background-image: url(/img/monde/arrivee-p.webp); } }
 html.monde-jour .monde-fond { background-image: url(/img/monde/arrivee-jour-l.webp); }
@@ -33,15 +33,15 @@ html.monde-image-seule .monde-fond { background-image: url(/img/monde/enseigne-l
 .voyage { height: 420vh; height: calc(100lvh + 4 * 80lvh); pointer-events: none; }
 
 /* l'image de l'île où l'on est, avant que la 3D soit prête (la nuit) ou à sa place (un appareil sans WebGL) */
-html.monde[data-etape="1"]:not(.monde-pret):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="1"] .monde-fond { background-image: url(/img/monde/etape-1-l.webp); }
-html.monde[data-etape="2"]:not(.monde-pret):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="2"] .monde-fond { background-image: url(/img/monde/etape-2-l.webp); }
-html.monde[data-etape="3"]:not(.monde-pret):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="3"] .monde-fond { background-image: url(/img/monde/etape-3-l.webp); }
-html.monde[data-etape="4"]:not(.monde-pret):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="4"] .monde-fond { background-image: url(/img/monde/etape-4-l.webp); }
+html.monde[data-etape="1"]:not(.monde-pose):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="1"] .monde-fond { background-image: url(/img/monde/etape-1-l.webp); }
+html.monde[data-etape="2"]:not(.monde-pose):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="2"] .monde-fond { background-image: url(/img/monde/etape-2-l.webp); }
+html.monde[data-etape="3"]:not(.monde-pose):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="3"] .monde-fond { background-image: url(/img/monde/etape-3-l.webp); }
+html.monde[data-etape="4"]:not(.monde-pose):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="4"] .monde-fond { background-image: url(/img/monde/etape-4-l.webp); }
 @media (max-aspect-ratio: 85/100) {
-  html.monde[data-etape="1"]:not(.monde-pret):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="1"] .monde-fond { background-image: url(/img/monde/etape-1-p.webp); }
-  html.monde[data-etape="2"]:not(.monde-pret):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="2"] .monde-fond { background-image: url(/img/monde/etape-2-p.webp); }
-  html.monde[data-etape="3"]:not(.monde-pret):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="3"] .monde-fond { background-image: url(/img/monde/etape-3-p.webp); }
-  html.monde[data-etape="4"]:not(.monde-pret):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="4"] .monde-fond { background-image: url(/img/monde/etape-4-p.webp); }
+  html.monde[data-etape="1"]:not(.monde-pose):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="1"] .monde-fond { background-image: url(/img/monde/etape-1-p.webp); }
+  html.monde[data-etape="2"]:not(.monde-pose):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="2"] .monde-fond { background-image: url(/img/monde/etape-2-p.webp); }
+  html.monde[data-etape="3"]:not(.monde-pose):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="3"] .monde-fond { background-image: url(/img/monde/etape-3-p.webp); }
+  html.monde[data-etape="4"]:not(.monde-pose):not(.monde-jour) .monde-fond, html.monde-image-seule[data-etape="4"] .monde-fond { background-image: url(/img/monde/etape-4-p.webp); }
 }
 
 /* ---------- les étapes : un nom d'enseigne, une phrase, ce qui s'y passe, où aller ---------- */
@@ -166,6 +166,11 @@ html:not(.monde-dedans) .lieu-vagues i { animation-play-state: paused; }
 }
 /* un téléphone court (ou la barre du navigateur déployée) : la phrase laisse la place à l'île */
 @media (max-width: 900px) and (max-height: 620px) and (orientation: portrait) { .etape:not(.etape-accueil) .etape-texte, .monde-coin .presence { display: none; } }
+/* dans une île, sur un téléphone debout : « Reprendre la mer » en haut à gauche, comme un bouton retour ; l'île est vue en entier au-dessus de son nom */
+@media (max-width: 900px) and (orientation: portrait) {
+  .lieu-retour { position: absolute; left: 0; bottom: calc(46vh - var(--entete) - 112px); bottom: calc(46svh - var(--entete) - 112px); min-height: 44px; padding: 6px 16px 6px 11px; font-size: 14.5px; }
+  .lieu-titre { bottom: calc(100% + 56px); }
+}
 /* un tout petit téléphone : l'écusson suffit, sinon « Connexion » passe sous le bouton de la musique (vaut pour toute la VF) */
 @media (max-width: 372px) { html.v4 .entete .logo span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 /* un téléphone couché : peu de hauteur, on garde le nom, où aller et la fusée */
