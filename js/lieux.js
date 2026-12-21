@@ -27,7 +27,7 @@ const LIEUX = [
 const ETAPES = 5;
 
 export function creerLieux(api) {
-  const { rubriques, reduit, jouerSon = () => {}, donnees } = api;
+  const { rubriques, reduit, jouerSon = () => {}, merSon = () => {}, prechargerSons = () => {}, donnees } = api;
   for (const l of LIEUX) l.parties = rubriques.find((r) => r.id === l.id)?.liens || [];
   const main = $("contenu"), voyage = $("voyage"), etapes = [...document.querySelectorAll(".etape")];
   const parties = [...main.querySelectorAll(":scope > section")];
@@ -215,7 +215,12 @@ export function creerLieux(api) {
 
   // ---------- la 3D ----------
   const cachee = () => document.hidden || !ouvert || (mode === "dedans" && scrollY > innerHeight * 0.62) || html.classList.contains("gl-salle-ouverte") || html.classList.contains("tv-ouverte") || (mode === "mer" && scrollY > voyage.offsetHeight + innerHeight * 0.2);
+  // on entend la mer pendant le voyage (si les sons du site sont allumés) ; dans une île, elle se tait
+  let entendue = false;
+  const SONS = ["mer", "br-at-foudre-crepite", "cr-plouf", "br-onde", "br-feux"];
+  const enMer = () => ouvert && mode === "mer" && !cachee();
   function regler() {
+    if (enMer() !== entendue && !html.classList.contains("gl-salle-ouverte")) { entendue = enMer(); merSon(entendue); }
     if (!monde) return;
     if (cachee() || reduit.matches) monde.arreter(); else monde.demarrer();
     if (reduit.matches && !cachee()) monde.figer();
@@ -246,6 +251,7 @@ export function creerLieux(api) {
       html.classList.add("monde-pret");
       m.allumer(reduit.matches ? -60 : undefined);
       regler();
+      prechargerSons(SONS);
       if (FETES.some(([a, b]) => Date.now() >= a && Date.now() < b)) setTimeout(bouquet, 3600);
       else if (enLive && !dejaFete(donnees()?.chaine?.depuis)) setTimeout(() => bouquet(4), 3600);
       const souffler = () => new Promise((ok) => ("requestIdleCallback" in window ? requestIdleCallback(ok, { timeout: 900 }) : setTimeout(ok, 160)));
@@ -373,12 +379,14 @@ export function creerLieux(api) {
     // toucher la mer, le ciel, une île, un chat
     let appui = null;
     const toile = $("monde-toile");
-    toile.addEventListener("pointerdown", (e) => { appui = { x: e.clientX, y: e.clientY, t: performance.now() }; }, passif);
+    toile.addEventListener("pointerdown", (e) => { appui = { x: e.clientX, y: e.clientY, t: e.timeStamp }; }, passif);
     toile.addEventListener("pointerup", (e) => {
-      if (!appui || !monde || mode !== "mer" || Math.hypot(e.clientX - appui.x, e.clientY - appui.y) > 9 || performance.now() - appui.t > 500) return;
+      if (!appui || !monde || mode !== "mer" || Math.hypot(e.clientX - appui.x, e.clientY - appui.y) > 9 || e.timeStamp - appui.t > 500) return;
       const q = monde.toucher((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
       if (q.ile) { const l = LIEUX.find((x) => x.id === q.ile); if (l.etape === etape) location.hash = liensDe(l).find((a) => a.getAttribute("href").startsWith("#"))?.getAttribute("href") || ""; else voguer(l.etape); }
       else if (q.chat) jouerSon("pop");
+      else if (q.lettre !== undefined) { jouerSon("br-at-foudre-crepite", { volume: 0.32, duree: 0.6 }); jouerSon("br-feux", { volume: 0.35, retard: 1 }); }
+      else if (q.mer) jouerSon("cr-plouf", { volume: 0.4 });
       else if (q.ciel) tirer(q.ciel);
     }, o);
     for (const e of etapes) { const t = e.querySelector(".etape-titre[data-allume]"); if (t && !t.querySelector("i")) allumerTexte(t, t.textContent.trim()); }
@@ -399,6 +407,7 @@ export function creerLieux(api) {
   function fermer() {
     if (!ouvert) return;
     ouvert = false;
+    if (entendue) { entendue = false; merSon(false); }
     ecoutes?.abort(); ensemble?.fermer(); ensemble = null;
     html.classList.remove("monde", "monde-dedans", "monde-pret", "monde-fondu", "monde-image-seule");
     delete html.dataset.lieu; delete html.dataset.etape;
@@ -407,5 +416,5 @@ export function creerLieux(api) {
     mode = "mer"; partie = null;
     dispatchEvent(new Event("resize"));
   }
-  return { ouvrir, fermer, maj: () => { if (ouvert) { rendreEtats(); if (monde && !ensemble && donnees()?.monde) brancherEnsemble(); } }, get ouvert() { return ouvert; }, get monde() { return monde; }, entrer, voguer };
+  return { ouvrir, fermer, maj: () => { if (ouvert) { rendreEtats(); if (monde && !ensemble && donnees()?.monde) brancherEnsemble(); } }, get ouvert() { return ouvert; }, get enMer() { return enMer(); }, sons: SONS, get monde() { return monde; }, entrer, voguer };
 }

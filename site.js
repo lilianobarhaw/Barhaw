@@ -528,7 +528,7 @@
     monde3.attente = true;
     rendreMenuVF();
     import("/js/lieux.js").then((m) => {
-      monde3.lieux = m.creerLieux({ rubriques: RUBRIQUES_VF, reduit, jouerSon, donnees: () => donnees, toutRendre: rendreToutesLesParties });
+      monde3.lieux = m.creerLieux({ rubriques: RUBRIQUES_VF, reduit, jouerSon, merSon, prechargerSons, donnees: () => donnees, toutRendre: rendreToutesLesParties });
       if (mondeVoulu()) monde3.lieux.ouvrir();
     }).catch(() => document.documentElement.classList.remove("monde", "monde-dedans")).finally(() => { monde3.attente = false; });
   }
@@ -937,7 +937,8 @@
         jouerSon("pop");
         prechargerSons(["pop", "souffle", "taiko"]);
         if (animBahriotPret()) prechargerSons(SONS_BAHRIOT);
-        if (SALLE.ouverte) merSon(true);
+        if (SALLE.ouverte || monde3.lieux?.enMer) merSon(true);
+        if (monde3.lieux?.ouvert) prechargerSons(monde3.lieux.sons);
         const jeu = jeuEnCours();
         if (jeu) musiqueJeu(jeu);
         brMusiqueReprendre();
