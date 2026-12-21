@@ -186,5 +186,6 @@ html:not(.monde-dedans) .lieu-vagues i { animation-play-state: paused; }
   .etape.ici .mot i, .lieu-nom .mot i, .lieu-vagues i, html.monde-dedans main { animation: none; }
   .monde-fond, .monde-fond canvas, .etape { transition-duration: 0.01s; }
   #etat-accueil.vif::before, #etat-live.vif::before { animation: none; }
+  .fusee { display: none; } /* une image fixe : pas de feu d'artifice */
 }
 @media print { #monde { display: none; } }
