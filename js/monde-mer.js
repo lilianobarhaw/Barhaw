@@ -197,6 +197,7 @@ export function creerMer({ surface, bruit, ciel, communs, anneaux = 150, secteur
       oeil.lookAt(but);
       oeil.near = camera.near; oeil.far = camera.far; oeil.fov = camera.fov; oeil.aspect = camera.aspect; oeil.view = null;
       oeil.projectionMatrix.copy(camera.projectionMatrix);
+      oeil.projectionMatrix.elements[9] *= -1; // la vue décalée vers le haut (téléphone) : dans le miroir, elle l'est vers le bas
       oeil.updateMatrixWorld();
       oeil.matrixWorldInverse.copy(oeil.matrixWorld).invert();
       uniforms.uVP.value.copy(oeil.projectionMatrix).multiply(oeil.matrixWorldInverse);

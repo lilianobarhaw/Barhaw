@@ -69,8 +69,11 @@ export function creerLieux(api) {
     if (mode === "dedans") { regler(); return; }
     const u = uDe(scrollY);
     if (fondu) return;
+    // sans 3D, il y a une image par étape : on passe de l'une à l'autre en fondu
+    if (sansTrois) { if (Math.round(u) !== etape) fondre(() => montrerEtape(Math.round(uDe(scrollY)))); return; }
+    const avant = etape;
     montrerEtape(Math.round(u));
-    if (reduit.matches || !monde) { monde?.aller(Math.round(u), { net: true }); return; }
+    if (reduit.matches || !monde) { if (monde && etape !== avant) { monde.aller(etape, { net: true }); regler(); } return; }
     // la caméra suit le doigt ; dès qu'on s'arrête, elle se pose sur l'île la plus proche
     monde.aller(u);
     clearTimeout(arret);
@@ -82,12 +85,12 @@ export function creerLieux(api) {
     if (mode === "dedans") { quitter(k); return; }
     const loin = Math.abs(k - (monde ? monde.position : etape)) > 1.3;
     if (!net && !loin && !reduit.matches) { scrollTo({ top: yDe(k), behavior: "smooth" }); return; }
-    fondre(() => { scrollTo({ top: yDe(k), behavior: "instant" }); montrerEtape(k); monde?.aller(k, { net: true }); });
+    fondre(() => { scrollTo({ top: yDe(k), behavior: "instant" }); montrerEtape(k); monde?.aller(k, { net: true }); if (reduit.matches) regler(); });
   }
   function fondre(f) {
     clearTimeout(fondu);
     html.classList.add("monde-fondu");
-    fondu = setTimeout(() => { f(); fondu = setTimeout(() => { fondu = 0; html.classList.remove("monde-fondu"); }, 60); }, reduit.matches ? 0 : 240);
+    fondu = setTimeout(() => { f(); fondu = setTimeout(() => { fondu = 0; html.classList.remove("monde-fondu"); surDefilement(); }, 60); }, reduit.matches ? 0 : 240);
   }
 
   // ---------- entrer dans une île ----------
@@ -122,6 +125,7 @@ export function creerLieux(api) {
     for (const s of parties) s.classList.remove("lieu-ici");
     for (const a of document.querySelectorAll("#nav a[data-lien]:not(.nav-accueil)")) a.removeAttribute("aria-current");
     monde?.cadrer(null, { net: reduit.matches });
+    mesurerMarges();
     scrollTo({ top: yDe(k), behavior: "instant" });
     const d = etape; montrerEtape(k);
     if (monde && Math.abs(d - k) > 1) monde.aller(k, { net: true }); else monde?.aller(k, { net: reduit.matches });
@@ -196,6 +200,15 @@ export function creerLieux(api) {
       z.replaceChildren(...liensDe(l).map((a) => el("li", {}, copieLien(a, { class: "etape-lien" }))));
     }
     if (mode === "dedans" && tete) rendreOnglets(lieuDe(partie), partie);
+    mesurerMarges();
+  }
+
+  // sur un téléphone, le texte est en bas : de combien la vue doit remonter, à chaque étape, pour que l'île tienne au-dessus
+  function mesurerMarges() {
+    if (!monde || mode === "dedans") return;
+    const h = innerHeight, etroit = innerWidth / h < 0.85;
+    monde.marges(etapes.map((e, k) => (etroit ? borne((k ? 0.72 : 0.64) - e.offsetTop / h, 0, [0.04, 0.12, 0.18, 0.16, 0.16][k]) : 0)));
+    if (reduit.matches && !cachee()) regler();
   }
 
   // ---------- la 3D ----------
@@ -227,6 +240,7 @@ export function creerLieux(api) {
       rendreEtats();
       m.taille();
       m.dessinerUneFois();
+      if (!m.visible() && !m.simplifier()) { monde = null; m.detruire(); throw new Error("image vide"); }
       html.classList.add("monde-pret");
       m.allumer(reduit.matches ? -60 : undefined);
       regler();
@@ -319,8 +333,9 @@ export function creerLieux(api) {
     addEventListener("hashchange", () => router(), o);
     addEventListener("popstate", () => { if (!location.hash) router(); }, o);
     document.addEventListener("visibilitychange", regler, o);
+    if ("ResizeObserver" in window) { const r = new ResizeObserver(() => mesurerMarges()); etapes.forEach((e) => r.observe(e)); ecoutes.signal.addEventListener("abort", () => r.disconnect()); }
     let tailles = 0;
-    addEventListener("resize", () => { cancelAnimationFrame(tailles); tailles = requestAnimationFrame(() => { if (!monde) return; monde.taille(); if (mode === "dedans") monde.cadrer(cadreDe(lieuDe(partie))); if (reduit.matches || cachee()) regler(); }); }, passif);
+    addEventListener("resize", () => { cancelAnimationFrame(tailles); tailles = requestAnimationFrame(() => { if (!monde) return; monde.taille(); mesurerMarges(); if (mode === "dedans") monde.cadrer(cadreDe(lieuDe(partie))); if (reduit.matches || cachee()) regler(); }); }, passif);
     addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && monde) monde.regarder((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, passif);
     // les boutons du voyage, le menu (une rubrique : on y vogue), l'accueil
     document.addEventListener("click", (e) => {
@@ -334,7 +349,11 @@ export function creerLieux(api) {
       const h = e.target.closest?.('a[href^="#"]');
       if (h && h.getAttribute("href") === location.hash && mode === "dedans") router();
     }, { ...o, capture: true });
-    addEventListener("keydown", (e) => { if (e.key === "Escape" && mode === "dedans" && !document.querySelector("dialog[open]") && !html.classList.contains("gl-salle-ouverte") || html.classList.contains("tv-ouverte") && !html.classList.contains("rubrique-ouverte") && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || "")) quitter(); }, o);
+    // Échap : on reprend la mer (sauf si une fenêtre est ouverte par-dessus : c'est elle qui se ferme)
+    addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || mode !== "dedans" || document.querySelector('[aria-modal="true"], dialog[open], #grandline-info:not([hidden]), #nav.ouvert') || html.classList.contains("rubrique-ouverte") || /^(input|textarea|select)$/i.test(document.activeElement?.tagName || "")) return;
+      quitter();
+    }, { ...o, capture: true });
     addEventListener("keydown", (e) => {
       if (mode !== "mer" || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || html.classList.contains("rubrique-ouverte") || /^(input|textarea|select)$/i.test(document.activeElement?.tagName || "")) return;
       const sens = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];

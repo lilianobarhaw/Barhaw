@@ -377,6 +377,14 @@ export async function creerMonde(canvas, options = {}) {
     }
     faireFumer();
   }
+  // toutes les pièces d'une même matière ne font plus qu'une maille : la carte graphique les dessine d'un coup
+  function souder(g) {
+    const par = new Map(), n = new THREE.Matrix3(), v = V(0, 0, 0);
+    for (const m of g.children) { m.updateMatrix(); if (!par.has(m.material)) par.set(m.material, { p: [], n: [] }); const t = par.get(m.material), geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, a = geo.attributes; n.getNormalMatrix(m.matrix); for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(m.matrix); t.p.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(n).normalize(); t.n.push(v.x, v.y, v.z); } m.geometry.dispose(); }
+    const r = new THREE.Group();
+    for (const [mat, t] of par) { const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(t.p, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(t.n, 3)); r.add(new THREE.Mesh(geo, mat)); }
+    return r;
+  }
   // l'échafaudage : des pieux plantés dans la mer, des croix, un plancher ; quelques lanternes dessus
   function faireEchafaudage() {
     const g = new THREE.Group(), R = hasard(733), bois = matiereUnie(C, 0x6b4a30, { lueur: 0.02 }), clair = matiereUnie(C, 0x8a6647, { lueur: 0.02 });
@@ -392,7 +400,7 @@ export async function creerMonde(canvas, options = {}) {
     for (let x = -9; x < 9; x += 0.62) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 3.9 + R() * 0.5), R() > 0.5 ? clair : bois); p.position.set(x + 0.3, 7.22 + R() * 0.03, -2.35 + (R() - 0.5) * 0.2); p.rotation.y = (R() - 0.5) * 0.03; g.add(p); }
     const feu = matiereLumiere(C, 0xffb65c, 7, { jour: 0.9 });
     for (const x of [-8.5, -2.9, 2.6, 8.4]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), feu); l.position.set(x, 6.62, -0.72); g.add(l); }
-    return g;
+    return souder(g);
   }
   // Nala et Simba : leurs images (img/chats), toujours tournées vers nous ; elles suivent le doigt ou la souris des yeux
   async function poserChat(nom, p) {
@@ -432,7 +440,7 @@ export async function creerMonde(canvas, options = {}) {
   // ---------- la caméra ----------
   const pos = V(0, 0, 0), but = V(0, 0, 0), regard = { x: 0, y: 0, vx: 0, vy: 0 };
   let direct = false, enDirect = 0, cadre = null, dernierCadre = null, entree = 0;
-  let u = 0, voulu = 0, large = 1, haute = 1, secousse = 0;
+  let u = 0, voulu = 0, large = 1, haute = 1, secousse = 0, marges = [0, 0, 0, 0, 0], marge = null;
   function placerCamera(s, dt) {
     u += (voulu - u) * (1 - Math.exp(-dt * 3.2));
     if (Math.abs(voulu - u) < 1e-5) u = voulu;
@@ -449,10 +457,14 @@ export async function creerMonde(canvas, options = {}) {
     camera.lookAt(but);
     camera.rotateY(-regard.x * 0.05); camera.rotateX(-regard.y * 0.028);
     if (secousse > 0.001) { camera.position.x += Math.sin(s * 61) * secousse; camera.position.y += Math.sin(s * 53) * secousse; secousse *= Math.exp(-dt * 5); }
-    // un écran plus étroit que prévu ouvre un peu plus la vue, pour garder toute la scène
-    const large0 = camera.aspect < 0.85 ? 0.5 : 1.6, k = camera.aspect < large0 ? large0 / camera.aspect : 1;
-    camera.fov = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(1.5, k)) * 180 / Math.PI;
+    // un écran plus étroit que prévu ouvre un peu plus la vue, pour garder toute la scène (à l'arrivée : BARHAW en entier)
+    const large0 = camera.aspect < 0.85 ? 0.5 : 1.6 + 0.26 * borne(1 - u), k = camera.aspect < large0 ? large0 / camera.aspect : 1;
+    camera.fov = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(1.9, k)) * 180 / Math.PI;
     camera.updateProjectionMatrix();
+    // sur téléphone, le texte est en bas : toute la vue remonte de ce qu'il faut pour que l'île tienne au-dessus de lui
+    const m0 = marges[i], m1 = marges[i + 1] ?? m0, vise = camera.aspect < 0.85 ? (m0 + (m1 - m0) * doux(borne(f))) * (1 - doux(borne(entree))) : 0;
+    marge = marge === null || dt < 0.002 ? vise : marge + (vise - marge) * (1 - Math.exp(-dt * 5));
+    if (Math.abs(marge) > 0.0005) { camera.projectionMatrix.elements[9] = -2 * marge; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
   }
 
   // ---------- la boucle ----------
@@ -487,20 +499,29 @@ export async function creerMonde(canvas, options = {}) {
     rendu.info.reset();
   }
   // la qualité se règle toute seule : si la carte graphique peine, l'image est dessinée un peu moins fine (et l'inverse)
-  let moyenne = 16, comptees = 0, repos = 0;
+  let moyenne = 16, comptees = 0, repos = 0, avantBaisse = 0, sansGain = 0, allegee = false, ecartMini = 10.4;
   const RATIO0 = ratio;
+  function alleger() { // le dernier recours : ni lissage, ni reflets de la scène dans l'eau (le ciel s'y reflète toujours)
+    allegee = true; Q.reflet = 0; mer.uniforms.uAvecReflet.value = 0; post.lisser(0);
+  }
   function mesurer(ms, d) {
-    if (d > 120 || ms < repos) return;
+    if (d > 160 || ms < repos) return;
     moyenne += (d - moyenne) * 0.06;
     if (++comptees < 70) return;
     comptees = 0;
-    if (moyenne > 22 && ratio > RATIO0 * 0.5) { ratio = Math.max(RATIO0 * 0.5, ratio * (moyenne > 34 ? 0.72 : 0.85)); repos = ms + 1500; taille(); }
+    if (avantBaisse) { sansGain = moyenne > avantBaisse * 0.93 ? sansGain + 1 : 0; avantBaisse = 0; }
+    // deux baisses pour rien : ce n'est pas la carte graphique, c'est l'appareil qui se limite (un iPhone en économie d'énergie
+    // reste à 30 images par seconde) : on rend sa finesse à l'image et on n'y touche plus
+    if (sansGain >= 2 && moyenne < 36) { sansGain = -1e9; ratio = RATIO0 * 0.85; ecartMini = 24; repos = ms + 6000; taille(); return; }
+    if (sansGain < 0) return;
+    if (moyenne > 22 && ratio > RATIO0 * 0.5) { avantBaisse = moyenne; ratio = Math.max(RATIO0 * 0.5, ratio * (moyenne > 34 ? 0.72 : 0.85)); repos = ms + 1500; taille(); }
+    else if (moyenne > 30 && !allegee) { alleger(); ecartMini = 24; repos = ms + 2500; }
     else if (moyenne < 12.5 && ratio < RATIO0) { ratio = Math.min(RATIO0, ratio * 1.1); repos = ms + 6000; taille(); }
   }
   function image(ms) {
     if (!marche) return;
     requestAnimationFrame(image);
-    if (ms - dernier < 10.4) return; // 90 images par seconde suffisent, même sur un écran à 144 Hz
+    if (ms - dernier < ecartMini) return; // 90 images par seconde suffisent, même sur un écran à 144 Hz
     const d = ms - dernier, dt = Math.min(0.1, d / 1000 || 0.016); dernier = ms; temps += dt;
     if (ms - minuteHeure > 20000) { minuteHeure = ms; heure(); }
     mesurer(ms, d);
@@ -521,6 +542,7 @@ export async function creerMonde(canvas, options = {}) {
     get etape() { return voulu; }, get position() { return u; },
     aller(x, { net = false } = {}) { voulu = borne(x, 0, ETAPES.length - 1); if (net) { u = voulu; for (const n of navires) if (n.guide) { n.u = Math.round(u); n.v = 0; n.cap = capDe(n.guide, n.u); } } },
     cadrer(c, { net = false } = {}) { cadre = c ? [V(...c[0]), V(...c[1]), c[2]] : null; if (net) { entree = cadre ? 1 : 0; dernierCadre = cadre; } },
+    marges(liste) { marges = liste; }, // par étape : de combien la vue remonte (une part de la hauteur)
     regarder(x, y) { regard.vx = x; regard.vy = y; },
     poserIle, poserNavire,
     // l'arrivée : ce qu'il faut pour la première image ; le reste des îles vient ensuite
@@ -557,6 +579,16 @@ export async function creerMonde(canvas, options = {}) {
       return { ciel: auCiel(r) };
     },
     dessinerUneFois() { dessiner(temps, 0.016); },
+    // certains vieux téléphones acceptent tout et rendent une image noire : on regarde quelques lignes de pixels, une fois ;
+    // au besoin on redessine plus simplement (sans lissage ni reflets), et si c'est toujours vide, la page passe aux images
+    visible() {
+      const g = rendu.getContext(), l = g.drawingBufferWidth, h = g.drawingBufferHeight, x = new Uint8Array(l * 4);
+      let haut = 0, bas = 255;
+      rendu.setRenderTarget(null);
+      for (let k = 1; k < 12; k++) { g.readPixels(0, Math.floor((h * k) / 12), l, 1, g.RGBA, g.UNSIGNED_BYTE, x); for (let i = 0; i < x.length; i += 28) { const v = Math.max(x[i], x[i + 1], x[i + 2]); if (v > haut) haut = v; if (v < bas) bas = v; } }
+      return haut - bas > 24;
+    },
+    simplifier() { alleger(); dessiner(temps, 0.016); return this.visible(); },
     // « réduire les animations » : une image fixe, redessinée seulement quand on change de lieu
     figer() { if (u !== voulu) u = voulu; entree = cadre ? 1 : 0; for (const n of navires) if (n.guide) { n.u = Math.round(u); n.v = 0; n.cap = capDe(n.guide, n.u); } tours = 0; dessiner(temps, 0.001); },
     surPerte: null,

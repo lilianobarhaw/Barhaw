@@ -62,6 +62,7 @@ export function creerRendu(rendu, { lissage = 4, etages = 6 } = {}) {
   return {
     uniforms: uFin, seuil: mSeuil.uniforms.uSeuil,
     get cible() { return image; },
+    lisser(n) { lissage = n; const l = L, h = H; L = 0; this.taille(l, h); },
     taille(l, h) {
       if (l === L && h === H) return;
       L = l; H = h;

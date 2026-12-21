@@ -64,12 +64,14 @@ function accesseur(g, bin, i, brut = false) {
   }
   return x;
 }
+// avant sa version 17, Safari lit mal les images avec createImageBitmap (three.js l'évite aussi) : on passe par une image classique
+const VIEUX_SAFARI = (() => { const a = navigator.userAgent, m = /OS (\d+)_\d+.*like Mac OS X/.exec(a) || (/Safari\//.test(a) && !/Chrome|Chromium|Android/.test(a) ? /Version\/(\d+)/.exec(a) : null); return Boolean(m) && Number(m[1]) < 17; })();
 export async function lireImage(url, { lisse = true, anisotropie = 4, srgb = true } = {}) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url} : ${r.status}`);
   const blob = new Blob([await r.arrayBuffer()], { type: r.headers.get("content-type") || "image/webp" });
   let image;
-  if (typeof createImageBitmap === "function") image = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  if (typeof createImageBitmap === "function" && !VIEUX_SAFARI) image = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
   else {
     const adresse = await new Promise((ok, non) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = non; l.readAsDataURL(blob); });
     image = await new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = adresse; });
