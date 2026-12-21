@@ -231,8 +231,9 @@ export async function creerMonde(canvas, options = {}) {
     porteur.add(g); g.position.set(0, 0, 0);
     scene.add(porteur);
     const courbe = route && new THREE.CatmullRomCurve3(route.map(([x, z]) => V(x, 0, z)), true, "centripetal");
-    const n = { porteur, g, courbe, longueur: courbe ? courbe.getLength() : 0, vitesse, phase, p: V(0, 0, 0), t: V(1, 0, 0), cap: 0, k: navires.length, long, large, guide, u: guide ? -0.5 : 0, v: 0, allure: 1 };
-    if (guide) { surRoute(guide, n.u, n.p, n.t); n.cap = Math.atan2(-n.t.z, n.t.x); }
+    const deja = guide && u > 0.5 ? Math.round(u) : null; // on arrive directement devant une île : le galion y est déjà mouillé
+    const n = { porteur, g, courbe, longueur: courbe ? courbe.getLength() : 0, vitesse, phase, p: V(0, 0, 0), t: V(1, 0, 0), cap: 0, k: navires.length, long, large, guide, u: deja ?? (guide ? -0.5 : 0), v: 0, allure: 1 };
+    if (guide) { surRoute(guide, n.u, n.p, n.t); n.cap = deja === null ? Math.atan2(-n.t.z, n.t.x) : capDe(guide, deja); }
     navires.push(n);
     return n;
   }
