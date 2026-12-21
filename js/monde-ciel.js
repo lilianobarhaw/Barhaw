@@ -32,7 +32,7 @@ const CIELS = {
     etoiles: 1, aurore: 1, nuit: 1, expo: 1.0,
   },
   crepuscule: {
-    haut: c(0x1d2160), milieu: fois(0x8a3f8f, 1.0), bas: fois(0xff8a5c, 1.25), lueur: fois(0xffb35a, 1.1),
+    haut: c(0x1d2160), milieu: fois(0x8a3f8f, 1.0), bas: fois(0xff8a5c, 1.02), lueur: fois(0xffb35a, 0.95),
     mer: c(0x0b1a3c), merClaire: c(0x2f6f9a), brume: fois(0xb0608a, 0.8),
     ambHaut: fois(0x8a78c8, 0.75), ambBas: fois(0x7a4050, 0.6), astre: fois(0xffa060, 2.2), nuage: fois(0xff8fa0, 1.0),
     etoiles: 0.3, aurore: 0.25, nuit: 0.75, expo: 0.95,

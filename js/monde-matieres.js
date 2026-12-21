@@ -31,9 +31,9 @@ const POSE = `
 `;
 
 // ---------- un modèle cuit (l'atlas) : le jour, son image telle quelle ; la nuit, la lune, le ciel et ses propres lanternes ----------
-export function matiereCuite(communs, atlas, { vent = false, teinte = null, lueur = 1 } = {}) {
+export function matiereCuite(communs, atlas, { vent = false, teinte = null, lueur = 1, chaud = [1, 0.56, 0.24] } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: avec(communs, { uAtlas: { value: atlas }, uC1: { value: new THREE.Color(teinte?.[0] || "#ffffff").convertSRGBToLinear() }, uC2: { value: new THREE.Color(teinte?.[1] || "#ffffff").convertSRGBToLinear() }, uLueurForce: { value: lueur } }),
+    uniforms: avec(communs, { uAtlas: { value: atlas }, uC1: { value: new THREE.Color(teinte?.[0] || "#ffffff").convertSRGBToLinear() }, uC2: { value: new THREE.Color(teinte?.[1] || "#ffffff").convertSRGBToLinear() }, uLueurForce: { value: lueur }, uChaud: { value: new THREE.Vector3(...chaud) } }),
     defines: { ...(vent ? { VENT: 1 } : {}), ...(teinte ? { TEINTE: 1 } : {}) },
     vertexShader: `
       uniform float uTemps; attribute float lueur;
@@ -55,7 +55,7 @@ export function matiereCuite(communs, atlas, { vent = false, teinte = null, lueu
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `${COMMUNS}
-      uniform sampler2D uAtlas; uniform vec3 uC1, uC2; uniform float uLueurForce; varying vec2 vUv; varying vec3 vP, vN, vC; varying float vL;
+      uniform sampler2D uAtlas; uniform vec3 uC1, uC2, uChaud; uniform float uLueurForce; varying vec2 vUv; varying vec3 vP, vN, vC; varying float vL;
       void main() {
         vec3 base = texture2D(uAtlas, vUv).rgb;
         #ifdef TEINTE
@@ -69,7 +69,7 @@ export function matiereCuite(communs, atlas, { vent = false, teinte = null, lueu
         float creux = 0.55 + 0.45 * smoothstep(0.02, 0.5, dot(base, vec3(0.33)));
         vec3 nuit = base * (mix(uAmbBas, uAmbHaut, N.y * 0.5 + 0.5) * creux + uAstre * (ndl * 0.62 + pow(1.0 - max(dot(N, normalize(cameraPosition - vP)), 0.0), 3.0) * 0.16));
         float vac = 0.93 + 0.07 * sin(uTemps * 5.3 + vP.x * 1.7) * sin(uTemps * 3.1 + vP.z * 1.3);
-        nuit += base * vec3(1.0, 0.56, 0.24) * vL * uLueurForce * 3.4 * vac;
+        nuit += base * uChaud * vL * uLueurForce * 3.4 * vac;
         // le faisceau du phare et les feux d'artifice éclairent ce qu'ils touchent
         vec2 dp = vP.xz - uPhare.xy; float lp = max(length(dp), 0.01); float aligne = dot(dp / lp, vec2(cos(uPhare.z), sin(uPhare.z)));
         nuit += base * uPhareCoul * smoothstep(0.985, 1.0, aligne) * uPhare.w * exp(-lp * 0.006) * 0.8 * smoothstep(3.0, 14.0, lp);

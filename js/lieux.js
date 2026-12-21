@@ -20,9 +20,9 @@ function el(nom, attrs = {}, ...enfants) {
 // l'ordre du voyage ; « cadre » : la vue une fois entré (écran large, puis téléphone) : la caméra, ce qu'elle regarde, l'ouverture
 const LIEUX = [
   { id: "live", etape: 1, nom: "Le Phare", dans: "Au Phare", cadre: { l: [[-70, 13, -34], [-99, 15.5, -61], 40], p: [[-74, 13, -28], [-98, 11, -58], 58] } },
-  { id: "aventure", etape: 2, nom: "GRAND LINE", dans: "Sur GRAND LINE", cadre: { l: [[-46, 5.2, -176], [-66, 8, -212], 44], p: [[-50, 5.5, -168], [-64, 5, -205], 58] } },
-  { id: "jeux", etape: 3, nom: "L'Île aux Champignons", dans: "Sur l'Île aux Champignons", cadre: { l: [[141, 7, -141], [170, 10, -168], 44], p: [[136, 7.5, -134], [167, 6, -165], 58] } },
-  { id: "commu", etape: 4, nom: "Port Barhaw", dans: "À Port Barhaw", cadre: { l: [[50, 6.4, -61], [70, 10, -94], 44], p: [[48, 7.5, -56], [66, 6, -92], 58] } },
+  { id: "aventure", etape: 2, nom: "GRAND LINE", dans: "Sur GRAND LINE", cadre: { l: [[-46, 5.6, -174], [-64, 2.6, -212], 44], p: [[-50, 6, -166], [-63, 1.5, -205], 58] } },
+  { id: "jeux", etape: 3, nom: "L'Île aux Champignons", dans: "Sur l'Île aux Champignons", cadre: { l: [[139, 7.4, -140], [166, 5.4, -169], 44], p: [[137, 8, -134], [166, 3.6, -165], 58] } },
+  { id: "commu", etape: 4, nom: "Port Barhaw", dans: "À Port Barhaw", cadre: { l: [[47, 7.2, -57], [66, 5.6, -95], 44], p: [[48, 8.4, -56], [65, 2.6, -92], 58] } },
 ];
 const ETAPES = 5;
 

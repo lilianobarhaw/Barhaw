@@ -95,7 +95,7 @@ export function creerFeux(communs) {
           f = num < 46.0 && t > 0.0 ? 3.2 * exp(-num * 0.1) : 0.0; vC = vec3(1.0, 0.66, 0.34) * f; taille = 0.26;
         } else { float a = age - ${MONTEE.toFixed(2)}; float k = 1.7; p += dir.xyz * (1.0 - exp(-a * k)) / k; p.y -= dir.w * a * a * 0.9;
           float fin = smoothstep(${VIE.toFixed(2)}, ${(VIE * 0.35).toFixed(2)}, a); float scint = 0.62 + 0.38 * sin(uTemps * 22.0 + num * 5.7) * smoothstep(0.7, 1.7, a);
-          f = fin * scint * (1.0 + 7.0 * exp(-a * 5.0)) * 2.1; vC = mix(teinte, vec3(1.0), exp(-a * 6.0) * 0.8) * f; taille = 0.42 * (0.55 + 0.45 * fin); }
+          f = fin * scint * (1.0 + 7.0 * exp(-a * 5.0)) * 2.1; vC = mix(teinte, vec3(1.0), exp(-a * 6.0) * 0.8) * f; taille = 0.62 * (0.55 + 0.45 * fin); }
         vec4 v = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = clamp(taille * projectionMatrix[1][1] * uPx / max(-v.z, 1.0), 1.4, 26.0); }`,
     fragmentShader: "varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(vC * (pow(1.0 - d, 2.0) + 0.5 * step(d, 0.35)), 1.0); }",
   }));
@@ -104,10 +104,10 @@ export function creerFeux(communs) {
   function lancer(t, { x, y, z, teinte: c = TEINTES_FEU[Math.floor(R() * TEINTES_FEU.length)], seconde = null, forme = "boule", force = 1 } = {}) {
     const k = suivante++ % FUSEES, c2 = seconde || c;
     for (let i = 0; i < GRAINS; i++) {
-      const j = k * GRAINS + i; let a = R() * 6.2832, b = Math.acos(2 * R() - 1), v = 11.5 * (0.86 + R() * 0.2), dx = Math.sin(b) * Math.cos(a), dy = Math.cos(b), dz = Math.sin(b) * Math.sin(a), lourd = 0.9;
-      if (forme === "anneau") { a = (i / GRAINS) * 6.2832; dx = Math.cos(a); dy = Math.sin(a) * 0.42; dz = Math.sin(a) * 0.9; v = i % 5 ? 12.5 : 6; }
-      else if (forme === "palmier") { v = 5 + R() * 9; dy = Math.abs(dy) * 0.8 + 0.25; lourd = 2.3; }
-      else if (forme === "coeur") { a = (i / GRAINS) * 6.2832; dx = (16 * Math.sin(a) ** 3) / 16; dy = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16; dz = (R() - 0.5) * 0.08; v = 11; lourd = 0.6; }
+      const j = k * GRAINS + i; let a = R() * 6.2832, b = Math.acos(2 * R() - 1), v = 17 * (0.86 + R() * 0.2), dx = Math.sin(b) * Math.cos(a), dy = Math.cos(b), dz = Math.sin(b) * Math.sin(a), lourd = 0.9;
+      if (forme === "anneau") { a = (i / GRAINS) * 6.2832; dx = Math.cos(a); dy = Math.sin(a) * 0.42; dz = Math.sin(a) * 0.9; v = i % 5 ? 18 : 9; }
+      else if (forme === "palmier") { v = 8 + R() * 13; dy = Math.abs(dy) * 0.8 + 0.25; lourd = 2.3; }
+      else if (forme === "coeur") { a = (i / GRAINS) * 6.2832; dx = (16 * Math.sin(a) ** 3) / 16; dy = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16; dz = (R() - 0.5) * 0.08; v = 16; lourd = 0.6; }
       v *= force;
       dir.set([dx * v, dy * v, dz * v, lourd], j * 4); lieu.set([x, y, z, t], j * 4); teinte.set(i % 3 ? c : c2, j * 3);
     }
@@ -150,7 +150,7 @@ export function creerBarques(communs, { racine, atlas }, { eau, e = 1.5 }) {
       fragmentShader: `${COMMUNS} uniform sampler2D uAtlas; varying vec2 vUv; varying vec3 vP, vN, vT; varying float vL;
         void main() { vec3 N = normalize(vN);
           #if GENRE == 2
-            vec3 c = mix(vT * 0.9 + 0.3, (vT * 0.8 + 0.2) * 6.5 * (0.9 + 0.1 * sin(uTemps * 5.0 + vP.x * 3.0)), uNuit);
+            vec3 c = mix(vT * 0.9 + 0.3, (vT * 0.92 + 0.08) * 5.2 * (0.9 + 0.1 * sin(uTemps * 5.0 + vP.x * 3.0)), uNuit);
           #else
             #if GENRE == 0
               vec3 b = texture2D(uAtlas, vUv).rgb;
@@ -176,7 +176,7 @@ export function creerBarques(communs, { racine, atlas }, { eau, e = 1.5 }) {
       for (const im of g.children) im.setMatrixAt(k, M);
       teintes.setXYZ(k, b.teinte[0], b.teinte[1], b.teinte[2]);
       v.copy(lanterne).applyMatrix4(M); b.lx = v.x; b.ly = v.y; b.lz = v.z;
-      if (halos) { const f = 1 + (b.salut > 0 ? Math.sin(Math.min(1, b.salut) * Math.PI) * 2.2 : 0); halos.userData.lieu.set([v.x, v.y, v.z, 1.5 * (b.e || 1) * f], k * 4); halos.userData.teinte.set([b.teinte[0] * 0.95, b.teinte[1] * 0.85, b.teinte[2] * 0.85], k * 3); }
+      if (halos) { const f = 1 + (b.salut > 0 ? Math.sin(Math.min(1, b.salut) * Math.PI) * 2.2 : 0); halos.userData.lieu.set([v.x, v.y, v.z, 1.5 * (b.e || 1) * f], k * 4); halos.userData.teinte.set([b.teinte[0] * 0.8, b.teinte[1] * 0.8, b.teinte[2] * 0.8], k * 3); }
     }
     for (const im of g.children) { im.count = nb; im.instanceMatrix.needsUpdate = true; }
     teintes.needsUpdate = true;

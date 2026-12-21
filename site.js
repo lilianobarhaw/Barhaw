@@ -5678,7 +5678,8 @@
   const V4_OUVERTURE = Date.parse("2026-12-22T20:30:00Z");
   // la VF ouverte pour tout le monde (selon le bot, sinon selon la date) ; ou seulement à l'écran de Liliano, en aperçu
   const v4Officielle = () => { const o = donnees?.v4?.ouvert; return o === true || (o !== false && Date.now() >= V4_OUVERTURE); };
-  const v4Ouverte = () => v4Officielle() || apercuVF.actif;
+  const VF_ESSAI = /^barhaw-git-vf-[a-z0-9-]+\.vercel\.app$/.test(location.hostname); // l'adresse d'essai d'une branche (Vercel) montre déjà la VF
+  const v4Ouverte = () => v4Officielle() || apercuVF.actif || VF_ESSAI;
   const ID_COMMU = /^[a-z0-9]{2,20}$/;
   // les identifiants déjà pris dans GRAND LINE (les liens directs sont #grandline-<commu>)
   const RESERVES_GL = new Set(["scene", "carte", "etiquettes", "hud", "info", "cap", "mer", "moi", "equipage", "journal", "escales", "ramer", "verrou", "course", "fiche", "3d", "recit"]);

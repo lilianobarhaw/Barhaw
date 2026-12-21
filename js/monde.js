@@ -24,7 +24,7 @@ export const ILES = {
   port: { modele: "ile-port-v5", x: 66, z: -92, e: 2.6, a: -0.5, r: 26 },
   phare: { modele: "ile-phare-v5", x: -98, z: -58, e: 2.7, a: 0.7, r: 23 },
   tresor: { modele: "ile-tresor-v5", x: -150, z: -250, e: 2.6, a: -0.5, r: 22 },
-  cristal: { modele: "ile-cristal-v5", x: -58, z: -268, e: 2.6, a: 0.2, r: 22 },
+  cristal: { modele: "ile-cristal-v5", x: -58, z: -268, e: 2.6, a: 0.2, r: 22, lueur: 0.42, chaud: [0.42, 0.24, 1], halo: 0.7 },
   arbre: { modele: "ile-arbre-v5", x: 26, z: -238, e: 2.7, a: 0.4, r: 21 },
   champignons: { modele: "ile-champignons-v5", x: 168, z: -166, e: 2.8, a: -0.75, r: 23 },
 };
@@ -116,9 +116,9 @@ export async function creerMonde(canvas, options = {}) {
   const mats = new Map();
   const garder = (cle, f) => { if (!mats.has(cle)) mats.set(cle, f()); return mats.get(cle); };
   const halos = [];
-  function habiller({ racine, atlas }, { x = 0, z = 0, e = 1, a = 0, teinte = null, portee = 1.15, halo = 1, toiles = null, lueur = 1 } = {}) {
+  function habiller({ racine, atlas }, { x = 0, z = 0, e = 1, a = 0, teinte = null, portee = 1.15, halo = 1, toiles = null, lueur = 1, chaud = undefined } = {}) {
     const lampes = preparerModele(racine, { portee });
-    const simple = atlas && matiereCuite(C, atlas, { lueur }), vent = atlas && matiereCuite(C, atlas, { vent: true, lueur }), peint = atlas && teinte && matiereCuite(C, atlas, { teinte, lueur });
+    const simple = atlas && matiereCuite(C, atlas, { lueur, chaud }), vent = atlas && matiereCuite(C, atlas, { vent: true, lueur, chaud }), peint = atlas && teinte && matiereCuite(C, atlas, { teinte, lueur, chaud });
     racine.traverse((m) => {
       if (!m.isMesh) return;
       const nom = m.userData.matiere;
@@ -274,7 +274,7 @@ export async function creerMonde(canvas, options = {}) {
   // ---------- les barques à lanterne : la tienne et celles des autres visiteurs. Chacune a sa place devant l'île que son
   // visiteur regarde ; quand il vogue, elle suit la route des navires ----------
   const PLACES = [[-6, 41, 19, 13], [-75, -33, 12, 8], [-55, -178, 14, 13], [143, -143, 13, 9], [51, -62, 11, 7]], PLACE_TEL = [-3, 61, 8, 15]; // le centre, les demi-largeurs
-  const TEINTES = [[1, 0.56, 0.2], [1, 0.3, 0.56], [0.62, 0.36, 1], [0.24, 0.86, 0.74], [1, 0.78, 0.4], [0.5, 0.72, 1]];
+  const TEINTES = [[1, 0.5, 0.14], [1, 0.16, 0.42], [0.5, 0.2, 1], [0.08, 0.8, 0.62], [1, 0.7, 0.24], [0.28, 0.55, 1]];
   let flottille = null, haloBarques = null, barques = [];
   async function poserBarques() {
     const m = await lireModele(`${DOSSIER}monde-barque.glb`, { anisotropie: 2 });
@@ -296,7 +296,9 @@ export async function creerMonde(canvas, options = {}) {
       const long = surRoute(GUIDE, b.u, pB, tB), reste = but - b.u;
       b.u += borne(reste, (-26 / long) * dt, (26 / long) * dt);
       const w = doux(borne(1 - Math.abs(reste) * 2.6)), ecart = (b.place - 0.5) * 22, ax = pB.x - tB.z * ecart, az = pB.z + tB.x * ecart;
-      const nx = ax + (px - ax) * w + Math.sin(s * 0.13 + b.ph) * 1.3, nz = az + (pz - az) * w + Math.cos(s * 0.11 + b.ph * 1.7) * 1.1, dx = nx - b.x, dz = nz - b.z, v = Math.hypot(dx, dz) / Math.max(dt, 0.001);
+      let nx = ax + (px - ax) * w + Math.sin(s * 0.13 + b.ph) * 1.3, nz = az + (pz - az) * w + Math.cos(s * 0.11 + b.ph * 1.7) * 1.1;
+      for (const n of navires) { const ex = nx - n.p.x, ez = nz - n.p.z, d = Math.hypot(ex, ez) || 0.01, libre = n.long * 0.62 * n.porteur.scale.x + 2; if (d < libre) { nx += (ex / d) * (libre - d); nz += (ez / d) * (libre - d); } } // le galion a toujours de l'eau libre autour de lui
+      const dx = nx - b.x, dz = nz - b.z, v = Math.hypot(dx, dz) / Math.max(dt, 0.001);
       if (v > 0.35 && v < 400) { const c = Math.atan2(-dz, dx); b.cap += Math.atan2(Math.sin(c - b.cap), Math.cos(c - b.cap)) * (1 - Math.exp(-dt * Math.min(2.5, v * 0.4))); }
       b.x = nx; b.z = nz;
     }

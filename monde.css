@@ -13,7 +13,8 @@ html.monde #ciel, html.monde > body > .grain { display: none; }
 html.monde body { background-color: var(--mer); }
 html.monde:not(.monde-dedans) main, html.monde main > #accueil, html.monde main > #maintenant, html.monde-dedans main > section:not(.lieu-ici) { display: none; }
 html.monde-dedans :is(.voyage, .etapes, .route, .monde-coin) { display: none; }
-html.monde:not(.monde-dedans) :is(.arbre-chats, .compagnon-chat) { display: none; } /* Nala et Simba sont assis sur les lettres */
+html.monde:not(.monde-dedans) :is(.arbres-chats, .coins-chats) { display: none; } /* Nala et Simba sont assis sur les lettres */
+html.monde-dedans .arbre-chats { clip-path: inset(clamp(300px, 52svh, 560px) -80px -200px -80px); } /* dans une île, leur arbre commence sous les vagues */
 
 /* ---------- la mer : la toile 3D, derrière tout ---------- */
 .monde-fond { position: fixed; inset: 0; z-index: 0; height: 100lvh; background: var(--mer) url(/img/monde/arrivee-l.webp) center / cover no-repeat; transition: opacity 0.24s linear; }
@@ -22,6 +23,8 @@ html.monde-pret .monde-fond canvas { opacity: 1; }
 html.monde-pret .monde-fond { background-image: none; }
 html.monde-fondu .monde-fond { opacity: 0; }
 @media (max-aspect-ratio: 85/100) { .monde-fond { background-image: url(/img/monde/arrivee-p.webp); } }
+html.monde-jour .monde-fond { background-image: url(/img/monde/arrivee-jour-l.webp); }
+@media (max-aspect-ratio: 85/100) { html.monde-jour .monde-fond { background-image: url(/img/monde/arrivee-jour-p.webp); } }
 /* sans 3D : la même arrivée, en image (l'enseigne allumée) */
 html.monde-image-seule .monde-fond { background-image: url(/img/monde/enseigne-l.webp); }
 @media (max-aspect-ratio: 85/100) { html.monde-image-seule .monde-fond { background-image: url(/img/monde/enseigne-p.webp); } }
