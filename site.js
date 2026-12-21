@@ -536,7 +536,7 @@
   // ou en économie de données, ni sur une connexion lente (3G ou moins).
   function rendreAccueilVF() {
     const carte = $("carte-postale");
-    if (!carte || carte.dataset.video || !document.documentElement.classList.contains("v4")) return;
+    if (!carte || carte.dataset.video || !document.documentElement.classList.contains("v4") || document.documentElement.classList.contains("monde")) return;
     if (reduit.matches || navigator.connection?.saveData || /2g$|^3g$/.test(navigator.connection?.effectiveType || "")) return;
     carte.dataset.video = "1";
     const lancer = () => {

@@ -72,7 +72,9 @@ export async function creerMonde(canvas, options = {}) {
   rendu.info.autoReset = false;
   rendu.setClearColor(0x000000, 1);
   const petit = (() => { try { return matchMedia("(max-width: 760px), (pointer: coarse)").matches || (navigator.deviceMemory || 8) <= 4; } catch { return false; } })();
-  const niveau = o.qualite === "auto" ? (petit ? 1 : 2) : o.qualite;
+  // une carte graphique intégrée (un petit PC portable) part du même réglage que les téléphones ; ensuite, il s'ajuste tout seul
+  const integree = (() => { try { const g = rendu.getContext(), d = g.getExtension("WEBGL_debug_renderer_info"), n = d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ""; return /Intel|UHD|Iris|Radeon\(TM\) (R\d|Graphics|Vega)|Mali|Adreno|PowerVR|SwiftShader|llvmpipe/i.test(n) && !/Arc\b/i.test(n); } catch { return false; } })();
+  const niveau = o.qualite === "auto" ? (petit || integree ? 1 : 2) : o.qualite;
   const Q = [
     { ratio: 1, reflet: 0, lissage: 0, prises: 1, ciel: [512, 256, 5], anneaux: 90, secteurs: 120, etages: 5, atlas: 1024, leger: true },
     { ratio: 1.5, reflet: 0.4, lissage: 2, prises: 3, ciel: [512, 256, 6], anneaux: 110, secteurs: 150, etages: 5, atlas: 1536, leger: true },
@@ -455,8 +457,10 @@ export async function creerMonde(canvas, options = {}) {
 
   // ---------- la boucle ----------
   let ratio = Math.min(o.ratio || window.devicePixelRatio || 1, Q.ratio), marche = false, dernier = 0, t0 = 0, temps = 0, tours = 0, minuteHeure = 0;
+  let ratioPose = 0;
   function taille(l = canvas.clientWidth, h = canvas.clientHeight) {
-    large = Math.max(2, l); haute = Math.max(2, h);
+    if (Math.max(2, l) === large && Math.max(2, h) === haute && ratio === ratioPose) return;
+    large = Math.max(2, l); haute = Math.max(2, h); ratioPose = ratio;
     rendu.setPixelRatio(1); rendu.setSize(Math.round(large * ratio), Math.round(haute * ratio), false);
     post.taille(Math.round(large * ratio), Math.round(haute * ratio)); feux.uPx.value = haute * ratio * 0.5;
     if (Q.reflet) mer.taille(large * ratio * Q.reflet, haute * ratio * Q.reflet); else mer.uniforms.uAvecReflet.value = 0;

@@ -111,7 +111,7 @@ export function creerMer({ surface, bruit, ciel, communs, anneaux = 150, secteur
           float v = smoothstep(0.42 + recul * 0.05, 0.0, bord) * smoothstep(0.22, 0.7, g + 0.25 * (1.0 - u));
           float traine = smoothstep(lar * (0.75 + recul * 0.03), 0.0, abs(l.y)) * step(l.x, -lon * 0.3) * smoothstep(0.35, 0.8, g);
           float f = pow(max(0.0, 1.0 - u), 1.6) * s.w * smoothstep(lon * 0.62, lon * 0.4, l.x);
-          ecume = max(ecume, max(v, traine * 0.8) * f);
+          ecume = max(ecume, max(v * (0.25 + 0.75 * exp(-u * 5.0)), traine * 0.7) * f); // les bords du V se fondent vite, la traînée reste plus longtemps
           rides += vec2(-si, c) * sign(l.y) * smoothstep(1.6 + recul * 0.1, 0.0, bord) * f * 0.12;
         }
         // l'eau claire et peu profonde autour des îles

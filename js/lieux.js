@@ -34,7 +34,7 @@ export function creerLieux(api) {
   let ouvert = false, mode = "mer", etape = 0, partie = null, monde = null, chargement = null, posMer = 0, ecoutes = null, sansTrois = false, tete = null;
 
   // ---------- les adresses ----------
-  const liensDe = (l) => l.parties.map((id) => document.querySelector(`#nav a[data-lien="${id}"]`)).filter((a) => a && !a.hidden);
+  const liensDe = (l) => l.parties.map((id) => document.querySelector(`#nav a[data-lien="${id}"]`)).filter((a) => a && !a.hidden && !$(a.dataset.lien)?.hidden);
   function partieDe(hash) {
     let id = "";
     try { id = decodeURIComponent(hash.replace(/^#/, "")); } catch { return null; }
@@ -100,6 +100,7 @@ export function creerLieux(api) {
     for (const s of parties) s.classList.toggle("lieu-ici", s.id === id);
     montrerEtape(lieu.etape);
     rendreTete(lieu, id);
+    for (const a of document.querySelectorAll("#nav a[data-lien]")) { if (a.dataset.lien === id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
     if (monde) { monde.aller(lieu.etape, { net: premier || reduit.matches || Math.abs(monde.position - lieu.etape) > 1.3 }); monde.cadrer(cadreDe(lieu), { net: premier || reduit.matches }); }
     if (change && !premier) jouerSon("souffle");
     // la page : en haut de l'île la première fois ; d'un onglet à l'autre, on garde le haut des onglets
@@ -119,6 +120,7 @@ export function creerLieux(api) {
     mode = "mer"; partie = null;
     html.classList.remove("monde-dedans"); delete html.dataset.lieu;
     for (const s of parties) s.classList.remove("lieu-ici");
+    for (const a of document.querySelectorAll("#nav a[data-lien]:not(.nav-accueil)")) a.removeAttribute("aria-current");
     monde?.cadrer(null, { net: reduit.matches });
     scrollTo({ top: yDe(k), behavior: "instant" });
     const d = etape; montrerEtape(k);
@@ -168,6 +170,7 @@ export function creerLieux(api) {
   }
 
   // ---------- ce qui se passe dans chaque île, en ce moment ----------
+  let enLive = null;
   const nombre = (n) => Number(n || 0).toLocaleString("fr-FR");
   function rendreEtats() {
     const d = donnees() || {}, c = d.chaine || {}, live = Boolean(c.enLive), amis = (d.amis || []).filter((a) => a.enLive);
@@ -181,6 +184,8 @@ export function creerLieux(api) {
     const b = $("etape-live-lien");
     if (b) { b.hidden = !live; b.textContent = "Liliano est en live"; }
     html.classList.toggle("phare-allume", live);
+    if (live && enLive === false) bouquet(6); // il vient de commencer, sous nos yeux
+    if (donnees() && !d.horsLigne) enLive = live;
     if (monde) { monde.direct(live); if (d.discord?.membres) monde.fenetres(borne(0.35 + (d.discord.enLigne / d.discord.membres) * 1.1, 0.35, 0.95)); }
     for (const l of LIEUX) {
       const z = document.querySelector(`.etape[data-lieu="${l.id}"] .etape-liens`);
@@ -194,7 +199,7 @@ export function creerLieux(api) {
   }
 
   // ---------- la 3D ----------
-  const cachee = () => document.hidden || !ouvert || (mode === "dedans" && scrollY > innerHeight * 0.62) || html.classList.contains("salle-ouverte") || (mode === "mer" && scrollY > voyage.offsetHeight + innerHeight * 0.2);
+  const cachee = () => document.hidden || !ouvert || (mode === "dedans" && scrollY > innerHeight * 0.62) || html.classList.contains("gl-salle-ouverte") || html.classList.contains("tv-ouverte") || (mode === "mer" && scrollY > voyage.offsetHeight + innerHeight * 0.2);
   function regler() {
     if (!monde) return;
     if (cachee() || reduit.matches) monde.arreter(); else monde.demarrer();
@@ -225,6 +230,7 @@ export function creerLieux(api) {
       html.classList.add("monde-pret");
       m.allumer(reduit.matches ? -60 : undefined);
       regler();
+      if (FETES.some(([a, b]) => Date.now() >= a && Date.now() < b)) setTimeout(bouquet, 3600);
       const souffler = () => new Promise((ok) => ("requestIdleCallback" in window ? requestIdleCallback(ok, { timeout: 900 }) : setTimeout(ok, 160)));
       for (const nom of ["phare", "port", "cristal", "champignons", "tresor", "arbre"]) { if (vite.includes(nom)) continue; await souffler(); await m.charger([nom]); if (reduit.matches) regler(); }
       await souffler(); await m.alliance().catch(() => {});
@@ -236,11 +242,12 @@ export function creerLieux(api) {
   }
 
   // ---------- on se voit : chaque visiteur est une barque à lanterne ; rien n'est gardé, personne n'est nommé ----------
+  const FORMES = ["boule", "anneau", "palmier", "coeur"];
   let ensemble = null;
   function brancherEnsemble() {
     if (ensemble || !monde) return;
     const zone = $("presence");
-    const dire = (n) => { if (!zone) return; zone.hidden = false; zone.textContent = n > 1 ? `${nombre(n)} lanternes en mer, la tienne comprise` : "Ta lanterne est en mer"; };
+    const dire = (n) => { if (!zone) return; zone.hidden = false; zone.textContent = n > 1 ? `${nombre(n)} lanternes en mer` : "Ta lanterne est en mer"; };
     const adresse = donnees()?.monde?.adresse;
     const moi = { id: 0, etape, place: Math.random(), couleur: Math.floor(Math.random() * 6), moi: true };
     const autres = new Map();
@@ -253,10 +260,13 @@ export function creerLieux(api) {
       ws.onopen = () => { essais = 0; envoyer({ t: "ici", e: moi.etape, p: Math.round(moi.place * 999), c: moi.couleur }); };
       ws.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch { return; }
-        if (m.t === "tous") { autres.clear(); for (const [id, e, p, c] of m.l || []) autres.set(id, { id, etape: e, place: p / 999, couleur: c }); maj(); }
-        else if (m.t === "la") { const a = autres.get(m.id) || { id: m.id }; Object.assign(a, { etape: m.e, place: m.p / 999, couleur: m.c }); autres.set(m.id, a); maj(); }
-        else if (m.t === "parti") { autres.delete(m.id); maj(); }
-        else if (m.t === "feu") monde?.fusee(m.x, m.y, m.z, { forme: ["boule", "anneau", "palmier", "coeur"][m.f] || "boule", couleur: m.c });
+        const noter = ([id, e, p, c]) => { if (id === moi.id) return; const a = autres.get(id) || { id }; Object.assign(a, { etape: e, place: p / 999, couleur: c }); autres.set(id, a); };
+        if (m.t === "tous") { moi.id = m.moi; autres.clear(); (m.l || []).forEach(noter); maj(); }
+        else if (m.t === "lot") {
+          (m.b || []).forEach(noter); for (const id of m.x || []) autres.delete(id);
+          if (m.b || m.x) maj();
+          for (const [id, x, y, z, f, c] of m.f || []) if (id !== moi.id) monde?.fusee(x, y, z, { forme: FORMES[f] || "boule", couleur: c });
+        }
       };
       ws.onclose = () => { ws = null; autres.clear(); maj(); clearTimeout(minuteur); if (ouvert && essais < 8) minuteur = setTimeout(brancher, Math.min(60_000, 2500 * 2 ** essais++)); };
     }
@@ -265,8 +275,9 @@ export function creerLieux(api) {
       etape(k) { moi.etape = k; maj(); envoyer({ t: "ici", e: k, p: Math.round(moi.place * 999), c: moi.couleur }); },
       feu(x, y, z, forme) {
         const t = Date.now(); if (t - dernierFeu < 700) return false; dernierFeu = t;
-        monde?.fusee(x, y, z, { forme: ["boule", "anneau", "palmier", "coeur"][forme], couleur: moi.couleur });
-        envoyer({ t: "feu", x: Math.round(x), y: Math.round(y), z: Math.round(z), f: forme, c: moi.couleur });
+        const c = Math.floor(Math.random() * 6);
+        monde?.fusee(x, y, z, { forme: FORMES[forme], couleur: c });
+        envoyer({ t: "feu", x: Math.round(x), y: Math.round(y), z: Math.round(z), f: forme, c });
         jouerSon("br-onde", { volume: 0.4 }); setTimeout(() => jouerSon("br-feux", { volume: 0.5 }), 1200);
         return true;
       },
@@ -283,6 +294,20 @@ export function creerLieux(api) {
     if (ensemble) ensemble.feu(p.x, p.y, p.z, formes++ % 4); else monde.fusee(p.x, p.y, p.z, {});
   }
 
+  // les soirs de fête (l'ouverture de la VF 1.0, le nouvel an), et quand un live commence : un bouquet au-dessus de l'enseigne
+  const FETES = [["2026-12-22T20:30:00Z", "2026-12-23T02:00:00Z"], ["2026-12-24T17:00:00Z", "2026-12-25T23:00:00Z"], ["2026-12-31T22:59:00Z", "2027-01-01T03:00:00Z"]].map((x) => x.map((d) => Date.parse(d)));
+  function bouquet(nb = 11) {
+    if (!monde || reduit.matches) return;
+    let k = 0;
+    const suite = () => {
+      if (!monde || cachee() || k >= nb) return;
+      const p = monde.auHasard(); monde.fusee(p.x, p.y, p.z, { forme: k === nb - 1 ? "coeur" : FORMES[k % 3], couleur: k });
+      jouerSon("br-feux", { volume: 0.3, retard: 1.2 }); k++;
+      setTimeout(suite, 520 + Math.random() * 420);
+    };
+    suite();
+  }
+
   // ---------- ouvrir, fermer ----------
   function ouvrir() {
     if (ouvert) return;
@@ -294,7 +319,8 @@ export function creerLieux(api) {
     addEventListener("hashchange", () => router(), o);
     addEventListener("popstate", () => { if (!location.hash) router(); }, o);
     document.addEventListener("visibilitychange", regler, o);
-    addEventListener("resize", () => { if (monde && mode === "dedans") monde.cadrer(cadreDe(lieuDe(partie))); if (reduit.matches) requestAnimationFrame(regler); }, passif);
+    let tailles = 0;
+    addEventListener("resize", () => { cancelAnimationFrame(tailles); tailles = requestAnimationFrame(() => { if (!monde) return; monde.taille(); if (mode === "dedans") monde.cadrer(cadreDe(lieuDe(partie))); if (reduit.matches || cachee()) regler(); }); }, passif);
     addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && monde) monde.regarder((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, passif);
     // les boutons du voyage, le menu (une rubrique : on y vogue), l'accueil
     document.addEventListener("click", (e) => {
@@ -308,7 +334,13 @@ export function creerLieux(api) {
       const h = e.target.closest?.('a[href^="#"]');
       if (h && h.getAttribute("href") === location.hash && mode === "dedans") router();
     }, { ...o, capture: true });
-    addEventListener("keydown", (e) => { if (e.key === "Escape" && mode === "dedans" && !document.querySelector("dialog[open]") && !html.classList.contains("salle-ouverte") && !html.classList.contains("rubrique-ouverte") && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || "")) quitter(); }, o);
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && mode === "dedans" && !document.querySelector("dialog[open]") && !html.classList.contains("gl-salle-ouverte") || html.classList.contains("tv-ouverte") && !html.classList.contains("rubrique-ouverte") && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || "")) quitter(); }, o);
+    addEventListener("keydown", (e) => {
+      if (mode !== "mer" || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || html.classList.contains("rubrique-ouverte") || /^(input|textarea|select)$/i.test(document.activeElement?.tagName || "")) return;
+      const sens = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
+      if (!sens || etape + sens < 0 || etape + sens >= ETAPES) return;
+      e.preventDefault(); voguer(etape + sens);
+    }, o);
     $("fusee")?.addEventListener("click", () => tirer(), o);
     // un lien qui prend le focus au clavier amène son île
     $("etapes").addEventListener("focusin", (e) => { const k = Number(e.target.closest(".etape")?.dataset.etape); if (Number.isFinite(k) && k !== etape && mode === "mer") voguer(k, { net: true }); }, o);
@@ -332,7 +364,11 @@ export function creerLieux(api) {
     if (!ouvert) return;
     const p = partieDe(location.hash);
     if (p) { if (p !== partie || mode !== "dedans" || premier) entrer(p, { premier }); else entrer(p); }
-    else if (mode === "dedans" || premier) sortir({ premier, vers: premier ? 0 : /^#accueil$/.test(location.hash) ? 0 : null });
+    else {
+      // une partie qui n'est pas ouverte en ce moment (la Semaine Bahriot, par exemple) : on reste en mer, devant son île
+      const id = location.hash.slice(1), lieu = LIEUX.find((l) => l.parties.includes(id));
+      if (mode === "dedans" || premier) sortir({ premier, vers: lieu ? lieu.etape : premier || id === "accueil" ? 0 : null }); else if (lieu) voguer(lieu.etape);
+    }
   }
   function fermer() {
     if (!ouvert) return;
