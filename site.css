@@ -2836,7 +2836,7 @@ a.carte.revele.vu:hover, .carte.survol.revele.vu:hover { transform: translate(-3
   .grosse-date .jour { font-size: 36px; }
   .rebours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .rebours div { min-width: 0; }
-  .rebours b { font-size: 22px; }
+  .rebours b { font-size: clamp(17px, 5.2vw, 22px); } /* (« 100 » jours tient dans sa case) */
   .resultat { grid-template-columns: minmax(0, 1fr); }
   .tournoi-matchs, .tournoi-equipes { grid-template-columns: minmax(0, 1fr); }
   .equipe-carte { padding-right: 96px; }
@@ -4080,7 +4080,7 @@ html.recit-ouvert { overflow: hidden; }
   .sh-sem-num b { font-size: 28px; }
   .show-affiche .rebours { gap: 6px; }
   .show-affiche .rebours div { min-width: 0; padding: 10px 6px 8px; }
-  .show-affiche .rebours b { font-size: 24px; }
+  .show-affiche .rebours b { font-size: clamp(18px, 5.4vw, 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .sh-ampoules::before, .sh-ampoules::after, .sh-projecteurs i, .sh-logo i, .sh-logo em, .sh-direct .sh-point, .sh-chaine.allume .sh-point, .sh-live.allume .sh-point { animation: none !important; }

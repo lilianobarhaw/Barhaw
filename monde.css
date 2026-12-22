@@ -174,8 +174,9 @@ html.monde-dedans .escale-bandeau { top: calc(var(--entete) + 66px); } /* (le bo
 .lieu-onglets.suite-gauche { mask-image: linear-gradient(270deg, #000 calc(100% - 54px), transparent); -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 54px), transparent); }
 .lieu-onglets.suite-gauche.suite-droite { mask-image: linear-gradient(90deg, transparent, #000 54px, #000 calc(100% - 54px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 54px, #000 calc(100% - 54px), transparent); }
 @media (min-width: 1000px) { .lieu-onglets { gap: 2px; } .lieu-onglet { gap: 6px; padding: 6px 8px; font-size: 14.5px; } }
-/* (sur un grand écran, le petit bouton se met à côté : les onglets ne bougent pas) */
-@media (min-width: 1240px) { .lieu-mer { position: absolute; right: 100%; bottom: 3px; width: 46px; border-width: 2px; } .lieu-barre.collee .lieu-mer { margin: 0 6px 0 0; } }
+/* (sur un grand écran, la rangée s'allonge de la place du petit bouton : tous les onglets restent visibles ; il reste dans la
+   colonne du milieu, sinon l'arbre à chats passerait devant lui) */
+@media (min-width: 1240px) { .lieu-barre.collee { margin-right: -58px; } .lieu-barre.collee .lieu-mer { margin: 0 4px 0 12px; } .lieu-barre.collee .lieu-onglet { padding-inline: 7px; } }
 .lieu-onglet:hover { color: #fff; border-color: rgba(255, 79, 154, 0.5); }
 .lieu-onglet[aria-current="page"] { color: #fff; border-color: var(--rose); }
 .lieu-suite { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 18px; padding: 34px 20px 64px; }
