@@ -51,7 +51,9 @@ function hauteurPage() {
 }
 function marge() {
   const main = document.querySelector("main");
-  const l = main ? main.getBoundingClientRect().width : 1180;
+  let l = main ? main.getBoundingClientRect().width : 1180;
+  // dans une île de la VF 1.0 (monde.css), <main> prend toute la largeur : ce sont ses marges intérieures qui comptent
+  if (main && document.documentElement.classList.contains("monde-dedans")) { const c = getComputedStyle(main); l -= Math.max(0, parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) - 80); }
   return (window.innerWidth - l) / 2;
 }
 

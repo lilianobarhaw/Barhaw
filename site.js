@@ -368,6 +368,8 @@
     const id = decodeURIComponent(location.hash.slice(1));
     const cible = id && (document.getElementById(id) || (/^grandline-[a-z0-9]{2,20}$/.test(id) ? document.getElementById("grandline") : null));
     if (!cible) return;
+    // dans le monde de la VF 1.0, js/lieux.js a déjà ouvert la bonne île : on ne descend que vers un détail de la partie
+    if (document.documentElement.classList.contains("monde") && cible.matches("main > section")) return;
     rendreToutesLesParties(2500);
     requestAnimationFrame(() => cible.scrollIntoView({ block: "start", behavior: "instant" }));
   }
@@ -506,12 +508,37 @@
     if (ouverte) { ouvrirRubrique(null); ouverte.focus(); }
   });
 
+  // ---------- la VF 1.0 : LE MONDE. L'accueil est une mer en 3D, chaque île est une rubrique (js/lieux.js, js/monde.js) ----------
+  // Si le monde ne peut pas s'ouvrir (fichier introuvable, vieux navigateur), la longue page de la VF reste là, entière.
+  // « ?page=longue » dans l'adresse la montre exprès (et « ?page=monde » revient).
+  const monde3 = { lieux: null, attente: false };
+  function mondeVoulu() {
+    let choix = "";
+    try {
+      const p = new URLSearchParams(location.search).get("page");
+      if (p === "longue" || p === "monde") localStorage.setItem("barhaw-page", p);
+      choix = localStorage.getItem("barhaw-page") || "";
+    } catch {}
+    return document.documentElement.classList.contains("v4") && choix !== "longue" && Boolean($("monde")) && Boolean($("accueil"));
+  }
+  function rendreMonde() {
+    if (!mondeVoulu()) { monde3.lieux?.fermer(); document.documentElement.classList.remove("monde", "monde-dedans"); return; }
+    if (monde3.lieux) { if (monde3.lieux.ouvert) monde3.lieux.maj(); else monde3.lieux.ouvrir(); return; }
+    if (monde3.attente) return;
+    monde3.attente = true;
+    rendreMenuVF();
+    import("/js/lieux.js").then((m) => {
+      monde3.lieux = m.creerLieux({ rubriques: RUBRIQUES_VF, reduit, jouerSon, merSon, prechargerSons, donnees: () => donnees, toutRendre: rendreToutesLesParties });
+      if (mondeVoulu()) monde3.lieux.ouvrir();
+    }).catch(() => document.documentElement.classList.remove("monde", "monde-dedans")).finally(() => { monde3.attente = false; });
+  }
+
   // ---------- la VF 1.0 : l'accueil, une carte postale vivante de Port Barhaw (rendue dans Blender, 6 s qui bouclent) ----------
   // L'image fixe d'abord ; la vidéo (moins de 400 ko) ne se charge qu'après la page, et jamais avec « réduire les animations »
   // ou en économie de données, ni sur une connexion lente (3G ou moins).
   function rendreAccueilVF() {
     const carte = $("carte-postale");
-    if (!carte || carte.dataset.video || !document.documentElement.classList.contains("v4")) return;
+    if (!carte || carte.dataset.video || !document.documentElement.classList.contains("v4") || document.documentElement.classList.contains("monde")) return;
     if (reduit.matches || navigator.connection?.saveData || /2g$|^3g$/.test(navigator.connection?.effectiveType || "")) return;
     carte.dataset.video = "1";
     const lancer = () => {
@@ -556,6 +583,7 @@
     if (donnees) rendreTout();
     else {
       document.documentElement.classList.toggle("v4", v4Ouverte());
+      rendreMonde();
       rendreMenuVF();
       rendreAccueilVF();
     }
@@ -909,7 +937,8 @@
         jouerSon("pop");
         prechargerSons(["pop", "souffle", "taiko"]);
         if (animBahriotPret()) prechargerSons(SONS_BAHRIOT);
-        if (SALLE.ouverte) merSon(true);
+        if (SALLE.ouverte || monde3.lieux?.enMer) merSon(true);
+        if (monde3.lieux?.ouvert) prechargerSons(monde3.lieux.sons);
         const jeu = jeuEnCours();
         if (jeu) musiqueJeu(jeu);
         brMusiqueReprendre();
@@ -1247,7 +1276,7 @@
     const choc = (vientDeCommencer || premierChargement) && lireSession(cleChoc) !== "vu";
     z.classList.toggle("impact", vientDeCommencer || choc);
     z.hidden = false;
-    if (choc) { ecrireSession(cleChoc, "vu"); chocLive(); }
+    if (choc) { ecrireSession(cleChoc, "vu"); if (!document.documentElement.classList.contains("monde")) chocLive(); } // en mer, c'est le phare qui s'allume
   }
 
   // tout l'écran en case de manga pendant 2 s : lignes de vitesse, flash, « ドドドドド », et le tampon « EN LIVE ! » qui claque puis file vers la case
@@ -5652,7 +5681,8 @@
   const V4_OUVERTURE = Date.parse("2026-12-22T20:30:00Z");
   // la VF ouverte pour tout le monde (selon le bot, sinon selon la date) ; ou seulement à l'écran de Liliano, en aperçu
   const v4Officielle = () => { const o = donnees?.v4?.ouvert; return o === true || (o !== false && Date.now() >= V4_OUVERTURE); };
-  const v4Ouverte = () => v4Officielle() || apercuVF.actif;
+  const VF_ESSAI = /^barhaw-git-vf-[a-z0-9-]+\.vercel\.app$/.test(location.hostname); // l'adresse d'essai d'une branche (Vercel) montre déjà la VF
+  const v4Ouverte = () => v4Officielle() || apercuVF.actif || VF_ESSAI;
   const ID_COMMU = /^[a-z0-9]{2,20}$/;
   // les identifiants déjà pris dans GRAND LINE (les liens directs sont #grandline-<commu>)
   const RESERVES_GL = new Set(["scene", "carte", "etiquettes", "hud", "info", "cap", "mer", "moi", "equipage", "journal", "escales", "ramer", "verrou", "course", "fiche", "3d", "recit"]);
@@ -7088,7 +7118,7 @@
     brancherCommandesTV(o);
     document.addEventListener("keydown", toucheTV);
     document.addEventListener("keyup", relacheTV);
-    window.addEventListener("resize", tailleTV);
+    window.addEventListener("resize", surTailleTV);
     tailleTV();
     ecranTV("accueil");
     fermer.focus({ preventScroll: true });
@@ -7101,7 +7131,7 @@
     tv.etat = "ferme";
     document.removeEventListener("keydown", toucheTV);
     document.removeEventListener("keyup", relacheTV);
-    window.removeEventListener("resize", tailleTV);
+    window.removeEventListener("resize", surTailleTV);
     try { tv.rendu?.detruire?.(); } catch {}
     tv.rendu = null;
     tv.ctx = null;
@@ -7165,6 +7195,7 @@
     apercuTV();
     if (tv.etat === "accueil") ecranTV("accueil");
   }
+  const surTailleTV = () => tailleTV(); // (l'évènement ne doit pas être pris pour le dessin)
   function tailleTV(rendu = tv.rendu) {
     const s = $("tv-scene");
     const toile = $("tv-toile");
@@ -9394,6 +9425,7 @@
     if (vfRendue === false && vf) vfEnDirect();
     vfRendue = vf;
     document.documentElement.classList.toggle("v4", vf);
+    rendreMonde();
     rendreMenuVF();
     rendreAccueilVF();
     rendreCaritatif();
@@ -11888,6 +11920,7 @@
     arbreChats();
     // la V4 : la classe v4 dès le départ (selon la date), puis à l'heure pile ; les liens directs vers un navire
     document.documentElement.classList.toggle("v4", v4Ouverte());
+    rendreMonde();
     const avantV4 = V4_OUVERTURE - Date.now();
     if (avantV4 > 0 && avantV4 < 2 ** 31 - 1) setTimeout(charger, avantV4 + 1500);
     lienDirectFlotte();
