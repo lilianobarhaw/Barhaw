@@ -20,10 +20,18 @@ export async function GET(req) {
     const d = await r.json();
     // la dernière vidéo longue reste en grand même après une série de Shorts (voir lib/youtube.js)
     if (d?.youtube) d.youtube = await completerYoutube(d.youtube);
-    return json(d, 200, { "Cache-Control": "public, max-age=0, s-maxage=20, stale-while-revalidate=600" });
+    return json(d, 200, { "Cache-Control": dureeDeGarde(d) });
   } catch {
     return json({ horsLigne: true }, 200, { "Cache-Control": "public, max-age=0, s-maxage=10" });
   }
+}
+// Vercel garde la réponse 20 s, et peut la ressortir pendant 10 minutes le temps d'en demander une neuve. Mais une réponse
+// d'avant l'ouverture de la VF 1.0 ne doit pas servir après l'heure : elle dirait encore « fermé ».
+function dureeDeGarde(d) {
+  const heure = Number(d?.v4?.ouverture) || 0, avant = d?.v4?.ouvert === false && Number(d.maj) < heure;
+  const reste = avant ? Math.floor((heure - Date.now()) / 1000) : Infinity;
+  const garde = Math.max(1, Math.min(20, reste)), secours = Math.max(0, Math.min(600, reste - garde));
+  return `public, max-age=0, s-maxage=${garde}, stale-while-revalidate=${secours}`;
 }
 
 // L'onglet Manga (la page /manga) : la semaine des sorties d'épisodes, les derniers chapitres officiels, les trailers, les
