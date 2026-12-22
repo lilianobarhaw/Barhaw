@@ -166,6 +166,7 @@ html:not(.monde-dedans) .lieu-vagues i { animation-play-state: paused; }
 .lieu-mer:hover { background: rgba(70, 30, 110, 0.95); }
 .lieu-onglets { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 html.monde-dedans { scroll-padding-top: calc(var(--entete) + 72px); }
+html.monde-dedans .escale-bandeau { top: calc(var(--entete) + 66px); } /* (le bot en maintenance : le bandeau se met sous les onglets) */
 .lieu-onglets::-webkit-scrollbar { display: none; }
 .lieu-onglet { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 16px 6px 12px; border-bottom: 3px solid transparent; color: var(--brume); font-weight: 800; font-size: 15.5px; text-decoration: none; }
 /* (quand il y en a trop pour l'écran, le bord s'efface : on voit que ça continue) */
