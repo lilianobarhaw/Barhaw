@@ -31,7 +31,7 @@ export function creerLieux(api) {
   for (const l of LIEUX) l.parties = rubriques.find((r) => r.id === l.id)?.liens || [];
   const main = $("contenu"), voyage = $("voyage"), etapes = [...document.querySelectorAll(".etape")];
   const parties = [...main.querySelectorAll(":scope > section")];
-  let ouvert = false, mode = "mer", etape = 0, partie = null, monde = null, chargement = null, posMer = 0, ecoutes = null, sansTrois = false, tete = null;
+  let ouvert = false, mode = "mer", etape = 0, partie = null, monde = null, chargement = null, posMer = 0, ecoutes = null, sansTrois = false;
 
   // ---------- les adresses ----------
   const liensDe = (l) => l.parties.map((id) => document.querySelector(`#nav a[data-lien="${id}"]`)).filter((a) => a && !a.hidden && !$(a.dataset.lien)?.hidden);
@@ -66,7 +66,12 @@ export function creerLieux(api) {
   }
   function surDefilement() {
     if (!ouvert) return;
-    if (mode === "dedans") { regler(); return; }
+    if (mode === "dedans") {
+      const collee = scrollY > seuil - 2, c = cachee();
+      if (collee !== colles) { colles = collee; onglets?.classList.toggle("collee", collee); }
+      if (c !== etaitCachee) { etaitCachee = c; regler(); }
+      return;
+    }
     const u = uDe(scrollY);
     if (fondu) return;
     // sans 3D, il y a une image par étape : on passe de l'une à l'autre en fondu
@@ -109,13 +114,25 @@ export function creerLieux(api) {
     // la page : en haut de l'île la première fois ; d'un onglet à l'autre, on garde le haut des onglets
     const cible = location.hash.length > 1 ? $(decodeURIComponent(location.hash.slice(1))) : null;
     const dedans = cible && cible !== $(id) && $(id).contains(cible);
-    const haut = change ? 0 : Math.min(scrollY, tete.offsetTop + tete.offsetHeight - 118);
-    api.toutRendre?.(1500);
-    scrollTo({ top: haut, behavior: "instant" });
-    dispatchEvent(new Event("resize")); // l'arbre à chats, les scènes 3D : la page a changé de taille
+    mesurerSeuil();
+    const hauteurPage = change ? 0 : Math.min(scrollY, seuil);
+    scrollTo({ top: hauteurPage, behavior: "instant" });
+    // l'arbre à chats, les scènes 3D : la page a changé de taille (on le leur dit une fois l'île affichée, pour ne pas la retarder)
+    requestAnimationFrame(() => setTimeout(() => dispatchEvent(new Event("resize"))));
     if (dedans) requestAnimationFrame(() => requestAnimationFrame(() => cible.scrollIntoView({ block: "start", behavior: "instant" })));
+    // arrivé par un lien direct (« /#faille ») : le navigateur descend de lui-même jusqu'à la partie, une fois la page chargée ;
+    // on revient en haut de l'île, tant que personne n'a touché à rien
+    else if (premier) rester();
     if (!premier && avant !== id) { const t = $(id).querySelector("h2, h3"); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); } }
-    regler();
+    etaitCachee = null;
+    surDefilement();
+  }
+  function rester() {
+    const c = new AbortController(), fin = () => c.abort(); let n = 0;
+    for (const e of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(e, fin, { passive: true, signal: c.signal });
+    addEventListener("scroll", () => { if (mode !== "dedans" || n++ > 5) fin(); else if (scrollY) scrollTo({ top: 0, behavior: "instant" }); }, { passive: true, signal: c.signal });
+    const bientot = () => setTimeout(fin, 500);
+    if (document.readyState === "complete") bientot(); else addEventListener("load", bientot, { signal: c.signal });
   }
   function sortir({ vers = null, premier = false } = {}) {
     if (mode === "mer" && !premier) { if (vers !== null) voguer(vers); return; }
@@ -137,29 +154,53 @@ export function creerLieux(api) {
     if (location.hash) history.pushState(null, "", location.pathname + location.search);
     sortir({ vers });
   }
+  // le haut d'une île : son nom et « Reprendre la mer », posés sur la mer ; puis les vagues et les onglets, en haut de la page.
+  // (le nom et le bouton sont à part de <main> : coupé sur les côtés et porté par la marée, il laissait passer les clics à travers)
+  let haut = null, onglets = null;
   function rendreTete(lieu, id) {
-    if (!tete) {
-      tete = el("div", { class: "lieu-tete", id: "lieu-tete" },
-        el("div", { class: "lieu-vagues", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
-        el("div", { class: "lieu-titre" }, el("p", { class: "lieu-nom" }), el("button", { class: "lieu-retour", type: "button", onclick: () => quitter() }, el("span", { class: "lieu-retour-voile", "aria-hidden": "true" }), "Reprendre la mer")),
-        el("nav", { class: "lieu-onglets" }));
-      main.prepend(tete);
+    if (!haut) {
+      haut = el("div", { class: "lieu-haut" }, el("div", { class: "lieu-titre" }, el("p", { class: "lieu-nom" }), el("button", { class: "lieu-retour", type: "button", onclick: () => quitter() }, el("span", { class: "lieu-retour-voile", "aria-hidden": "true" }), "Reprendre la mer")));
+      onglets = el("div", { class: "lieu-barre" }, el("button", { class: "lieu-mer", type: "button", "aria-label": "Reprendre la mer", title: "Reprendre la mer", onclick: () => quitter(), ontransitionend: (e) => { if (e.propertyName === "width") centrer(); } }, el("span", { class: "lieu-retour-voile", "aria-hidden": "true" })), el("nav", { class: "lieu-onglets", onscroll: bords }));
+      main.before(haut);
+      main.prepend(el("div", { class: "lieu-vagues", "aria-hidden": "true" }, el("i"), el("i"), el("i")), onglets);
       main.append(el("div", { class: "lieu-suite", id: "lieu-suite" }));
     }
-    const nom = tete.querySelector(".lieu-nom");
+    const nom = haut.querySelector(".lieu-nom");
     if (nom.dataset.lieu !== lieu.id) { nom.dataset.lieu = lieu.id; allumerTexte(nom, lieu.nom); }
     rendreOnglets(lieu, id);
   }
+  // la hauteur de page à partir de laquelle les onglets se collent sous l'en-tête (le petit bouton de retour apparaît alors)
+  let seuil = 0, colles = false, etaitCachee = null;
+  function mesurerSeuil() { seuil = Math.max(0, main.offsetTop - ($("entete")?.offsetHeight || 74)); }
+  // l'onglet de la partie au milieu de la rangée (aussi quand le petit bouton de retour apparaît : il prend sa place à gauche)
+  function centrer() {
+    const z = onglets.querySelector(".lieu-onglets"), o = z.querySelector('[aria-current="page"]');
+    if (o) z.scrollLeft = o.offsetLeft - z.offsetLeft - (z.clientWidth - o.offsetWidth) / 2;
+    bords();
+  }
+  // les bords des onglets : ils s'effacent du côté où il en reste à voir
+  function bords() {
+    const z = onglets?.querySelector(".lieu-onglets"); if (!z) return;
+    z.classList.toggle("suite-gauche", z.scrollLeft > 6); z.classList.toggle("suite-droite", z.scrollLeft + z.clientWidth < z.scrollWidth - 6);
+  }
   const nomDe = (a) => [...a.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").trim();
   function rendreOnglets(lieu, id) {
-    const z = tete.querySelector(".lieu-onglets"), liens = liensDe(lieu);
+    const z = onglets.querySelector(".lieu-onglets"), liens = liensDe(lieu);
     z.setAttribute("aria-label", lieu.dans);
-    z.replaceChildren(...liens.map((a) => copieLien(a, { class: "lieu-onglet", "aria-current": a.dataset.lien === id ? "page" : null })));
-    z.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
-    const ici = liens.findIndex((a) => a.dataset.lien === id), suivant = liens[ici + 1];
+    // (les données arrivent toutes les minutes : on ne refait les onglets que s'ils ont changé, et sans jamais bouger la page)
+    const signe = [id, ...liens.map((a) => a.dataset.lien + [...a.children].map((c) => (c.hidden ? "" : c.textContent)).join())].join("|");
+    if (z.dataset.signe !== signe) {
+      z.dataset.signe = signe;
+      z.replaceChildren(...liens.map((a) => copieLien(a, { class: "lieu-onglet", "aria-current": a.dataset.lien === id ? "page" : null })));
+      centrer();
+    }
+    // la partie d'après dans l'île (Jeu live et Manga ont leur propre page : on les trouve dans les onglets)
+    const ici = liens.findIndex((a) => a.dataset.lien === id), suivant = liens.slice(ici + 1).find((a) => a.getAttribute("href").startsWith("#"));
     const s = $("lieu-suite"), prochain = LIEUX[LIEUX.indexOf(lieu) + 1];
-    s.replaceChildren(suivant && suivant.getAttribute("href").startsWith("#") ? el("a", { class: "btn btn-plein", href: suivant.getAttribute("href"), text: `Ensuite : ${nomDe(suivant)}` }) : prochain ? el("button", { class: "btn btn-plein", type: "button", onclick: () => quitter(prochain.etape), text: `Voguer vers ${prochain.nom === "Port Barhaw" || prochain.nom === "GRAND LINE" ? prochain.nom : prochain.nom.replace(/^L(e |')/, (m) => (m === "Le " ? "le " : "l'"))}` }) : null,
-      el("button", { class: "btn btn-contour", type: "button", onclick: () => quitter(), text: "Reprendre la mer" }));
+    const verb = (nom) => (nom === "Port Barhaw" || nom === "GRAND LINE" ? nom : nom.replace(/^L(e |')/, (m) => (m === "Le " ? "le " : "l'")));
+    const suite = suivant ? el("a", { class: "btn btn-plein", href: suivant.getAttribute("href"), text: `Ensuite : ${nomDe(suivant)}` })
+      : prochain ? el("button", { class: "btn btn-plein", type: "button", onclick: () => quitter(prochain.etape), text: `Voguer vers ${verb(prochain.nom)}` }) : null;
+    s.replaceChildren(...[suite, el("button", { class: suite ? "btn btn-contour" : "btn btn-plein", type: "button", onclick: () => quitter(), text: "Reprendre la mer" })].filter(Boolean));
   }
   // le même lien que dans le menu : son objet, son nom, sa pastille « Live »
   function copieLien(a, attrs) {
@@ -201,7 +242,7 @@ export function creerLieux(api) {
       z.dataset.cle = cle;
       z.replaceChildren(...liensDe(l).map((a) => el("li", {}, copieLien(a, { class: "etape-lien" }))));
     }
-    if (mode === "dedans" && tete) rendreOnglets(lieuDe(partie), partie);
+    if (mode === "dedans" && onglets) rendreOnglets(lieuDe(partie), partie);
     mesurerMarges();
   }
 
@@ -347,9 +388,11 @@ export function creerLieux(api) {
     document.addEventListener("visibilitychange", regler, o);
     // la salle 3D de GRAND LINE, La Traversée… : la mer s'arrête tant qu'elles couvrent l'écran (une seule 3D à la fois)
     { let avant = null; const v = new MutationObserver(() => { const c = cachee(); if (c !== avant) { avant = c; regler(); } }); v.observe(html, { attributes: true, attributeFilter: ["class"] }); ecoutes.signal.addEventListener("abort", () => v.disconnect()); }
+    // un lien du menu apparaît ou disparaît (une partie qui s'ouvre, une pastille « Live ») : les onglets et les îles suivent
+    { let prevu = 0; const v = new MutationObserver(() => { prevu ||= requestAnimationFrame(() => { prevu = 0; if (ouvert) rendreEtats(); }); }); v.observe($("nav"), { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] }); ecoutes.signal.addEventListener("abort", () => v.disconnect()); }
     if ("ResizeObserver" in window) { const r = new ResizeObserver(() => mesurerMarges()); etapes.forEach((e) => r.observe(e)); ecoutes.signal.addEventListener("abort", () => r.disconnect()); }
     let tailles = 0;
-    addEventListener("resize", () => { cancelAnimationFrame(tailles); tailles = requestAnimationFrame(() => { if (!monde) return; monde.taille(); mesurerMarges(); if (mode === "dedans") monde.cadrer(cadreDe(lieuDe(partie))); if (reduit.matches || cachee()) regler(); }); }, passif);
+    addEventListener("resize", () => { cancelAnimationFrame(tailles); tailles = requestAnimationFrame(() => { if (mode === "dedans") { mesurerSeuil(); bords(); surDefilement(); } if (!monde) return; monde.taille(); mesurerMarges(); if (mode === "dedans") monde.cadrer(cadreDe(lieuDe(partie))); if (reduit.matches || cachee()) regler(); }); }, passif);
     addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && monde) monde.regarder((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, passif);
     // les boutons du voyage, le menu (une rubrique : on y vogue), l'accueil
     document.addEventListener("click", (e) => {

@@ -15,7 +15,6 @@ const ECART = 560;          // entre deux plateformes de l'arbre (px)
 const BRAS = 44;            // de combien la plateforme dépasse du poteau (à taille normale)
 const MARGE_ARBRE = 118;    // la marge sur le côté qu'il faut au minimum pour l'arbre (sinon : le coin)
 const DODO_APRES = 25_000;  // sans rien faire -> dodo
-const SAUT_MS = 430;
 // Les poses de saut faites dans Blender (élan, montée, descente, réception) : pendant un saut, l'image de la pose se
 // met par-dessus le chat assis, au bon endroit (img/chats/sauts.json donne sa place). À false, le saut se fait
 // seulement en déformant l'image du chat assis.

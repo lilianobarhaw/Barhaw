@@ -102,7 +102,7 @@ const essai = (() => {
     [17, "Gon Freecss", "Hunter x Hunter", 12400, "", [3100, 2640]],
     [727, "Shanks", "One Piece", 5800, "", [1450, 1230]],
   ];
-  const persos = P.map(([id, nom, serie, fav, f, prix]) => {
+  const persos = P.map(([id, nom, serie, , f, prix]) => {
     const h = prix.length > 1 ? prix.map((x, k) => [t - (prix.length - k) * 86_400_000, x]) : [];
     const v = prix.length > 1 ? Math.round((prix.at(-1) / prix.at(-2) - 1) * 100) / 100 : 0;
     return { id, nom, serie, image: img(f), prix: prix.at(-1), depart: prix[0], v, h, legende: false, horsListe: false, gele: false, n: ({ 40: 3, 40882: 1, 127691: 4, 727: 1, 45627: 2, 176754: 2, 71: 1, 131378: 1 })[id] || 0 };

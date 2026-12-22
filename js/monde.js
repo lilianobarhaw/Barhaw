@@ -147,7 +147,7 @@ export async function creerMonde(canvas, options = {}) {
     g.userData.lampes = lampes;
     return g;
   }
-  let nuage = null, faisceau = null;
+  let nuage = null;
   function faireFumer() { if (nuage) { scene.remove(nuage); nuage.geometry.dispose(); nuage.material.dispose(); } if (fumees.length) { nuage = creerFumees(C, bruit, fumees); scene.add(nuage); } }
   const chemin = (nom) => `${DOSSIER}${nom}${Q.leger ? "-leger" : ""}.glb`;
   const iles = {};
@@ -159,7 +159,7 @@ export async function creerMonde(canvas, options = {}) {
       const d = r.userData;
       if (d.role !== "repere") return;
       if (d.anim === "fumees" && Array.isArray(d.points)) for (let k = 0; k + 2 < d.points.length; k += 3) { const p = r.localToWorld(V(d.points[k], d.points[k + 2], -d.points[k + 1])); fumees.push({ x: p.x, y: p.y, z: p.z, g: (d.grosseur || 0.5) * i.e, cap: d.cap, force: d.force }); }
-      if (d.anim === "phare") { const p = r.getWorldPosition(V(0, 0, 0)); C.uPhare.value.set(p.x, p.z, 0, C.uPhare.value.w); const f = creerFaisceau(C, bruit, p); scene.add(f); faisceau = f; }
+      if (d.anim === "phare") { const p = r.getWorldPosition(V(0, 0, 0)); C.uPhare.value.set(p.x, p.z, 0, C.uPhare.value.w); scene.add(creerFaisceau(C, bruit, p)); }
     });
     faireFumer();
     const k = Object.keys(ILES).indexOf(id);
@@ -469,7 +469,7 @@ export async function creerMonde(canvas, options = {}) {
   }
 
   // ---------- la boucle ----------
-  let ratio = Math.min(o.ratio || window.devicePixelRatio || 1, Q.ratio), marche = false, dernier = 0, t0 = 0, temps = 0, tours = 0, minuteHeure = 0;
+  let ratio = Math.min(o.ratio || window.devicePixelRatio || 1, Q.ratio), marche = false, dernier = 0, temps = 0, tours = 0, minuteHeure = 0;
   let ratioPose = 0;
   function taille(l = canvas.clientWidth, h = canvas.clientHeight) {
     if (Math.max(2, l) === large && Math.max(2, h) === haute && ratio === ratioPose) return;

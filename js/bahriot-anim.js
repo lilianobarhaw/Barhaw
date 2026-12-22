@@ -200,15 +200,19 @@ export function creerAnimBahriot({ zero = null, son = null } = {}) {
     const amp = 0.25 + 0.75 * B.ouverture;
     return B.base.map((p) => ({ x: p.x + mx, y: B.h * 0.5 + (p.y - B.h * 0.5) * amp + Math.sin(t * 3.1 + p.p) * 1.8 + my }));
   }
+  // vive : 60 images par seconde (l'ouverture, la souris, les gerbes). Le reste du temps, 30 : des braises et des rayons
+  // lents, le navigateur dort entre deux images et le téléphone chauffe deux fois moins
+  const vive = () => B.intro || B.feux.length || B.flash > 0.02 || B.anneaux.length || performance.now() - B.trainee < 900 || Math.abs(B.souris.x - B.souris.cx) > 0.02;
+  let attente = 0;
   function boucle() {
     const marche = B.visible && !document.hidden && B.ctx;
-    if (marche && !raf) { avantT = performance.now(); raf = requestAnimationFrame(image); }
-    if (!marche && raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (marche && !raf && !attente) { if (!avantT) avantT = performance.now(); if (vive()) raf = requestAnimationFrame(image); else attente = setTimeout(() => { attente = 0; if (B.visible && !document.hidden) raf = requestAnimationFrame(image); }, 20); }
+    if (!marche) { if (raf) cancelAnimationFrame(raf); clearTimeout(attente); raf = attente = avantT = 0; }
   }
   function image(t) {
     raf = 0;
     if (!cadence(t)) { boucle(); return; }
-    const dt = Math.min(0.05, (t - avantT) / 1000);
+    const dt = Math.min(0.05, Math.max(0, t - avantT) / 1000);
     avantT = t;
     dessiner(t, dt);
     boucle();

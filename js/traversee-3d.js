@@ -6,7 +6,7 @@
 // cuites dans un atlas, l'ancien s'il manque) ; en attendant (ou sans elles), des formes simples.
 // Le monde : X vers l'avant (la distance, en mètres), Z sur le côté (la droite de l'écran), Y vers le haut.
 import * as THREE from "./three-r170.module.min.js";
-import { lireGLB, sceneGLB, habiller, animateurs, themeNavire, creerTrainee, pastille, toile } from "./grandline-3d.js";
+import { lireGLB, sceneGLB, habiller, animateurs, themeNavire, creerTrainee, toile } from "./grandline-3d.js";
 
 const BRUME = new THREE.Color(0xffa9bf); // l'horizon rose du soir
 const SOLEIL = new THREE.Vector3(0.92, 0.075, -0.38).normalize(); // devant, un peu à gauche, bas sur l'horizon

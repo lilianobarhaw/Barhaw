@@ -172,7 +172,7 @@
       if (partie) {
         if (!parties.has(partie)) parties.set(partie, partie.getBoundingClientRect());
         const r = parties.get(partie);
-        if (r.top >= bas) continue;
+        if (r.top >= bas || !r.width) continue; // (plus bas, ou dans une autre île de la VF 1.0 : elle apparaîtra quand on y entrera)
         haut = r.bottom > 0 ? e.getBoundingClientRect().top : -1;
       } else haut = e.getBoundingClientRect().top;
       if (haut < bas) aMontrer.push(e);
@@ -293,7 +293,7 @@
     let minuteur = 0;
     function image(t) {
       boucle = 0;
-      if (document.hidden || defile) return;
+      if (document.hidden || defile || document.documentElement.classList.contains("monde")) return; // (sur la mer de la VF 1.0, ce fond n'existe pas)
       if (!document.body.classList.contains("vision-ouverte")) { const dt = dernier ? Math.min(90, t - dernier) : 16; dernier = t; dessiner(t, dt); }
       if (!reduit.matches) planifier();
     }
@@ -339,6 +339,35 @@
     }, { rootMargin: "300px 0px" });
     for (const p of parties) io.observe(p);
   }
+  // … et dans la partie qu'on lit, chaque animation sans fin qui sort de l'écran est mise en pause ; elle reprend juste avant
+  // d'y revenir. (Les parties sont longues : sinon tout ce qui est au-dessus et en dessous continue de tourner pour rien.)
+  function animationsLoin() {
+    if (!("IntersectionObserver" in window) || !document.getAnimations || typeof CSSAnimation === "undefined") return;
+    const MARGE = 260;
+    const io = new IntersectionObserver((l) => {
+      for (const e of l) if (e.isIntersecting) { io.unobserve(e.target); e.target.classList.remove("anim-loin"); }
+    }, { rootMargin: `${MARGE}px 0px` });
+    let minuteur = 0;
+    function trier() {
+      minuteur = 0;
+      if (document.hidden) return;
+      const loin = new Set(), h = window.innerHeight;
+      for (const a of document.getAnimations()) {
+        if (!(a instanceof CSSAnimation) || a.playState !== "running" || a.effect?.getTiming().iterations !== Infinity) continue;
+        const e = a.effect.target;
+        if (!e || loin.has(e) || e.classList.contains("anim-loin")) continue;
+        const r = e.getBoundingClientRect();
+        if (r.bottom < -MARGE || r.top > h + MARGE) loin.add(e);
+      }
+      for (const e of loin) { e.classList.add("anim-loin"); io.observe(e); }
+    }
+    const bientot = () => { minuteur ||= setTimeout(trier, 320); };
+    window.addEventListener("scroll", bientot, { passive: true });
+    window.addEventListener("resize", bientot, { passive: true });
+    window.addEventListener("hashchange", bientot);
+    setInterval(bientot, 8000); // ce qui vient d'être affiché par les données
+    bientot();
+  }
 
   // ---------- la fluidité : les parties loin de l'écran ne sont pas dessinées (content-visibility, dans site.css) ----------
   // Avant d'aller vers une ancre (le menu, un lien « #… »), on les met toutes en page un instant : sans ça, le
@@ -346,6 +375,7 @@
   // vraie taille, et les parties lointaines repassent en veille sans rien faire bouger.
   let minuteurRendu = 0;
   function rendreToutesLesParties(duree = 1800) {
+    if (document.documentElement.classList.contains("monde")) return; // (dans la VF 1.0, une seule partie est affichée, déjà en entier)
     document.documentElement.classList.add("tout-rendre");
     void document.body.offsetHeight; // la mise en page, tout de suite
     clearTimeout(minuteurRendu);
@@ -528,7 +558,7 @@
     monde3.attente = true;
     rendreMenuVF();
     import("/js/lieux.js").then((m) => {
-      monde3.lieux = m.creerLieux({ rubriques: RUBRIQUES_VF, reduit, jouerSon, merSon, prechargerSons, donnees: () => donnees, toutRendre: rendreToutesLesParties });
+      monde3.lieux = m.creerLieux({ rubriques: RUBRIQUES_VF, reduit, jouerSon, merSon, prechargerSons, donnees: () => donnees });
       if (mondeVoulu()) monde3.lieux.ouvrir();
     }).catch(() => document.documentElement.classList.remove("monde", "monde-dedans")).finally(() => { monde3.attente = false; });
   }
@@ -738,7 +768,11 @@
     const curseur = el("input", { type: "range", min: 0, max: 1, step: 0.01, value: volume, "aria-label": "Volume de la musique", id: "musique-volume" });
     const reglage = el("label", { class: "volume", hidden: true }, el("span", { "aria-hidden": "true", text: "🔊" }), curseur);
     zone.append(reglage);
+    // dans l'en-tête de la VF, le réglage se montre 5 secondes puis s'efface (il couvrirait les onglets de l'île) ; il revient sous la souris
+    let effacer = 0;
+    const montrerReglage = () => { zone.classList.add("volume-vu"); clearTimeout(effacer); effacer = setTimeout(() => zone.classList.remove("volume-vu"), 5000); };
     curseur.addEventListener("input", () => {
+      montrerReglage();
       audio.volume = Number(curseur.value);
       try { localStorage.setItem("barhaw-volume", curseur.value); } catch {}
     });
@@ -761,6 +795,7 @@
       }
       preparer();
       afficher(true);
+      montrerReglage();
       try { await audio.play(); } catch { afficher(false); }
     });
     // sans le fichier, seul le bouton de la musique s'en va (le bouton des sons de la VF reste)
@@ -7670,12 +7705,78 @@
   // la carte en 2D (SVG) : la même carte, à plat, pour les appareils sans 3D et les mouvements réduits
   function carte2D(zone) {
     const NS = "http://www.w3.org/2000/svg";
-    const s = (tag, attrs = {}, ...enfants) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); e.append(...enfants.flat().filter(Boolean)); return e; };
+    const s = (tag, attrs = {}, ...enfants) => {
+      const e = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+      const tous = enfants.flat().filter(Boolean), vie = tous.filter((x) => x.anime);
+      e.append(...tous.filter((x) => !x.anime));
+      if (vie.length) vivants.push(animer(e, vie));
+      return e;
+    };
     const X = (x) => x + 118;
     const Y = (z) => z + 73;
     // la V4 : une carte dessinée qui vit (la houle, les fonds autour des îles, la rose des vents, des baleines, des dauphins,
     // des navires marchands, des mouettes, un serpent de mer, des nuages qui passent) ; tout en SVG, rien à charger
-    const anime = (tag, attrs) => s(tag, { repeatCount: "indefinite", ...attrs });
+    // Les animations se décrivent comme en SVG (values, keyTimes, dur, begin), mais c'est la carte qui les pose, 20 fois par
+    // seconde et toutes à la fois : laissées au navigateur, elles refaisaient et repeignaient le dessin entier 60 fois par seconde.
+    const vivants = [];
+    const anime = (sorte, attrs) => ({ anime: sorte, ...attrs });
+    // une route « M… C… S… » en points à égale distance (calculée ici : la demander au navigateur point par point figeait l'arrivée)
+    function pointsDeRoute(d, n) {
+      const plat = []; let x = 0, y = 0, x2 = 0, y2 = 0;
+      for (const [, c, reste] of d.matchAll(/([MCS])([^MCSZ]*)/g)) {
+        const v = reste.trim().split(/[\s,]+/).map(Number);
+        if (c === "M") { [x, y] = v; plat.push([x, y, 0]); continue; }
+        for (let i = 0; i < v.length; i += c === "C" ? 6 : 4) {
+          const [ax, ay] = c === "C" ? [v[i], v[i + 1]] : [2 * x - x2, 2 * y - y2], j = c === "C" ? i + 2 : i, [bx, by, fx, fy] = v.slice(j, j + 4);
+          for (let k = 1; k <= 40; k++) {
+            const t = k / 40, u = 1 - t, px = u * u * u * x + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * fx, py = u * u * u * y + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * fy, q = plat[plat.length - 1];
+            plat.push([px, py, q[2] + Math.hypot(px - q[0], py - q[1])]);
+          }
+          [x, y, x2, y2] = [fx, fy, bx, by];
+        }
+      }
+      const total = plat[plat.length - 1][2]; let i = 0;
+      return Array.from({ length: n + 1 }, (_, k) => {
+        const l = (total * k) / n;
+        while (i < plat.length - 2 && plat[i + 1][2] < l) i++;
+        const a = plat[i], b = plat[i + 1], f = Math.min(1, (l - a[2]) / (b[2] - a[2] || 1));
+        return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f };
+      });
+    }
+    function animer(e, liste) {
+      const base = e.getAttribute("transform") || "", pose = {};
+      const ecrire = (nom, v) => { if (pose[nom] !== v) { pose[nom] = v; e.setAttribute(nom, v); } };
+      const pistes = liste.map((a) => {
+        const dur = parseFloat(a.dur), debut = parseFloat(a.begin) || 0;
+        const moment = (t) => { const p = ((t - debut) % dur) / dur; return p < 0 ? p + 1 : p; };
+        if (a.anime === "animateMotion") {
+          const N = 220, points = pointsDeRoute(a.path, N);
+          return { route: (t) => {
+            const k = moment(t) * N, i = Math.min(N - 1, Math.floor(k)), p = points[i], q = points[i + 1], f = k - i;
+            return `translate(${(p.x + (q.x - p.x) * f).toFixed(2)} ${(p.y + (q.y - p.y) * f).toFixed(2)})${a.rotate ? ` rotate(${((Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI).toFixed(1)})` : ""}`;
+          } };
+        }
+        const valeurs = a.values.split(";").map((v) => v.trim().split(/[\s,]+/).map(Number));
+        const temps = a.keyTimes ? a.keyTimes.split(";").map(Number) : valeurs.map((_, i) => i / (valeurs.length - 1));
+        const valeur = (t) => {
+          const p = moment(t); let i = 0;
+          while (i < temps.length - 2 && p >= temps[i + 1]) i++;
+          let f = (p - temps[i]) / (temps[i + 1] - temps[i] || 1); if (a.doux) f = f * f * (3 - 2 * f);
+          return valeurs[i].map((v, j) => (v + (valeurs[i + 1][j] - v) * f).toFixed(2));
+        };
+        return a.anime === "animate" ? { nom: a.attributeName, valeur } : { forme: a.type, somme: a.additive === "sum", valeur };
+      });
+      return (t) => {
+        let route = "", forme = base;
+        for (const p of pistes) {
+          if (p.route) route = p.route(t) + " ";
+          else if (p.nom) ecrire(p.nom, p.valeur(t)[0]);
+          else forme = `${p.somme ? base : ""} ${p.forme}(${p.valeur(t).join(" ")})`;
+        }
+        if (route || forme !== base) ecrire("transform", (route + forme).trim());
+      };
+    }
     function vie2D(svg, g) {
       const defs = s("defs", {},
         s("pattern", { id: "gl2-vagues", width: 12, height: 7, patternUnits: "userSpaceOnUse" }, s("path", { d: "M0 4 q1.5 -2 3 0 t3 0", class: "gl2-vague" }), s("path", { d: "M6 1.2 q1.5 -2 3 0 t3 0", class: "gl2-vague" })),
@@ -7686,7 +7787,7 @@
       const mer = s("g", { "clip-path": "url(#gl2-mer)", class: "gl2-vie", "aria-hidden": "true" });
       mer.append(s("rect", { x: 14, y: 15, width: 208, height: 116, fill: "url(#gl2-fond)" }));
       // la houle : un motif de vaguelettes qui glisse
-      mer.append(s("g", { class: "gl2-houle" }, s("rect", { x: 2, y: 9, width: 236, height: 130, fill: "url(#gl2-vagues)" })));
+      mer.append(s("g", {}, s("rect", { x: 2, y: 9, width: 236, height: 130, fill: "url(#gl2-vagues)" }), anime("animateTransform", { attributeName: "transform", type: "translate", values: "0 0;-12 7", dur: "9s" })));
       // les lignes de rhumb depuis la rose des vents
       const rose = [36, 112];
       const rhumbs = s("g", { class: "gl2-rhumbs" });
@@ -7736,7 +7837,7 @@
       svg.append(mer, s("rect", { x: 14, y: 15, width: 208, height: 116, rx: 10, class: "gl2-bord" }));
       // au-dessus de la mer : la rose des vents, les mouettes, les nuages et leur ombre, le sceau
       const haut = s("g", { class: "gl2-vie", "aria-hidden": "true" });
-      const r = s("g", { class: "gl2-rose", transform: `translate(${rose[0]} ${rose[1]})` },
+      const r = s("g", { transform: `translate(${rose[0]} ${rose[1]})` }, anime("animateTransform", { attributeName: "transform", type: "rotate", values: "-4;4;-4", doux: true, dur: "24s", additive: "sum" }),
         s("circle", { r: 7.4, class: "gl2-rose-cercle" }), s("circle", { r: 5.6, class: "gl2-rose-cercle" }),
         s("path", { d: "M0 -8 L1.3 -1.3 L8 0 L1.3 1.3 L0 8 L-1.3 1.3 L-8 0 L-1.3 -1.3Z", class: "gl2-rose-etoile" }),
         s("path", { d: "M0 -8 L1.3 -1.3 L0 0Z M8 0 L1.3 1.3 L0 0Z M0 8 L-1.3 1.3 L0 0Z M-8 0 L-1.3 -1.3 L0 0Z", class: "gl2-rose-ombre" }),
@@ -7760,14 +7861,26 @@
     }
     let signature = "";
     let visible2D = true;
-    const io2D = "IntersectionObserver" in window ? new IntersectionObserver(([e]) => {
-      visible2D = e.isIntersecting && !document.hidden;
-      const svg = zone.querySelector("svg");
-      if (!svg) return;
-      try { if (visible2D && !reduit.matches) svg.unpauseAnimations(); else svg.pauseAnimations(); } catch {}
-      zone.classList.toggle("gl2-pause", !visible2D || reduit.matches);
-    }) : null;
+    // la carte vit à 20 images par seconde (des bateaux, des nuages, une houle lente), et elle attend pendant qu'on fait
+    // défiler la page : un dessin animé se repeint en entier à chaque image, c'était le plus gros travail de tout le site
+    let pouls = 0, tempsCarte = 0, dernierBattement = 0, dernierDefilement = 0;
+    const defilement2D = () => { dernierDefilement = performance.now(); };
+    window.addEventListener("scroll", defilement2D, { passive: true });
+    function battre() {
+      const svg = zone.querySelector("svg"), t = performance.now(), ecoule = t - dernierBattement;
+      dernierBattement = t;
+      if (!svg || document.hidden || SALLE.ouverte || t - dernierDefilement < 180) return;
+      tempsCarte += Math.min(120, ecoule);
+      poser();
+    }
+    function poser() { for (const f of vivants) f(tempsCarte / 1000); }
+    function regler2D() {
+      clearInterval(pouls); pouls = 0;
+      if (visible2D && !reduit.matches && v4Ouverte()) { dernierBattement = performance.now(); pouls = setInterval(battre, 50); }
+    }
+    const io2D = "IntersectionObserver" in window ? new IntersectionObserver((l) => { visible2D = l[l.length - 1].isIntersecting; regler2D(); }) : null;
     io2D?.observe(zone);
+    reduit.addEventListener?.("change", regler2D);
     return {
       maj(g) {
         // la carte n'est redessinée que si quelque chose a changé (les images et les animations ne repartent pas à zéro)
@@ -7778,9 +7891,10 @@
         // pendant un défi : deux sabres au-dessus des navires qui s'affrontent ; après : la couronne du vainqueur
         // (et la couronne de la commu qui règne : la Guerre des commus)
         const marque = (id, y) => (!id ? null : g.defi?.phase === "combat" && g.defi.commus?.includes(id) ? s("text", { y, class: "gl-svg-marque" }, "⚔️") : g.defi?.gagnant === id || g.regne === id ? s("text", { y, class: "gl-svg-marque" }, "👑") : null);
+        vivants.length = 0;
         const svg = s("svg", { viewBox: "0 0 236 146", class: "gl-svg", role: "img", "aria-label": `La carte de GRAND LINE : ${g.vote ? "le navire attend au carrefour" : g.cible ? `cap sur ${g.cible.nom}` : "en mer"}, ${pourcentGL(g)} % de l'étape` });
         svg.append(s("rect", { x: 14, y: 15, width: 208, height: 116, rx: 10, class: "gl-svg-mer" }));
-        if (v4Ouverte()) vie2D(svg, g);
+        if (v4Ouverte()) { vie2D(svg, g); svg.classList.add("gl2-battue"); }
         const traits = s("g", { class: "gl-svg-route" });
         let navire = null;
         g.route.forEach((etape, k) => {
@@ -7799,14 +7913,15 @@
         });
         svg.append(traits);
         // la V4 : le voile de l'heure (l'aube, le crépuscule, la nuit : la classe est sur la scène), sous les îles, qui gardent leur lueur
-        if (v4Ouverte()) svg.append(s("rect", { x: 0, y: 0, width: 236, height: 146, class: "gl2-heure", "aria-hidden": "true" }));
+        // (bien plus grand que la carte : il couvre aussi le parchemin tout autour, quelle que soit la forme de l'écran)
+        if (v4Ouverte()) svg.append(s("rect", { x: -400, y: -500, width: 1036, height: 1146, class: "gl2-heure", "aria-hidden": "true" }));
         for (const e of g.route.flat()) {
           const [x, z] = pos(e.id);
           const inconnue = e.etat === "inconnue" || e.etat === "ecartee";
           const vue = !inconnue && imageIle(e.id);
           svg.append(s("g", { class: `gl-svg-ile ${e.etat}${vue ? " en-image" : ""}`, transform: `translate(${X(x)} ${Y(z)})` },
-            !inconnue && v4Ouverte() ? s("circle", { r: 15, class: "gl2-lueur" }) : null,
-            vue ? s("ellipse", { rx: 10.5, ry: 6.2, cy: 1.4, class: "gl-svg-halo" }) : s("circle", { r: 6.5 }),
+            !inconnue && v4Ouverte() ? s("circle", { r: 15, class: "gl2-lueur" }, anime("animate", { attributeName: "fill-opacity", values: "0.78;1;0.78", dur: "6.8s" })) : null,
+            vue ? s("ellipse", { rx: 10.5, ry: 6.2, cy: 1.4, class: "gl-svg-halo" }, v4Ouverte() && e.etat === "cible" ? [anime("animateTransform", { attributeName: "transform", type: "scale", values: "1;1.18;1", dur: "1.6s" }), anime("animate", { attributeName: "opacity", values: "1;0.6;1", dur: "1.6s" })] : null) : s("circle", { r: 6.5 }),
             vue ? s("image", { href: imageIle(e.id), x: -10, y: -9, width: 20, height: 16.7 }) : s("text", { y: 2.2, class: "gl-svg-emoji" }, inconnue ? "☁️" : e.emoji),
             inconnue ? null : s("text", { y: 11.5, class: "gl-svg-nom" }, e.nom.replace(/^(L'|Le |La |Les )/, "")),
           ));
@@ -7836,13 +7951,13 @@
           svg.append(s("g", { class: "gl-svg-navire", transform: `translate(${p.x} ${p.y})` }, s("text", { y: 2, text: "" }, "⛵"), marque(g.flotte?.id, -6.5)));
         }
         // un défi entre commus : l'annonce en haut de la carte (en 3D, les navires se font face dans l'arène)
-        if (g.defi?.phase === "combat") svg.append(s("g", { class: "gl-svg-defi", transform: "translate(118 24.5)" }, s("rect", { x: -31, y: -5, width: 62, height: 8.6, rx: 4.3 }), s("text", { y: 1.4 }, "⚔️ Défi en cours")));
-        // les animations de la carte vivante s'arrêtent avec les mouvements réduits, et quand la carte n'est pas à l'écran
-        if (reduit.matches || !visible2D) try { svg.pauseAnimations(); } catch {}
-        zone.classList.toggle("gl2-pause", reduit.matches || !visible2D);
+        if (g.defi?.phase === "combat") svg.append(s("g", { class: "gl-svg-defi", transform: "translate(118 24.5)" }, v4Ouverte() ? anime("animateTransform", { attributeName: "transform", type: "scale", values: "1;1.06;1", dur: "2.6s", additive: "sum" }) : null, s("rect", { x: -31, y: -5, width: 62, height: 8.6, rx: 4.3 }), s("text", { y: 1.4 }, "⚔️ Défi en cours")));
+        // (les animations de la carte vivante s'arrêtent avec les mouvements réduits, et quand la carte n'est pas à l'écran)
+        poser();
+        regler2D();
       },
       taille() {},
-      detruire() { io2D?.disconnect(); zone.classList.remove("gl2-pause"); vider(zone); },
+      detruire() { io2D?.disconnect(); clearInterval(pouls); window.removeEventListener("scroll", defilement2D); reduit.removeEventListener?.("change", regler2D); vider(zone); },
     };
   }
 
@@ -9036,8 +9151,9 @@
       sceau.style.left = `${Math.round(Math.min(Math.max(8, a.left - b.left - 40), b.width - 230))}px`;
       sceau.style.top = `${Math.round(Math.min(a.bottom - b.top + 4, b.height - 120))}px`;
     }
-    ancre.after(sceau);
-    setTimeout(() => { sceau.classList.add("part"); setTimeout(() => sceau.remove(), 900); ancre.classList.remove("rt-lue", "arrete"); }, 14_000);
+    const route = ancre.closest(".rt-navire-route");
+    (route || ancre).after(sceau);
+    setTimeout(() => { sceau.classList.add("part"); setTimeout(() => sceau.remove(), 900); ancre.classList.remove("rt-lue"); route?.classList.remove("arrete"); }, 14_000);
   }
   // la marque I : une tache au bas de la page de Port Barhaw, dans le récit
   function marqueRecit(feuille) {
@@ -9054,7 +9170,7 @@
   // la marque II : le Dernier Mot longe la carte, la nuit (22 h à 6 h, heure de Paris), sans laisser de sillage
   function navireNoir() {
     const scene = $("grandline-scene");
-    let n = scene?.querySelector(".rt-navire");
+    let n = scene?.querySelector(".rt-navire-route");
     const voulu = Boolean(scene) && v4Ouverte() && carteGL?.type === "2d" && rtNuit() && !SALLE.ouverte;
     if (!voulu) { n?.remove(); return; }
     if (n) return;
@@ -9068,7 +9184,7 @@
       p.setAttribute("class", `rt-navire-${c}`);
       s.append(p);
     }
-    n = el("button", { type: "button", class: "rt-navire", "aria-label": "Un navire noir, au loin", onclick: (ev) => { ev.currentTarget.classList.add("arrete"); montrerMarque(2, ev.currentTarget); } }, s);
+    n = el("div", { class: "rt-navire-route" }, el("button", { type: "button", class: "rt-navire", "aria-label": "Un navire noir, au loin", onclick: (ev) => { n.classList.add("arrete"); montrerMarque(2, ev.currentTarget); } }, s));
     scene.append(n);
   }
   // la marque IV : à 3 h du matin, Rature raye le trésor dans la présentation de GRAND LINE
@@ -9812,7 +9928,7 @@
       el("div", { class: "sh-projecteurs", "aria-hidden": "true" }, el("i"), el("i")),
       el("div", { class: "sh-scene" },
         el("p", { class: "sh-surtitre", text: `${moisShow(true)} · 4 semaines · 4 jeux` }),
-        el("p", { class: "sh-logo", "aria-hidden": "true" }, el("span", { text: "Le Barhaw" }), el("b", { text: "Show" })),
+        el("p", { class: "sh-logo", "aria-hidden": "true" }, el("span", { text: "Le Barhaw" }), el("b", {}, el("span", { text: "Show" }), el("i", {}, el("em", { text: "Show" })))),
         el("ul", { class: "sh-capitaines", "aria-label": "Les quatre capitaines" }, SHOW.equipes.map((e) => el("li", { style: styleEquipe(e) },
           emblemeShow(e, "grand"),
           el("b", { text: e.capitaine }),
@@ -10382,7 +10498,6 @@
   };
   // le port de Barhaw est Port Barhaw ; les autres commus prennent une île-port de GRAND LINE (inventée, comme le reste)
   const GUERRE_PORTS_MODELES = ["marche", "moussaillons", "lucioles"];
-  const GUERRE_RAYON = 8.2 * 1.35; // le rayon d'une île sur la carte (les modèles sont un peu agrandis : js/guerre-3d.js)
   let maGuerre = null, guerreOccupe = false, guerreMessage = null, guerreDemande = 0, guerrePhase = "", guerreSaison = null, guerreVue = false;
   let guerreIle = ""; // l'île choisie sur la carte
   let carteGuerre = null; // { type: "3d" | "2d", rendu, cle }
@@ -11884,6 +11999,7 @@
     ciel();
     anciennesTailles();
     animationsHorsVue();
+    animationsLoin();
     entete();
     apparitionsFixes();
     kanjis();

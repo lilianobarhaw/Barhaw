@@ -657,7 +657,7 @@ export function creerGuerre3D(canvas, { iles = [], navires = [], surIle = () => 
 
   // ---------- l'image ----------
   let enMarche = false, raf = 0, aDessiner = true, debut = performance.now(), dernier = 0;
-  let images60 = 0, lenteur = 0.016, nbImages = 0;
+  let lenteur = 0.016, nbImages = 0;
   const v = new THREE.Vector3();
   function dessiner(maintenant) {
     const s = (maintenant - debut) / 1000;
