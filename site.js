@@ -5715,7 +5715,15 @@
   // c'est la date qui compte. Le bot ne donne la flotte (donnees.flotte) qu'une fois la V4 ouverte.
   const V4_OUVERTURE = Date.parse("2026-12-22T20:30:00Z");
   // la VF ouverte pour tout le monde (selon le bot, sinon selon la date) ; ou seulement à l'écran de Liliano, en aperçu
-  const v4Officielle = () => { const o = donnees?.v4?.ouvert; return o === true || (o !== false && Date.now() >= V4_OUVERTURE); };
+  // Une fois l'heure passée, un « fermé » du bot ne compte que s'il a été dit après l'heure (Liliano la retient avec sa
+  // commande). Sinon, c'est une réponse d'avant 21 h 30 que Vercel garde encore un peu : elle refermait la VF qui venait
+  // de s'ouvrir, et l'ancien site revenait. (Une réponse vieille de plus de 15 minutes : c'est l'horloge du visiteur qui avance.)
+  const heureVF = () => Number(donnees?.v4?.ouverture) || V4_OUVERTURE;
+  const v4Officielle = () => {
+    const ouvert = donnees?.v4?.ouvert, dit = Number(donnees?.maj);
+    if (ouvert === true) return true;
+    return Date.now() >= heureVF() && !(ouvert === false && (dit >= heureVF() || Date.now() - dit > 15 * 60_000));
+  };
   const VF_ESSAI = /^barhaw-git-vf-[a-z0-9-]+\.vercel\.app$/.test(location.hostname); // l'adresse d'essai d'une branche (Vercel) montre déjà la VF
   const v4Ouverte = () => v4Officielle() || apercuVF.actif || VF_ESSAI;
   const ID_COMMU = /^[a-z0-9]{2,20}$/;
@@ -9586,6 +9594,8 @@
     if (!donnees || typeof donnees !== "object") donnees = { horsLigne: true };
     if (!donnees.evenements) donnees.evenements = evenementsSecours();
     rendreTout();
+    // la VF vient d'ouvrir et la réponse date d'avant : on redemande vite, pour avoir la flotte, les créatures…
+    if (donnees.v4?.ouvert === false && v4Officielle()) setTimeout(charger, 4000 + Math.random() * 3000);
   }
 
   // ---------- l'escale : quand le bot ne répond pas (maintenance, redémarrage), le site le dit à sa façon ----------
@@ -12038,7 +12048,15 @@
     document.documentElement.classList.toggle("v4", v4Ouverte());
     rendreMonde();
     const avantV4 = V4_OUVERTURE - Date.now();
-    if (avantV4 > 0 && avantV4 < 2 ** 31 - 1) setTimeout(charger, avantV4 + 1500);
+    if (avantV4 > 0 && avantV4 < 2 ** 31 - 1) {
+      // une page déjà ouverte : dans la dernière minute, elle prépare la mer (son programme et son image) ; à l'heure pile,
+      // elle bascule d'un coup, sans attendre le réseau ; puis elle redemande les données
+      setTimeout(() => {
+        import("/js/lieux.js").catch(() => {});
+        new Image().src = `/img/monde/arrivee-${innerWidth / innerHeight < 0.85 ? "p" : "l"}.webp`;
+      }, Math.max(0, avantV4 - 20_000 - Math.random() * 40_000));
+      setTimeout(() => { rendreTout(); setTimeout(charger, 500 + Math.random() * 3000); }, avantV4 + 20);
+    }
     lienDirectFlotte();
     window.addEventListener("hashchange", lienDirectFlotte);
     let dernierRetour = Date.now();
