@@ -342,8 +342,6 @@ export function creerGouter3D(canvas, { photo }) {
 
   // ---------- l'image ----------
   let dernierT = null;
-  const q = new THREE.Quaternion();
-  const e3 = new THREE.Euler();
   function dessiner(s, { temps = performance.now() / 1000, rayon = 40, secousse = 0 } = {}) {
     const t = temps;
     const dt = dernierT === null ? 0 : Math.max(0, Math.min(0.05, t - dernierT));

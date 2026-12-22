@@ -38,8 +38,6 @@ function rendreJuste(rendu, scene, camera) {
 }
 
 const RATIO = 860 / 600; // hauteur / largeur de l'affiche (comme celle du bot)
-const ENCRE = "#3b2410";
-const ENCRE_FONCE = "#1e120a";
 // la place des choses sur l'affiche, en fraction de la hauteur (y, depuis le haut) et de la largeur (l)
 const P = {
   wanted: 0.112, fenetre: { haut: 0.19, l: 0.64 }, mort: 0.712, nom: 0.785, prime: 0.866, pied: 0.937, clou: 0.034,

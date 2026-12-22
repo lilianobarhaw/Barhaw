@@ -271,7 +271,6 @@ function chargerImage(url) {
   });
 }
 const TITRE = (t) => `400 ${t}px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif`;
-const FORT = (t) => `800 ${t}px "M PLUS Rounded 1c", system-ui, sans-serif`;
 // la petite affiche d'un pirate (sa photo, sa prime) ; grise et barrée quand il est tombé
 function dessinerAffichette(c, { nom, prime, image, top, mort, vies = 0 }) {
   const g = c.getContext("2d");
@@ -1849,7 +1848,6 @@ vec3 brLumieres() {
     "tech-okama": ["POINTE DU CYGNE", "ARABESQUE", "CLIN D'ŒIL FATAL"],
   };
   // combien de temps une attaque occupe l'écran (horloge de l'île) : de quoi espacer les événements du round
-  const DUREE_ATT = [2.6, 3.2, 9.5];
   // (le nom d'une attaque s'écrit dans les polices du site : on les fait venir tout de suite)
   try { document.fonts?.load?.('110px "Dela Gothic One"', "ABCÉÎÈÀ"); document.fonts?.load?.('700 36px "M PLUS Rounded 1c"', "Aé★·"); } catch {}
 
@@ -2024,12 +2022,6 @@ vec3 brLumieres() {
   function deLaMer(M, d, h, s = 0) {
     const o = versLaMer(M), c = V3(-o.z, 0, o.x);
     return V3(M.x + o.x * d + c.x * s, M.y + h, M.z + o.z * d + c.z * s);
-  }
-  // derrière l'épaule de A (dos à B), h plus haut, décalé de s
-  function derriere(A, B, d, h, s = 0) {
-    const o = V3(A.x - B.x, 0, A.z - B.z); o.multiplyScalar(1 / (o.length() || 1));
-    const c = V3(-o.z, 0, o.x);
-    return V3(A.x + o.x * d + c.x * s, A.y + h, A.z + o.z * d + c.z * s);
   }
   // de côté (les deux dans le cadre), du côté de la mer ; g glisse le long de A→B
   function deCote(A, B, d, h, g = 0) {
@@ -3748,7 +3740,7 @@ float brBruit(vec3 p) {
       },
       // COULÉE DE LAVE : une coulée descend la pente et engloutit tout son côté de l'île ; la caméra la suit
       (x) => {
-        const { A, B, c } = x;
+        const { B, c } = x;
         const S = V3(VOLCAN.x, sommet - 2, VOLCAN.z);
         const chemin = (u) => { const p = S.clone().lerp(B, u); p.y = Math.max(sol(p.x, p.z) + 0.6, p.y * (1 - u) + (sol(p.x, p.z) + 0.6) * u); return p; };
         let coulee = null;
@@ -4492,7 +4484,6 @@ float brBruit(vec3 p) {
   };
   const RETARD_DIRECT = 0.18;
   const SPE_LEGERE = 0.55; // (l'effet sur place d'un pouvoir : son coup arrive au bout de 0,55 s)
-  const nomPirate = (i) => BD.roster.get(i)?.nom || "Pirate";
   // une couleur de pseudo lisible sur l'île (celle du chat Twitch, éclaircie si elle est trop sombre)
   function couleurLisible(c) {
     if (!/^#[0-9a-f]{6}$/i.test(String(c || ""))) return "#ffffff";

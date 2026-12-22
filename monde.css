@@ -3,7 +3,7 @@
    html.monde-dedans : on est entré dans une île ; html.monde-pret : la 3D est dessinée. */
 @font-face { font-family: "Sancreek"; font-style: normal; font-weight: 400; font-display: swap; src: url(/polices/v1/sancreek-400-latin.woff2) format("woff2"); }
 
-html:not(.monde) #monde, html:not(.monde) .lieu-tete, html:not(.monde) .lieu-suite, html:not(.monde) .lien-page-longue, html.monde .lien-page-monde { display: none; }
+html:not(.monde) #monde, html:not(.monde) :is(.lieu-vagues, .lieu-barre, .lieu-suite), html:not(.monde-dedans) .lieu-haut, html:not(.monde) .lien-page-longue, html.monde .lien-page-monde { display: none; }
 html.monde {
   --mer: #070a24;
   --lampe: #fff0d8;
@@ -14,6 +14,7 @@ html.monde body { background-color: var(--mer); }
 html.monde:not(.monde-dedans) main, html.monde main > #accueil, html.monde main > #maintenant, html.monde-dedans main > section:not(.lieu-ici) { display: none; }
 html.monde-dedans :is(.voyage, .etapes, .route, .monde-coin) { display: none; }
 html.monde:not(.monde-dedans) :is(.arbres-chats, .coins-chats) { display: none; } /* Nala et Simba sont assis sur les lettres */
+html.v4 .arbres-chats { overflow-x: clip; } /* (les plateformes au bord de l'écran ne l'élargissent pas) */
 html.monde-dedans .arbre-chats { clip-path: inset(clamp(300px, 52svh, 560px) -80px -200px -80px); } /* dans une île, leur arbre commence sous les vagues */
 
 /* ---------- la mer : la toile 3D, derrière tout ---------- */
@@ -83,14 +84,13 @@ html.monde-fondu .etape { opacity: 0; transition-duration: 0.18s; }
 .route button[aria-current="true"]::after { background: #ffd08a; box-shadow: 0 0 14px 4px rgba(255, 160, 70, 0.8); scale: 1.2; }
 
 /* ---------- en bas à droite : qui est en mer, et la fusée ---------- */
-.monde-coin { position: fixed; right: clamp(16px, 2.4vw, 38px); bottom: 84px; z-index: 3; display: flex; align-items: center; gap: 16px; }
+.monde-coin { position: fixed; right: clamp(16px, 2.4vw, 38px); bottom: 28px; z-index: 3; display: flex; align-items: center; gap: 16px; }
 .presence { margin: 0; padding: 5px 11px; border-radius: 9px; background: rgba(10, 8, 34, 0.5); font-size: 14.5px; font-weight: 700; color: #ffe2bd; text-shadow: 0 1px 8px rgba(6, 6, 26, 0.95); }
 .presence[hidden] { display: none; }
 .fusee { flex: none; white-space: nowrap; min-height: 44px; padding: 8px 18px; border: 2px solid rgba(255, 208, 138, 0.75); border-radius: 12px; background: rgba(24, 14, 52, 0.72); color: #fff0d8; font: 800 14.5px/1.2 var(--texte); cursor: pointer; transition: background 0.2s, translate 0.15s; }
 .fusee:hover { background: rgba(70, 30, 110, 0.85); }
 .fusee:active { translate: 0 2px; }
 html.monde-image-seule .fusee, html.monde:not(.monde-pret) .fusee { display: none; }
-@media (min-width: 901px) { html.monde:not(.monde-dedans) .musique-zone { left: auto; right: clamp(16px, 2.4vw, 38px); bottom: 22px; } }
 
 /* ---------- les bulles du site, quand on est en mer : elles ne cachent ni BARHAW, ni le nom de l'île, ni où aller ---------- */
 /* un live de Liliano : le phare s'allume et l'arrivée le dit, la grosse case et le bandeau n'ont plus rien à ajouter */
@@ -98,10 +98,26 @@ html.monde .case-live, html.monde:not(.monde-dedans) .flottant-live { display: n
 #etat-accueil.vif::before, #etat-live.vif::before { background: #ff5a86; box-shadow: 0 0 10px 3px rgba(255, 50, 110, 0.9); animation: point-live 1.6s ease-in-out infinite; }
 @keyframes point-live { 50% { box-shadow: 0 0 4px 1px rgba(255, 50, 110, 0.6); } }
 @media (min-width: 901px) {
-  html.monde:not(.monde-dedans) .pote-live, html.monde:not(.monde-dedans) .jl-lecteur { left: auto; right: clamp(16px, 2.4vw, 38px); bottom: 148px; }
+  html.monde:not(.monde-dedans) .pote-live, html.monde:not(.monde-dedans) .jl-lecteur { left: auto; right: clamp(16px, 2.4vw, 38px); bottom: 92px; }
 }
 @media (max-width: 900px) {
   html.monde:not(.monde-dedans) :is(.pote-live, .bl-alerte, .appli-invite) { top: calc(var(--entete) + 6px); bottom: auto; }
+}
+
+/* ---------- la musique et les sons : dans l'en-tête, comme sur téléphone (en bas à gauche, ils se posaient sur le texte) ---------- */
+/* le réglage du volume : 5 secondes après un clic sur la musique, sous la souris, ou au clavier */
+html.v4 .musique-zone .volume { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
+html.v4 .musique-zone.volume-vu .volume { opacity: 1; visibility: visible; }
+html.v4 .musique-zone:has(:focus-visible) .volume { opacity: 1; visibility: visible; }
+@media (hover: hover) { html.v4 .musique-zone:hover .volume { opacity: 1; visibility: visible; } }
+html.v4 .musique-zone .volume::before { content: ""; position: absolute; inset: -14px 0 auto; height: 14px; }
+@media (min-width: 901px) {
+  html.v4 .musique-zone { top: 14px; bottom: auto; left: auto; right: clamp(18px, 4vw, 48px); z-index: 41; gap: 8px; }
+  html.v4.rubrique-ouverte .musique-zone { z-index: 49; }
+  html.v4 .musique, html.v4 .sons { width: 46px; padding: 0; justify-content: center; }
+  html.v4 .musique-texte, html.v4 .sons-texte { display: none; }
+  html.v4 .musique-zone .volume { position: absolute; top: 56px; right: 0; }
+  html.v4 .entete-droite { margin-right: 112px; }
 }
 
 /* ---------- l'en-tête, posé sur la mer ---------- */
@@ -109,19 +125,26 @@ html.monde:not(.monde-dedans) .entete { background: none; border-color: transpar
 html.monde:not(.monde-dedans) #nav :is(.rubrique-bouton, .nav-accueil) { color: #fff; text-shadow: 0 1px 8px rgba(6, 6, 26, 0.95); }
 html.monde:not(.monde-dedans) .entete .logo span { text-shadow: 0 1px 10px rgba(6, 6, 26, 0.9); }
 html.monde #nav .rubrique.ici .rubrique-bouton { color: var(--blanc); background: rgba(255, 79, 154, 0.2); border-color: rgba(255, 120, 190, 0.45); }
-html.monde .pied { position: relative; z-index: 4; background: var(--vide); }
+html.monde .pied { position: relative; z-index: 4; margin-top: 0; background: var(--vide); } /* le pied de page suit la partie : pas de bande de mer entre les deux */
 html.monde #nav .rubrique-bouton, html.monde #nav > .nav-accueil { white-space: nowrap; }
+@media (min-width: 901px) and (max-width: 1040px) { html.v4 .entete .logo span { display: none; } }
 @media (min-width: 901px) and (max-width: 1130px) { html.monde .entete { gap: 14px; } html.monde #nav :is(.rubrique-icone, .accueil-icone) { display: none; } html.monde #nav .rubrique-point { left: 2px; } }
 
 /* ---------- dans une île : l'île en haut, la partie du site dessous, bordée de vagues de théâtre ---------- */
 html.monde-dedans .monde-ombre { background: linear-gradient(180deg, rgba(6, 6, 26, 0.6), transparent 18%, transparent 30%, rgba(6, 6, 26, 0.55) 62%); }
 /* (toute la largeur de l'écran ; le contenu garde ses 1 100 pixels au milieu) */
-html.monde-dedans main { position: relative; z-index: 3; width: auto; margin: clamp(300px, 52vh, 560px) 0 0; margin: clamp(300px, 52svh, 560px) 0 0; padding: 0 max(clamp(18px, 4vw, 40px), calc(50% - 550px)) 40px; animation: maree 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+html.monde-dedans main { position: relative; z-index: 3; width: auto; margin: clamp(300px, 52vh, 560px) 0 0; margin: clamp(300px, 52svh, 560px) 0 0; padding: 0 max(clamp(18px, 4vw, 40px), calc(50% - 550px)) 40px; animation: maree 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) backwards; }
+html.monde-dedans main { min-height: 100vh; min-height: 100svh; } /* (le temps que la partie arrive, le pied de page ne passe pas à l'écran) */
 html.monde-dedans main::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(900px 620px at 88% 160px, rgba(255, 79, 154, 0.15), transparent 62%), radial-gradient(900px 700px at -8% 700px, rgba(155, 77, 255, 0.14), transparent 60%), var(--vide); }
-html.monde-dedans main > section.lieu-ici { padding-top: clamp(34px, 5vw, 64px); }
+html.monde-dedans main > section.lieu-ici { padding-top: clamp(34px, 5vw, 64px); content-visibility: visible !important; }
 html.monde-dedans main :is(h2, h3)[tabindex="-1"]:focus { outline: none; }
+/* la partie GRAND LINE porte le nom de son île : il est déjà écrit en grand au-dessus */
+html.monde-dedans #grandline > .entete-section > .titre-section { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes maree { from { translate: 0 46vh; } }
-.lieu-tete { position: relative; }
+/* le nom de l'île et « Reprendre la mer », posés sur la mer au-dessus de la page (à part de <main>, pour que le clic passe) */
+.lieu-haut { position: absolute; top: 0; left: 0; right: 0; z-index: 4; height: clamp(300px, 52vh, 560px); height: clamp(300px, 52svh, 560px); padding: 0 max(clamp(18px, 4vw, 40px), calc(50% - 550px)); pointer-events: none; animation: lieu-parait 0.5s 0.12s ease-out backwards; }
+@keyframes lieu-parait { from { opacity: 0; } }
+.lieu-retour { pointer-events: auto; }
 .lieu-vagues { position: absolute; left: 50%; width: 100vw; translate: -50% 0; top: -66px; height: 68px; overflow: hidden; pointer-events: none; }
 .lieu-vagues i { position: absolute; left: -260px; right: -260px; bottom: 0; height: 66px; mask: url(/img/monde/vague.svg) repeat-x 0 100% / 260px 100%; -webkit-mask: url(/img/monde/vague.svg) repeat-x 0 100% / 260px 100%; animation: houle 9s linear infinite; }
 .lieu-vagues i:nth-child(1) { background: #6f22c9; bottom: 0; height: 68px; animation-duration: 15s; animation-delay: -6s; }
@@ -129,17 +152,32 @@ html.monde-dedans main :is(h2, h3)[tabindex="-1"]:focus { outline: none; }
 .lieu-vagues i:nth-child(3) { background: var(--vide); height: 40px; }
 @keyframes houle { to { transform: translateX(260px); } }
 html:not(.monde-dedans) .lieu-vagues i { animation-play-state: paused; }
-.lieu-titre { position: absolute; left: 0; right: 0; bottom: calc(100% + 78px); display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 28px; }
+.lieu-titre { position: relative; height: 100%; padding-bottom: 78px; box-sizing: border-box; display: flex; align-items: end; justify-content: space-between; gap: 12px 28px; }
 .lieu-nom { margin: 0; font-family: var(--enseigne); font-size: clamp(46px, 6.4vw, 104px); line-height: 0.92; color: var(--lampe); }
-.lieu-retour { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 20px 8px 14px; border: 2px solid rgba(255, 208, 138, 0.75); border-radius: 14px; background: rgba(24, 14, 52, 0.78); color: #fff0d8; font: 800 15.5px/1.2 var(--texte); cursor: pointer; }
+.lieu-retour { flex: none; display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 20px 8px 14px; border: 2px solid rgba(255, 208, 138, 0.75); border-radius: 14px; background: rgba(24, 14, 52, 0.78); color: #fff0d8; font: 800 15.5px/1.2 var(--texte); cursor: pointer; }
 .lieu-retour:hover { background: rgba(70, 30, 110, 0.9); }
 .lieu-retour-voile { width: 0; height: 0; border: 11px solid transparent; border-left: 0; border-right: 15px solid var(--rose); }
-.lieu-onglets { display: flex; gap: 6px; margin: 0 -12px; padding: 14px 0 0; overflow-x: auto; scrollbar-width: none; }
+/* les onglets de l'île restent sous l'en-tête pendant qu'on lit, avec un petit bouton pour reprendre la mer */
+.lieu-barre { position: sticky; top: var(--entete); z-index: 6; display: flex; align-items: center; margin: 0 -12px; padding-top: 8px; }
+.lieu-barre::before { content: ""; position: absolute; inset: 0 -50vw; z-index: -1; background: rgba(18, 7, 15, 0.96); border-bottom: 2px solid var(--ligne); opacity: 0; transition: opacity 0.2s; }
+.lieu-barre.collee::before { opacity: 1; }
+.lieu-mer { flex: none; display: grid; place-items: center; width: 0; height: 40px; margin: 0; padding: 0; border: 0 solid rgba(255, 208, 138, 0.75); border-radius: 12px; background: rgba(24, 14, 52, 0.9); overflow: hidden; visibility: hidden; opacity: 0; cursor: pointer; transition: width 0.22s, margin 0.22s, opacity 0.22s, visibility 0.22s; }
+.lieu-barre.collee .lieu-mer { width: 46px; margin: 0 10px 0 12px; border-width: 2px; visibility: visible; opacity: 1; }
+.lieu-mer:hover { background: rgba(70, 30, 110, 0.95); }
+.lieu-onglets { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+html.monde-dedans { scroll-padding-top: calc(var(--entete) + 72px); }
 .lieu-onglets::-webkit-scrollbar { display: none; }
 .lieu-onglet { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 16px 6px 12px; border-bottom: 3px solid transparent; color: var(--brume); font-weight: 800; font-size: 15.5px; text-decoration: none; }
+/* (quand il y en a trop pour l'écran, le bord s'efface : on voit que ça continue) */
+.lieu-onglets.suite-droite { mask-image: linear-gradient(90deg, #000 calc(100% - 54px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 54px), transparent); }
+.lieu-onglets.suite-gauche { mask-image: linear-gradient(270deg, #000 calc(100% - 54px), transparent); -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 54px), transparent); }
+.lieu-onglets.suite-gauche.suite-droite { mask-image: linear-gradient(90deg, transparent, #000 54px, #000 calc(100% - 54px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 54px, #000 calc(100% - 54px), transparent); }
+@media (min-width: 1000px) { .lieu-onglets { gap: 2px; } .lieu-onglet { gap: 6px; padding: 6px 8px; font-size: 14.5px; } }
+/* (sur un grand écran, le petit bouton se met à côté : les onglets ne bougent pas) */
+@media (min-width: 1240px) { .lieu-mer { position: absolute; right: 100%; bottom: 3px; width: 46px; border-width: 2px; } .lieu-barre.collee .lieu-mer { margin: 0 6px 0 0; } }
 .lieu-onglet:hover { color: #fff; border-color: rgba(255, 79, 154, 0.5); }
 .lieu-onglet[aria-current="page"] { color: #fff; border-color: var(--rose); }
-.lieu-suite { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 18px; padding: 10px 20px 96px; }
+.lieu-suite { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 18px; padding: 34px 20px 64px; }
 
 @media (max-width: 900px) {
   .route { display: none; }
@@ -159,7 +197,9 @@ html:not(.monde-dedans) .lieu-vagues i { animation-play-state: paused; }
   .fusee { padding: 8px 14px; font-size: 13.5px; margin-left: auto; }
   html.monde-dedans main { margin-top: 46vh; margin-top: 46svh; }
   html.monde-dedans .arbre-chats { clip-path: none; }
-  .lieu-titre { bottom: calc(100% + 62px); }
+  .lieu-haut { height: 46vh; height: 46svh; }
+  .lieu-titre { flex-wrap: wrap; align-content: end; padding-bottom: 62px; }
+  .lieu-suite { padding: 28px 0 44px; justify-content: flex-start; }
   .lieu-nom { font-size: clamp(40px, 12.4vw, 68px); }
   .lieu-vagues { top: -52px; height: 54px; } .lieu-vagues i { height: 52px; } .lieu-vagues i:nth-child(1) { height: 54px; } .lieu-vagues i:nth-child(2) { height: 43px; } .lieu-vagues i:nth-child(3) { height: 32px; }
   html.monde #nav .rubrique.ici .rubrique-bouton { background: linear-gradient(0deg, rgba(255, 79, 154, 0.3), transparent); border-color: transparent; }
@@ -168,8 +208,8 @@ html:not(.monde-dedans) .lieu-vagues i { animation-play-state: paused; }
 @media (max-width: 900px) and (max-height: 620px) and (orientation: portrait) { .etape:not(.etape-accueil) .etape-texte, .monde-coin .presence { display: none; } }
 /* dans une île, sur un téléphone debout : « Reprendre la mer » en haut à gauche, comme un bouton retour ; l'île est vue en entier au-dessus de son nom */
 @media (max-width: 900px) and (orientation: portrait) {
-  .lieu-retour { position: absolute; left: 0; bottom: calc(46vh - var(--entete) - 112px); bottom: calc(46svh - var(--entete) - 112px); min-height: 44px; padding: 6px 16px 6px 11px; font-size: 14.5px; }
-  .lieu-titre { bottom: calc(100% + 56px); }
+  .lieu-retour { position: absolute; left: 0; top: calc(var(--entete) + 12px); min-height: 44px; padding: 6px 16px 6px 11px; font-size: 14.5px; }
+  .lieu-titre { padding-bottom: 56px; }
 }
 /* un tout petit téléphone : l'écusson suffit, sinon « Connexion » passe sous le bouton de la musique (vaut pour toute la VF) */
 @media (max-width: 372px) { html.v4 .entete .logo span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

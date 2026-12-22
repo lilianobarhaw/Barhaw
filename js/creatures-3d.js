@@ -37,7 +37,6 @@ export const RARETES = {
   legendaire: { rang: 4, nom: "Légendaire", couleur: "#ff9a2e", lueur: "#ffc46b", filet: "1 filet sur 20", apparait: 3 },
   or: { rang: 5, nom: "Or", couleur: "#ffd23f", lueur: "#fff0a0", filet: "1 filet sur 50", apparait: 1 },
 };
-const rangDe = (id) => RARETES[ESPECES[id]?.rarete]?.rang || 0;
 const rareteDe = (id) => RARETES[ESPECES[id]?.rarete] || RARETES.commune;
 export const ESPECES = {
   piquebulle: { n: 1, nom: "Piquebulle", type: "corail", rarete: "commune", ile: "L'Île des Moussaillons", ligne: ["piquebulle", "corapouf", "recifort"], stats: { force: 30, resistance: 55, vitesse: 35 },

@@ -2687,7 +2687,7 @@ function effetRepere(r) {
     }
     // --- le cercle des heures : douze chiffres romains dorés, chacun avec son halo (la nuit) ---
     const ROMAINS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"]; // (IIII : comme sur les vieux cadrans)
-    const chiffres = ROMAINS.map((txt, k) => {
+    const chiffres = ROMAINS.map((txt) => {
       const l = 40 + txt.length * 62;
       const tex = toile(l, 128, (x, L, H) => {
         x.font = 'bold 104px Georgia, "Times New Roman", serif';
@@ -2942,7 +2942,6 @@ function effetRepere(r) {
     // fumée, puis la gerbe d'eau là où le boulet tombe, au large. La nuit, deux projecteurs balaient la mer depuis le donjon.
     const d = r.userData;
     const ici = (t, k) => new THREE.Vector3(t[k] - r.position.x, t[k + 2] - r.position.y, -t[k + 1] - r.position.z);
-    const lisse = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const alea = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
     const calque = new THREE.Group();
     g.userData.calque = calque;
