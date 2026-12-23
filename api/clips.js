@@ -7,6 +7,9 @@
 //   POST /api/clips { quoi: "fabriquer", vod, debut, fin, mise, style, ips, accroche, titre, coupe, zoom, blancs }
 //   POST /api/clips { quoi: "auto", vod, nombre, mise, style, zoom, blancs }      → les meilleurs moments du live, d'un coup
 //   corriger { …, hook: "auto" | null | { debut, fin } }                          → le hook du clip (bot 1.56.0)
+//   POST /api/clips { quoi: "collab", vod }                                       → avec qui il était en live, et ce que ça coûterait (Liliano, bot 1.74.0)
+//   POST /api/clips { quoi: "collab-repondre", vod, choix: "non" | "vue" | "live", avec }  → sa réponse ; analyser et reanalyser : collab, avec
+//   corriger { …, duo, vues: [{ t, vue }], sonDuo }                               → les deux vues d'un clip (bot 1.74.0)
 //   POST /api/clips { quoi: "clip" | "supprimer", clip }
 //   POST /api/clips { quoi: "corriger", clip, mots, accroche, titre, style, mise, debut, fin, cam, jeu, vertical, zoom, blancs }
 //                                                                              → éditer le clip (bot 1.54.2 pour la coupe et le cadrage)
@@ -18,7 +21,7 @@
 import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 
-const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "chaine-image", "reglages", "auto", "direct", "partager"]);
+const QUOI = new Set(["statut", "moi", "lives", "analyser", "analyse", "fabriquer", "clip", "supprimer", "corriger", "admin", "chercher", "certifier", "decertifier", "chaine-ajouter", "chaine-retirer", "chaine-cam", "chaine-cadre", "chaine-cam-auto", "chaine-image", "reglages", "auto", "direct", "partager", "collab", "collab-repondre"]);
 const MISES = new Set(["cam-jeu", "jeu", "centre"]);
 const STYLES = new Set(["barhaw", "simple", "aucun"]);
 const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);
@@ -27,6 +30,10 @@ const texte = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice
 const texteAvecEmojis = (v, max) => { const t = texte(v, max); return /[\ud800-\udbff]$/.test(t) ? t.slice(0, -1) : t; };
 const SONS_JEU = new Set(["baisse", "normal", "coupe"]);
 const PORTEES = new Set(["1h", "2h", "tout"]);
+// (bot 1.74.0) les deux vues : la réponse à « J'analyse aussi son live ? », et l'écran montré à un moment du clip
+const CHOIX_COLLAB = new Set(["non", "vue", "live"]);
+const VUES = new Set(["moi", "deux", "pote"]);
+const LOGIN = /^[a-z0-9_]{3,25}$/;
 const nombre = (v, min, max) => (Number.isFinite(v) && v >= min && v <= max ? v : null);
 const zone = (z) => (z && typeof z === "object" ? Object.fromEntries(["x", "y", "l", "h"].map((k) => [k, nombre(Number(z[k]), 0, 1)])) : null);
 
@@ -89,6 +96,15 @@ export async function POST(req) {
   if (quoi === "chercher") corps.texte = texte(d.texte, 32);
   // (bot 1.72.0) ce que l'IA lit : la 1re heure, les 2 premières heures ou tout le live
   if (quoi === "analyser" && PORTEES.has(d.portee)) corps.portee = d.portee;
+  // (bot 1.74.0) les deux vues : la réponse, avant l'analyse ou après ; et sur un clip : oui ou non, quand changer d'écran, le son
+  if (quoi === "analyser" && CHOIX_COLLAB.has(d.collab)) corps.collab = d.collab;
+  if (quoi === "collab-repondre") corps.choix = CHOIX_COLLAB.has(d.choix) ? d.choix : "";
+  if ((quoi === "analyser" || quoi === "collab-repondre") && LOGIN.test(String(d.avec || "").toLowerCase())) corps.avec = String(d.avec).toLowerCase();
+  if ((quoi === "fabriquer" || quoi === "auto" || quoi === "corriger") && typeof d.duo === "boolean") corps.duo = d.duo;
+  if (quoi === "corriger") {
+    if (d.sonDuo === "suit" || d.sonDuo === "moi") corps.sonDuo = d.sonDuo;
+    if (Array.isArray(d.vues)) corps.vues = d.vues.slice(0, 30).map((v) => ({ t: nombre(Number(v?.t), 0, 200), vue: VUES.has(v?.vue) ? v.vue : "" })).filter((v) => v.t !== null && v.vue);
+  }
   // (bot 1.66.0) partager un clip : la liste des clippeurs (identifiants Discord) qui le voient ; vide = plus partagé
   if (quoi === "partager") corps.qui = Array.isArray(d.qui) ? [...new Set(d.qui.map(String).filter((x) => /^\d{5,25}$/.test(x)))].slice(0, 50) : [];
   if (quoi === "certifier" || quoi === "decertifier") {
