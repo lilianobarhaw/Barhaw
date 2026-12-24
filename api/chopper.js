@@ -36,6 +36,7 @@
 //   POST /api/chopper  { action: "fruits" | "fruit-main" | "fruit-manger" | "fruit-entrainer" | "fruit-rendre", apparition }  (les Fruits du démon)
 //   POST /api/chopper  { action: "techniques" | "technique-piocher" | "technique-vue" | "technique-entrainer" }  (les Techniques : la roulette)
 //        → les Créatures de GRAND LINE (VF 1.0) : le Bestiaire du membre, un filet sur la créature du Discord, l'évolution
+//   POST /api/chopper  { action: "cadeau" | "cadeau-ouvrir" }  (Noël 2026 : son cadeau, une seule fois)
 //   POST /api/chopper  { action: "pirate" | "pirate-enregistrer", code }
 //        → « Crée ton pirate » (VF 1.0) : son pirate en 3D (un petit code de choix, voir js/pirate-code.js) et les créatures
 //          de son Bestiaire qui peuvent l'accompagner ; le garder (le bot vérifie le code et le compagnon)
@@ -43,7 +44,7 @@ import { json, lireSession, memeSite } from "../lib/session.js";
 import { demanderBot } from "../lib/bot.js";
 
 const ANIMATIONS = new Set(["nourrir", "jouer", "niveau", "grandit", "defi", "deprime", "gueri"]);
-const ACTIONS = new Set(["etat", "nourrir", "jouer", "parler", "jeu-debut", "jeu-fin", "cartes", "carte-tirer", "jeux", "jeu-ouvrir", "rumble-fin", "quiz-repondre", "docteur-fin", "memory-fin", "course-fin", "traversee-fin", "chasse", "prime-activer", "prime-retirer", "boss-attaquer", "faille", "faille-lier", "faille-verifier", "faille-retirer", "grandline", "grandline-voter", "grandline-bouteille", "flotte", "flotte-choisir", "fideles", "fideles-code", "fideles-retirer", "boss-live", "boss-live-frapper", "bahriot", "bahriot-inscrire", "bahriot-desinscrire", "guerre", "guerre-engager", "guerre-quitter", "guerre-voter", "mer", "mer-embarquer", "mer-regarder", "mer-lancer", "mer-depart", "mer-arreter", "valorant", "valorant-demander", "valorant-annuler", "valorant-retirer", "creatures", "creatures-filet", "creatures-evoluer", "fruits", "fruit-main", "fruit-manger", "fruit-entrainer", "fruit-rendre", "techniques", "technique-piocher", "technique-vue", "technique-entrainer", "pirate", "pirate-enregistrer"]);
+const ACTIONS = new Set(["etat", "nourrir", "jouer", "parler", "jeu-debut", "jeu-fin", "cartes", "carte-tirer", "jeux", "jeu-ouvrir", "rumble-fin", "quiz-repondre", "docteur-fin", "memory-fin", "course-fin", "traversee-fin", "chasse", "prime-activer", "prime-retirer", "boss-attaquer", "faille", "faille-lier", "faille-verifier", "faille-retirer", "grandline", "grandline-voter", "grandline-bouteille", "flotte", "flotte-choisir", "fideles", "fideles-code", "fideles-retirer", "boss-live", "boss-live-frapper", "bahriot", "bahriot-inscrire", "bahriot-desinscrire", "guerre", "guerre-engager", "guerre-quitter", "guerre-voter", "mer", "mer-embarquer", "mer-regarder", "mer-lancer", "mer-depart", "mer-arreter", "valorant", "valorant-demander", "valorant-annuler", "valorant-retirer", "creatures", "creatures-filet", "creatures-evoluer", "fruits", "fruit-main", "fruit-manger", "fruit-entrainer", "fruit-rendre", "techniques", "technique-piocher", "technique-vue", "technique-entrainer", "pirate", "pirate-enregistrer", "cadeau", "cadeau-ouvrir"]);
 const JEUX = new Set(["rumble", "quiz", "docteur", "memory", "course", "traversee"]);
 const NIVEAUX = new Set(["facile", "moyen", "difficile"]);
 const entier = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : -1);

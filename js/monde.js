@@ -95,6 +95,13 @@ export async function creerMonde(canvas, options = {}) {
 
   const feux = creerFeux(C); scene.add(feux.maille); feux.maille.visible = false;
 
+  // ---------- à Noël : la neige, et le cadeau du père Barhaw (js/monde-neige.js, chargé seulement ces jours-là) ----------
+  const hiver = o.neige ? await import("./monde-neige.js").catch(() => null) : null;
+  const neige = hiver ? hiver.creerNeige(C, { nombre: niveau > 1 ? 4200 : niveau ? 1900 : 900, uPx: feux.uPx }) : null;
+  if (neige) { scene.add(neige.maille); C.uNeige.value = 1; C.uBrumeForce.value = 0.0042; if (o.calme) neige.net(); }
+  let cadeau = null;
+  const placeCadeau = () => (camera.aspect < 0.85 ? [5.3, 63.5, 1.5] : [-0.6, 57, 1.45]); // devant l'enseigne, sans cacher ni les lettres ni le texte
+
   // ---------- l'heure, le ciel, la lune ----------
   const P = {};
   const LUNE = V(-0.1, 0.37, -0.93).normalize(), SOLEIL = V(0, 0, 0);
@@ -338,6 +345,7 @@ export async function creerMonde(canvas, options = {}) {
     for (let k = 0; k < 6; k++) { groupes.push(new THREE.Group()); groupes[k].matrixAutoUpdate = false; }
     for (const n of [...racine.children]) { if (n.userData.lettre !== undefined) groupes[n.userData.lettre].add(n); else liens.push(n); }
     racine.add(...groupes);
+    if (hiver) hiver.creerCorniches(C, { teintes: NEONS, allume }).forEach((m, k) => groupes[k].add(m)); // la neige sur les lettres
     const g = new THREE.Group(); g.add(racine); g.scale.setScalar(LETTRES_E); scene.add(g);
     vies.push(animer(racine));
     lettres.push(g);
@@ -479,11 +487,14 @@ export async function creerMonde(canvas, options = {}) {
     if (Q.reflet) mer.taille(large * ratio * Q.reflet, haute * ratio * Q.reflet); else mer.uniforms.uAvecReflet.value = 0;
     camera.aspect = large / haute; camera.updateProjectionMatrix();
     disposerLettres(camera.aspect < 0.85);
+    if (cadeau) cadeau.placer(...placeCadeau());
   }
   function dessiner(s, dt) {
     C.uTemps.value = s; temps = s;
     placerCamera(s, dt);
     bougerNavires(s, dt); bougerBarques(s, dt);
+    if (neige) neige.suivre(camera, dt);
+    if (cadeau) cadeau.bouger(s, dt);
     for (const v of vies) v(s);
     eclairerLettres(s); feux.lumiere(s);
     // le phare : une veilleuse ; quand Liliano est en live, il s'allume pour de bon et tourne plus vite
@@ -491,7 +502,7 @@ export async function creerMonde(canvas, options = {}) {
     C.uPhareCoul.value.setRGB(1, 0.75 - 0.4 * enDirect, 0.5 + 0.1 * enDirect);
     ciel.dessiner(rendu, s, niveau > 1 ? 2 : 3, tours === 0);
     mer.centrer(camera);
-    if (Q.reflet) mer.refleter(rendu, scene, camera);
+    if (Q.reflet) { if (neige) neige.maille.visible = false; mer.refleter(rendu, scene, camera); if (neige) neige.maille.visible = true; } // (les flocons ne se voient pas dans l'eau)
     rendu.setRenderTarget(post.cible);
     rendu.clear();
     rendu.render(scene, camera);
@@ -573,12 +584,17 @@ export async function creerMonde(canvas, options = {}) {
     fenetres(x) { C.uFenetres.value = x; }, // la part des fenêtres allumées : celle des membres en ligne
     fusee(x, y, z, { forme = "boule", couleur = 0 } = {}) { feux.lancer(temps, { x, y, z, forme, teinte: TEINTES_FEU[couleur % TEINTES_FEU.length], seconde: forme === "boule" ? TEINTES_FEU[(couleur + 2) % TEINTES_FEU.length] : null }); },
     auHasard: () => auCiel(versRayon(Math.random() * 1.2 - 0.6, 0.3 + Math.random() * 0.5)),
+    // le cadeau de Noël flotte devant l'enseigne ; l'ouvrir : le couvercle saute, et une fusée en cœur part
+    poserCadeau() { if (hiver && !cadeau) { const [x, z, e] = placeCadeau(); cadeau = hiver.creerCadeau(C, { eau, x, z, e }); scene.add(cadeau.groupe); } return Boolean(cadeau); },
+    ouvrirCadeau() { if (!cadeau || cadeau.ouvert) return false; cadeau.ouvrir(temps); const { x, z } = cadeau.lieu; feux.lancer(temps + 0.3, { x: x - 1, y: 21, z: z - 14, forme: "coeur", teinte: TEINTES_FEU[2], seconde: TEINTES_FEU[0], force: 0.8 }); return true; },
+    cacherCadeau() { cadeau?.cacher(); },
     poserBarques,
     barques(liste) { barques = liste.slice(0, MAX_BARQUES); },
     // ce que l'on touche (x, y de -1 à 1) : un chat, une lettre, une île, la mer ou le ciel
     toucher(x, y) {
       const r = versRayon(x, y).clone(), o0 = camera.position, q = V(0, 0, 0);
       const pres = (cx, cy, cz, R) => { q.set(cx, cy, cz).sub(o0); const t = q.dot(r); return t > 0 && q.addScaledVector(r, -t).length() < R ? t : Infinity; };
+      if (cadeau && !cadeau.ouvert && cadeau.groupe.visible && u < 0.6 && pres(cadeau.lieu.x, 1.3 * cadeau.lieu.e, cadeau.lieu.z, 2 * cadeau.lieu.e) < 1e9) return { cadeau: true };
       for (const c of chats) if (pres(c.m.position.x, c.m.position.y + c.h * 0.5, c.m.position.z, 2) < 1e9) { c.joie = temps; return { chat: c.nom }; }
       if (lettres.length && u < 0.6) {
         const e = LETTRES_E;

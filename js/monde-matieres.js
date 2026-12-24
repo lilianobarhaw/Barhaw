@@ -7,18 +7,25 @@ export function creerCommuns() {
     uTemps: { value: 0 }, uNuit: { value: 1 }, uAstreDir: { value: new THREE.Vector3(-0.4, 0.4, -0.8).normalize() }, uAstre: { value: new THREE.Color() },
     uAmbHaut: { value: new THREE.Color() }, uAmbBas: { value: new THREE.Color() }, uBrume: { value: new THREE.Color() }, uBrumeForce: { value: 0.0036 },
     uPhare: { value: new THREE.Vector4(0, 0, 0, 0) }, uPhareCoul: { value: new THREE.Color(1, 0.75, 0.5) }, uFenetres: { value: 0.6 }, uFeux: { value: new THREE.Color(0, 0, 0) },
-    uEnseigne: { value: 0 },
+    uEnseigne: { value: 0 }, uNeige: { value: 0 },
   };
 }
-const NOMS = ["uTemps", "uNuit", "uAstreDir", "uAstre", "uAmbHaut", "uAmbBas", "uBrume", "uBrumeForce", "uPhare", "uPhareCoul", "uFenetres", "uFeux", "uEnseigne"];
+const NOMS = ["uTemps", "uNuit", "uAstreDir", "uAstre", "uAmbHaut", "uAmbBas", "uBrume", "uBrumeForce", "uPhare", "uPhareCoul", "uFenetres", "uFeux", "uEnseigne", "uNeige"];
 export const COMMUNS = `
-  uniform float uTemps, uNuit, uBrumeForce, uFenetres, uEnseigne; uniform vec3 uAstreDir, uAstre, uAmbHaut, uAmbBas, uBrume, uPhareCoul, uFeux; uniform vec4 uPhare;
+  uniform float uTemps, uNuit, uBrumeForce, uFenetres, uEnseigne, uNeige; uniform vec3 uAstreDir, uAstre, uAmbHaut, uAmbBas, uBrume, uPhareCoul, uFeux; uniform vec4 uPhare;
   vec3 brume(vec3 col, vec3 p) { float d = length(cameraPosition - p); float bas = exp(-max(0.0, p.y) * 0.018); return mix(col, uBrume, 1.0 - exp(-pow(d * uBrumeForce, 1.35) * mix(0.55, 1.0, bas))); }
   float h11(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   // la lumière des lettres géantes sur ce qui passe à côté : rose à gauche, violette à droite
   vec3 enseigne(vec3 p, vec3 n) {
     vec3 d = vec3(clamp(p.x, -37.0, 37.0) - p.x, 8.0 - p.y, clamp(p.z, -1.0, 4.0) - p.z); float l = length(d);
     return mix(vec3(1.0, 0.2, 0.44), vec3(0.34, 0.12, 1.0), clamp((p.x + 37.0) / 74.0, 0.0, 1.0)) * uEnseigne * (0.3 + 0.7 * max(dot(n, d / max(l, 0.01)), 0.0)) * exp(-l * 0.06);
+  }
+  // à Noël, la neige tient sur tout ce qui regarde le ciel (uNeige : 0 le reste de l'année) ; elle garde les ombres de l'image
+  vec3 neiger(vec3 b, vec3 n, vec3 p, vec2 u) {
+    if (uNeige < 0.01) return b;
+    float l = clamp(dot(b, vec3(0.33)), 0.0, 1.0), g = sin(u.x * 310.0 + sin(u.y * 190.0) * 1.4) * sin(u.y * 270.0 + sin(u.x * 230.0) * 1.6);
+    float q = smoothstep(0.42, 0.68, n.y + g * 0.08 + (l - 0.3) * 0.15) * smoothstep(0.5, 1.8, p.y) * uNeige;
+    return mix(b, vec3(0.8, 0.87, 1.0) * (0.62 + 0.55 * sqrt(l)), q);
   }`;
 export const avecCommuns = (communs, plus = {}) => { const o = { ...plus }; for (const n of NOMS) o[n] = communs[n]; return o; };
 const avec = avecCommuns;
@@ -62,6 +69,7 @@ export function matiereCuite(communs, atlas, { vent = false, teinte = null, lueu
           base *= vC.r > 0.5 && vC.g < 0.5 ? uC1 : vC.g > 0.5 && vC.r < 0.5 ? uC2 : vec3(1.0);
         #endif
         vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+        base = neiger(base, N, vP, vUv);
         float ndl = max(dot(N, uAstreDir), 0.0);
         // de jour, la lumière est déjà dans l'image
         vec3 jour = base * mix(uAmbHaut * 0.5 + uAstre * 0.42, vec3(1.18), 0.45);
@@ -92,6 +100,7 @@ export function matiereLettre(communs, jour, nuit, allume, { force = 1, coupe = 
         vec3 base = texture2D(uAtlas, vUv).rgb, l = texture2D(uPropre, vUv).rgb; l *= l * 6.0; // l'image garde la racine de la lumière
         l = l * 1.9 / (1.0 + max(l.r, max(l.g, l.b)) * 1.5) * mix(0.26, 1.2, smoothstep(0.03, 0.42, dot(base, vec3(0.33)))); // les néons n'écrasent pas la peinture : on voit encore le bois nu et la rouille
         vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+        base = neiger(base, N, vP, vUv);
         vec3 jour = base * mix(uAmbHaut * 0.5 + uAstre * 0.42, vec3(1.18), 0.45);
         float creux = 0.55 + 0.45 * smoothstep(0.02, 0.5, dot(base, vec3(0.33)));
         vec3 nuit = base * (mix(uAmbBas, uAmbHaut, N.y * 0.5 + 0.5) * creux + uAstre * (max(dot(N, uAstreDir), 0.0) * 0.62 + pow(1.0 - max(dot(N, normalize(cameraPosition - vP)), 0.0), 3.0) * 0.16) + uFeux * (0.35 + 0.65 * max(N.y, 0.0)));

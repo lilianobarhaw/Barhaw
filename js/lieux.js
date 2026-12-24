@@ -27,7 +27,7 @@ const LIEUX = [
 const ETAPES = 5;
 
 export function creerLieux(api) {
-  const { rubriques, reduit, jouerSon = () => {}, merSon = () => {}, prechargerSons = () => {}, donnees } = api;
+  const { rubriques, reduit, jouerSon = () => {}, merSon = () => {}, prechargerSons = () => {}, donnees, compte = () => null, agir = async () => ({ erreur: "reseau" }) } = api;
   for (const l of LIEUX) l.parties = rubriques.find((r) => r.id === l.id)?.liens || [];
   const main = $("contenu"), voyage = $("voyage"), etapes = [...document.querySelectorAll(".etape")];
   const parties = [...main.querySelectorAll(":scope > section")];
@@ -275,7 +275,7 @@ export function creerLieux(api) {
     chargement = (async () => {
       const { creerMonde } = await import("/js/monde.js");
       const toile = $("monde-toile");
-      const m = await creerMonde(toile, { calme: reduit.matches });
+      const m = await creerMonde(toile, { calme: reduit.matches, neige: enHiver() });
       if (!ouvert) { m.detruire(); return; }
       m.surPerte = () => { sansTrois = true; html.classList.add("monde-image-seule"); html.classList.remove("monde-pret", "monde-pose"); monde = null; };
       m.aller(mode === "dedans" ? lieuDe(partie).etape : uDe(scrollY), { net: true });
@@ -290,6 +290,7 @@ export function creerLieux(api) {
       m.dessinerUneFois();
       if (!m.visible() && !m.simplifier()) { monde = null; m.detruire(); throw new Error("image vide"); }
       html.classList.add("monde-pret");
+      noel?.maj();
       setTimeout(() => { if (ouvert && monde) html.classList.add("monde-pose"); }, 1100); // l'image d'attente reste dessous le temps du fondu
       m.allumer(reduit.matches ? -60 : undefined);
       regler();
@@ -375,11 +376,23 @@ export function creerLieux(api) {
     suite();
   }
 
+  // ---------- Noël 2026 : la neige, du 24 au dimanche 27 ; et un cadeau par membre, quand le bot dit qu'ils sont là ----------
+  const HIVER = ["2026-12-24T10:00:00Z", "2026-12-27T23:00:00Z"].map((d) => Date.parse(d));
+  const enHiver = () => Date.now() >= HIVER[0] && Date.now() < HIVER[1];
+  let noel = null, noelDemande = false;
+  function feterNoel() {
+    if (noel) { noel.maj(); return; }
+    if (noelDemande || !donnees()?.noel) return;
+    noelDemande = true;
+    import("/js/noel.js").then((x) => { noel = x.creerNoel({ donnees, compte, agir, jouerSon, reduit, monde: () => monde, enMer: () => ouvert && mode === "mer" && etape === 0 }); noel.maj(); }).catch(() => {});
+  }
+
   // ---------- ouvrir, fermer ----------
   function ouvrir() {
     if (ouvert) return;
     ouvert = true;
     html.classList.add("monde");
+    html.classList.toggle("monde-hiver", enHiver());
     ecoutes = new AbortController();
     const o = { signal: ecoutes.signal }, passif = { ...o, passive: true };
     addEventListener("scroll", surDefilement, passif);
@@ -427,7 +440,8 @@ export function creerLieux(api) {
     toile.addEventListener("pointerup", (e) => {
       if (!appui || !monde || mode !== "mer" || Math.hypot(e.clientX - appui.x, e.clientY - appui.y) > 9 || e.timeStamp - appui.t > 500) return;
       const q = monde.toucher((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-      if (q.ile) { const l = LIEUX.find((x) => x.id === q.ile); if (l.etape === etape) location.hash = liensDe(l).find((a) => a.getAttribute("href").startsWith("#"))?.getAttribute("href") || ""; else voguer(l.etape); }
+      if (q.cadeau) noel?.ouvrir();
+      else if (q.ile) { const l = LIEUX.find((x) => x.id === q.ile); if (l.etape === etape) location.hash = liensDe(l).find((a) => a.getAttribute("href").startsWith("#"))?.getAttribute("href") || ""; else voguer(l.etape); }
       else if (q.chat) jouerSon("pop");
       else if (q.lettre !== undefined) { jouerSon("br-at-foudre-crepite", { volume: 0.32, duree: 0.6 }); jouerSon("br-feux", { volume: 0.35, retard: 1 }); }
       else if (q.mer) jouerSon("cr-plouf", { volume: 0.4 });
@@ -435,6 +449,7 @@ export function creerLieux(api) {
     }, o);
     for (const e of etapes) { const t = e.querySelector(".etape-titre[data-allume]"); if (t && !t.querySelector("i")) allumerTexte(t, t.textContent.trim()); }
     rendreEtats();
+    feterNoel();
     router({ premier: true });
     charger();
   }
@@ -453,12 +468,12 @@ export function creerLieux(api) {
     ouvert = false;
     if (entendue) { entendue = false; merSon(false); }
     ecoutes?.abort(); ensemble?.fermer(); ensemble = null;
-    html.classList.remove("monde", "monde-dedans", "monde-pret", "monde-pose", "monde-fondu", "monde-image-seule");
+    html.classList.remove("monde", "monde-dedans", "monde-pret", "monde-pose", "monde-fondu", "monde-image-seule", "monde-hiver");
     delete html.dataset.lieu; delete html.dataset.etape;
     for (const s of parties) s.classList.remove("lieu-ici");
     monde?.detruire(); monde = null; chargement = null;
     mode = "mer"; partie = null;
     dispatchEvent(new Event("resize"));
   }
-  return { ouvrir, fermer, maj: () => { if (ouvert) { rendreEtats(); if (monde && !ensemble && donnees()?.monde) brancherEnsemble(); } }, get ouvert() { return ouvert; }, get enMer() { return enMer(); }, sons: SONS, get monde() { return monde; }, entrer, voguer };
+  return { ouvrir, fermer, maj: () => { if (ouvert) { rendreEtats(); feterNoel(); if (monde && !ensemble && donnees()?.monde) brancherEnsemble(); } }, get ouvert() { return ouvert; }, get enMer() { return enMer(); }, sons: SONS, get monde() { return monde; }, entrer, voguer };
 }

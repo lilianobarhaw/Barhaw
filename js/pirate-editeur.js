@@ -25,7 +25,7 @@ const NOMS = {
   coiffure: ["Coiffure", { court: "Courts", longs: "Longs", queue: "Queue", tresses: "Tresses", crete: "Crête", chignon: "Chignon", rase: "Rasé", dreads: "Dreads", boucles: "Boucles" }],
   cheveux: ["Couleur"],
   barbe: ["Barbe", { aucune: "Aucune", "3jours": "3 jours", bouc: "Bouc", collier: "Collier", longue: "Longue", tressee: "Tressée", moustache: "Moustache" }],
-  chapeau: ["Chapeau", { sans: "Sans", tricorne: "Tricorne", bicorne: "Bicorne", bandana: "Bandana", hautdeforme: "Haut-de-forme", capuche: "Capuche", bonnet: "Bonnet", largebord: "Large bord" }],
+  chapeau: ["Chapeau", { sans: "Sans", tricorne: "Tricorne", bicorne: "Bicorne", bandana: "Bandana", hautdeforme: "Haut-de-forme", capuche: "Capuche", bonnet: "Bonnet", largebord: "Large bord", noel: "Bonnet de Noël" }],
   chapeauCouleur: ["Couleur"],
   plume: ["Plume"],
   haut: ["Haut", { chemise: "Chemise", mariniere: "Marinière" }],
@@ -64,6 +64,7 @@ const valeurs = (cle) => {
 };
 // quand un choix ne se voit pas (ou n'a pas de sens), sa ligne le dit
 function remarque(cle, c) {
+  if (cle === "chapeauCouleur" && c.chapeau === "noel") return "Le bonnet de Noël est toujours rouge.";
   if (cle === "chapeauCouleur" || cle === "plume") return c.chapeau === "sans" ? "Choisis d'abord un chapeau." : cle === "plume" && !["tricorne", "largebord"].includes(c.chapeau) ? "La plume va sur le tricorne et le large bord." : "";
   if (cle === "manteauCouleur") return c.manteau === "aucun" ? "Choisis d'abord un manteau." : "";
   if (cle === "chemise" && c.haut === "mariniere") return "Pour la marinière : la couleur des rayures.";
@@ -151,7 +152,8 @@ export function ouvrirEditeur(zone, ctx) {
       options = [el("button", { class: "pir-puce", type: "button", "aria-pressed": String(!c[cle]), onclick: () => changer(cle, false) }, "Non"),
         el("button", { class: "pir-puce", type: "button", "aria-pressed": String(Boolean(c[cle])), onclick: () => changer(cle, true) }, "Oui")];
     } else {
-      const ordre = libelles ? Object.keys(libelles).filter((v) => valeurs(cle).includes(v)) : valeurs(cle);
+      // le bonnet de Noël ne se propose qu'à ceux qui ont ouvert leur cadeau (le bot le dit, et le vérifie)
+      const ordre = (libelles ? Object.keys(libelles).filter((v) => valeurs(cle).includes(v)) : valeurs(cle)).filter((v) => v !== "noel" || cle !== "chapeau" || ed.bonnet || c.chapeau === "noel");
       options = ordre.map((v) => el("button", { class: "pir-puce", type: "button", "aria-pressed": String(c[cle] === v), onclick: () => changer(cle, v) }, libelles?.[v] || v));
     }
     const rq = remarque(cle, c);
@@ -212,10 +214,12 @@ export function ouvrirEditeur(zone, ctx) {
     if (d?.ok) {
       ed.sauve = d.pirate?.code || "";
       ed.compagnons = Array.isArray(d.compagnons) ? d.compagnons : [];
+      ed.bonnet = d.bonnet === true;
       // pas de brouillon sur cet appareil : on part de son pirate gardé
       if (!lireBrouillon() && ed.sauve) { const c = decoder(ed.sauve); if (c) { ed.choix = complet(c); sc.montrer(ed.choix, ed.mod); } }
       if (ed.choix.compagnon && !ed.compagnons.includes(ed.choix.compagnon)) ed.choix = { ...ed.choix, compagnon: null };
       if (ed.choix.compagnon) chargerCreatures();
+      coiffer();
     } else {
       ed.demande = false;
       ed.message = { texte: d?.texte || "Le bot ne répond pas pour l'instant : réessaie dans un moment.", erreur: true };
@@ -250,6 +254,24 @@ export function ouvrirEditeur(zone, ctx) {
   if (ed.choix.compagnon) chargerCreatures();
   redessiner();
   sc.montrer(ed.choix, ed.mod);
+  // « Mettre le bonnet », depuis l'étiquette du cadeau : l'onglet des chapeaux, le bonnet déjà sur la tête
+  function coiffer() {
+    try { if (sessionStorage.getItem("barhaw-bonnet") !== "1" || !ed.bonnet) return; sessionStorage.removeItem("barhaw-bonnet"); } catch { return; }
+    ed.onglet = "chapeau";
+    changer("chapeau", "noel");
+    ed.message = { texte: "Le bonnet de Noël est sur sa tête. « Garder mon pirate », et il le porte aussi sur l'île." };
+    redessinerActions();
+    // la figurine à l'écran, dès que la page est arrivée (la mer se fond d'abord)
+    let essais = 0;
+    const attendre = setInterval(() => {
+      const h = document.documentElement.classList;
+      if (++essais < 25 && h.contains("monde") && (!h.contains("monde-dedans") || h.contains("monde-fondu"))) return;
+      clearInterval(attendre);
+      setTimeout(() => vue.scrollIntoView({ behavior: ctx.reduit ? "auto" : "smooth", block: "center" }), 350);
+    }, 160);
+  }
+  addEventListener("barhaw-bonnet", () => { if (ed.bonnet) coiffer(); else { ed.demande = false; demanderMoi(); } });
+
   demanderMoi();
   return {
     // la connexion a changé (ou les données du site sont revenues)

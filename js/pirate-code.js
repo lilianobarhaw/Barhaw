@@ -32,7 +32,7 @@ export const CHOIX = [
   ["coiffure", ["court", "longs", "queue", "tresses", "crete", "chignon", "rase", "dreads", "boucles"]],
   ["cheveux", "cheveux"],
   ["barbe", ["aucune", "3jours", "bouc", "collier", "longue", "tressee", "moustache"]],
-  ["chapeau", ["sans", "tricorne", "bicorne", "bandana", "hautdeforme", "capuche", "bonnet", "largebord"]],
+  ["chapeau", ["sans", "tricorne", "bicorne", "bandana", "hautdeforme", "capuche", "bonnet", "largebord", "noel"]], // « noel » : le bonnet du cadeau de Noël 2026 (le bot vérifie qu'il l'a ouvert)
   ["chapeauCouleur", "chapeau"],
   ["plume", "?plume"],
   ["haut", ["chemise", "mariniere"]],
@@ -128,7 +128,7 @@ export function pirateAuHasard(graine = Math.random()) {
   const choix = {};
   for (const [cle, def] of CHOIX) {
     if (def && def.masque) { choix[cle] = def.masque.filter(() => r() < (cle === "marques" ? 0.18 : 0.28)); continue; }
-    const vs = valeurs(def);
+    const vs = cle === "chapeau" ? valeurs(def).filter((v) => v !== "noel") : valeurs(def); // le bonnet de Noël se gagne
     choix[cle] = vs[Math.floor(r() * vs.length)];
   }
   // un peu moins de jambes de bois et de crochets que de pirates entiers

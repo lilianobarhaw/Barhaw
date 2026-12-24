@@ -558,7 +558,7 @@
     monde3.attente = true;
     rendreMenuVF();
     import("/js/lieux.js").then((m) => {
-      monde3.lieux = m.creerLieux({ rubriques: RUBRIQUES_VF, reduit, jouerSon, merSon, prechargerSons, donnees: () => donnees });
+      monde3.lieux = m.creerLieux({ rubriques: RUBRIQUES_VF, reduit, jouerSon, merSon, prechargerSons, donnees: () => donnees, compte: () => moi, agir: agirMembre });
       if (mondeVoulu()) monde3.lieux.ouvrir();
     }).catch(() => document.documentElement.classList.remove("monde", "monde-dedans")).finally(() => { monde3.attente = false; });
   }
@@ -1444,6 +1444,7 @@
         vider(z, el("a", { class: "btn btn-contour btn-petit", href: "/api/auth/login", text: "Connexion" }));
       }
     }
+    if (monde3.lieux?.ouvert) monde3.lieux.maj(); // (le cadeau de Noël attend de savoir qui est là)
   }
 
   // ---------- en ce moment ----------
@@ -4956,6 +4957,15 @@
     const c = Boolean(moi?.connecte);
     if (PIR.ed && c !== PIR.connecte) { PIR.connecte = c; PIR.ed.maj(); }
   }
+  // une demande au bot, au nom du membre connecté (son pirate, son cadeau de Noël) : sa réponse, telle quelle
+  async function agirMembre(action, extra = {}) {
+    try {
+      const r = await fetch("/api/chopper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
+      return d;
+    } catch { return { erreur: "reseau", texte: "Impossible de joindre le bot. Vérifie ta connexion." }; }
+  }
   async function chargerEditeurPirate() {
     if (PIR.charge) return;
     PIR.charge = true;
@@ -4967,14 +4977,7 @@
         connecte: () => Boolean(moi?.connecte),
         connexion: "/api/auth/login",
         reduit: reduit.matches,
-        agir: async (action, extra = {}) => {
-          try {
-            const r = await fetch("/api/chopper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
-            const d = await r.json().catch(() => ({}));
-            if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
-            return d;
-          } catch { return { erreur: "reseau", texte: "Impossible de joindre le bot. Vérifie ta connexion." }; }
-        },
+        agir: agirMembre,
       });
     } catch {
       PIR.charge = false;
