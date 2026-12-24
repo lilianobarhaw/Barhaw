@@ -34,7 +34,7 @@ import { creerCadence, preparer3D } from "./regulateur-3d.js";
 
 // les figurines (« Crée ton pirate ») : leurs modules arrivent après l'île ; les créatures seulement s'il y a un compagnon
 let modFig = null, chargeFig = null, modCr = null, chargeCr = null;
-const chargerFigurines = () => (chargeFig ||= Promise.all([import("./pirate-3d.js"), import("./pirate-code.js")]).then(([a, b]) => (modFig = { ...a, ...b })).catch(() => null));
+const chargerFigurines = () => (chargeFig ||= Promise.all([import("./pirate-3d.js"), import("./pirate-code.js")]).then(async ([a, b]) => { await a.chargerPirates("ile"); modFig = { ...a, ...b }; }).catch(() => { chargeFig = null; }));
 const chargerCompagnons = () => (chargeCr ||= import("./creatures-3d.js").then((m) => (modCr = m)).catch(() => null));
 const FIG_K = 3.0; // la figurine (haute d'environ 2) à l'échelle de l'île : à peu près la hauteur de l'ancienne affiche
 
@@ -1059,7 +1059,7 @@ vec3 brLumieres() {
         if (p && pirates.get(p.k) === p) {
           const code = codeVoulu(p), choix = modFig.decoder(code);
           if (choix?.compagnon && !modCr) await chargerCompagnons();
-          const f = modFig.creerFigurine(choix, { qualite: petit || pirates.size > 30 ? "loin" : "ile", lueur: 0.16, creature: modCr ? (e) => modCr.creerCreature(e) : null });
+          const f = modFig.creerFigurine(choix, { qualite: "ile", lueur: 0.16, creature: modCr ? (e) => modCr.creerCreature(e) : null });
           poserFigure(p, f, code);
         }
       } catch (e) { console.warn("[battle] figurine", e); }
@@ -1072,7 +1072,6 @@ vec3 brLumieres() {
     p.figure = f;
     p.figCode = code;
     f.scale.setScalar(FIG_K);
-    f.rotation.y = p.direct ? 0 : 0.3; // un peu de trois quarts : on voit qu'elle est en 3D (en direct : elle regarde où elle va)
     f.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     p.fig.add(f);
     p.figMats = [];
@@ -1097,15 +1096,43 @@ vec3 brLumieres() {
     p.fruit.position.set(1.35, p.fruitY, 0.12);
     p.fruitLueur.position.set(1.35, p.fruitY, 0.08);
   }
-  // la figurine suit l'affiche (tournée vers la caméra, ses sauts, ses écrasements, ses secousses, sa chute)
+  // Les pirates vivent : ils marchent et courent là où ils vont, se font face en duel, frappent avec leur arme, encaissent,
+  // lèvent le bras quand ça se passe bien, et tombent. L'affiche (la petite pancarte au-dessus) garde ses sauts et ses écrasements.
+  const tourner = (de, vers, k) => de + Math.atan2(Math.sin(vers - de), Math.cos(vers - de)) * k;
+  function geste(p, nom, options) {
+    const u = p?.figure?.userData;
+    if (u?.jouer && (!reduit || nom === "tombe")) u.jouer(nom, options);
+  }
   function suivreFigures(t) {
     for (const p of pirates.values()) {
       if (!p.figure) continue;
-      p.fig.visible = p.tete.visible;
-      p.fig.rotation.set(0, p.direct && p.etat === "debout" && fete?.p !== p ? p.regard : p.tete.rotation.y, p.tete.rotation.z * 0.5);
+      const u = p.figure.userData, debout = p.etat === "debout", dt = Math.max(0, Math.min(0.1, t - (p.figT ?? t)));
+      p.figT = t;
+      p.fig.visible = p.tete.visible || Boolean(p.anim);
+      if (!p.fig.visible) { p.figPas = null; continue; }
       p.fig.scale.copy(p.tete.scale);
       p.fig.position.set(p.tete.position.x, 0, p.tete.position.z);
-      p.figure.userData.animer?.(t);
+      // sa vitesse au sol, en mètres de pirate : il marche, puis il court
+      const g = p.groupe.position, q = p.figPas || (p.figPas = { x: g.x, z: g.z, v: 0, cap: 0 }), dx = g.x - q.x, dz = g.z - q.z, d = Math.hypot(dx, dz);
+      q.x = g.x; q.z = g.z;
+      if (dt > 0) { const v = d / dt / (FIG_K * p.echelle); q.v += ((v > 60 ? 0 : v) - q.v) * Math.min(1, dt * 9); if (d > 1e-3) q.cap = Math.atan2(dx, dz); }
+      const court = debout && !reduit && q.v > 0.3;
+      u.allure(court ? Math.min(4.4, q.v) : 0);
+      // où il regarde : devant lui ; en duel, l'autre (un peu de trois quarts) ; sinon la caméra
+      const camera_ = Math.atan2(camera.position.x - g.x, camera.position.z - g.z), duel = combat && (combat.a === p ? combat.b : combat.b === p ? combat.a : null);
+      if (debout || p.cap === undefined) {
+        const cap = fete?.p === p ? camera_ : duel ? tourner(Math.atan2(duel.groupe.position.x - g.x, duel.groupe.position.z - g.z), camera_, 0.24) : p.direct ? p.regard : court && q.v > 0.5 ? q.cap : camera_ + 0.3;
+        p.cap = p.cap === undefined ? cap : tourner(p.cap, cap, Math.min(1, dt * 9));
+      }
+      p.fig.rotation.set(0, p.cap, 0);
+      // ses gestes : il charge, il échange un coup de duel, il a gagné quelque chose, c'est sa fête
+      if (debout) {
+        if (p.elan && p.elan !== p.elanVu && t >= p.elan.t0) { p.elanVu = p.elan; geste(p, "frappe", { vite: 1.15 }); }
+        else if (duel && combat.phase === "choc" && t >= combat.t0 && p.chocVu !== combat) { p.chocVu = combat; if (!combat.film || p.k === combat.res?.gagnant) geste(p, "frappe"); }
+        else if (p.saut !== null && p.saut !== p.sautVu && t >= p.saut) { p.sautVu = p.saut; if (!u.mouvements.occupe) geste(p, "bravo"); }
+        else if (fete?.p === p && !u.mouvements.occupe) geste(p, "fete");
+      }
+      if (!reduit || p.figVue !== p.figure || u.mouvements.occupe) { p.figVue = p.figure; u.animer(t); }
     }
   }
   // le fruit du démon d'un pirate (son image arrive une fois pour toutes les affiches)
@@ -1289,7 +1316,7 @@ vec3 brLumieres() {
   // un point au-dessus de l'affiche d'un pirate (marge : de combien au-dessus de son bord), ou devant son milieu
   const auDessus = (p, marge = 1.5) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + 8.4 * p.echelle + marge, p.groupe.position.z);
   // (avec sa figurine : la hauteur de son visage, pas celle de l'ancienne affiche ; les films d'attaque cadrent là)
-  const auMilieu = (p) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + (p.figure ? 4.2 : 6) * p.echelle, p.groupe.position.z);
+  const auMilieu = (p) => new THREE.Vector3(p.groupe.position.x, p.groupe.position.y + (p.figure ? 4.6 : 6) * p.echelle, p.groupe.position.z);
 
   // ---------- les événements du round : chacun son animation ----------
   // le tonneau de rhum : il descend du ciel en parachute, à côté du pirate
@@ -2186,6 +2213,7 @@ vec3 brLumieres() {
   // l'affiche est secouée (la foudre, les coups)
   function secouer(p, duree, force = 0.5) {
     if (!p || reduit) return;
+    geste(p, "touche");
     effet(duree, (u) => { p.tete.position.x = (Math.random() - 0.5) * force * (1 - u); p.tete.position.z = (Math.random() - 0.5) * force * (1 - u); }, () => { p.tete.position.x = 0; p.tete.position.z = 0; });
   }
   // le coup arrive : celui qui devait tomber tombe ; sinon il tient bon (s'il était visé) ; le butin s'envole
@@ -4237,6 +4265,7 @@ float brBruit(vec3 p) {
         tomber(P, "duel");
       } else if (P && P.etat === "debout") {
         flotter("TIENT BON", auDessus(P, 2), "bleu");
+        geste(P, "touche");
         anneau(P.arene?.x ?? P.pos.x, P.arene?.z ?? P.pos.z, BLEU, 6, 0.7);
       }
     }
@@ -4379,6 +4408,8 @@ float brBruit(vec3 p) {
   function relever(p) {
     p.etat = "debout"; p.fige = false; p.anim = null; p.aTomber = null; p.vite = 0; p.arene = null;
     p.tete.visible = true;
+    p.figure?.userData.mouvements?.arreter();
+    p.cap = undefined;
     p.piquet.visible = !p.figure;
     p.tombe.visible = false;
     p.groupe.rotation.set(0, 0, 0);
@@ -4393,6 +4424,7 @@ float brBruit(vec3 p) {
     p.aTomber = null;
     p.fige = true;
     p.anim = { cause, t0: horloge };
+    if (p.figure) { p.tete.visible = false; geste(p, "tombe"); } // (la pancarte s'en va ; le pirate, lui, tombe pour de vrai)
     redessiner(p); // l'affiche devient grise et barrée
     p.couronne.visible = false;
     const pos = new THREE.Vector3(p.groupe.position.x, sol(p.pos.x, p.pos.z) + 5, p.groupe.position.z);
@@ -4599,6 +4631,7 @@ float brBruit(vec3 p) {
             gerbe(M, e.c ? OR : BLANC, e.c ? 12 : 5, e.c ? 8 : 5, 10, 0.5, e.c ? 1 : 0.7);
             teinter(B, e.c ? OR : ROUGE, 0.22, 0.9);
             if (e.c) secouer(B, 0.25, 0.5);
+            else if (!B.figure?.userData.mouvements?.occupe && Math.random() < 0.5) geste(B, "touche", { vite: 1.4 });
             if ((e.c || distance < 75) && placePourChiffre(e.c ? 4 : 6)) flotter(e.c ? `${e.d}!` : String(e.d), M.clone().add(new THREE.Vector3(0, hautFig(B) * 0.5, 0)), e.c ? "bd-crit" : "bd-degat");
           }
           if (horloge - BD.sonCoup > 0.11) { BD.sonCoup = horloge; son(e.c ? "bd-crit" : "bd-coup"); }
@@ -4727,7 +4760,7 @@ float brBruit(vec3 p) {
         const M = vecDe(q, hautFig(q) * 0.6);
         // (pendant le film d'une attaque en vedette, seuls ses propres chiffres s'envolent)
         const parle = filme || (!cine && placePourChiffre(8));
-        if (d > 0) { if (parle) flotter(String(d), M.clone().add(new THREE.Vector3(0, hautFig(q) * 0.55, 0)), "bd-gros"); teinter(q, couleurFruit(fruit), 0.5, 1.1); gerbe(M, couleurFruit(fruit), 14, 8, 8, 0.8, 1); }
+        if (d > 0) { if (parle) flotter(String(d), M.clone().add(new THREE.Vector3(0, hautFig(q) * 0.55, 0)), "bd-gros"); teinter(q, couleurFruit(fruit), 0.5, 1.1); geste(q, "touche"); gerbe(M, couleurFruit(fruit), 14, 8, 8, 0.8, 1); }
         else if (parle) flotter("RATÉ", M, "bd-rate");
       });
     }
@@ -5053,8 +5086,10 @@ float brBruit(vec3 p) {
     for (const p of pirates.values()) {
       const but = p.arene || p.cible;
       const vitesse = Math.min(1, dt * (p.vite || (p.arene ? 3.2 : 2)));
-      p.pos.x += (but.x - p.pos.x) * vitesse;
-      p.pos.z += (but.z - p.pos.z) * vitesse;
+      let pasX = (but.x - p.pos.x) * vitesse, pasZ = (but.z - p.pos.z) * vitesse;
+      if (p.figure && !p.direct && p.etat === "debout") { const m = Math.hypot(pasX, pasZ), maxi = 7.5 * FIG_K * p.echelle * dt; if (m > maxi) { pasX *= maxi / m; pasZ *= maxi / m; } } // (à pied, il ne file pas comme une affiche)
+      p.pos.x += pasX;
+      p.pos.z += pasZ;
       const y = sol(p.pos.x, p.pos.z);
       let ox = 0, oy = 0, oz = 0;
       if (p.direct) {
@@ -5064,7 +5099,7 @@ float brBruit(vec3 p) {
           if (ua < 1) oy += (1 - ua) * (1 - ua) * 34;
           else { p.arrivee = null; gerbe(new THREE.Vector3(p.pos.x, y + 0.3, p.pos.z), TERRE, 12, 6, 12, 0.7); son("bd-atterrit"); }
         }
-        if (!reduit && p.etat === "debout" && (p.vitDirect || 0) > 1.5) oy += Math.abs(Math.sin(horloge * 13 + p.phase)) * 0.55;
+        if (!reduit && !p.figure && p.etat === "debout" && (p.vitDirect || 0) > 1.5) oy += Math.abs(Math.sin(horloge * 13 + p.phase)) * 0.55;
       }
       if (p.saut !== null) {
         const sv = (horloge - p.saut) / 0.45;
@@ -5074,7 +5109,7 @@ float brBruit(vec3 p) {
       if (p.trajet > 0) {
         const reste = Math.hypot(but.x - p.pos.x, but.z - p.pos.z);
         if (reste < 0.3) p.trajet = 0;
-        else if (!reduit) oy += Math.sin(Math.PI * Math.min(1, reste / p.trajet)) * Math.min(4, p.trajet * 0.18);
+        else if (!reduit && !p.figure) oy += Math.sin(Math.PI * Math.min(1, reste / p.trajet)) * Math.min(4, p.trajet * 0.18);
       }
       if (p.elan) {
         const se = (horloge - p.elan.t0) / 0.5;
@@ -5111,13 +5146,15 @@ float brBruit(vec3 p) {
         else if (c === "absurde") { p.groupe.position.y = y + u * u * 30; p.groupe.rotation.y = u * 20; p.groupe.scale.setScalar(p.echelle * (1 - u)); }
         else if (c === "bete" || c === "maree" || c === "piege") { p.groupe.position.y = y - u * u * 9; p.groupe.rotation.z = u * 0.6; }
         else {
-          // il tombe en arrière, à l'opposé de la caméra (jamais sur elle)
-          const k = Math.min(1, u * 1.6) ** 2;
-          p.groupe.rotation.order = "YXZ";
-          p.groupe.rotation.y = p.tete.rotation.y;
-          p.tete.rotation.y = 0;
-          p.groupe.rotation.x = -k * 1.45;
-          p.groupe.rotation.z = Math.sin(u * 14) * 0.06 * (1 - u);
+          // il tombe en arrière, à l'opposé de la caméra (jamais sur elle) ; un pirate, lui, tombe avec son propre corps
+          const k = Math.min(1, u * (p.figure ? 2.35 : 1.6)) ** 2;
+          if (!p.figure) {
+            p.groupe.rotation.order = "YXZ";
+            p.groupe.rotation.y = p.tete.rotation.y;
+            p.tete.rotation.y = 0;
+            p.groupe.rotation.x = -k * 1.45;
+            p.groupe.rotation.z = Math.sin(u * 14) * 0.06 * (1 - u);
+          }
           if (k >= 1 && !p.anim.boum) { p.anim.boum = true; gerbe(new THREE.Vector3(p.groupe.position.x, y + 0.6, p.groupe.position.z), TERRE, 18, 6, 12); }
         }
       }
