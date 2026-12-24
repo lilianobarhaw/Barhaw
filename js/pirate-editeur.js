@@ -1,10 +1,10 @@
-// « Crée ton pirate » : l'éditeur de la figurine 3D de chaque membre (js/pirate-3d.js), chargé seulement quand on
+// « Crée ton pirate » : l'éditeur du pirate en 3D de chaque membre (js/pirate-3d.js), chargé seulement quand on
 // arrive près de la partie. On choisit, la figurine change tout de suite ; « Garder mon pirate » l'envoie au bot (un petit
 // code, rien d'autre). Sans connexion, on peut jouer avec : le brouillon reste sur cet appareil.
 //   ouvrirEditeur(zone, ctx) → { maj() }
 //   ctx : { connecte: () => bool, agir: (action, extra) => Promise<réponse du bot>, connexion: "/api/auth/login", reduit: bool }
 import * as THREE from "./three-r170.module.min.js";
-import { creerFigurine, creerSocle } from "./pirate-3d.js";
+import { creerFigurine, creerSocle, chargerPirates } from "./pirate-3d.js";
 import { CHOIX, PALETTES, DEFAUT, coder, decoder, pirateAuHasard } from "./pirate-code.js";
 
 const CLE_BROUILLON = "barhaw-pirate-brouillon";
@@ -96,7 +96,12 @@ export function ouvrirEditeur(zone, ctx) {
   const toile = el("canvas", { class: "pir-toile", "aria-label": "Ton pirate en 3D : fais-le tourner" });
   const aide = el("span", { class: "pir-aide", text: "↻ Fais-le tourner" });
   const hasard = el("button", { class: "pir-hasard", type: "button", title: "Un pirate au hasard", onclick: () => auHasard() }, "🎲 Au hasard");
-  const vue = el("div", { class: "pir-vue carte" }, toile, aide, hasard);
+  // le voir vivre : il marche (jusqu'à ce qu'on l'arrête), il attaque avec son arme, il fait la fête
+  const marche = el("button", { class: "pir-geste", type: "button", "aria-pressed": "false", onclick: () => { const m = marche.getAttribute("aria-pressed") !== "true"; marche.setAttribute("aria-pressed", String(m)); sc.marcher(m); } }, "🥾 Marche");
+  const gestes = el("div", { class: "pir-gestes", role: "group", "aria-label": "Le voir bouger" }, marche,
+    el("button", { class: "pir-geste", type: "button", onclick: () => sc.jouer("frappe") }, "⚔️ Attaque"),
+    el("button", { class: "pir-geste", type: "button", onclick: () => sc.jouer("fete") }, "🎉 Fête"));
+  const vue = el("div", { class: "pir-vue carte" }, toile, aide, hasard, gestes);
   const onglets = el("div", { class: "pir-onglets", role: "tablist", "aria-label": "Ce que tu peux changer" });
   const panneau = el("div", { class: "pir-choix", role: "tabpanel" });
   const etat = el("p", { class: "pir-etat", role: "status" });
@@ -123,7 +128,7 @@ export function ouvrirEditeur(zone, ctx) {
     ed.message = null;
     garderBrouillon(c);
     redessiner();
-    sc.montrer(c, ed.mod);
+    sc.montrer(c, ed.mod, cle === "arme" && v !== "aucune" ? "frappe" : null); // une nouvelle arme : il l'essaie
   }
   function auHasard() {
     const c = pirateAuHasard(Math.random());
@@ -185,6 +190,7 @@ export function ouvrirEditeur(zone, ctx) {
       },
     }, nom)));
     const o = ONGLETS.find((x) => x[0] === ed.onglet);
+    sc.cadrer({ visage: "visage", cheveux: "visage", chapeau: "chapeau" }[ed.onglet] || "pied"); // on s'approche de ce qu'on change
     panneau.replaceChildren(...(ed.onglet === "compagnon" ? ligneCompagnon() : o[2].map(ligne)));
     redessinerActions();
   }
@@ -284,20 +290,8 @@ export function ouvrirEditeur(zone, ctx) {
   };
 }
 
-// ---------- la scène : la figurine sur son socle, éclairée comme le studio Blender (une grande lumière chaude devant à
-// gauche, deux contre-jours roses et bleus derrière, une petite lumière froide qui débouche les ombres) ; elle tourne doucement
-export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 = 0.42, nette = false, ton = null } = {}) {
-  let ren;
-  try { ren = new THREE.WebGLRenderer({ canvas: toile, antialias: true, alpha: true, preserveDrawingBuffer: nette }); }
-  catch { toile.replaceWith(el("p", { class: "pir-sans3d", text: "Ton navigateur ne peut pas afficher la 3D ici : tes choix sont quand même gardés." })); return { montrer() {}, arreter() {} }; }
-  ren.setPixelRatio(nette ? 1 : Math.min(2, window.devicePixelRatio || 1));
-  // (ACES : plus contrasté que AgX de three.js, c'est ce qui ressemble le plus au « AgX Punchy » de Blender)
-  ren.toneMapping = ton?.agx ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
-  ren.toneMappingExposure = ton?.expo ?? 1.0;
-  ren.outputColorSpace = THREE.SRGBColorSpace;
-  ren.shadowMap.enabled = true;
-  ren.shadowMap.type = THREE.VSMShadowMap;
-  const scene = new THREE.Scene();
+// le studio du pirate : ses lumières et ses reflets (aussi pour les essais)
+export function studio(scene, ren, ton = null) {
   // le studio, pour les reflets du vinyle : un ciel sombre, une grande boîte à lumière chaude, deux bandes roses et bleues
   const studio = new THREE.Scene();
   studio.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 12), new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: new THREE.Color(0.06, 0.045, 0.08) })));
@@ -307,7 +301,7 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
   }
   const pm = new THREE.PMREMGenerator(ren);
   scene.environment = pm.fromScene(studio, 0.035).texture;
-  scene.environmentIntensity = ton?.env ?? 0.5;
+  scene.environmentIntensity = ton?.env ?? 0.62;
   pm.dispose();
   const lampe = (p, couleur, force, ombre = false) => {
     const l = new THREE.DirectionalLight(new THREE.Color(...couleur), force);
@@ -329,72 +323,125 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
   lampe([-2.8, 3.0, -3.2], [0.75, 0.8, 1], 0.9); // le contre-jour bleu
   lampe([0, 6, 0], [1, 1, 1], 0.35); // le dessus
   scene.add(new THREE.HemisphereLight(0xfff0e6, 0x3a2040, 0.35));
-  const socle = creerSocle();
-  scene.add(socle);
+}
+
+// ---------- la scène : le pirate sur son bout de pont, éclairé comme le studio Blender (une grande lumière chaude devant à
+// gauche, deux contre-jours roses et bleus derrière, une petite lumière froide qui débouche les ombres) ; il tourne doucement.
+// Pour son visage, ses cheveux et son chapeau, l'appareil s'approche et le pirate se balance au lieu de faire tout le tour.
+//   .montrer(choix, mod, geste)  .cadrer("pied" | "visage" | "chapeau")  .marcher(oui)  .jouer("frappe" | "fete")  .pret (promesse)
+const CADRES = { pied: { y: 0.98, d: 6.6, haut: 0.9, large: 0.92 }, visage: { y: 1.63, d: 3.1, haut: 0.2, large: 0.8 }, chapeau: { y: 1.74, d: 3.7, haut: 0.32, large: 0.8 } };
+export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 = 0.42, nette = false, ton = null } = {}) {
+  const sans3d = (texte) => { toile.replaceWith(el("p", { class: "pir-sans3d", text: texte })); return { montrer() {}, arreter() {}, cadrer() {}, marcher() {}, jouer() {}, image() {}, pret: Promise.resolve(false) }; };
+  let ren;
+  try { ren = new THREE.WebGLRenderer({ canvas: toile, antialias: true, alpha: true, preserveDrawingBuffer: nette }); }
+  catch { return sans3d("Ton navigateur ne peut pas afficher la 3D ici : tes choix sont quand même gardés."); }
+  ren.setPixelRatio(nette ? 1 : Math.min(2, window.devicePixelRatio || 1));
+  // (ACES : plus contrasté que AgX de three.js, c'est ce qui ressemble le plus au « AgX Punchy » de Blender)
+  ren.toneMapping = ton?.agx ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+  ren.toneMappingExposure = ton?.expo ?? 1.0;
+  ren.outputColorSpace = THREE.SRGBColorSpace;
+  ren.shadowMap.enabled = true;
+  ren.shadowMap.type = THREE.VSMShadowMap;
+  const scene = new THREE.Scene();
+  studio(scene, ren, ton);
   const pivot = new THREE.Group();
   scene.add(pivot);
   const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
 
-  let figure = null, angle = angle0, visible = false, glisse = null, sale = true, vivant = true, t0 = performance.now(), fileAttente = null, ombre = 0;
-  function cadrer() {
+  let figure = null, angle = angle0, visible = false, glisse = null, sale = true, vivant = true, t0 = performance.now(), voulu = null, ombre = 0, temps = 1, marche = false, libre = 0, socle = null, charge = false, occupe = 0;
+  const vue = { ...CADRES.pied }; let but = CADRES.pied;
+  // un petit mot pendant que les pièces du pirate arrivent (une seule fois)
+  const mot = nette ? null : el("p", { class: "pir-charge", role: "status", text: "Ton pirate monte à bord…" });
+  if (mot) toile.after(mot);
+  const pret = chargerPirates("hd").then(() => {
+    if (!vivant) return false;
+    charge = true;
+    mot?.remove();
+    socle = creerSocle();
+    scene.add(socle);
+    sale = true;
+    boucle();
+    return true;
+  }).catch((e) => { console.warn("[pirate]", e); if (mot) mot.textContent = "Ton pirate n'arrive pas : vérifie ta connexion, puis recharge la page. Tes choix sont gardés."; return false; });
+  function placer() {
+    // comme l'appareil du rendu Blender ; plus loin quand l'image est étroite (le haut-de-forme et la plume compris)
+    const d = vue.d * Math.max(1, vue.large / cam.aspect);
+    cam.position.set(0, vue.y + vue.haut * (d / vue.d), d);
+    cam.lookAt(0, vue.y, 0);
+  }
+  function taille() {
     const l = toile.clientWidth || toile.width || 400, h = toile.clientHeight || toile.height || 500;
     ren.setSize(l, h, false);
     cam.aspect = l / h;
-    // comme l'appareil du rendu Blender ; plus loin quand l'image est étroite (le haut-de-forme et la plume compris)
-    const d = 6.6 * Math.max(1, 0.92 / cam.aspect);
-    cam.position.set(0, 0.98 + 0.9 * (d / 6.6), d);
-    cam.lookAt(0, 0.98, 0);
     cam.updateProjectionMatrix();
+    placer();
     sale = true;
   }
   if (!nette) {
-    new ResizeObserver(cadrer).observe(toile);
+    new ResizeObserver(taille).observe(toile);
     new IntersectionObserver((e) => { visible = e.some((x) => x.isIntersecting); if (visible) boucle(); }, { rootMargin: "100px" }).observe(toile);
     toile.addEventListener("pointerdown", (e) => { glisse = { x: e.clientX, a: angle }; toile.setPointerCapture?.(e.pointerId); });
-    toile.addEventListener("pointermove", (e) => { if (!glisse) return; angle = glisse.a + (e.clientX - glisse.x) * 0.012; sale = true; });
-    const lacher = () => { glisse = null; };
+    toile.addEventListener("pointermove", (e) => { if (!glisse) return; angle = glisse.a + (e.clientX - glisse.x) * 0.012; sale = true; boucle(); });
+    const lacher = () => { if (glisse) libre = temps + 4; glisse = null; };
     toile.addEventListener("pointerup", lacher);
     toile.addEventListener("pointercancel", lacher);
   } else visible = true;
 
   let attente = false;
   function boucle() {
-    if (attente || !vivant || nette) return;
+    if (attente || !vivant || nette || !charge) return;
     attente = true;
     requestAnimationFrame((t) => {
       attente = false;
       if (!vivant || !visible || document.hidden) return;
-      if (fileAttente) { const f = fileAttente; fileAttente = null; f(); }
+      if (voulu) { const v = voulu; voulu = null; construire(...v); }
       const dt = Math.min(0.05, (t - t0) / 1000);
       t0 = t;
-      if (tourne && !glisse && !reduit) { angle += dt * 0.35; sale = true; }
-      if (figure?.userData.animer) { figure.userData.animer(t / 1000); sale = true; }
+      temps += dt;
+      // le cadre : doucement vers ce qu'on regarde
+      let bouge = false;
+      for (const k of ["y", "d", "haut", "large"]) { const e = but[k] - vue[k]; if (Math.abs(e) > 1e-3) { vue[k] += reduit ? e : e * (1 - Math.exp(-4.5 * dt)); bouge = true; } }
+      if (bouge) { placer(); sale = true; }
+      if (tourne && !glisse && !reduit && temps > libre) {
+        if (but === CADRES.pied) angle += dt * 0.35;
+        else { const cible = 0.12 + 0.5 * Math.sin(temps * 0.55), e = Math.atan2(Math.sin(cible - angle), Math.cos(cible - angle)); angle += e * (1 - Math.exp(-2.4 * dt)); }
+        sale = true;
+      }
+      // il respire, cligne des yeux, bouge (avec « moins d'animations » : seulement quand on lui demande un geste)
+      if (figure && (!reduit || marche || temps < occupe)) { figure.userData.animer(temps); sale = true; }
       if (sale) { pivot.rotation.y = angle; ren.render(scene, cam); sale = false; }
-      boucle();
+      if (!reduit || marche || temps < occupe || bouge || voulu || glisse) boucle();
     });
   }
-  function construire(choix, mod) {
+  function construire(choix, mod, geste) {
     const avant = figure;
-    try { figure = creerFigurine(choix, { qualite: "haute", ombrePlusTard: !nette, creature: mod ? (e) => mod.creerCreature(e) : null }); }
+    let f;
+    try { f = creerFigurine(choix, { qualite: "haute", ombrePlusTard: !nette, creature: mod ? (e) => mod.creerCreature(e) : null }); }
     catch (e) { console.warn("[pirate]", e); return; }
+    figure = f;
     if (avant) { pivot.remove(avant); avant.userData.liberer?.(); }
-    pivot.add(figure);
+    pivot.add(f);
+    f.userData.allure(marche ? 1.35 : 0);
+    f.userData.animer(temps);
+    if (geste && !reduit) jouer(geste);
     sale = true;
     // l'ombre douce des creux, juste après (si on ne clique pas encore entre-temps)
     clearTimeout(ombre);
-    const f = figure;
     if (f.userData.ombrer) ombre = setTimeout(() => { if (f === figure && vivant) { f.userData.ombrer(); sale = true; boucle(); } }, 180);
   }
-  function montrer(choix, mod) {
-    if (nette) { construire(choix, mod); return; }
-    // la figurine se refait à la prochaine image (plusieurs clics de suite : une seule fois)
-    fileAttente = () => construire(choix, mod);
+  function montrer(choix, mod, geste = null) {
+    if (nette) { construire(choix, mod, geste); return; }
+    // le pirate se refait à la prochaine image (plusieurs clics de suite : une seule fois)
+    voulu = [choix, mod, geste];
     if (visible) boucle();
   }
+  function jouer(nom) { if (!figure) return; const d = figure.userData.jouer(nom); occupe = Math.max(occupe, temps + d + 0.4); boucle(); }
+  function marcher(oui) { marche = Boolean(oui); figure?.userData.allure(marche ? 1.35 : 0); occupe = temps + 1; boucle(); }
+  function cadrer(nom) { but = CADRES[nom] || CADRES.pied; if (nette) { Object.assign(vue, but); placer(); } sale = true; boucle(); }
   // (pour les essais : une image fixe)
   function image() { pivot.rotation.y = angle; figure?.userData.animer?.(1); ren.render(scene, cam); }
-  cadrer();
-  return { montrer, image, arreter() { vivant = false; clearTimeout(ombre); ren.dispose(); } };
+  taille();
+  return { montrer, image, cadrer, marcher, jouer, pret, arreter() { vivant = false; clearTimeout(ombre); figure?.userData.liberer?.(); socle?.userData.liberer?.(); ren.dispose(); } };
 }
 
 // ---------- petits outils ----------
