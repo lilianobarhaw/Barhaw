@@ -399,13 +399,14 @@ function masqueBarbe(p) {
 const COUPE = {
   bandana: (p) => 0.07 - 0.1 * lisse((-p.z + 0.02) / 0.18),
   bonnet: (p) => 0.06 - 0.09 * lisse((-p.z + 0.02) / 0.18),
+  noel: (p) => 0.066 - 0.09 * lisse((-p.z + 0.02) / 0.18),
 };
 function permis(P) {
   const h = P.chapeau;
   if (h === "tricorne") return (v) => v.y < 0.135 + 0.12 * v.z;
   if (h === "hautdeforme") return (v) => v.y < 0.18;
   if (h === "largebord") return (v) => v.y < 0.078;
-  if (h === "bandana" || h === "bonnet") return (v) => v.y < COUPE[h](v) - 0.004;
+  if (h === "bandana" || h === "bonnet" || h === "noel") return (v) => v.y < COUPE[h](v) - 0.004;
   return () => true;
 }
 
@@ -899,6 +900,26 @@ function chapeau(at, P, H) {
     calotte(at, H, (p) => p.y > coupe(p) - 0.01, 0.014, c, "tricot", (p) => 0.012 * lisse((p.y - 0.06) / 0.12) * lisse((-p.z + 0.06) / 0.16));
     const bord = bordCoupe(H, coupe, 0.02);
     at.ajouter(loft(bord, bord.map(() => 0.019), at.q.tube + 2, 2, V(0, 1, 0), null, [false, false]), sombre(c, 0.92), "tricot");
+    return;
+  }
+  // le bonnet du cadeau de Noël 2026 : toujours rouge ; sa pointe retombe sur le côté, avec le pompon
+  if (h === "noel") {
+    const rouge = "#c0182e", blanc = "#f4f1ea", coupe = COUPE.noel;
+    calotte(at, H, (p) => p.y > coupe(p) - 0.01, 0.014, rouge, "tricot");
+    const pointe = [[0, 0.1, -0.012], [0.004, 0.17, -0.02], [0.022, 0.235, -0.03], [0.066, 0.285, -0.042], [0.128, 0.292, -0.05], [0.18, 0.25, -0.05], [0.206, 0.185, -0.044], [0.212, 0.125, -0.036]];
+    const [lp, lr] = lisser(pointe, [0.158, 0.146, 0.122, 0.094, 0.07, 0.051, 0.036, 0.024], 4);
+    at.ajouter(loft(lp, lr, at.q.anneau, 2.1, V(0, 0, 1), null, [true, true]), rouge, "tricot");
+    const bord = bordCoupe(H, coupe, 0.024);
+    at.ajouter(loft(bord, bord.map(() => 0.036), at.q.tube + 4, 2, V(0, 1, 0), null, [false, false]), blanc, "tricot");
+    // la fourrure : des touffes serrées, à peine sorties du bord (et du pompon), comme de la peau de mouton
+    const rnd = hasard(24), serre = at.q.details ? 1 : at.q.loin ? 0.12 : 0.35, n = bord.length - 1;
+    const touffe = (x, y, z, r) => at.poser(boule(r, r, r, 8, 6), T(x, y, z), blanc, "tricot");
+    for (let k = 0; k < 210 * serre; k++) {
+      const b = bord[k < 14 ? (k % 2 ? n : 0) : Math.floor(rnd() * n)], a = k < 14 ? (k / 14) * TAU : (rnd() - 0.32) * 1.35 * Math.PI, d = V(b.x, 0, b.z).normalize(), r = 0.017 + rnd() * 0.008, m = 0.043 - r;
+      touffe(b.x + d.x * m * Math.cos(a), b.y + m * Math.sin(a), b.z + d.z * m * Math.cos(a), r);
+    }
+    at.poser(boule(0.046, 0.046, 0.046, ...at.q.boule), T(0.213, 0.1, -0.034), blanc, "tricot");
+    for (let k = 0; k < 70 * serre; k++) { const r = 0.018 + rnd() * 0.008, p = dir(Math.acos(2 * rnd() - 1), rnd() * TAU).multiplyScalar(0.053 - r); touffe(0.213 + p.x, 0.1 + p.y, -0.034 + p.z, r); }
     return;
   }
   if (h === "largebord") {
