@@ -31,6 +31,9 @@
 // ?essai=chat, ?essai=objectifs et ?essai=sondage : une démo en boucle, pour placer la source.
 // TA MUSIQUE SPOTIFY : ?musique=<code> (le lien donné par la page /spotify du site) : ce que le streameur écoute sur Spotify,
 // dans une carte Néon (js/obs-musique.js), source de 600 × 180. ?essai=musique : un exemple en boucle, pour placer la source.
+// L'AMI DESSINÉ À CÔTÉ DE TOI : ?perso=<code> (le lien secret de /perso lien sur le Discord) : un ami est avec le streamer dans
+// un vocal du serveur, et son perso dessiné s'assoit à côté de lui dans le live, et parle quand il parle (js/obs-perso.js, le
+// dessin : js/perso-moteur.js). Source de 1920 × 1080, juste au-dessus de la caméra. ?essai=perso : une démo en boucle.
 // LES JEUX LIVE (l'onglet Jeu live du site) : ?sons=<code> (le lien donné par la régie du streameur, sur /jeu-live) : le
 // tournoi de sons, le blind test, L'Île sans retour (l'île en 3D, chargée seulement quand la régie y passe) ou Devine le
 // rang (caché de la page Jeu live pour l'instant), en 16:9 (js/obs-sons.js). ?essai=sons, blindtest, ile ou rang : un exemple.
@@ -98,6 +101,11 @@
   if (P.has("musique") || ESSAI === "musique") {
     document.documentElement.classList.add("w-musique");
     import("/js/obs-musique.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
+    return;
+  }
+  if (P.has("perso") || ESSAI === "perso") {
+    // l'ami dessiné, assis à côté du streamer (seulement s'il est en vocal avec lui)
+    import("/js/obs-perso.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
     return;
   }
   // LES SONDAGES TWITCH (D.A. Néon) : envoyés par le bot (js/obs-sondage.js) ; 1rem = 10 px d'une source large de 600 px
