@@ -196,6 +196,11 @@
           onclick: () => { if (ouvert) etat.chainesOuvertes.delete(g.cle); else etat.chainesOuvertes.add(g.cle); rendreLives(); } }) : null);
     }));
   }
+  // (bot 1.77.0, Liliano seulement) quels modèles ont lu le live et choisi les moments : « (Opus 5.6 a lu, Fable 5.2 a choisi) »
+  function quiALu(a) {
+    const { lecture = "", juge = "" } = a.modeles || {};
+    return !lecture ? "" : !juge ? ` (${lecture} a lu)` : lecture === juge ? ` (${juge} a lu et choisi)` : ` (${lecture} a lu, ${juge} a choisi)`;
+  }
   function carteLive(v) {
     const a = v.analyse;
     const statut = v.enCours ? el("span", { class: "at-pastille rose", text: "En live" })
@@ -403,7 +408,7 @@
         : a.niveau === "lecture" ? "💸 Plafond de l'IA du mois : l'IA a lu le live, sans regarder ni couper les meilleurs moments (pas d'accroche ni de hook prêts)."
         : a.niveau === "gratuit" ? "💸 Plafond de l'IA du mois atteint : ces moments ont été trouvés sans l'IA, avec le son, le chat et les clips des viewers."
         : "💸 Le plafond de l'IA du mois a arrêté l'analyse en route : une partie du live n'a pas été lue." }) : null,
-      a.lu ? el("p", { class: "at-aide at-ia-note", text: `📖 L'IA a lu ${lu}${a.motsLive ? ` (${a.motsLive.toLocaleString("fr-FR")} mots)` : ""}, même les passages calmes, puis ${a.vue ? "regardé et " : ""}coupé les meilleurs moments. L'accroche, les mots forts et le hook de chaque clip sont déjà prêts : tes clips sortent plus vite.${Number.isFinite(a.cout) ? ` Coût de l'IA pour ce live : ${a.cout.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $.` : ""}` })
+      a.lu ? el("p", { class: "at-aide at-ia-note", text: `📖 L'IA a lu ${lu}${a.motsLive ? ` (${a.motsLive.toLocaleString("fr-FR")} mots)` : ""}, même les passages calmes, puis ${a.vue ? "regardé et " : ""}coupé les meilleurs moments. L'accroche, les mots forts et le hook de chaque clip sont déjà prêts : tes clips sortent plus vite.${Number.isFinite(a.cout) ? ` Coût de l'IA pour ce live : ${a.cout.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $${quiALu(a)}.` : ""}` })
         : a.ia ? el("p", { class: "at-aide at-ia-note", text: `🧠 L'IA a ${a.vue ? "écouté et regardé" : "écouté"} ces moments et les a reclassés : la note mêle le son, le chat, les clips des viewers et son avis.${a.coupes ? ` Elle a aussi coupé ${a.coupes > 1 ? `${a.coupes} moments` : "un moment"} au bon endroit : du début de l'histoire à juste après la chute.` : ""}` }) : null,
       // (bot 1.65.0) ce que les outils gratuits du VPS ont repéré dans tout le live
       a.reperes && (a.reperes.rires || a.reperes.cris || a.reperes.images) ? el("p", { class: "at-aide", text: `🧰 Repéré gratuitement dans ${partiel ? "la partie lue" : "tout le live"} : ${[
@@ -578,7 +583,7 @@
       ecran,
       el("h3", {}, c.auto ? el("span", { class: "at-pastille rose", text: "Tout seul" }) : null, c.auto ? " " : null, c.titre || c.titreLive || "Clip"),
       el("p", { class: "at-live-meta", text: `${c.nomChaine} · ${temps(c.debut)} → ${temps(c.fin)} · ${duree(c.duree)}${c.fini ? ` · ${ilYa(c.fini)}` : ""}` }),
-      c.etat === "pret" && (c.aHook || c.blancsCoupes >= 1 || c.zoomsFaits) ? el("p", { class: "at-aide", text: [c.aHook ? "⚡ hook" : "", c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs et de « euh » coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : ""].filter(Boolean).join(" · ") }) : null,
+      c.etat === "pret" && (c.aHook || c.blancsCoupes >= 1 || c.zoomsFaits || c.motsRelus) ? el("p", { class: "at-aide", text: [c.aHook ? "⚡ hook" : "", c.blancsCoupes >= 1 ? `${Math.round(c.blancsCoupes)} s de blancs et de « euh » coupés` : "", c.zoomsFaits ? `${c.zoomsFaits} zoom${c.zoomsFaits > 1 ? "s" : ""} sur les cris` : "", c.motsRelus ? `${c.motsRelus} mot${c.motsRelus > 1 ? "s" : ""} corrigé${c.motsRelus > 1 ? "s" : ""} par l'IA` : ""].filter(Boolean).join(" · ") }) : null,
       c.duo?.fait ? el("p", { class: "at-aide" }, el("span", { class: "at-pastille duo", text: `Deux vues avec ${c.duo.nom}` })) : null,
       c.note ? el("p", { class: "at-aide", text: c.note }) : null,
       c.partageAvec?.length ? el("p", { class: "at-aide at-partage-qui", text: `📤 Partagé avec ${c.partageAvec.map((x) => x.nom).join(", ")}` }) : null,
@@ -1029,7 +1034,7 @@
       el("div", { class: `at-barre${b.atteint ? " pleine" : ""}`, role: "progressbar", "aria-label": "Le plafond de l'IA du mois", "aria-valuenow": part, "aria-valuemin": 0, "aria-valuemax": 100 }, el("i", { style: `width:${part}%` })),
       el("p", { class: "at-aide", text: b.atteint
         ? "Plafond atteint : jusqu'au 1er du mois, les moments sont trouvés sans l'IA et le chat répond avec ses répliques toutes prêtes."
-        : "Quand il reste peu, un modèle moins cher lit les lives (Sonnet choisit toujours les meilleurs moments). Les lives des potes ne prennent pas les 30 derniers pour cent : ils sont gardés pour les tiens." }))
+        : "Quand il reste peu, une IA moins chère prend le relais pour les clips. Les lives des potes ne prennent pas les 30 derniers pour cent : ils sont gardés pour les tiens." }))
       : null;
     const carteReglages = el("div", { class: "carte" },
       el("h3", { text: "Réglages et file d'attente" }),
