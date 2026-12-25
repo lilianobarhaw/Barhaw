@@ -41,6 +41,8 @@
 // télécommande d'OBS) ; envoyés par le bot, dans toutes les scènes : js/obs-effets.js. ?essai=effets, ?essai=bonk, ?essai=replay.
 // LES SONS QUI FONT PEUR : ?peur=<chaîne> (une récompense de points de chaîne → un son dans le micro du jeu, par OBS et un
 // câble audio virtuel : js/obs-peur.js) ; rien à l'écran. ?essai=peur : un son toutes les 8 s, pour régler le câble.
+// LES SONS D'HORREUR : ?horreur=<chaîne> (la récompense « Son d'horreur » : 20 sons, pour l'enceinte du streamer), la même
+// page js/obs-peur.js. ?essai=horreur : les 20 à la suite.
 (() => {
   "use strict";
   const P = new URLSearchParams(location.search);
@@ -75,8 +77,9 @@
     import("/js/obs-effets.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
     return;
   }
-  if (P.has("peur") || ESSAI === "peur") {
-    // les sons qui font peur : rien à l'écran, seulement le son (vers le micro du jeu, par le câble audio virtuel)
+  if (P.has("peur") || P.has("horreur") || ESSAI === "peur" || ESSAI === "horreur") {
+    // les sons qui font peur : rien à l'écran, seulement le son (vers le micro du jeu, par le câble audio virtuel ; les sons
+    // d'horreur, vers l'enceinte du streamer)
     import("/js/obs-peur.js").then((m) => m.demarrer({ scene, P })).catch(() => { /* le module viendra au prochain chargement */ });
     return;
   }
