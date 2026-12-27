@@ -6,7 +6,8 @@
 #  - grec-cyr : le grec et le cyrillique ;
 #  - symboles : le reste des symboles de la police ;
 #  - jp       : les kana, la ponctuation japonaise et les kanji écrits par le site (les autres kanji, rares, s'affichent
-#               avec la police japonaise de l'appareil).
+#               avec la police japonaise de l'appareil) ;
+#  - jp2      : les kanji ajoutés après la v1 (AJOUTS_JP2), pour les grands titres seulement (Dela Gothic One).
 # Les deux polices sont sous licence SIL Open Font License 1.1 (sans nom réservé) : les couper et les héberger est permis ;
 # leurs licences sont dans polices/.
 #
@@ -14,6 +15,9 @@
 #   git clone --depth 1 --filter=blob:none --sparse https://github.com/google/fonts.git /tmp/gf
 #   git -C /tmp/gf sparse-checkout set ofl/delagothicone ofl/mplusrounded1c
 #   python3 -I outils/polices/faire-polices.py /tmp/gf/ofl .
+# Pour quelques kanji de plus dans un titre, sans changer les morceaux déjà gardés un an par les navigateurs : les ajouter à
+# AJOUTS_JP2, monter le numéro de NOM_JP2, puis ne refaire que ce morceau (les autres lignes de polices.css ne bougent pas) :
+#   python3 -I outils/polices/faire-polices.py /tmp/gf/ofl . jp2
 # (fontTools est nécessaire ; s'il n'y a pas le module brotli de Python, la cale de outils/polices/cale passe par Node)
 import glob, json, os, sys
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +29,7 @@ from fontTools.ttLib import TTFont
 from fontTools import subset
 
 SRC, DEPOT = sys.argv[1], sys.argv[2]
+SEULEMENT = sys.argv[3] if len(sys.argv) > 3 else ""  # un seul morceau à refaire (« jp2 »), ou rien : tout
 VERSION = "v1"  # à changer si les morceaux changent : les fichiers sont gardés un an par les navigateurs
 SORTIE = os.path.join(DEPOT, "polices", VERSION)
 POLICES = [
@@ -34,7 +39,7 @@ POLICES = [
     ("mplusrounded1c/MPLUSRounded1c-Bold.ttf", "M PLUS Rounded 1c", "m-plus-rounded-1c", 700),
     ("mplusrounded1c/MPLUSRounded1c-ExtraBold.ttf", "M PLUS Rounded 1c", "m-plus-rounded-1c", 800),
 ]
-FICHIERS_SITE = ["index.html", "site.js", "site.css", "obs.html", "obs.js", "mentions.html", "valorant.html", "valorant.js",
+FICHIERS_SITE = ["index.html", "site.js", "site.css", "obs.html", "obs.js", "mentions.html", "valorant.html",
                  "manifest.webmanifest"] + glob.glob(os.path.join(DEPOT, "appli", "*.js")) + [f for f in glob.glob(os.path.join(DEPOT, "js", "*.js")) if "three" not in f]
 
 
@@ -56,7 +61,10 @@ LATIN = plages((0x0000, 0x00FF), 0x0131, (0x0152, 0x0153), (0x02BB, 0x02BC), 0x0
 SYMBOLES_SITE = {c for c in ecrits if c > 0x7E and not (0x3000 <= c <= 0x9FFF or 0xFF00 <= c <= 0xFFEF)}
 EXT = plages((0x0100, 0x036F), (0x1D00, 0x1DBF), (0x1E00, 0x1EFF), 0x2020, (0x20A0, 0x20CF), 0x2113, (0x2C60, 0x2C7F), (0xA720, 0xA7FF))
 GREC_CYR = plages((0x0370, 0x03FF), (0x1F00, 0x1FFF), (0x0400, 0x052F), (0x1C80, 0x1C8F), (0x2DE0, 0x2DFF), (0xA640, 0xA69F))
-JP = plages((0x3000, 0x30FF), (0x31F0, 0x31FF), (0xFF00, 0xFFEF)) | {c for c in ecrits if 0x4E00 <= c <= 0x9FFF}
+# Le Spike des potes (VALORANT) : 照準 (le viseur), et un kanji par rôle, 攻 (l'attaque), 導 (le guide), 煙 (la fumée), 守 (la garde)
+AJOUTS_JP2 = {ord(c) for c in "照準攻導煙守"}
+NOM_JP2 = "jp2"
+JP = (plages((0x3000, 0x30FF), (0x31F0, 0x31FF), (0xFF00, 0xFFEF)) | {c for c in ecrits if 0x4E00 <= c <= 0x9FFF}) - AJOUTS_JP2
 
 
 def est_cjk(c):
@@ -84,8 +92,9 @@ for fichier, famille, nom, graisse in POLICES:
     ext = (cmap & EXT) - latin
     grec_cyr = (cmap & GREC_CYR) - latin
     reste = {c for c in cmap if c not in latin and c not in jp and c not in ext and c not in grec_cyr and not est_cjk(c)}
-    for morceau, codes in (("latin", latin), ("ext", ext), ("grec-cyr", grec_cyr), ("symboles", reste), ("jp", jp)):
-        if not codes:
+    jp2 = cmap & AJOUTS_JP2 if nom == "dela-gothic-one" else set()
+    for morceau, codes in (("latin", latin), ("ext", ext), ("grec-cyr", grec_cyr), ("symboles", reste), ("jp", jp), (NOM_JP2, jp2)):
+        if not codes or SEULEMENT not in ("", morceau):
             continue
         opts = subset.Options()
         opts.flavor = "woff2"
@@ -106,6 +115,13 @@ for fichier, famille, nom, graisse in POLICES:
         regles.append(f"@font-face {{ font-family: \"{famille}\"; font-style: normal; font-weight: {graisse}; font-display: swap; "
                       f"src: url(/polices/{VERSION}/{sortie}) format(\"woff2\"); unicode-range: {plage_css(codes)}; }}")
 
+if SEULEMENT:
+    # les lignes des autres morceaux restent telles quelles ; celles de ce morceau sont remplacées, ou ajoutées à la fin
+    chemin = os.path.join(DEPOT, "polices", "polices.css")
+    lignes = [l for l in open(chemin, encoding="utf-8").read().splitlines() if f"-{SEULEMENT}.woff2" not in l]
+    open(chemin, "w", encoding="utf-8").write("\n".join(lignes + regles) + "\n")
+    print(bilan)
+    sys.exit()
 css = ("/* Les polices du site (Dela Gothic One, M PLUS Rounded 1c), hébergées ici. Fabriqué par outils/polices/faire-polices.py :\n"
        "   ne pas modifier à la main. Licence SIL Open Font License 1.1 : voir polices/OFL-*.txt. */\n" + "\n".join(regles) + "\n")
 open(os.path.join(DEPOT, "polices", "polices.css"), "w", encoding="utf-8").write(css)

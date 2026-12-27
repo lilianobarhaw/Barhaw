@@ -1,7 +1,7 @@
 // LES LIEUX : la VF 1.0 n'est plus une longue page. On arrive en mer (js/monde.js) ; en faisant défiler, on vogue d'île en île.
 // Chaque île est une rubrique du site : le Phare (le Live), la flotte (l'Aventure), l'île aux Champignons (les Jeux), Port Barhaw
 // (la Commu). On entre dans une île : ses parties sont là, une à la fois, avec des onglets ; puis on reprend la mer.
-// Les adresses ne changent pas : #chaine, #faille, #grandline-veyzo… ouvrent directement la bonne île.
+// Les adresses ne changent pas : #chaine, #faille, #valorant, #grandline-veyzo… ouvrent directement la bonne île.
 // Sans 3D (vieil appareil, WebGL coupé), les mêmes lieux avec une image à la place de la mer. Avec « réduire les animations » :
 // pas de voyage de caméra, on passe d'un lieu à l'autre en fondu, sur une image fixe.
 const $ = (id) => document.getElementById(id);
@@ -131,7 +131,9 @@ export function creerLieux(api) {
     const c = new AbortController(), fin = () => c.abort(); let n = 0;
     for (const e of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(e, fin, { passive: true, signal: c.signal });
     addEventListener("scroll", () => { if (mode !== "dedans" || n++ > 5) fin(); else if (scrollY) scrollTo({ top: 0, behavior: "instant" }); }, { passive: true, signal: c.signal });
-    const bientot = () => setTimeout(fin, 500);
+    // (pendant que la 3D se prépare, la page peut rester un moment sans être redessinée, et le navigateur ne descend qu'à ce
+    // moment-là : on attend deux images, puis une demi-seconde)
+    const bientot = () => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fin, 500)));
     if (document.readyState === "complete") bientot(); else addEventListener("load", bientot, { signal: c.signal });
   }
   function sortir({ vers = null, premier = false } = {}) {

@@ -75,11 +75,11 @@ strong { font-weight: 800; }
 html.tout-rendre [data-section] { content-visibility: visible !important; }
 #evenements { --h-partie: 2360px; } #grandline { --h-partie: 2590px; } #tournoi { --h-partie: 2770px; } #chaine { --h-partie: 1090px; }
 #potes { --h-partie: 830px; } #youtube { --h-partie: 1400px; } #chopper { --h-partie: 2090px; } #jeux { --h-partie: 2610px; }
-#chasse { --h-partie: 1970px; } #faille { --h-partie: 2500px; } #discord { --h-partie: 940px; }
+#chasse { --h-partie: 1970px; } #faille { --h-partie: 2500px; } #valorant { --h-partie: 3490px; } #discord { --h-partie: 940px; }
 @media (max-width: 760px) {
   #evenements { --h-partie: 2860px; } #grandline { --h-partie: 4330px; } #tournoi { --h-partie: 4050px; } #chaine { --h-partie: 820px; }
   #potes { --h-partie: 1760px; } #youtube { --h-partie: 2100px; } #chopper { --h-partie: 3450px; } #jeux { --h-partie: 3740px; }
-  #chasse { --h-partie: 3580px; } #faille { --h-partie: 5280px; } #discord { --h-partie: 1820px; }
+  #chasse { --h-partie: 3580px; } #faille { --h-partie: 5280px; } #valorant { --h-partie: 8200px; } #discord { --h-partie: 1820px; }
 }
 
 /* ---------- le fond : la trame et les traits de vitesse ---------- */
@@ -1965,7 +1965,6 @@ html.v4 .sons[aria-pressed="true"] { color: var(--blanc); border-color: var(--ro
 .fm-confirmer { display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid rgba(255, 45, 85, 0.5); background: rgba(255, 45, 85, 0.08); }
 .fm-sfx { right: 14px; top: -24px; --r: 8deg; font-size: 44px; }
 .etiquette.fm-riot { text-transform: none; letter-spacing: 0.01em; }
-.faille-autre { margin: 14px 0 0; }
 
 /* --- les dernières games : des cartes qu'on penche --- */
 .faille-fil { margin-top: 22px; }
@@ -2119,6 +2118,125 @@ html.v4 .sons[aria-pressed="true"] { color: var(--blanc); border-color: var(--ro
   .fd-aide { margin-left: 0; flex-basis: 100%; }
   .fd-liste { grid-template-columns: minmax(0, 1fr); }
 }
+/* ---------- Le Spike des potes : le défi VALORANT de la semaine (js/valorant.js) ----------
+   Les mêmes pièces que La Faille, avec la couleur d'un viseur à la place de l'or. */
+#valorant { --viseur: #5ff0d8; --viseur-ombre: #0f5f59; }
+/* la place des deux grandes cartes, le temps que le programme arrive : la page ne saute pas */
+#va-une:empty { min-height: 430px; }
+#va-podium:empty { min-height: 520px; }
+/* les deux colonnes finissent à la même hauteur */
+.va-grille { align-items: stretch; }
+.va-grille .faille-podium { display: flex; flex-direction: column; }
+.va-grille .fp-avant { margin-top: auto !important; padding-top: 16px; }
+.va-vide .fp-podium { margin-top: auto; }
+.va-vide .fp-podium + .note { margin: 18px 0 auto; text-align: center; }
+#va-moi, #va-notes { align-content: start; }
+#va-moi sup { font-size: 0.5em; line-height: 0; vertical-align: 0.7em; }
+#va-notes .fr-echelle { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* les cartes des games : un nom de 14 lettres tient à côté d'un A+ */
+#va-fil .fl-champ { width: 46px; height: 46px; }
+#va-fil .fl-game-haut { gap: 9px; }
+#va-fil .fl-game-haut .fl-note { font-size: 20px; }
+#va-fil .fl-kda small { flex-basis: 100%; }
+/* deux notes de plus que sur LoL : A+ et B+ */
+.fl-note.n-aplus { background: linear-gradient(160deg, #f1e3ff, #b77dff 55%, #8a3ef0); }
+.fl-note.n-bplus { background: linear-gradient(160deg, #d8f0ff, #74b6f2 55%, #3d80c8); }
+.fl-game.n-aplus::before, .fl-game.n-a::before { background: var(--violet); }
+.fl-game.n-bplus::before { background: #74b6f2; }
+.fl-champ.agent img { background: #2a1230; }
+
+/* --- la game de la semaine : le viseur se referme sur l'agent --- */
+.va-une::before { background-image: radial-gradient(rgba(95, 240, 216, 0.34) 1.15px, transparent 1.6px); }
+.va-une .concentration { background:
+  repeating-conic-gradient(from 0deg, rgba(95, 240, 216, 0.17) 0deg 0.45deg, transparent 0.45deg 3.3deg),
+  repeating-conic-gradient(from 1.6deg, rgba(191, 155, 255, 0.2) 0deg 0.3deg, transparent 0.3deg 7.9deg); }
+.va-une .fu-cadre { width: 66%; rotate: 0deg; box-shadow: 0 0 0 4px var(--viseur), 9px 9px 0 4px var(--viseur-ombre), 0 0 70px rgba(95, 240, 216, 0.28); }
+.va-une .fu-cadre-vide { box-shadow: 0 0 0 4px var(--ligne), 9px 9px 0 4px var(--ombre); }
+.va-une .fu-surtitre { color: var(--viseur); }
+.va-une .fu-kda { background-image: linear-gradient(175deg, #ffffff 0%, #d9fff8 42%, var(--viseur) 100%); }
+.va-viseur { position: absolute; z-index: 2; inset: 1.5%; pointer-events: none; border-radius: 50%; border: 5px solid var(--viseur); box-shadow: 0 0 0 3px var(--encre), inset 0 0 0 3px var(--encre), 0 0 34px rgba(95, 240, 216, 0.3); }
+.va-viseur i { position: absolute; left: 50%; top: 50%; width: 9px; height: 17%; margin: 0 0 0 -4.5px; background: var(--viseur); border: 3px solid var(--encre); box-sizing: content-box; translate: -3px 0; transform-origin: 50% 0; }
+/* les quatre repères : ils partent du bord et pointent vers le milieu */
+.va-viseur i:nth-child(1) { top: -7%; }
+.va-viseur i:nth-child(2) { top: auto; bottom: -7%; }
+.va-viseur i:nth-child(3), .va-viseur i:nth-child(4) { width: 17%; height: 9px; margin: -7.5px 0 0; translate: 0 0; }
+.va-viseur i:nth-child(3) { left: -7%; }
+.va-viseur i:nth-child(4) { left: auto; right: -7%; }
+.une-vide .va-viseur { opacity: 0.35; }
+.va-une .va-viseur { opacity: 0; }
+.va-une.vu .va-viseur { animation: va-viser 0.75s var(--doux) 0.1s both; }
+.va-une.une-vide.vu .va-viseur { animation-name: va-viser-vide; }
+@keyframes va-viser { 0% { opacity: 0; scale: 1.7; rotate: -50deg; } 60% { opacity: 1; scale: 0.93; rotate: 4deg; } 100% { opacity: 1; scale: 1; rotate: 0deg; } }
+@keyframes va-viser-vide { 0% { opacity: 0; scale: 1.7; rotate: -50deg; } 60% { opacity: 0.35; scale: 0.93; rotate: 4deg; } 100% { opacity: 0.35; scale: 1; rotate: 0deg; } }
+
+/* --- ton compte : l'accord, le Riot ID, tes moyennes, et pourquoi chaque note --- */
+.va-etapes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.va-form { display: grid; gap: 14px; }
+.va-accord { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--papier); color: var(--encre); border: 2px solid var(--encre); box-shadow: 4px 4px 0 var(--violet); font-size: 13.5px; line-height: 1.5; }
+.va-accord label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; font-weight: 700; cursor: pointer; }
+.va-accord p { color: #5a3c50; font-size: 12.5px; }
+.va-accord input { appearance: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 1px 0 0; border-radius: 6px; border: 2px solid var(--encre); background: #fff; cursor: pointer; }
+.va-accord input:checked { background: var(--rose); }
+.va-accord input:checked::after { content: "✓"; color: #fff; font-size: 14px; font-weight: 800; line-height: 1; }
+.va-accord input:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+.va-verifier { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; }
+.va-moyennes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.va-moyennes li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--verre); border: 1.5px solid var(--ligne-douce); }
+.va-moyennes b { font-family: var(--fort); font-weight: 800; font-size: 17px; overflow-wrap: anywhere; }
+.va-moyennes span { color: var(--terne); font-size: 12px; line-height: 1.3; }
+.va-pourquoi { border-radius: 14px; background: var(--verre); }
+.va-pourquoi > summary { list-style: none; cursor: pointer; border-radius: 14px; }
+.va-pourquoi > summary::-webkit-details-marker { display: none; }
+.va-pourquoi > summary .fm-game { background: none; }
+.va-pourquoi[open] > summary .fm-game { border-left-color: var(--viseur); }
+.va-detail { list-style: none; display: grid; gap: 8px; margin: 0; padding: 4px 14px 14px; font-size: 13px; color: var(--brume); }
+.va-detail li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: baseline; }
+.va-detail small { color: var(--terne); }
+.va-detail .va-travail { grid-template-columns: minmax(0, 1fr); color: #ffe08a; }
+.va-barre { grid-column: 1 / -1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.va-barre i { display: block; height: 100%; border-radius: 6px; background: var(--viseur); }
+.va-barre.bas i { background: #6b5a70; }
+
+/* --- la note selon le rôle, tes données --- */
+.va-partie { margin-top: clamp(48px, 6vw, 72px); }
+.va-partie > h3 { margin: 0 0 8px; font-family: var(--titre); font-weight: 400; font-size: clamp(22px, 2.7vw, 30px); line-height: 1.2; }
+.va-partie > h3 + p { margin: 0 0 22px; max-width: 70ch; color: var(--brume); }
+.va-partie h4 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: 19px; line-height: 1.25; }
+.va-roles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.va-role { overflow: hidden; isolation: isolate; padding: 22px 20px 20px; }
+.va-role h4, .va-role p { padding-right: 62px; }
+.va-role p { margin: 4px 0 0; min-height: 3em; color: var(--brume); font-size: 14px; line-height: 1.5; }
+.va-role ol { margin: 14px 0 0; padding: 12px 0 0 20px; border-top: 2px dashed var(--ligne-douce); color: var(--brume); font-size: 14px; }
+.va-role li::marker { font-family: var(--fort); font-weight: 800; color: var(--viseur); }
+.va-role-kanji { position: absolute; z-index: -1; right: 10px; top: 14px; font-family: var(--sfx); font-size: 62px; line-height: 1; color: transparent; -webkit-text-stroke: 1.2px rgba(95, 240, 216, 0.42); user-select: none; }
+.va-regles { list-style: none; margin: 22px 0 0; padding: 24px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.va-regles li { padding: 0 24px; }
+.va-regles li + li { border-left: 2px dashed var(--ligne-douce); }
+.va-regles p { margin: 8px 0 0; color: var(--brume); font-size: 14.5px; line-height: 1.6; }
+.va-toutes { justify-self: start; }
+.va-defile { max-height: 620px; padding: 2px 8px 2px 2px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--violet) transparent; }
+.va-donnees { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+.va-donnees .carte { padding: 24px 24px 22px; }
+.va-donnees ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 7px; color: var(--brume); font-size: 14.5px; }
+.va-donnees strong { color: var(--blanc); }
+.va-mention { margin: 22px 0 0; max-width: 100ch; color: var(--terne); font-size: 12.5px; line-height: 1.55; }
+@media (max-width: 900px) { .va-une { gap: 24px; } }
+@media (max-width: 1080px) { .va-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .va-donnees, .va-regles { grid-template-columns: minmax(0, 1fr); }
+  .va-regles li { padding: 0 20px; }
+  .va-regles li + li { margin: 18px 20px 0; padding: 18px 0 0; border-left: 0; border-top: 2px dashed var(--ligne-douce); }
+}
+@media (max-width: 560px) {
+  #va-une:empty { min-height: 620px; }
+  #va-podium:empty { min-height: 480px; }
+  .va-roles { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .va-role p { min-height: 0; }
+  .va-detail li { grid-template-columns: minmax(0, 1fr); }
+  .va-etapes { gap: 6px; } .va-etapes li { padding: 9px 3px; }
+  #va-notes .fr-echelle li { flex-direction: column; gap: 5px; }
+}
+@media (max-width: 420px) { .va-moyennes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- les parties hors de l'écran : animations en pause ---------- */
 .hors-vue *, .hors-vue *::before, .hors-vue *::after, .anim-loin, .anim-loin::before, .anim-loin::after { animation-play-state: paused !important; }

@@ -16,7 +16,7 @@
 //   POST /api/chopper  { action: "faille" | "faille-lier" | "faille-verifier" | "faille-retirer", riotId }
 //        → La Faille des potes : relier son compte LoL (Riot ID puis icône de profil), le retirer, voir ses games notées
 //   POST /api/chopper  { action: "valorant" | "valorant-demander" | "valorant-annuler" | "valorant-retirer", riotId, accord }
-//        → Valorant des potes : ses games notées, son Riot ID (à lui seul), demander la liaison (un admin l'accepte ensuite
+//        → Le Spike des potes (VALORANT) : ses games notées, son Riot ID (à lui seul), demander la liaison (un admin l'accepte ensuite
 //          sur Discord), annuler sa demande, retirer son compte.
 //   POST /api/chopper  { action: "grandline" | "grandline-voter" | "grandline-bouteille", choix }
 //        → GRAND LINE : ce que le membre a ramé, son vote au carrefour (choix : l'île), ouvrir la bouteille à la mer
@@ -141,7 +141,7 @@ export async function POST(req) {
   // la flotte (V4) : le navire visé (l'identifiant d'une commu de la course) ; le bot vérifie le reste
   if ((action.startsWith("grandline") || action === "flotte-choisir") && /^[a-z0-9]{2,20}$/.test(String(d.commu || ""))) corps.commu = String(d.commu);
   if (action === "faille-lier") corps.riotId = String(d.riotId || "").replace(/[\u0000-\u001f]/g, "").slice(0, 40);
-  // Valorant des potes : le Riot ID tapé par le membre et son accord ; un admin valide ensuite sur Discord
+  // Le Spike des potes (VALORANT) : le Riot ID tapé par le membre et son accord ; un admin valide ensuite sur Discord
   if (action === "valorant-demander") {
     corps.riotId = String(d.riotId || "").replace(/[\u0000-\u001f]/g, "").slice(0, 40);
     corps.accord = d.accord === true;

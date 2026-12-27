@@ -436,16 +436,16 @@
   const RUBRIQUES_VF = [
     { id: "live", nom: "Le Live", court: "Live", icone: "camera", liens: ["chaine", "jeu-live", "boss-live", "barhaw-show", "evenements"] },
     { id: "aventure", nom: "L'Aventure", court: "Aventure", icone: "bouteille", liens: ["grandline", "guerre", "creatures", "fruits", "chasse", "pirate", "battle", "chopper"] },
-    { id: "jeux", nom: "Les Jeux", court: "Jeux", icone: "borne", liens: ["jeux", "faille"] },
+    { id: "jeux", nom: "Les Jeux", court: "Jeux", icone: "borne", liens: ["jeux", "faille", "valorant"] },
     { id: "commu", nom: "La Commu", court: "Commu", icone: "chopes", liens: ["bahriot", "potes", "manga", "youtube", "discord"] },
   ];
   const LIENS_VF = {
     chaine: ["camera", "Le live, le tchat, le planning"], "jeu-live": ["borne", "Des jeux pour tous les streameurs"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en avril"],
     evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], pirate: ["epees", "Ta figurine 3D pour l'île"], battle: ["epees", "L'Île sans retour, en live : ton chat se bat"],
     chopper: ["gamelle", "La mascotte à faire vivre"], jeux: ["borne", "Les mini-jeux et leurs records"], manga: ["panneau", "Les actus anime et le duel du jour"], cartes: ["coffre", "La collection de la commu"],
-    faille: ["epees", "Les games de LoL entre potes"], bahriot: ["trophee", "Toute la flotte sur les jeux Riot"], potes: ["chopes", "Les streamers potes"], youtube: ["clap", "Les vidéos"], discord: ["cloche", "Rejoindre le serveur"],
+    faille: ["epees", "Les games de LoL entre potes"], valorant: ["cible", "Vos games notées entre potes"], bahriot: ["trophee", "Toute la flotte sur les jeux Riot"], potes: ["chopes", "Les streamers potes"], youtube: ["clap", "Les vidéos"], discord: ["cloche", "Rejoindre le serveur"],
   };
-  const TAILLES_OBJETS = { micro: 92, camera: 84, bouteille: 203, borne: 100, chopes: 106, casque: 177, trophee: 112, lanterne: 99, panneau: 126, gamelle: 244, coffre: 150, epees: 144, clap: 187, cloche: 159 };
+  const TAILLES_OBJETS = { micro: 92, camera: 84, bouteille: 203, borne: 100, chopes: 106, casque: 177, trophee: 112, lanterne: 99, panneau: 126, gamelle: 244, coffre: 150, epees: 144, clap: 187, cloche: 159, cible: 116 };
   const objetMenu = (nom, classe) => el("img", { class: classe, src: `/img/objets/${nom}.webp`, alt: "", width: Math.round((TAILLES_OBJETS[nom] || 120) / 4), height: 40, loading: "lazy", decoding: "async" });
   const menuVF = { fait: false, places: new Map() };
   function rendreMenuVF() {
@@ -5668,6 +5668,38 @@
     rendreFailleRegles();
   }
 
+  // ---------- Le Spike des potes : le défi VALORANT de la semaine ----------
+  // Sa partie est remplie par js/valorant.js, chargé dès qu'on est sur l'île des jeux (ou qu'on s'approche de la partie, sur la
+  // longue page). Tant que personne ne la regarde, elle ne demande rien au bot.
+  const SPIKE = { mod: null, charge: false, vue: false };
+  const rendreValorant = () => SPIKE.mod?.rendre();
+  async function chargerValorant() {
+    if (SPIKE.charge) return;
+    SPIKE.charge = true;
+    try {
+      const { creerValorant } = await import("/js/valorant.js");
+      SPIKE.mod = creerValorant({ el, vider, nombre, pluriel, kda, ilYa, avantLundi, lienSur, donnees: () => donnees, compte: () => moi, agir: agirMembre, rafraichir: () => charger() });
+      SPIKE.mod.voir(SPIKE.vue);
+    } catch (e) {
+      console.warn("[valorant]", e);
+      const z = $("va-moi");
+      if (z) vider(z, el("p", { class: "note", role: "alert", text: "Cette partie n'a pas pu se charger. Vérifie ta connexion, puis recharge la page." }));
+    }
+  }
+  function suivreValorant() {
+    const s = $("valorant");
+    if (!s) return;
+    if (!("IntersectionObserver" in window)) { SPIKE.vue = true; chargerValorant(); return; }
+    new IntersectionObserver((e) => {
+      SPIKE.vue = e[e.length - 1].isIntersecting;
+      if (SPIKE.vue) chargerValorant();
+      SPIKE.mod?.voir(SPIKE.vue);
+    }, { rootMargin: "200px 0px" }).observe(s);
+    // on joue, ou on regarde la Faille : le programme arrive déjà, pour que la partie s'ouvre d'un coup
+    const voisines = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { voisines.disconnect(); chargerValorant(); } });
+    for (const id of ["jeux", "faille"]) if ($(id)) voisines.observe($(id));
+  }
+
   // ---------- GRAND LINE : le navire de la commu, d'île en île ----------
   // Le bot fait tout le calcul (lib/navire.js) ; ici : la carte (en 3D avec js/grandline-3d.js, sinon en 2D),
   // le cap, la mer (tempête, monstre, vent, bouteille), le vote aux carrefours, l'équipage et le journal de bord.
@@ -5680,7 +5712,7 @@
     marais: [-56, 28, "marais"], cristal: [-26, 30, "cristal"], archipel: [-8, -34, "ciel"], cimetiere: [26, -34, "epaves"],
     horloge: [30, 34, "horloge"], geants: [60, -38, "geants"], forteresse: [72, 30, "fort"],
   };
-  const GL_SOURCES = { messages: "Messages", vocal: "Vocal", site: "Jeux du site", boss: "Boss", faille: "La Faille", twitch: "Twitch", stream: "Sur le live", bosslive: "BOSS LIVE", devine: "Devine le perso", duel: "Duel du jour", opening: "Duel d'opening", bourse: "La Bourse" };
+  const GL_SOURCES = { messages: "Messages", vocal: "Vocal", site: "Jeux du site", boss: "Boss", faille: "LoL et VALORANT", twitch: "Twitch", stream: "Sur le live", bosslive: "BOSS LIVE", devine: "Devine le perso", duel: "Duel du jour", opening: "Duel d'opening", bourse: "La Bourse" };
   const GL_ACTIONS = [
     ["💬", "Un message sur le Discord", "message", "par minute"],
     ["🎙️", "Une minute en vocal à plusieurs", "vocal", "par personne"],
@@ -5688,7 +5720,7 @@
     // (🃏 la carte du jour : retirée avec les cartes de la commu, le 9/12/2026)
     ["🍖", "Nourrir ou jouer avec Chopper", "chopper", ""],
     ["⚔️", "L'attaque du jour contre le boss", "boss", ""],
-    ["🎯", "Une game de LoL sur la Faille (S+ : 40)", "faille", "selon la note"],
+    ["🎯", "Une game de LoL ou de VALORANT notée (S+ : 40)", "faille", "selon la note"],
     ["💜", "Twitch : le chat, les follows, les subs, les bits, les raids", "follow", "follow : 5, sub : 30"],
     ["📺", "Rester sur le live, même sans écrire (Twitch relié)", "stream", "2 par 10 min"],
     // le coin manga (bot 1.53.2)
@@ -9584,6 +9616,7 @@
     rendreChasse();
     rendreIle();
     rendreFaille();
+    rendreValorant();
     rendreGrandLine();
   }
 
@@ -9613,6 +9646,7 @@
     jeux: "Les jeux reprennent dès que le navire repart (tes scores et tes records sont gardés).",
     chasse: "Les avis de recherche sont à l'abri au port : les primes reprennent au départ du navire.",
     faille: "Les games jouées pendant l'escale seront notées au retour du navire.",
+    valorant: "Les games jouées pendant l'escale seront notées au retour du navire.",
     tournoi: "Le tableau du tournoi revient au départ du navire.",
   };
   let escaleAvant = false;
@@ -10427,7 +10461,7 @@
       el("b", { text: nom }), " ", ok ? el("span", { text: texteOk }) : lien ? el("a", { href: lien, text: texteLien }) : el("span", { text: texteLien }));
     const comptes = el("ul", { class: "br-comptes", "aria-label": "Tes comptes reliés" },
       compte(c.lol, "LoL", "✅ relié", "#faille", "relier dans La Faille"),
-      compte(c.valorant, "VALORANT", "✅ relié", "/valorant", "relier mon compte"));
+      compte(c.valorant, "VALORANT", "✅ relié", "#valorant", "relier dans Le Spike"));
     const nomCommu = commuBahriot(m.commu, m.nomCommu).nom;
     if (!m.inscrit) {
       const ouvert = s.phase !== "comptage";
@@ -10436,7 +10470,7 @@
         ouvert ? el("button", { class: "btn btn-plein", type: "button", disabled: bahriotOccupe, onclick: () => agirBahriot("bahriot-inscrire"), text: s.phase === "en-cours" ? "Je m'inscris (ça compte tout de suite)" : s.phase === "fini" ? "Je m'inscris pour la prochaine" : "Je m'inscris" })
           : el("p", { class: "note", text: "Les inscriptions pour la prochaine édition rouvrent avec le podium." }),
         comptes,
-        el("p", { class: "note", text: "LoL et VALORANT comptent grâce à tes comptes reliés (La Faille, Valorant des potes). Aucun mot de passe, jamais. Si tu es dans le top 10, ton pseudo Discord s'affiche dans le classement des joueurs." }));
+        el("p", { class: "note", text: "LoL et VALORANT comptent grâce à tes comptes reliés (La Faille et Le Spike des potes). Aucun mot de passe, jamais. Si tu es dans le top 10, ton pseudo Discord s'affiche dans le classement des joueurs." }));
     }
     const p = m.points;
     const parJeu = p ? [["LoL", p.lol], ["VALORANT", p.valorant], ["TFT", p.tft], ["bonus", p.bonus]].filter(([, v]) => v).map(([k, v]) => `${k} ${nombre(v)}`).join(" · ") : "";
@@ -10458,7 +10492,7 @@
         el("li", { text: "Toutes tes parties de la semaine comptent, à partir de ton inscription, pour la commu de ton équipage." }),
         s.facteurs ? el("li", { text: `Pendant la semaine, chaque partie compte ×${s.facteurs.semaine}. Une partie jouée, même en partie, pendant un live de Liliano compte ×${s.facteurs.live}. Les points ci-dessous sont avant ce ×${s.facteurs.semaine} / ×${s.facteurs.live}.` }) : null,
         el("li", { text: "League of Legends : la note de chaque game de La Faille des potes (S+ 10 pts, S 7, A 5, B 3, C 1), et aussi ARAM, Arena, URF… (victoire 3, défaite 1)." }),
-        el("li", { text: "VALORANT : la note de chaque partie de Valorant des potes." }),
+        el("li", { text: "VALORANT : la note de chaque partie, donnée par Le Spike des potes." }),
         el("li", { text: `Tes ${r.meilleuresParties || 10} meilleures parties de chaque jeu comptent. Jouer aux 2 jeux : +${b[2] || 5}.` }),
         el("li", { text: `Le score d'une commu : la somme de ses ${r.meilleursJoueurs || 5} meilleurs joueurs. Une grosse commu ne gagne pas juste par le nombre.` }),
         s.facteurs ? el("li", { text: `Sur GRAND LINE aussi : pendant la semaine, tes games notées (LoL, VALORANT) font avancer le navire de ta commu ×${s.facteurs.semaine}, et ×${s.facteurs.live} pendant les lives de Liliano.` }) : null,
@@ -11980,6 +12014,7 @@
     chargerMesJeux();
     chargerMaChasse();
     chargerMaFaille();
+    rendreValorant();
     chargerMonNavire();
     chargerMaFlotte();
     chargerMesFideles();
@@ -12043,6 +12078,7 @@
     suivreChasse();
     ileDemarrer();
     suivreFaille();
+    suivreValorant();
     suivreGrandLine();
     if (!MER_RETIREE) suivreMer();
     suivreTrailerShow();
