@@ -206,7 +206,7 @@
     { id: "accueil", nom: "Accueil", ancre: "accueil", groupe: ["accueil"] },
     { id: "live", nom: "Live", ancre: "chaine", groupe: ["chaine", "boss-live", "tournoi", "evenements"], points: ["pastille-live", "pastille-tournoi", "pastille-boss"] },
     { id: "grandline", nom: "GRAND LINE", ancre: "grandline", groupe: ["grandline"] },
-    { id: "jeux", nom: "Jeux", ancre: "jeux", groupe: ["jeux", "cartes", "faille"], points: ["compteur-faille"] },
+    { id: "jeux", nom: "Jeux", ancre: "jeux", groupe: ["jeux", "cartes", "faille", "valorant"], points: ["compteur-faille"] },
   ];
   const POINTS_MENU = ["compteur-potes"];
   let barre = null;

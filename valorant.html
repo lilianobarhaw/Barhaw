@@ -1,233 +1,24 @@
 <!doctype html>
-<html lang="fr" class="sans-js">
+<!-- /valorant était une page à part ; c'est maintenant une partie du site (/#valorant), comme La Faille. js/valorant-renvoi.js y mène. -->
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Valorant des potes · Barhaw</title>
+<title>Le Spike des potes (VALORANT) · Barhaw</title>
 <meta name="description" content="Le défi VALORANT de la semaine entre les potes du Discord Barhaw : chaque game notée de S+ à D selon le rôle de l'agent, le podium du lundi, sans MMR ni rang.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Le Spike des potes (VALORANT) · Barhaw">
+<meta property="og:description" content="Chaque game de VALORANT notée de S+ à D selon le rôle de ton agent, et le podium de la semaine entre potes.">
+<meta property="og:image" content="/img/og-barhaw.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BARHAW, la commu de LilianoBarhaw : sa pp dessinée par Maelle Henry, avec Chopper sur l'épaule">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ff4f9a">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
-<!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
-<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Barhaw">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
-<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1320x2868.png">
-<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1290x2796.png">
-<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1260x2736.png">
-<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1206x2622.png">
-<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1179x2556.png">
-<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1284x2778.png">
-<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1170x2532.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1125x2436.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2688.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-828x1792.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2208.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-750x1334.png">
-<script src="/appli/appli-tot.js"></script>
-<link rel="stylesheet" href="/polices/polices.css">
-<link rel="stylesheet" href="/site.css">
-<link rel="stylesheet" href="/appli/appli.css">
-<script src="/site.js" defer></script>
-<script src="/appli/appli.js" defer></script>
-<script src="/valorant.js" defer></script>
-<style>
-/* Valorant des potes : les mêmes pièces que La Faille (site.css), et quelques ajouts */
-section.va-partie { padding-top: clamp(56px, 7vw, 84px); }
-.va-partie > h2 { margin: 0 0 6px; font-family: var(--titre); font-weight: 400; font-size: clamp(24px, 3vw, 34px); }
-.va-partie > p { margin: 0 0 20px; max-width: 70ch; color: var(--brume); }
-.va-etapes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; counter-reset: etape; }
-.va-etape { position: relative; display: grid; align-content: start; gap: 12px; padding: 44px 18px 20px; counter-increment: etape; }
-.va-etape::before {
-  content: counter(etape); position: absolute; left: 16px; top: -16px; display: grid; place-items: center; width: 40px; height: 40px; rotate: -6deg;
-  border-radius: 12px; border: 3px solid var(--encre); background: var(--degrade); box-shadow: 3px 3px 0 var(--encre);
-  font-family: var(--sfx); font-size: 22px; color: #fff; -webkit-text-stroke: 1px var(--encre);
-}
-.va-etape h3 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: 18px; line-height: 1.25; }
-.va-etape p { margin: 0; color: var(--brume); font-size: 14px; }
-.va-accord { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--papier); color: var(--encre); border: 2px solid var(--encre); box-shadow: 4px 4px 0 var(--violet); font-size: 13.5px; line-height: 1.5; }
-.va-accord label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; font-weight: 700; }
-.va-case { display: grid; place-items: center; width: 20px; height: 20px; margin-top: 2px; border-radius: 5px; border: 2px solid var(--encre); background: var(--rose); color: #fff; font-size: 13px; line-height: 1; }
-.va-accord p { margin: 0; color: #5a3c50; font-size: 12.5px; }
-.va-relie { display: grid; gap: 8px; }
-.va-relie .fm-stats b { font-size: 24px; }
-.fl-champ.agent img { object-fit: cover; background: #2a1230; }
-.va-une { margin-top: 0; }
-.va-roles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.va-role { padding: 18px 18px 16px; }
-.va-role h3 { margin: 0 0 4px; font-family: var(--titre); font-weight: 400; font-size: 19px; }
-.va-role p { margin: 0; color: var(--brume); font-size: 13.5px; }
-.va-role ul { margin: 10px 0 0; padding-left: 18px; color: var(--brume); font-size: 13.5px; }
-.va-regles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.va-regles .carte { padding: 22px 22px 18px; }
-.va-regles h3 { margin: 0 0 10px; font-family: var(--titre); font-weight: 400; font-size: 19px; }
-.va-regles ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--brume); font-size: 14px; }
-.va-regles strong { color: var(--blanc); }
-.va-carte-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--terne); font-size: 12px; }
-@media (max-width: 1080px) { .va-etapes, .va-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .va-regles { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 560px) { .va-etapes, .va-roles { grid-template-columns: minmax(0, 1fr); } .va-etape { padding-top: 40px; } }
-.fl-note.n-aplus { background: linear-gradient(160deg, #f1e3ff, #b77dff 55%, #8a3ef0); }
-.fl-note.n-bplus { background: linear-gradient(160deg, #d8f0ff, #74b6f2 55%, #3d80c8); }
-.fl-game.n-aplus::before, .fl-game.n-a::before { background: var(--violet); }
-.fl-game.n-bplus::before { background: #74b6f2; }
-.va-compte { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.va-accord input { appearance: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 1px 0 0; border-radius: 6px; border: 2px solid var(--encre); background: #fff; cursor: pointer; }
-.va-accord input:checked { background: var(--rose); }
-.va-accord input:checked::after { content: "✓"; color: #fff; font-size: 14px; font-weight: 800; line-height: 1; }
-.va-accord input:focus-visible { outline: 3px solid var(--violet-clair); outline-offset: 2px; }
-.va-accord .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
-.va-aide { padding: 12px 14px; border-radius: 12px; border: 1.5px dashed var(--ligne); color: var(--brume); font-size: 13.5px; }
-.va-aide b { color: var(--blanc); }
-.va-moyennes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.va-moyennes li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--verre); border: 1.5px solid var(--ligne-douce); }
-.va-moyennes b { font-family: var(--fort); font-weight: 800; font-size: 17px; }
-.va-moyennes span { color: var(--terne); font-size: 12px; }
-.va-pourquoi { border-radius: 14px; background: var(--verre); }
-.va-pourquoi > summary { list-style: none; cursor: pointer; }
-.va-pourquoi > summary::-webkit-details-marker { display: none; }
-.va-pourquoi > summary .fm-game { background: none; }
-.va-pourquoi[open] > summary .fm-game { border-left-color: var(--rose); }
-.va-detail { display: grid; gap: 6px; margin: 0; padding: 4px 14px 12px 14px; list-style: none; font-size: 13px; color: var(--brume); }
-.va-detail li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
-.va-barre { grid-column: 1 / -1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.va-barre i { display: block; height: 100%; border-radius: 6px; background: var(--degrade); }
-.va-barre.bas i { background: #6b5a70; }
-.va-detail small { color: var(--terne); }
-.va-detail .va-travail { grid-template-columns: 1fr; color: #ffe08a; }
-.fm-message p { margin: 0; }
-.va-riot { display: grid; gap: 6px; margin: 14px 0 6px; font-weight: 700; }
-.va-riot-champ { width: 100%; max-width: 340px; padding: 11px 14px; border-radius: 12px; border: 2px solid var(--ligne); background: rgba(255, 255, 255, 0.06); color: var(--blanc); font: inherit; font-weight: 600; }
-.va-riot-champ:focus-visible { outline: 3px solid var(--violet-clair); outline-offset: 2px; border-color: var(--rose); }
-.va-riot-champ::placeholder { color: var(--terne); }
-.va-verifier { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; }
-.va-etapes.va-etapes-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 30px; margin-top: 16px; }
-.va-etapes-2 .va-etape { padding: 38px 16px 16px; }
-@media (max-width: 900px) { .va-compte { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 560px) { .va-etapes.va-etapes-2 { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 520px) { .va-detail li { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 420px) { .va-moyennes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-</style>
+<script src="/js/valorant-renvoi.js"></script>
+<noscript><meta http-equiv="refresh" content="0; url=/#valorant"></noscript>
+<style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #12070f; color: #fff0f7; font: 700 17px/1.5 system-ui, sans-serif; } a { color: #ff8fcb; }</style>
 </head>
-<body class="mentions">
-<canvas id="ciel" aria-hidden="true"></canvas>
-<div class="grain" aria-hidden="true"></div>
-
-<header class="entete" id="entete">
-  <a class="logo" href="/" aria-label="Barhaw, retour au site">
-    <img src="/img/chopper-visage.jpg" alt="" width="36" height="36">
-    <span>BARHAW</span>
-  </a>
-  <div class="entete-droite">
-    <a class="btn btn-contour btn-petit" href="/#faille">← La Faille (LoL)</a>
-  </div>
-</header>
-
-<main id="contenu">
-  <div class="entete-section">
-    <p class="surtitre revele">VALORANT</p>
-    <h1 class="titre-section revele">Valorant des <span class="degrade">potes.</span></h1>
-    <p class="sous revele">Le même défi que La Faille, pour VALORANT. Tu relies ton compte, un admin valide. Chacune de tes games reçoit une note de S+ à D selon le rôle de ton agent, les 10 meilleures de la semaine comptent, et le podium tombe le lundi. C'est un défi entre potes, sans MMR et sans rang.</p>
-  </div>
-
-  <!-- 1. ton compte : relier (avec l'accord), ta semaine, retirer -->
-  <section class="va-partie" aria-labelledby="va-relier">
-    <h2 id="va-relier">Ton compte</h2>
-    <p>Personne n'est dans le défi sans l'avoir voulu. Barhaw ne voit jamais ton mot de passe, et ton Riot ID n'est montré qu'à toi (et à l'admin qui valide ta demande).</p>
-    <div class="va-compte">
-      <div class="carte faille-moi revele" id="va-moi" aria-live="polite"><p class="note">Chargement…</p></div>
-      <ol class="va-etapes va-etapes-2 revele" aria-label="Comment relier ton compte">
-        <li class="carte va-etape">
-          <h3>Connecte-toi avec Discord</h3>
-          <p>C'est ton pseudo Discord qui apparaîtra dans le défi, jamais ton Riot ID.</p>
-        </li>
-        <li class="carte va-etape">
-          <h3>L'accord et ton Riot ID</h3>
-          <p>Tu coches la case, tu tapes ton Riot ID avec le # (<b>Pseudo#EUW</b>), et tu envoies.</p>
-        </li>
-        <li class="carte va-etape">
-          <h3>Un admin valide</h3>
-          <p>Il reçoit ta demande sur Discord et l'accepte s'il sait que c'est bien ton compte. Personne ne peut relier le compte d'un autre.</p>
-        </li>
-        <li class="carte va-etape">
-          <h3>C'est relié</h3>
-          <p>Tes prochaines compétitions, non classées et Swiftplay sont notées toutes seules, 5 à 15 minutes après la fin.</p>
-        </li>
-      </ol>
-    </div>
-  </section>
-
-  <!-- 2. la game de la semaine -->
-  <section class="va-partie" aria-labelledby="va-une-titre">
-    <h2 id="va-une-titre">La game de la semaine</h2>
-    <p>La meilleure note de la semaine, en grand, avec ce qui l'explique.</p>
-    <div class="carte faille-une va-une revele" id="va-une"></div>
-  </section>
-
-  <!-- 3. le classement de la semaine et les titres -->
-  <section class="va-partie" aria-labelledby="va-podium-titre">
-    <h2 id="va-podium-titre">Le podium de la semaine et les titres</h2>
-    <p>Les 10 meilleures games de chacun comptent. Remise à zéro le lundi à 0 h ; le premier reçoit le rôle « Carry de la semaine » sur le Discord.</p>
-    <div class="faille-grille">
-      <div class="carte faille-podium revele" id="va-podium"></div>
-      <div class="faille-cote">
-        <div class="carte faille-regles revele" id="va-regles"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4. les dernières games -->
-  <section class="va-partie" aria-labelledby="va-games">
-    <h2 id="va-games">Les dernières games</h2>
-    <p>Chaque game en carte : l'agent, la note en tampon, le score de la map, et les raisons de la note.</p>
-    <div id="va-fil" class="revele"></div>
-  </section>
-
-  <!-- 5. la note selon le rôle -->
-  <section class="va-partie" aria-labelledby="va-roles">
-    <h2 id="va-roles">La note, selon le rôle de l'agent</h2>
-    <p>Chaque stat est comparée à ce qu'on attend d'une bonne game de ce rôle, par round. Les kills ne comptent que dans l'ACS et les first bloods : jamais plus d'un tiers de la note. Une stat que la partie ne donne pas est simplement laissée de côté.</p>
-    <ul class="va-roles">
-      <li class="carte va-role revele"><h3>Duelliste</h3><p>Ouvrir les rounds et gagner les duels.</p><ul><li>ACS</li><li>first bloods</li><li>rounds utiles</li></ul></li>
-      <li class="carte va-role revele"><h3>Initiateur</h3><p>Préparer les entrées de l'équipe.</p><ul><li>rounds utiles (kill, assist, survie ou échange)</li><li>assists</li><li>ACS</li></ul></li>
-      <li class="carte va-role revele"><h3>Contrôleur</h3><p>Tenir la map pour l'équipe.</p><ul><li>rounds utiles</li><li>ACS et assists</li><li>survie</li></ul></li>
-      <li class="carte va-role revele"><h3>Sentinelle</h3><p>Tenir les sites et les plants.</p><ul><li>rounds utiles et survie</li><li>ACS</li><li>plants et désamorçages</li></ul></li>
-    </ul>
-  </section>
-
-  <!-- 6. ce qu'on fait, ce qu'on ne fait pas -->
-  <section class="va-partie" aria-labelledby="va-donnees">
-    <h2 id="va-donnees">Tes données, et ce qu'on ne fait pas</h2>
-    <div class="va-regles">
-      <div class="carte revele">
-        <h3>Ce que Barhaw garde</h3>
-        <ul>
-          <li>Ton pseudo Discord et le lien avec ton compte Riot, seulement si tu l'as demandé toi-même et qu'un admin l'a validé.</li>
-          <li>Pour chacune de tes games des deux dernières semaines : l'agent, la map, le score, ton K/D/A et les quelques stats qui donnent la note.</li>
-          <li><strong>« Retirer mon compte »</strong> efface tout, tout de suite.</li>
-          <li>Sur le site et le Discord, tu apparais avec ton pseudo Discord. Ton Riot ID n'est montré qu'à toi.</li>
-          <li>Une demande pas encore validée disparaît au bout de 7 jours ; tu peux l'annuler avant.</li>
-        </ul>
-      </div>
-      <div class="carte revele">
-        <h3>Ce qu'on ne fait pas</h3>
-        <ul>
-          <li>Pas de MMR, pas d'Elo, pas de rang : seulement des notes de games, entre potes.</li>
-          <li>Jamais les stats d'un adversaire ni d'un joueur non relié. Seuls les membres reliés apparaissent.</li>
-          <li>Rien en direct pendant une partie : la note arrive après la fin.</li>
-          <li>Pas de paris, même pour du faux argent.</li>
-          <li>Pas les parties personnalisées, ni les joueurs que le jeu cache.</li>
-        </ul>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer class="pied">
-  <a class="logo" href="/"><img src="/img/chopper-visage.jpg" alt="" width="36" height="36" loading="lazy"><span>BARHAW</span></a>
-  <p class="pied-liens"><a href="/">← Retour au site</a><a href="/mentions">Mentions</a></p>
-  <p class="pied-petit">Valorant des potes a été créé dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games. Riot Games ne soutient ni ne parraine ce projet. VALORANT et Riot Games sont des marques de Riot Games, Inc. Les icônes des agents sont celles de Riot Games (via valorant-api.com). Les données des games viennent de l'API non officielle de HenrikDev.</p>
-</footer>
-</body>
+<body><p><a href="/#valorant">Le Spike des potes</a></p></body>
 </html>
