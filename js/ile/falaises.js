@@ -1,6 +1,7 @@
 // LES FALAISES : des pans de roche et des blocs taillés dans une vraie matière (outils/ile/rochers.py), posés là où l'île est raide,
 // autour de la cascade et dans la rivière. Trois finesses selon la distance ; la roche se lit de trois côtés, comme celle du sol.
 import { THREE, borne } from "./outils.js"; import { hasard } from "./plantes.js";
+import { GRANDE, TERRE } from "./etendue.js"; import { VOLCAN, uBraise } from "./volcan.js";
 
 export async function chargerRochers(adresse) {
   const rep = await fetch(adresse); if (!rep.ok) throw new Error("rochers introuvables"); const T = await new Response(rep.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), n = new DataView(T).getUint32(0, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(T, 4, n))), o = 4 + n;
@@ -37,18 +38,18 @@ export function creerFalaises(carte, moules, mat, lumiere, Q) {
     for (const [x, z, t] of [[3.6, 26.4, 0.62], [7.4, 26.2, 0.55], [5.6, 28.0, 0.36], [8.7, 28.6, 0.60], [4.7, 29.4, 0.52], [6.5, 26.9, 0.26]]) { const k = blocs[Math.floor(r() * 3)]; poser(k, x, carte.hauteur(x, z) + 0.12, z, t, r(6.28), 0, 0, 0.9, t * 0.8, { corps: t > 0.36 }); }
   }
   // ---------- partout où l'île est raide
-  for (let gx = -152; gx <= 152; gx += 2.9) for (let gz = -132; gz <= 60; gz += 2.9) {
+  for (let gx = TERRE[0] + 4; gx <= TERRE[1] - 4; gx += 2.9) for (let gz = GRANDE ? TERRE[2] : -132; gz <= 60; gz += 2.9) {
     const x = gx + r(-1.3, 1.3), z = gz + r(-1.3, 1.3), y = carte.hauteur(x, z), u = r(), w = r(); if (y < 0.8 || (B && Math.hypot(x - B.x, z - B.z + 4) < 15)) continue; carte.normale(x, z, o, 1.5); const raide = Math.sqrt(1 - o.y * o.y) / o.y; if (raide < 0.80 || carte.nature(x, z, 0) > 0.04) continue; let pres = false; for (const l of Object.values(carte.lieux)) if (Math.hypot(x - l.x, z - l.z) < l.r * 0.95) pres = true; if (pres) continue;
     const l = Math.hypot(o.x, o.z), nx = o.x / l, nz = o.z / l, chute = carte.hauteur(x - nx * 3, z - nz * 3) - carte.hauteur(x + nx * 3, z + nz * 3), s = borne(chute / 7.6, 0.34, 1.12) * (0.78 + 0.4 * u); if (!seul(x, y, z, s * 1.35)) continue; const k = pans[Math.floor(w * pans.length)]; adosser(x, y - 0.25 * s, z, s, k, nx, nz, (1.5708 - Math.atan(raide)) * 0.72, s * 1.35);
     // et ce qui en est tombé, plus bas
     if (u > 0.55) for (let i = 0; i < 2; i++) { const R = 3 + r(0, 4), a = r(-0.7, 0.7), bx = x + (nx * Math.cos(a) - nz * Math.sin(a)) * R, bz = z + (nz * Math.cos(a) + nx * Math.sin(a)) * R, by = carte.hauteur(bx, bz), t = r(0.25, 0.8); carte.normale(bx, bz, o, 1); if (o.y < 0.80 || by < 0.6 || carte.nature(bx, bz, 0) > 0.04 || !seul(bx, by, bz, t)) continue; const kb = blocs[Math.floor(r() * 3)]; poser(kb, bx, by + moules[kb].demi[1] * t * 0.35, bz, t, r(6.28), r(-0.3, 0.3), r(-0.3, 0.3), r(0.8, 1.1), t, { corps: t > 0.36 }); }
   }
   // ---------- la roche
-  const U = { tMatC: { value: mat.couleur }, tMatR: { value: mat.relief }, uChute: { value: new THREE.Vector4(C?.x ?? 0, C?.z ?? 0, C?.y ?? -99, C ? 1 : 0) } }, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = "falaise";
+  const U = { tMatC: { value: mat.couleur }, tMatR: { value: mat.relief }, uChute: { value: new THREE.Vector4(C?.x ?? 0, C?.z ?? 0, C?.y ?? -99, C ? 1 : 0) }, ...(VOLCAN ? { uBraise } : {}) }, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = "falaise";
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 usure; varying vec3 vMonde, vNm; varying vec2 vUs;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMonde = (instanceMatrix * vec4(position, 1.0)).xyz; vNm = normalize(mat3(instanceMatrix) * (normal / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)))); vUs = usure;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */`#include <common>
-      varying vec3 vMonde, vNm; varying vec2 vUs; uniform highp sampler2DArray tMatC, tMatR; uniform vec4 uChute; vec3 nR; float creuxR = 1.0;
+      varying vec3 vMonde, vNm; varying vec2 vUs; uniform highp sampler2DArray tMatC, tMatR; uniform vec4 uChute; vec3 nR; float creuxR = 1.0; ${VOLCAN}
       float hz(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float bz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hz(i), hz(i + vec2(1, 0)), f.x), mix(hz(i + vec2(0, 1)), hz(i + vec2(1, 1)), f.x), f.y); }
       void trois(float k, float e, vec3 w, out vec4 c, out vec4 r, out vec3 n) { vec3 q = vMonde / e; vec4 a1 = texture(tMatR, vec3(q.zy, k)), b1 = texture(tMatR, vec3(q.xz, k)), c1 = texture(tMatR, vec3(q.xy, k)); c = texture(tMatC, vec3(q.zy, k)) * w.x + texture(tMatC, vec3(q.xz, k)) * w.y + texture(tMatC, vec3(q.xy, k)) * w.z; r = a1 * w.x + b1 * w.y + c1 * w.z; vec2 a = a1.xy * 2.0 - 1.0, b = b1.xy * 2.0 - 1.0, d = c1.xy * 2.0 - 1.0; n = vec3(0.0, a.y, a.x) * w.x + vec3(b.x, 0.0, b.y) * w.y + vec3(d.xy, 0.0) * w.z; }`)
       .replace("#include <map_fragment>", /* glsl */`
@@ -59,9 +60,10 @@ export function creerFalaises(carte, moules, mat, lumiere, Q) {
       float mousse = smoothstep(0.50, 0.78, nn_.y + (g2 - 0.5) * 0.34 + (0.5 - vUs.y) * 0.5) * smoothstep(1.6, 4.0, y), licheni = smoothstep(0.60, 0.74, bz(vMonde.xz * 1.9 + y * 1.3) * 0.7 + bz(vMonde.xz * 5.1 + y * 4.0) * 0.3) * 0.35; al = mix(al, al * vec3(0.92, 0.98, 0.68) + vec3(0.012, 0.014, 0.0), licheni);
       if (mousse > 0.01) { vec4 ch, rh; vec3 nh; trois(1.0, 1.6, w_, ch, rh, nh); float t = smoothstep(0.35, 0.65, mousse + (rh.z - r_.z) * 0.6); al = mix(al, ch.rgb * mix(0.72, 1.0, g1), t); ru = mix(ru, ch.a, t); n1_ = mix(n1_, nh * 0.8, t); }
       float loin = smoothstep(18.0, 120.0, dV); al *= mix(0.86, 1.14, g3) * mix(1.0, mix(0.82, 1.16, g1), 0.5 + 0.5 * loin);
-      float emb = uChute.w * smoothstep(5.5, 1.8, length(vMonde.xz - uChute.xy - vec2(0.0, 1.0)) + (g2 - 0.5) * 2.0) * step(y, uChute.z + 0.8), hum = clamp(max(smoothstep(0.62, 0.05, y - uNiveau + (g2 - 0.5) * 0.25), emb) + uMouille * 0.8, 0.0, 1.0); al *= mix(1.0, 0.50, hum); ru = mix(ru, max(0.14, ru * 0.32), hum);
+      ${VOLCAN ? "noircir(vMonde, nn_, g1 * 0.55 + g3 * 0.45, r_.w, al, ru); float haut_ = y + sec(vMonde.xz) * 90.0;" : "float haut_ = y;"}
+      float emb = uChute.w * smoothstep(5.5, 1.8, length(vMonde.xz - uChute.xy - vec2(0.0, 1.0)) + (g2 - 0.5) * 2.0) * step(y, uChute.z + 0.8), hum = clamp(max(smoothstep(0.62, 0.05, haut_ - uNiveau + (g2 - 0.5) * 0.25), emb) + uMouille * 0.8, 0.0, 1.0); al *= mix(1.0, 0.50, hum); ru = mix(ru, max(0.14, ru * 0.32), hum);
       creuxR = mix(r_.w, 1.0, loin * 0.6) * mix(0.35, 1.0, vUs.x); nR = normalize(nn_ + n1_ * 1.15 + n2_ * 0.55 * pres); diffuseColor.rgb = al;`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(ru, 0.04, 1.0);").replace("#include <normal_fragment_maps>", "normal = normalize((viewMatrix * vec4(nR, 0.0)).xyz); nonPerturbedNormal = normalize((viewMatrix * vec4(nn_, 0.0)).xyz);")
+      .replace("#include <emissivemap_fragment>", VOLCAN ? "totalEmissiveRadiance += lueurVolcan;" : "").replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(ru, 0.04, 1.0);").replace("#include <normal_fragment_maps>", "normal = normalize((viewMatrix * vec4(nR, 0.0)).xyz); nonPerturbedNormal = normalize((viewMatrix * vec4(nn_, 0.0)).xyz);")
       .replace("#include <lights_physical_fragment>", "#undef OCCLUSION\n#define OCCLUSION creuxR\n#include <lights_physical_fragment>");
   }; m.customProgramCacheKey = () => "falaise"; lumiere.habiller(m);
   const groupe = new THREE.Group(); groupe.name = "falaises"; const n = moules.map((_, k) => L.filter((e) => e.k === k).length), mailles = moules.map((M_, k) => M_.lods.map((g) => { const i = new THREE.InstancedMesh(g, m, Math.max(1, n[k])); Object.assign(i, { castShadow: true, receiveShadow: true, frustumCulled: false, count: 0, name: `roche ${k}` }); groupe.add(i); return i; }));

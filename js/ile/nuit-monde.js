@@ -23,8 +23,10 @@ export function creerMonde(toile, { q, taille, p = 0, brouillon = "" }, dire) {
       if (m.monde !== undefined) n.monde = Math.min(320, m.monde); if (m.live !== undefined) j.enLive = m.live; if (m.son !== undefined) sonore = m.son;
     }; avant.forEach(faire); n.sauter(vers);
     // chaque image, au pas de l'écran ; après un saut, on prévient la page quand la lumière est posée
-    const tour = (t) => { IMAGE(tour); if (j.arrete || !j.cadence.oui(t)) return; j.image_(t); if (saut && --saut === 0) dire({ arrive: true }); }; IMAGE(tour);
-    dire({ k: 1, pret: true }); setTimeout(() => { if (j.ips < 21) { j.arrete = true; dire({ lent: true }); } }, 9000);
+    // la machine suit-elle ? on compte neuf secondes d'images qui se suivent ; un onglet caché, que le navigateur endort, ne compte pas
+    let actif = 0, images = 0, der = 0; const juger = (t) => { const d = t - der; der = t; if (actif > 9000 || !(d > 0 && d < 260)) return; actif += d; images++; if (actif > 9000 && images / actif * 1000 < 21) { j.arrete = true; dire({ lent: true }); } };
+    const tour = (t) => { IMAGE(tour); if (j.arrete || !j.cadence.oui(t)) return; j.image_(t); juger(t); if (saut && --saut === 0) dire({ arrive: true }); }; IMAGE(tour);
+    dire({ k: 1, pret: true });
   })();
   return M;
 }

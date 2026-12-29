@@ -52,6 +52,8 @@ export class Monde {
   }
   oter(b) { b.vie = false; if (b.g) b.g.casse = true; }
   ecrouler(g) { const vu = this.vu = (this.vu || 0) + 1, P = []; for (const b of g.blocs) if (b.vie && b.ancre) { b.vu = vu; P.push(b); } while (P.length) for (const v of P.pop().v) if (v.vie && v.vu !== vu) { v.vu = vu; P.push(v); } const t = []; for (const b of g.blocs) if (b.vie && b.vu !== vu) { this.oter(b); t.push(b); } return t; }
+  // un cylindre qui change de place (une barque qu'on échoue ailleurs)
+  bougerRond(r, x, y, z) { this._cases(r, (c) => { const l = this.R.get(c), i = l ? l.indexOf(r) : -1; if (i >= 0) l.splice(i, 1); }); r.x = x; r.y = y; r.z = z; this._cases(r, (c) => { let l = this.R.get(c); if (!l) this.R.set(c, l = []); l.push(r); }); }
   ronds_(x, z, R) { const l = [], vu = this.vu = (this.vu || 0) + 1; for (let i = Math.floor((x - R) / MAILLE); i <= Math.floor((x + R) / MAILLE); i++) for (let k = Math.floor((z - R) / MAILLE); k <= Math.floor((z + R) / MAILLE); k++) for (const r of this.R.get(clef(i, k)) || []) if (r.vie && r.vu !== vu) { r.vu = vu; if (Math.hypot(r.x - x, r.z - z) < R + r.r) l.push(r); } return l; }
   reparer() { for (const b of this.blocs) { b.vie = true; b.pv = b.pv0; b.feu = 0; } for (const r of this.ronds) { r.vie = true; r.pv = r.pv0; } for (const g of this.groupes) g.casse = false; }
 }
