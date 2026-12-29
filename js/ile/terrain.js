@@ -1,5 +1,5 @@
 // LE SOL DE L'ÎLE : sable, herbe, terre, roche, galets et feuilles mortes, mélangés selon la pente, l'eau et les sentiers.
-import { THREE, GRAIN } from "./outils.js";
+import { THREE, GRAIN } from "./outils.js"; import { VOLCAN, uBraise } from "./volcan.js";
 
 const MATIERES = ["sable", "herbe", "terre", "roche", "galets", "sousbois", "ecorce", "planches", "pierre", "enduit", "tuiles", "chaume", "paves"], LARGEUR = [2.0, 1.6, 2.0, 3.4, 1.6, 1.8];
 export async function lireImage(url) { const r = await fetch(url); if (!r.ok) throw new Error(url); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }), c = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(b.width, b.height) : Object.assign(document.createElement("canvas"), { width: b.width, height: b.height }), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, b.width, b.height); b.close?.(); return d; }
@@ -24,13 +24,14 @@ export function creerTerrain(carte, mat, lumiere, { aniso = 8 } = {}) {
   // le fond de l'eau, très adouci (pour les rouleaux du bord)
   const nf = 256, k = n / nf, fd = new Float32Array(nf * nf), fg = new Float32Array(nf * nf); for (let j = 0; j < nf; j++) for (let i = 0; i < nf; i++) { let s = 0; for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) s += h[(j * k + b) * n + i * k + a]; fd[j * nf + i] = Math.max(-12, Math.min(8, s / k / k)); } for (let t = 0; t < 3; t++) { const [A, B] = t % 2 ? [fg, fd] : [fd, fg]; for (let j = 0; j < nf; j++) for (let i = 0; i < nf; i++) { let s = 0, w = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = Math.max(0, Math.min(nf - 1, i + a)), y = Math.max(0, Math.min(nf - 1, j + b)), q = (2 - Math.abs(a)) * (2 - Math.abs(b)); s += A[y * nf + x] * q; w += q; } B[j * nf + i] = s / w; } }
   const hd = new Uint16Array(nf * nf); for (let i = 0; i < hd.length; i++) hd[i] = D(fg[i]); const tFond = new THREE.DataTexture(hd, nf, nf, THREE.RedFormat, THREE.HalfFloatType); Object.assign(tFond, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1 }); tFond.needsUpdate = true;
-  const U = { tNor: { value: tNor }, tHauteur: { value: tHauteur }, tSol: { value: tSol }, tMatC: { value: mat.couleur }, tMatR: { value: mat.relief }, uCote: { value: L }, uTemps: { value: 0 }, tForet: { value: null } };
+  const U = { tNor: { value: tNor }, tHauteur: { value: tHauteur }, tSol: { value: tSol }, tMatC: { value: mat.couleur }, tMatR: { value: mat.relief }, uCote: { value: L }, uTemps: { value: 0 }, tForet: { value: null }, ...(VOLCAN ? { uBraise } : {}) };
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = "sol";
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vMonde;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMonde = position;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */`#include <common>
 varying vec3 vMonde; uniform sampler2D tNor, tSol, tForet; uniform highp sampler2DArray tMatC, tMatR; uniform float uCote, uTemps; float creuxSol = 1.0, sousEau = 0.0; vec3 nSol; ${CAUSTIQUES}
+${VOLCAN}
 const float LARG[6] = float[6](${LARGEUR.map((v) => v.toFixed(2)).join(", ")});
 float hz(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float bz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hz(i), hz(i + vec2(1, 0)), f.x), mix(hz(i + vec2(0, 1)), hz(i + vec2(1, 1)), f.x), f.y); }
 // deux lectures tournées et décalées : on ne voit plus que la matière se répète
@@ -50,8 +51,10 @@ if (P[3] > 0.004) { // la roche se lit de trois côtés, pour ne pas s'étirer s
 for (int i = 0; i < 6; i++) mx = max(mx, P[i] > 0.004 ? P[i] + R_[i].z * 0.55 : 0.0); for (int i = 0; i < 6; i++) { float w = P[i] > 0.004 ? max(0.0, P[i] + R_[i].z * 0.55 - mx + 0.16) : 0.0; som += w; al += C_[i].rgb * w; ru += C_[i].a * w; re += R_[i] * w; } al /= som; re /= som; ru /= som;
 // les grandes nuances, le sable mouillé, la pluie
 float loin = smoothstep(18.0, 120.0, dV); al *= mix(0.86, 1.14, g3) * mix(1.0, mix(0.82, 1.16, g1), 0.5 + 0.5 * loin); al = mix(al, al * vec3(1.13, 1.02, 0.72), smoothstep(0.45, 0.85, g3) * sp.a * 0.5);
-float hum = clamp(smoothstep(0.62, 0.05, y - uNiveau + (g2 - 0.5) * 0.25) + uMouille * 0.8, 0.0, 1.0); al *= mix(1.0, 0.52, hum); ru = mix(ru, max(0.16, ru * 0.36), hum); float flaque = uMouille * smoothstep(0.55, 0.75, g1 * 0.5 + sp.b * 0.7) * smoothstep(0.06, 0.015, pente); ru = mix(ru, 0.05, flaque); re.xy = mix(re.xy, vec2(0.5), flaque);
-creuxSol = mix(re.w, 1.0, loin * 0.6) * mix(0.62, 1.0, smoothstep(0.62, 0.42, sp.b)) * mix(1.0, 0.7, fo); sousEau = smoothstep(0.05, -0.35, y - uNiveau); diffuseColor.rgb = al;`)
+${VOLCAN ? "noircir(vMonde, nSol, g1 * 0.55 + g3 * 0.45, re.w * 0.6 + re.z * 0.4, al, ru); float haut_ = y + sec(vMonde.xz) * 90.0;" : "float haut_ = y;"}
+float hum = clamp(smoothstep(0.62, 0.05, haut_ - uNiveau + (g2 - 0.5) * 0.25) + uMouille * 0.8, 0.0, 1.0); al *= mix(1.0, 0.52, hum); ru = mix(ru, max(0.16, ru * 0.36), hum); float flaque = uMouille * smoothstep(0.55, 0.75, g1 * 0.5 + sp.b * 0.7) * smoothstep(0.06, 0.015, pente); ru = mix(ru, 0.05, flaque); re.xy = mix(re.xy, vec2(0.5), flaque);
+creuxSol = mix(re.w, 1.0, loin * 0.6) * mix(0.62, 1.0, smoothstep(0.62, 0.42, sp.b)) * mix(1.0, 0.7, fo); sousEau = smoothstep(0.05, -0.35, haut_ - uNiveau); diffuseColor.rgb = al;`)
+      .replace("#include <emissivemap_fragment>", VOLCAN ? "totalEmissiveRadiance += lueurVolcan;" : "")
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(ru, 0.04, 1.0);")
       .replace("#include <normal_fragment_maps>", /* glsl */`{ vec2 q = (re.xy * 2.0 - 1.0) * 1.25 * mix(1.0, 0.35, smoothstep(20.0, 140.0, dV)); vec3 w = normalize(nSol + vec3(q.x, 0.0, q.y) + (P[3] > 0.004 ? vec3(0.0) : vec3(0.0))); normal = normalize((viewMatrix * vec4(w, 0.0)).xyz); nonPerturbedNormal = normalize((viewMatrix * vec4(nSol, 0.0)).xyz); }`)
       .replace("#include <lights_physical_fragment>", "#undef OCCLUSION\n#define OCCLUSION creuxSol\n#include <lights_physical_fragment>")
@@ -59,7 +62,7 @@ creuxSol = mix(re.w, 1.0, loin * 0.6) * mix(0.62, 1.0, smoothstep(0.62, 0.42, sp
   };
   lumiere.habiller(m);
   // le sol en carrés : fins près de nous, plus simples au loin ; une jupe cache les raccords
-  const K = 16, c = n / K, geos = [1, 2, 4].map((s) => { const q = c / s, w = q + 1, idx = []; for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const a = j * w + i; if ((i + j) & 1) idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); else idx.push(a, a + w, a + w + 1, a, a + w + 1, a + 1); } const B = w * w, bord = []; for (let i = 0; i < q; i++) bord.push([i, i + 1]); for (let j = 0; j < q; j++) bord.push([j * w + q, (j + 1) * w + q]); for (let i = q; i > 0; i--) bord.push([q * w + i, q * w + i - 1]); for (let j = q; j > 0; j--) bord.push([j * w, (j - 1) * w]); bord.forEach(([a, b], k) => { const e = B + k * 2; idx.push(a, b, e, b, e + 1, e); }); return { s, q, w, B, bord, idx: new THREE.BufferAttribute(new Uint16Array(idx), 1) }; });
+  const K = n / 64, c = n / K, geos = [1, 2, 4].map((s) => { const q = c / s, w = q + 1, idx = []; for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const a = j * w + i; if ((i + j) & 1) idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); else idx.push(a, a + w, a + w + 1, a, a + w + 1, a + 1); } const B = w * w, bord = []; for (let i = 0; i < q; i++) bord.push([i, i + 1]); for (let j = 0; j < q; j++) bord.push([j * w + q, (j + 1) * w + q]); for (let i = q; i > 0; i--) bord.push([q * w + i, q * w + i - 1]); for (let j = q; j > 0; j--) bord.push([j * w, (j - 1) * w]); bord.forEach(([a, b], k) => { const e = B + k * 2; idx.push(a, b, e, b, e + 1, e); }); return { s, q, w, B, bord, idx: new THREE.BufferAttribute(new Uint16Array(idx), 1) }; });
   const g = new THREE.Group(), carres = []; g.name = "sol";
   for (let cj = 0; cj < K; cj++) for (let ci = 0; ci < K; ci++) {
     let haut = -99, bas = 99; for (let j = 0; j <= c; j++) for (let i = 0; i <= c; i++) { const y = h[Math.min(n - 1, cj * c + j) * n + Math.min(n - 1, ci * c + i)]; if (y > haut) haut = y; if (y < bas) bas = y; } if (haut < -16) continue;

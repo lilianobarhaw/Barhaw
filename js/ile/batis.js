@@ -3,6 +3,7 @@
 import { THREE, borne } from "./outils.js";
 import { MATS, quat, qmul, qrot } from "./monde.js";
 import { hasard } from "./plantes.js";
+import { construireGrande } from "./grands-lieux.js";
 
 const D = Math.PI / 180;
 export class Plan { // on dessine dans le repère du bâtiment ; le plan le pose sur l'île
@@ -92,6 +93,7 @@ export function construire(monde) {
   if (c.chute) F.fruits.push({ x: c.chute.x + 0.2, y: c.chute.bas + 0.40, z: c.chute.z + 1.05 }); // caché derrière la cascade
   if (c.riviere) { const o = [28.2, 49.95], e = [37.6, 49.95], y0 = c.hauteur(...o), y1 = c.hauteur(...e); G((o[0] + e[0]) / 2, 49.95, 0, "pont", (p) => pont(p, e[0] - o[0], y0 - (y0 + y1) / 2, y1 - (y0 + y1) / 2), (y0 + y1) / 2); }
   G(2, 95.5, 0, "jetée", (p) => port(p, monde)); const ph = L.phare; { const P = G(ph.x + 1, ph.z, Math.PI, "phare", phare, ph.y); F.phare = P.lampe; F.fruits.push(P.point(0, 0.4, 0)); } { const P = G(L.ruines.x, L.ruines.z, 0.3, "ruines", ruines, L.ruines.y); F.fruits.push(P.autel); } G(L.pierres.x, L.pierres.z, 0, "cercle", cercle, L.pierres.y); F.fruits.push({ x: L.pierres.x, y: L.pierres.y + 0.75, z: L.pierres.z }); { const P = G(L.sommet.x, L.sommet.z, 0, "arène", arene, L.sommet.y); F.sommet = P.autel; F.fruits.push(P.autel); } { const P = F.camp = G(L.camp.x, L.camp.z, 0.2, "camp", camp, L.camp.y); F.feux.push(P.feu); F.fruits.push(P.point(-7, 5.4, 5.4)); }
+  if (c.grande) construireGrande(monde, F, Plan);
   return F;
 }
 

@@ -4,7 +4,7 @@ import { THREE, Passe, image, GRAIN, borne } from "./outils.js";
 import { VOLUME } from "./nuages.js";
 
 const C = THREE.ShaderChunk;
-export const VOX = { n: [128, 40, 128], pas: 2.25, o: [-144, -7, -144] }, SONDES = [72, 16, 72];
+import { VOX, SONDES, OMBRE_LOIN } from "./etendue.js"; export { VOX };
 const T = VOX.n.map((v) => v * VOX.pas), v3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(", ")})`;
 
 export const OMBRES = /* glsl */`
@@ -72,8 +72,8 @@ const VIDE = () => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 
 
 export function creerLumiere(atmo, nuages, { ombre = 2048 } = {}) {
   const groupe = new THREE.Group();
-  const R = [15, 54, 176], PROF = 420, casc = R.map((r) => {
-    const l = new THREE.DirectionalLight(); l.castShadow = true; const s = l.shadow; s.mapSize.set(ombre, ombre); Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: PROF }); s.camera.updateProjectionMatrix(); s.autoUpdate = false; s.needsUpdate = true;
+  const R = [15, 54, OMBRE_LOIN.r], PROF = 420, casc = R.map((r, i) => {
+    const l = new THREE.DirectionalLight(); l.castShadow = true; const s = l.shadow; s.mapSize.set(ombre, ombre); Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: i === 2 ? OMBRE_LOIN.prof : PROF }); s.camera.updateProjectionMatrix(); s.autoUpdate = false; s.needsUpdate = true;
     const d = new THREE.DepthTexture(ombre, ombre, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
     s.map = new THREE.WebGLRenderTarget(ombre, ombre, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: d }); s.map.texture.name = "ombre"; groupe.add(l, l.target); return l;
   }), soleil = casc[0]; // la première lampe éclaire ; les deux autres ne servent qu'aux ombres plus lointaines
@@ -117,9 +117,9 @@ export function creerLumiere(atmo, nuages, { ombre = 2048 } = {}) {
       camera.getWorldDirection(av);
       casc.forEach((l, i) => {
         if (i === 2 && !forcer && image_ % 24) return; if (i === 1 && image_ % 2 && !forcer) return;
-        if (i < 2) c.copy(camera.position).addScaledVector(av, R[i] * 0.62); else c.set(0, 12, 0);
+        if (i < 2) c.copy(camera.position).addScaledVector(av, R[i] * 0.62); else c.set(...OMBRE_LOIN.c);
         mv.lookAt(s, d.set(0, 0, 0), haut); const m = mv.elements, px = c.x * m[0] + c.y * m[1] + c.z * m[2], py = c.x * m[4] + c.y * m[5] + c.z * m[6], pas = 2 * R[i] / ombre, dx = Math.round(px / pas) * pas - px, dy = Math.round(py / pas) * pas - py;
-        c.x += m[0] * dx + m[4] * dy; c.y += m[1] * dx + m[5] * dy; c.z += m[2] * dx + m[6] * dy; l.target.position.copy(c); l.position.copy(c).addScaledVector(s, PROF * 0.55); l.updateMatrixWorld(); l.target.updateMatrixWorld(); l.shadow.needsUpdate = true; l.shadow.updateMatrices(l); const o = l.shadow.camera; U.uOmbreM.value[i].copy(bias).multiply(o.projectionMatrix).multiply(o.matrixWorldInverse);
+        c.x += m[0] * dx + m[4] * dy; c.y += m[1] * dx + m[5] * dy; c.z += m[2] * dx + m[6] * dy; l.target.position.copy(c); l.position.copy(c).addScaledVector(s, (i === 2 ? OMBRE_LOIN.prof : PROF) * 0.55); l.updateMatrixWorld(); l.target.updateMatrixWorld(); l.shadow.needsUpdate = true; l.shadow.updateMatrices(l); const o = l.shadow.camera; U.uOmbreM.value[i].copy(bias).multiply(o.projectionMatrix).multiply(o.matrixWorldInverse);
       });
       forcer = false; image_++;
     },

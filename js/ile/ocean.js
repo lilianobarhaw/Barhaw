@@ -2,7 +2,7 @@
 // Trois familles de vagues (longues, moyennes, courtes), l'écume là où elles se cassent, puis l'eau elle-même : transparente et
 // turquoise au bord, bleue au large, avec les reflets, la lumière dans les crêtes et le fond qu'on voit à travers.
 import { THREE, Passe, image, Double, GRAIN } from "./outils.js";
-import { VOLUME } from "./nuages.js";
+import { VOLUME } from "./nuages.js"; import { CRATERE } from "./etendue.js";
 
 const N = 256, L = [230, 51, 11.3], COUPE = [0.0001, (2 * Math.PI / 51) * 6, (2 * Math.PI / 11.3) * 6, 9999];
 const COMMUN = /* glsl */`precision highp float; const float PI = 3.14159265359, G = 9.81; const int N = ${N}; const float LON[3] = float[3](${L.map((v) => v.toFixed(3)).join(", ")}); const float KC[4] = float[4](${COUPE.map((v) => v.toFixed(5)).join(", ")});
@@ -81,7 +81,7 @@ vec4 miroir(vec3 p, vec3 r, float j) { // on suit le reflet dans l'image déjà 
   vec3 a = (uVue * vec4(p, 1.0)).xyz, d = normalize((uVue * vec4(r, 0.0)).xyz); float t = 0.25 + j * 0.5, pas = 0.55; for (int i = 0; i < 26; i++) { vec3 q = a + d * t; if (q.z > -0.05) break; vec4 c = uProj * vec4(q, 1.0); vec2 u = c.xy / c.w * 0.5 + 0.5; if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) break; float z = textureLod(tLoin, u, 0.0).r, e = -q.z - z;
     if (e > 0.0 && e < pas * 1.8 + 0.6 && z < 4000.0) { float x = t - pas, y = t; for (int k = 0; k < 5; k++) { float m = (x + y) * 0.5; vec3 w = a + d * m; vec4 v = uProj * vec4(w, 1.0); vec2 s = v.xy / v.w * 0.5 + 0.5; if (-w.z > textureLod(tLoin, s, 0.0).r) { y = m; u = s; } else x = m; } vec2 b = smoothstep(vec2(0.0), vec2(0.09), u) * smoothstep(vec2(1.0), vec2(0.91), u); return vec4(min(textureLod(tScene, u, 0.0).rgb, vec3(24.0)), b.x * b.y); }
     pas *= 1.19; t += pas; } return vec4(0.0); }
-void main() {
+void main() {${CRATERE ? ` if (length(vM.xz - vec2(${CRATERE.x.toFixed(1)}, ${CRATERE.z.toFixed(1)})) < ${CRATERE.r.toFixed(1)}) discard;` : ""}
   vec2 uv = gl_FragCoord.xy / uEcran; vec3 V = uOeil - vM; float dist = length(V); V /= dist; float prof = vProf, ka = smoothstep(0.1, 11.0, prof), kb = smoothstep(0.0, 2.6, prof), kc = smoothstep(-0.05, 0.5, prof);
   vec4 p0 = texture(tP0, vP / uL0) * ka, p1 = texture(tP1, vP / uL1) * kb, p2 = texture(tP2, vP / uL2) * kc; float f1 = 1.0 - smoothstep(180.0, 900.0, dist), f2 = 1.0 - smoothstep(24.0, 150.0, dist); vec4 P = p0 + p1 * mix(0.35, 1.0, f1) + p2 * mix(0.16, 1.0, f2);
   vec2 s = P.xy / (1.0 + clamp(P.zw, vec2(-0.55), vec2(2.0))); vec2 g = vec2(0.0); if (prof < 5.0 && dist < 160.0) { float e = 0.22, r0 = rouleau(vP, prof).x; g = vec2(rouleau(vP + vec2(e, 0.0), uNiveau - sol(vP + vec2(e, 0.0))).x - r0, rouleau(vP + vec2(0.0, e), uNiveau - sol(vP + vec2(0.0, e))).x - r0) / e; } s += g;
