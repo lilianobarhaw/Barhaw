@@ -42,6 +42,7 @@ export async function creerNuit(jeu, { reduit = false } = {}) {
   // ---------- l'aube : quelques pirates se battent sur la plage, au loin
   let lutte = null; const F = ["feu", "foudre", "magma", "lumiere", "tenebres", "feu"], ARENE = [[61, 105], [66, 101], [71, 103], [69, 96], [77, 97], [64, 108]];
   function battre(dt, t, oui) {
+    if (jeu.fluide) jeu.fluide.dissipe = oui ? 1.1 : 0; // au loin, à contre-jour : la fumée ne doit pas cacher le soleil
     if (!oui) { if (lutte) { for (const p of lutte.l) p.liberer(); jeu.pirates.length = 0; lutte = null; } return; }
     if (!lutte) { lutte = { t: 0.6, l: ARENE.map(([x, z], i) => { const p = new Combattant(jeu, { nom: "", choix: { ...pirateAuHasard(40 + i * 5.3), compagnon: null } }); p.placer(x, jeu.monde.sol(x, z, 40, 0.4), z, al(0, 6)); p.sol = true; p.fruit = F[i]; p.but = [x, z]; p.vise = 0; p.siege = 0; jeu.pirates.push(p); return p; }) }; }
     lutte.t -= dt; for (const p of lutte.l) { const dx = p.but[0] - p.x, dz = p.but[1] - p.z, d = Math.hypot(dx, dz), v = d > 0.4 ? 5.4 : 0; if (d < 0.5 && Math.random() < dt * 0.6) { const [a, b] = ARENE[Math.floor(Math.random() * ARENE.length)]; p.but = [a + al(-2, 3), b + al(-2, 2)]; } p.vx = d > 0.4 ? dx / d * v : 0; p.vz = d > 0.4 ? dz / d * v : 0; p.x += p.vx * dt; p.z += p.vz * dt; p.y = jeu.monde.sol(p.x, p.z, p.y + 0.6, 0.5); p.sol = true; const e = p.ennemi || p; p.vise = Math.atan2(e.x - p.x, e.z - p.z); p.dessiner(dt, t, 0); }

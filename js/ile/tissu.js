@@ -61,7 +61,8 @@ class Cape {
   // un pas de calcul ; f : où en est l'image (0 à 1), n : en combien de pas, dx dy dz : ce que le corps a avancé pendant ce pas
   pas(h, t, jeu, vent, f, n_, tours, dx, dy, dz, frein, eau = -99, loin = 0) {
     const { x, a, ep, em, p, oeufs: E, boudins: C, nb } = this, k = p.k, rh = h / this.h, vx = dx / h, vy = dy / h, vz = dz / h, mouille = this.eau, S = jeu.veg.U.uSouffles.value; this.h = h; const reste = (1 - f) * n_, rx = dx * reste, ry = dy * reste, rz = dz * reste; // (le corps n'est pas encore arrivé au bout de son image)
-    // 1. le poids, l'air, l'élan
+    // 1. le poids, l'air, l'élan (une explosion née sur lui ne lui retourne pas la cape sur la tête)
+    for (let q = 0; q < 4; q++) { const s = S[q], d = hyp(s.x - p.x, s.y - p.y - 1, s.z - p.z); PRES[q] = 0.12 + 0.88 * Math.min(1, Math.max(0, (d - 1) / 1.8)); }
     const vit = hyp(vx, vy, vz), am = Math.exp(-h * (1.1 + frein * 30)), om = 5 + vit * 1.9, amp = 0.20 * vit + 0.55;
     for (let j = 1; j < NY; j++) for (let i = 0; i < NX; i++) {
       const o = 3 * (j * NX + i), ha = i ? o - 3 : o, hb = i < NX - 1 ? o + 3 : o, va = o - 3 * NX, vb = j < NY - 1 ? o + 3 * NX : o, ux = x[hb] - x[ha], uy = x[hb + 1] - x[ha + 1], uz = x[hb + 2] - x[ha + 2], wx = x[vb] - x[va], wy = x[vb + 1] - x[va + 1], wz = x[vb + 2] - x[va + 2]; let nx = wy * uz - wz * uy, ny = wz * ux - wx * uz, nz = wx * uy - wy * ux; const l = hyp(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
@@ -69,7 +70,7 @@ class Cape {
       if (noye > 0) { const e = Math.exp(-h * 5.5); px *= e; py *= e; pz *= e; ay = 1.6 + 1.2 * Math.sin(t * 1.3 + i * 0.7 + j * 0.5); ax = 1.4 * Math.sin(t * 0.9 + j * 0.6); az = 1.4 * Math.cos(t * 1.1 + i * 0.5); }
       else {
         const onde = Math.sin(om * t - j * 0.62 + this.graine + Math.sin(i * 0.9 + this.graine) * 1.1), onde2 = Math.sin(om * 1.73 * t - j * 0.95 + i * 0.8 + this.graine * 2), rvx = vent[0] - px / h, rvy = (vent[1] - py / h) * 0.38 /* en tombant, elle se gonfle sans se retourner */, rvz = vent[2] - pz / h, rn = rvx * nx + rvy * ny + rvz * nz + amp * (0.65 * onde + 0.45 * onde2) * (0.35 + 0.65 * j / (NY - 1)), c1 = 3.7 * (1 - 0.55 * mouille), c2 = 0.42; ax += nx * rn * c1 + (rvx - nx * rn) * c2; ay += ny * rn * c1 + (rvy - ny * rn) * c2; az += nz * rn * c1 + (rvz - nz * rn) * c2;
-        for (let q = 0; q < 4; q++) { const s = S[q]; if (s.w <= 0.02) continue; const ex = x[o] - s.x, ey = x[o + 1] - s.y, ez = x[o + 2] - s.z, e = hyp(ex, ey, ez), R = 3 + s.w * 4; if (e < R) { const u = s.w * 46 * (1 - e / R) / (e + 0.3); ax += ex * u; ay += ey * u + 4 * s.w; az += ez * u; } }
+        for (let q = 0; q < 4; q++) { const s = S[q]; if (s.w <= 0.02) continue; const ex = x[o] - s.x, ey = x[o + 1] - s.y, ez = x[o + 2] - s.z, e = hyp(ex, ey, ez), R = 3 + s.w * 4; if (e < R) { const u = s.w * 46 * PRES[q] * (1 - e / R) / (e + 0.3); ax += ex * u; ay += ey * u + 4 * s.w * PRES[q]; az += ez * u; } }
       }
       a[o] = x[o]; a[o + 1] = x[o + 1]; a[o + 2] = x[o + 2]; x[o] += px + ax * h * h; x[o + 1] += py + ay * h * h; x[o + 2] += pz + az * h * h;
     }
@@ -110,6 +111,7 @@ void cape(out vec3 P, out vec3 Nn) { vec4 A = lireCape(0, ${NY + 2}), B = lireCa
   else if (fil.z > 0.5) { float a = fil.w * 6.2831853, r = (0.0155 + 0.0030 * sin(fil.x * 74.0)) * B.a; vec3 e = cos(a) * Nn - sin(a) * v; P += e * r - v * 0.004 * B.a; Nn = normalize(e + u * 0.25 * cos(fil.x * 74.0)); }
   if (A.a < 0.5) P = vec3(0.0, -900.0, 0.0); }`;
 
+const PRES = [1, 1, 1, 1];
 export function creerCapes(jeu) {
   const donnees = new Float32Array(LX * RANG * MAX * 4), tex = new THREE.DataTexture(donnees, LX, RANG * MAX, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true; const U = { tCapes: { value: tex } }, places = new Array(MAX).fill(null), g = new THREE.InstancedBufferGeometry();
   { // l'étoffe, le col roulé, et les deux broches

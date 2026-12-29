@@ -8,8 +8,8 @@ import { OMBRES } from "./lumiere.js";
 const COMMUN = "precision highp float; precision highp sampler3D; precision highp sampler2DShadow; in vec2 vUv; out vec4 o;";
 export const QUALITES = {
   legere: { pasEau: 7, nom: "légère", echelle: 0.62, dpr: 1, nuages: 0.34, pasNuages: 26, brume: 0.34, pasBrume: 12, ao: 0.5, ombre: 1024, herbe: 0.35, halo: 5, volumes: 13 },
-  haute: { pasEau: 13, nom: "haute", echelle: 0.85, dpr: 1.25, nuages: 0.5, pasNuages: 40, brume: 0.5, pasBrume: 18, ao: 0.6, ombre: 2048, herbe: 0.7, halo: 6, volumes: 22 },
-  ultra: { pasEau: 20, nom: "ultra", echelle: 1, dpr: 2, nuages: 0.67, pasNuages: 72, brume: 0.5, pasBrume: 28, ao: 1, ombre: 3072, herbe: 1, halo: 6, volumes: 34 },
+  haute: { pasEau: 13, nom: "haute", echelle: 0.85, dpr: 1.25, nuages: 0.5, pasNuages: 40, brume: 0.5, pasBrume: 18, ao: 0.6, ombre: 2048, herbe: 0.7, halo: 6, volumes: 22, fluide: [[72, 48, 72, 8, 12, 34]] },
+  ultra: { pasEau: 20, nom: "ultra", echelle: 1, dpr: 2, nuages: 0.67, pasNuages: 72, brume: 0.5, pasBrume: 28, ao: 1, ombre: 3072, herbe: 1, halo: 6, volumes: 34, fluide: [[96, 64, 96, 8, 14, 52], [72, 48, 72, 8, 12, 36]] }, // fluide : les boîtes où la fumée est calculée (largeur, hauteur, profondeur, tranches par rangée, tours de pression, pas du regard)
 };
 
 export function creerRendu(canvas, Q) {
@@ -110,7 +110,7 @@ export function creerImage(r, { atmo, nuages, lumiere, eau, Q }) {
   const vp = new THREE.Matrix4(), net = new THREE.Matrix4(), v2 = new THREE.Vector2(), noir = new THREE.Color(0, 0, 0), clair = new THREE.Color();
   const I = {
     A, S, Z, Z2, V, bouge1: pT.u.uB1.value, bouge2: pT.u.uB2.value, fin: pFin.u, brume: pB.u, loin: pMele.u, exposition: pExp.u, etoiles: pFond.u.uEtoiles, ciel: pFond.u, get l() { return l; }, get h() { return h; }, get echelle() { return k; },
-    net() { coupe = true; nuages.oublier(); },
+    net() { coupe = true; nuages.oublier(); }, prechauffer() { pSurf.rendre(r, SURF); }, // la surface de l'eau vue de tout près
     taille(larg, haut, dpr, echelle = Q.echelle) {
       k = echelle; L = Math.max(2, Math.round(larg * dpr)); H = Math.max(2, Math.round(haut * dpr)); l = Math.max(2, Math.round(L * echelle)); h = Math.max(2, Math.round(H * echelle)); r.setPixelRatio(1); r.setSize(L, H, false);
       A.setSize(l, h); S.setSize(l, h); VO.setSize(Math.max(2, l >> 1), Math.max(2, h >> 1)); pVol.u.uTV.value.set(VO.width, VO.height); Z.setSize(l, h); Z2.setSize(l, h); const a = Math.round(l * Q.ao), b = Math.round(h * Q.ao); AO0.setSize(a, b); AO.taille(a, b); pAO.u.uTaille.value.set(a, b); pAO2.u.uTaille.value.set(a, b); const c = Math.round(l * Q.brume), d = Math.round(h * Q.brume); B.taille(c, d); pMele.u.uTB.value.set(c, d); T.taille(L, H); pT.u.uTaille.value.set(l, h); pT.u.uTH.value.set(L, H); pFin.u.uTaille.value.set(L, H); nuages.taille(l, h, Q.nuages); for (const x of HA.splice(0)) x.dispose(); for (const x of HB.splice(0)) x.dispose(); let x = L, y = H; for (let i = 0; i < Q.halo; i++) { x = Math.max(2, x >> 1); y = Math.max(2, y >> 1); HA.push(image(x, y, { type: THREE.HalfFloatType })); HB.push(image(x, y)); } V.uTaille.value.set(l, h); eau.u.uEcran.value.set(l, h); I.net();
