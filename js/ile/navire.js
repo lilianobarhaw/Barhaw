@@ -1,6 +1,6 @@
 // LE NAVIRE DE BARHAW : le bateau de la commu, habillé pour le monde du jeu. Du vrai bois sur la coque et le pont, des voiles
 // cousues que le soleil traverse, et l'emblème de la commu sur la grand-voile et sur le drapeau.
-import { THREE } from "./outils.js";
+import { THREE, toile as peindre, dessin as lire } from "./outils.js";
 import { lireModele } from "../monde-modeles.js"; import { triplan } from "./triplan.js";
 
 const LONG = 34, ROSE = "#ff4f9a", VIOLET = "#9b4dff";
@@ -9,7 +9,7 @@ const MATIERES = { bois: [0x8a5a34, 0.82, 0, 1], bois2: [0x9a6a40, 0.82, 0, 1], 
 
 // les toiles, peintes une fois : lés cousus, bandes de ris, usure, les couleurs de l'équipage et l'emblème
 function toile(nom, dessin) {
-  const drap = nom === "drapeau", flamme = nom === "flamme", l = flamme ? 512 : 1024, h = flamme ? 64 : drap ? 640 : 768, cv = document.createElement("canvas"); cv.width = l; cv.height = h; const x = cv.getContext("2d"); let g = nom.length * 131 + 7; const R = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+  const drap = nom === "drapeau", flamme = nom === "flamme", l = flamme ? 512 : 1024, h = flamme ? 64 : drap ? 640 : 768, cv = peindre(l, h), x = cv.getContext("2d"); let g = nom.length * 131 + 7; const R = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
   const coutures = () => { for (let k = 1; k < 8; k++) { const cx = Math.round(k * l / 8); x.fillStyle = "rgba(84,64,42,.42)"; x.fillRect(cx - 2, 0, 3, h); x.fillStyle = "rgba(255,252,240,.32)"; x.fillRect(cx + 3, 0, 2, h); x.fillStyle = "rgba(70,52,34,.5)"; for (let y = 6; y < h; y += 17) x.fillRect(cx + 7, y, 1.6, 8); } for (const p of [0.3, 0.5]) { const y = Math.round(h * p); x.fillStyle = "rgba(120,96,66,.22)"; x.fillRect(0, y - 10, l, 20); x.fillStyle = "rgba(90,68,46,.42)"; x.fillRect(0, y - 10, l, 2); x.fillRect(0, y + 8, l, 2); for (let i = 24; i < l; i += 52) { x.fillStyle = "rgba(60,44,28,.6)"; x.fillRect(i, y - 30, 3, 28); } } x.strokeStyle = "rgba(92,68,44,.65)"; x.lineWidth = 18; x.strokeRect(2, 2, l - 4, h - 4); };
   if (drap || flamme) { const d = x.createLinearGradient(0, 0, l, 0); d.addColorStop(0, drap ? "#0b0b0b" : ROSE); d.addColorStop(1, drap ? "#0b0b0b" : VIOLET); x.fillStyle = d; x.fillRect(0, 0, l, h); }
   else { x.fillStyle = "#e9dec5"; x.fillRect(0, 0, l, h); for (let k = 0; k < 8; k++) { const t = 0.05 * R(); x.fillStyle = `rgba(${R() > 0.5 ? "120,96,66" : "255,250,236"},${t})`; x.fillRect(k * l / 8, 0, l / 8, h); } for (let k = 0; k < 120; k++) { x.fillStyle = `rgba(118,92,60,${0.012 + R() * 0.035})`; x.beginPath(); x.ellipse(R() * l, R() * h, 18 + R() * 110, 12 + R() * 50, R() * 3, 0, 7); x.fill(); } for (let k = 0; k < 40; k++) { const cx = R() * l, y0 = R() * h * 0.4, q = x.createLinearGradient(0, y0, 0, h); q.addColorStop(0, "rgba(98,76,50,.16)"); q.addColorStop(0.4 + R() * 0.5, "rgba(98,76,50,0)"); x.fillStyle = q; x.fillRect(cx, y0, 2 + R() * 9, h); } x.globalAlpha = 0.88; x.fillStyle = ROSE; x.fillRect(0, h - 124, l, 60); x.fillStyle = VIOLET; x.fillRect(0, h - 52, l, 18); x.globalAlpha = 1; coutures(); }
@@ -20,7 +20,7 @@ function toile(nom, dessin) {
 
 export async function creerNavire(jeu, mat, groupe, { racine = "/" } = {}) {
   const L = jeu.lumiere, U = { uT: { value: 0 }, uEch: { value: 1 } }, faites = {}, lumieres = [], { racine: R } = await lireModele(`${racine}modeles/grandline/navire-barhaw.glb`);
-  const dessin = new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `${racine}img/flotte/barhaw.webp`; });
+  const dessin = lire(`${racine}img/flotte/barhaw.webp`).catch(() => null);
   // le bois : ses veines suivent la longueur du navire, son relief accroche la lumière
   const solide = (n) => { const [c, ro, me, part] = MATIERES[n] || [0x806040, 0.85, 0, 0.5], m = new THREE.MeshStandardMaterial({ color: c, roughness: ro, metalness: me, side: THREE.DoubleSide }); if (part > 0) triplan(m, mat, { part, uEch: U.uEch }); return L.habiller(m); };
   // la toile : elle respire, elle flotte, et le soleil passe au travers
