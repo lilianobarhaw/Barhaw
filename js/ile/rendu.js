@@ -15,6 +15,7 @@ export const QUALITES = {
 export function creerRendu(canvas, Q) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: "high-performance" });
   r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.autoClear = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
+  r.debug.checkShaderErrors = new URLSearchParams(location.search).has("essai"); // vérifier chaque programme ralentit le chargement
   return r;
 }
 
@@ -51,7 +52,7 @@ export function creerImage(r, { atmo, nuages, lumiere, eau, Q }) {
       for (int i = 0; i < uPas; i++) { float a = (float(i) + j) / float(uPas), t = D * pow(a, 1.5), pas = max(t - av, 0.0); av = t; vec3 q = uOeil + d * t; float y = max(q.y - uNiveau, 0.0), b = textureLod(tBruit, vec3(q.x, q.y * 1.6, q.z) / 58.0 + vec3(uHeure * 0.021, 0.0, uHeure * 0.012), 0.0).g, den = uDens * (0.24 * exp(-y / 70.0) + 1.5 * exp(-y / 7.5) * smoothstep(0.38, 0.85, b)); float s = ombreSimple(q) * ombreNuage2(q); vec3 S = uCoul * s * ph + uAmb * 0.062; float tr = exp(-den * pas); L += T * S * (1.0 - tr); T *= tr; }
       o = vec4(L, T); }`, { ...lumiere.U, tCiel: atmo.tCiel, tZ: { value: Z2.texture }, tBruit: nuages.U.tBruit, uInv: V.uInv, uOeil: V.uOeil, uCoul: { value: new THREE.Vector3() }, uAmb: { value: new THREE.Vector3() }, uDens: { value: 0.004 }, uHeure: nuages.U.uHeure, uPas: { value: Q.pasBrume } });
   // la hauteur exacte de l'eau au-dessus ou au-dessous de l'œil, et sa pente (un seul point)
-  const SURF = image(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), pSurf = new Passe(`${COMMUN} ${SURFACE} uniform vec3 uOeil; void main() { float h = surfaceEn(uOeil.xz), e = 0.3; o = vec4(h - uOeil.y, (surfaceEn(uOeil.xz + vec2(e, 0.0)) - h) / e, (surfaceEn(uOeil.xz + vec2(0.0, e)) - h) / e, 1.0); }`, { ...Object.fromEntries(["tD0", "tD1", "tD2", "tP0", "tP1", "tP2", "tHauteur", "tFond", "uTemps", "uCote", "uL0", "uL1", "uL2"].map((k) => [k, eau.u[k]])), uNiveau: lumiere.U.uNiveau, uOeil: V.uOeil }); eau.u.tSurf.value = SURF.texture;
+  const SURF = image(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), pSurf = new Passe(`${COMMUN} ${SURFACE} uniform vec3 uOeil; void main() { float h = surfaceEn(uOeil.xz), e = 0.3; o = vec4(h - uOeil.y, (surfaceEn(uOeil.xz + vec2(e, 0.0)) - h) / e, (surfaceEn(uOeil.xz + vec2(0.0, e)) - h) / e, 1.0); }`, { ...Object.fromEntries(["tD0", "tD1", "tD2", "tP0", "tP1", "tP2", "tHauteur", "tFond", "uTemps", "uCote", "uL0", "uL1", "uL2"].map((k) => [k, eau.u[k]])), uNiveau: lumiere.U.uNiveau, uOeil: V.uOeil });
   // la brume posée sur l'image, et l'air qui bleuit le lointain
   const pMele = new Passe(`${COMMUN} ${CIEL} ${GRAIN} uniform sampler2D t, tB, tSurf; uniform float uNiveau, uTemps; uniform highp sampler2D tZ; uniform highp sampler3D tBruit; uniform mat4 uInv; uniform vec3 uOeil; uniform vec2 uTB; uniform float uLoin, uSousEau, uN; uniform vec3 uCoulEau; uniform int uPasEau;
     float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
