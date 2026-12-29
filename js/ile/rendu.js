@@ -9,7 +9,7 @@ const COMMUN = "precision highp float; precision highp sampler3D; precision high
 export const QUALITES = {
   legere: { nom: "légère", echelle: 0.62, dpr: 1, nuages: 0.34, pasNuages: 26, brume: 0.34, pasBrume: 12, ao: 0.5, ombre: 1024, herbe: 0.35, halo: 5, volumes: 13 },
   haute: { nom: "haute", echelle: 0.85, dpr: 1.25, nuages: 0.5, pasNuages: 40, brume: 0.5, pasBrume: 18, ao: 0.6, ombre: 2048, herbe: 0.7, halo: 6, volumes: 22 },
-  ultra: { nom: "ultra", echelle: 1, dpr: 2, nuages: 0.5, pasNuages: 56, brume: 0.5, pasBrume: 24, ao: 1, ombre: 2048, herbe: 1, halo: 6, volumes: 34 },
+  ultra: { nom: "ultra", echelle: 1, dpr: 2, nuages: 0.67, pasNuages: 72, brume: 0.5, pasBrume: 28, ao: 1, ombre: 3072, herbe: 1, halo: 6, volumes: 34 },
 };
 
 export function creerRendu(canvas, Q) {

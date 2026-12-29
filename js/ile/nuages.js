@@ -29,8 +29,8 @@ float densite(vec3 p, float alt, vec2 m, bool fin) {
   vec3 w = vec3(uVent.x, 0.0, uVent.y) * uHeure, q = (p + w + vec3(h * 320.0, 0.0, h * 140.0)) / 2300.0; vec4 n = textureLod(tBruit, q, 0.0);
   float wf = n.g * 0.58 + n.b * 0.28 + n.a * 0.14, base = clamp(rem(n.r, wf - 1.0, 1.0, 0.0, 1.0), 0.0, 1.0), d = clamp(rem(base * prof, 1.0 - m.x * 0.94, 1.0, 0.0, 1.0), 0.0, 1.0);
   if (d <= 0.0 || !fin) return d;
-  vec4 e = textureLod(tBruit, (p + w * 1.4) / 430.0 + vec3(0.0, -uHeure * 0.004, 0.0), 0.0); float ef = e.g * 0.6 + e.b * 0.27 + e.a * 0.13, r = mix(1.0 - ef, ef, clamp(h * 7.0, 0.0, 1.0));
-  return clamp(rem(d, r * 0.50, 1.0, 0.0, 1.0), 0.0, 1.0);
+  vec4 e = textureLod(tBruit, (p + w * 1.4) / 430.0 + vec3(0.0, -uHeure * 0.004, 0.0), 0.0); float ef = e.g * 0.6 + e.b * 0.27 + e.a * 0.13; vec4 e2 = textureLod(tBruit, (p + w * 1.9) / 131.0 + vec3(0.0, -uHeure * 0.011, 0.3), 0.0); ef = mix(ef, e2.g * 0.62 + e2.b * 0.38, 0.26); float r = mix(1.0 - ef, ef, clamp(h * 7.0, 0.0, 1.0)); // les gros choux, puis les petits filaments
+  return clamp(rem(d, r * 0.54, 1.0, 0.0, 1.0), 0.0, 1.0);
 }
 // l'ombre des nuages sur la mer et sur l'île
 float ombreNuages(vec3 p, vec3 s) { vec2 q = p.xz + s.xz / max(s.y, 0.08) * 1050.0; vec2 m = meteo(q); vec4 n = textureLod(tBruit, vec3((q + uVent * uHeure) / 2300.0, 0.36), 0.0); float d = clamp((clamp(n.r * 0.7 + n.g * 0.4, 0.0, 1.0) - (1.0 - m.x * 0.94)) * 2.6, 0.0, 1.0); return mix(1.0, 0.16, smoothstep(0.02, 0.55, d)); }`;
