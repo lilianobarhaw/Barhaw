@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Barhaw</title>
+<meta name="description" content="La commu de LilianoBarhaw. Une visite, c'est une nuit sur l'île.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1016">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/nuit.css">
+</head>
+<body class="charge">
+<a class="saut" href="#phare">Aller au contenu</a>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="vues" aria-hidden="true"></div>
+<div id="voile" aria-hidden="true"></div>
+
+<header id="haut">
+  <a class="nom" href="#large">Barhaw</a>
+  <nav id="ciel" aria-label="La nuit">
+    <svg viewBox="0 0 640 96" aria-hidden="true"><path id="arc" d="M 14 84 Q 320 -26 626 84"/></svg>
+    <ol id="astres"></ol>
+    <span id="astre" aria-hidden="true"></span>
+    <output id="heure" aria-hidden="true">19 h 12</output>
+  </nav>
+  <div class="outils">
+    <button id="carte" aria-expanded="false">La carte</button>
+    <button id="son" aria-pressed="false">Son</button>
+    <a id="moi" href="/api/auth/login">Connexion Discord</a>
+  </div>
+</header>
+
+<main>
+  <section class="lieu" id="large" data-p="0">
+    <div class="texte">
+      <h1 class="cache">Barhaw</h1>
+      <p class="intro">La commu de LilianoBarhaw. Ici, une visite dure une nuit : le soleil se couche, descends à terre.</p>
+      <p class="suite"><a class="grand" href="#phare">Descendre à terre</a><a href="#discord">Rejoindre le Discord</a></p>
+    </div>
+  </section>
+
+  <section class="lieu" id="phare" data-p="1">
+    <div class="texte">
+      <h2>Le phare<br>s’allume</h2>
+      <p>Quand Liliano lance un live, la lanterne tourne et tout le monde la voit depuis la mer.</p>
+      <p class="etat" id="etatlive">Prochain live : mardi, 21 h</p>
+      <p class="suite"><a class="grand" href="https://www.twitch.tv/lilianobarhaw">Regarder le live</a><a href="/#evenements">Le programme</a></p>
+    </div>
+  </section>
+
+  <section class="lieu" id="feu" data-p="2">
+    <div class="texte">
+      <h2>Viens<br>t’asseoir</h2>
+      <p>Autour du feu, les pirates de la commu. Chaque lanterne qui monte, c'est quelqu'un qui est sur le Discord en ce moment.</p>
+      <p class="etat" id="etatmonde">128 lanternes dans le ciel</p>
+      <p class="suite"><a class="grand" href="/#discord">Rejoindre le Discord</a><a href="/#pirate">Créer ton pirate</a></p>
+    </div>
+  </section>
+
+  <section class="lieu" id="fond" data-p="3">
+    <div class="texte">
+      <h2>Sous la<br>surface</h2>
+      <p>Des créatures à attraper au filet, et des fruits du démon qui n'existent qu'en un seul exemplaire. La nuit, tout ça brille.</p>
+      <p class="suite"><a class="grand" href="/#creatures">Ouvrir ton bestiaire</a><a href="/#fruits">Chercher un fruit</a></p>
+    </div>
+  </section>
+
+  <section class="lieu" id="tempete" data-p="4">
+    <div class="texte">
+      <h2>Quelque chose<br>remonte</h2>
+      <p>GRAND LINE, trois heures du matin. Pendant le live, le boss attrape le navire de la commu, et chaque message du chat le frappe.</p>
+      <p class="suite"><a class="grand" href="/#grandline">Monter à bord</a><a href="/#boss-live">Comment le frapper</a></p>
+    </div>
+  </section>
+
+  <section class="lieu" id="aube" data-p="5">
+    <div class="texte">
+      <h2>Au canon&nbsp;!</h2>
+      <p>Douze pirates tirés sur l'île, des pouvoirs plein les mains, et la mer qui monte. Quand le soleil est levé, il n'en reste qu'un.</p>
+      <p class="suite"><a class="grand" href="/ile">Jouer à L’Île sans retour</a><a href="/#jeux">Les autres jeux</a></p>
+    </div>
+  </section>
+
+  <section class="lieu" id="jour" data-p="6">
+    <div class="texte">
+      <h2>Le jour<br>se lève</h2>
+      <p>Toute l'île est là. Choisis où tu vas, ou reviens ce soir.</p>
+    </div>
+  </section>
+</main>
+
+<ul id="lieux" hidden></ul>
+<div id="chargement" role="status"><p id="etape">Le soleil descend</p><div class="corde"><i id="corde"></i></div></div>
+<script type="module" src="/js/ile/nuit-page.js"></script>
+</body>
+</html>

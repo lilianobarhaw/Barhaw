@@ -36,14 +36,14 @@ float densite(vec3 p, float alt, vec2 m, bool fin) {
 float ombreNuages(vec3 p, vec3 s) { vec2 q = p.xz + s.xz / max(s.y, 0.08) * 1050.0; vec2 m = meteo(q); vec4 n = textureLod(tBruit, vec3((q + uVent * uHeure) / 2300.0, 0.36), 0.0); float d = clamp((clamp(n.r * 0.7 + n.g * 0.4, 0.0, 1.0) - (1.0 - m.x * 0.94)) * 2.6, 0.0, 1.0); return mix(1.0, 0.16, smoothstep(0.02, 0.55, d)); }`;
 
 const MARCHE = /* glsl */`
-uniform sampler2D tPasse; uniform float uEclat; uniform vec3 uFoudre, uFoudreCoul;
+uniform sampler2D tPasse; uniform float uEclat; uniform vec3 uFoudre, uFoudreCoul, uAstre;
 float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 // à quelle distance le rayon atteint cette altitude (la Terre est ronde : les nuages descendent derrière l'horizon)
 float atteint(float y, float dy, float A) { float k = (1.0 - dy * dy) / (2.0 * RG * 1000.0), e = max(A - y, 0.0); return 2.0 * e / (dy + sqrt(dy * dy + 4.0 * k * e)); }
 vec4 nuages(vec3 o, vec3 d, float j, int pas, bool fin) {
   if (d.y < -0.004) return vec4(0.0, 0.0, 0.0, 1.0); float a = atteint(o.y, d.y, NB), b = atteint(o.y, d.y, NH);
   float t = a, tf = min(b, a + 11000.0), D = (tf - t) / float(pas), T = 1.0, prof = 0.0, som = 0.0; t += D * j; vec3 L = vec3(0.0); float c = dot(d, uSoleil);
-  vec3 sol = texture(tPasse, uvPasse(RG + 1.6, uSoleil.y)).rgb * 22.0, haut = ciel(vec3(0.0, 1.0, 0.0)) * 1.25 + ciel(normalize(vec3(-uSoleil.x, 0.35, -uSoleil.z))) * 0.55, bas = ciel(normalize(vec3(uSoleil.x, 0.08, uSoleil.z))) * 0.34; bool dedans = false; float p = D; int vide = 0;
+  vec3 sol = texture(tPasse, uvPasse(RG + 1.6, uSoleil.y)).rgb * 22.0 * uAstre, haut = ciel(vec3(0.0, 1.0, 0.0)) * 1.25 + ciel(normalize(vec3(-uSoleil.x, 0.35, -uSoleil.z))) * 0.55, bas = ciel(normalize(vec3(uSoleil.x, 0.08, uSoleil.z))) * 0.34; bool dedans = false; float p = D; int vide = 0;
   for (int i = 0; i < pas * 2; i++) {
     if (t > tf || T < 0.012) break; vec3 q = o + d * t; float alt = q.y + dot(q.xz, q.xz) / (2.0 * RG * 1000.0); vec2 m = meteo(q.xz); float x = densite(q, alt, m, false);
     if (x > 0.0) {
@@ -72,7 +72,7 @@ export function creerNuages(atmo, { cote = 128 } = {}) {
     float w1 = worley(p, 4, 11u) * 0.625 + worley(p, 8, 12u) * 0.25 + worley(p, 16, 13u) * 0.125, w2 = worley(p, 8, 14u) * 0.625 + worley(p, 16, 15u) * 0.25 + worley(p, 32, 16u) * 0.125, w3 = worley(p, 16, 17u) * 0.68 + worley(p, 32, 18u) * 0.32;
     o = vec4(clamp(rem(P, 0.0, 1.0, w1 * 0.9, 1.0), 0.0, 1.0), w1, w2, w3); }`, { uZ: { value: 0 } });
   const U = { tBruit: { value: B.texture }, uHeure: { value: 0 }, uCouvert: { value: 0.0 }, uVent: { value: new THREE.Vector2(9, 4) }, uTours: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uEclat: { value: 0 }, uFoudre: { value: new THREE.Vector3(0, 1200, 0) }, uFoudreCoul: { value: new THREE.Color(0.75, 0.85, 1.4) } };
-  const commun = { ...U, uSoleil: atmo.uSoleil, uBrume: atmo.uBrume, tCiel: atmo.tCiel, tPasse: atmo.tPasse };
+  const commun = { ...U, uSoleil: atmo.uSoleil, uBrume: atmo.uBrume, tCiel: atmo.tCiel, tPasse: atmo.tPasse, uAstre: atmo.uAstre };
   let H = null; const u = { ...commun, uInv: { value: new THREE.Matrix4() }, uAvant: { value: new THREE.Matrix4() }, uOeil: { value: new THREE.Vector3() }, uN: { value: 0 }, tAvant: { value: null }, uMele: { value: 0.1 }, uPas: { value: 44 }, uTaille: { value: new THREE.Vector2() } };
   const pV = new Passe(`precision highp float; precision highp sampler3D; ${AIR} ${CIEL} ${VOLUME} ${MARCHE} ${GRAIN}
     uniform mat4 uInv, uAvant; uniform vec3 uOeil; uniform float uN, uMele; uniform sampler2D tAvant; uniform int uPas; uniform vec2 uTaille; in vec2 vUv; out vec4 o;
@@ -82,7 +82,7 @@ export function creerNuages(atmo, { cote = 128 } = {}) {
   // le ciel entier, nuages compris, sur une petite image ronde : pour les reflets et la lumière d'ambiance
   const E = image(384, 192, { wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }); E.texture.mapping = THREE.EquirectangularReflectionMapping;
   const pE = new Passe(`precision highp float; precision highp sampler3D; ${AIR} ${CIEL} ${VOLUME} ${MARCHE} uniform vec3 uMer; in vec2 vUv; out vec4 o; void main() {
-    float az = (vUv.x - 0.5) * 6.28318531, l = (vUv.y - 0.5) * PI; vec3 d = vec3(cos(l) * cos(az), sin(l), cos(l) * sin(az)); vec3 h = normalize(vec3(d.x, max(d.y, 0.004), d.z)), c = ciel(h); vec4 n = nuages(vec3(0.0, 20.0, 0.0), h, 0.5, 26, false); c = c * n.a + n.rgb; if (d.y < 0.0) c = mix(c * 0.42, uMer * (0.2 + max(uSoleil.y, 0.0)), smoothstep(0.0, -0.22, d.y)); o = vec4(min(c, vec3(60.0)), 1.0); }`, { ...commun, uMer: { value: new THREE.Color(0.10, 0.42, 0.52) } });
+    float az = (vUv.x - 0.5) * 6.28318531, l = (vUv.y - 0.5) * PI; vec3 d = vec3(cos(l) * cos(az), sin(l), cos(l) * sin(az)); vec3 h = normalize(vec3(d.x, max(d.y, 0.004), d.z)), c = ciel(h); vec4 n = nuages(vec3(0.0, 20.0, 0.0), h, 0.5, 26, false); c = c * n.a + n.rgb; if (d.y < 0.0) c = mix(c * 0.42, uMer * uAstre * (0.2 + max(uSoleil.y, 0.0)), smoothstep(0.0, -0.22, d.y)); o = vec4(min(c, vec3(60.0)), 1.0); }`, { ...commun, uMer: { value: new THREE.Color(0.10, 0.42, 0.52) } });
   let pret = false, av = new THREE.Matrix4(), rempli = 0;
   return {
     U, commun, tVue: { value: null }, tEnv: { value: E.texture }, env: E,

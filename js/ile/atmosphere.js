@@ -25,7 +25,8 @@ vec2 uvCiel(vec3 d) {
 vec3 ciel(vec3 d) { return textureLod(tCiel, uvCiel(d), 0.0).rgb; }`;
 
 export function creerAtmosphere() {
-  const uBrume = { value: 1.0 }, uSoleil = { value: new THREE.Vector3(0.4, 0.5, 0.7).normalize() };
+  // uAstre : la force et la teinte de l'astre qui éclaire (1 pour le soleil ; bien moins, et bleuté, pour la lune)
+  const uAstre = { value: new THREE.Vector3(1, 1, 1) }, uBrume = { value: 1.0 }, uSoleil = { value: new THREE.Vector3(0.4, 0.5, 0.7).normalize() };
   const T = image(256, 64), M = image(32, 32), C = image(256, 144, { wrapS: THREE.RepeatWrapping });
   const pT = new Passe(`${AIR} in vec2 vUv; out vec4 o; void main() {
     float H = sqrt(RT_ * RT_ - RG * RG), rho = H * vUv.y, r = sqrt(rho * rho + RG * RG), a = RT_ - r, b = rho + H, d = a + vUv.x * (b - a), mu = d == 0.0 ? 1.0 : clamp((H * H - rho * rho - d * d) / (2.0 * r * d), -1.0, 1.0);
@@ -37,22 +38,22 @@ export function creerAtmosphere() {
       for (int k = 0; k < 20; k++) { float x = (float(k) + 0.3) * p; vec3 q = vec3(0.0, r, 0.0) + d * x; float rq = length(q), c = dot(q, S) / rq; vec3 sR, e; float sM; milieu(max(0.0, rq - RG), sR, sM, e); vec3 se = exp(-e * p), sc = sR + sM, i1 = (sc - sc * se) / max(e, vec3(1e-7)); F += t * i1 / 64.0; vec3 v = versSphere(rq, c, RG) > 0.0 ? vec3(0.0) : texture(tT, uvPasse(rq, c)).rgb; L2 += t * i1 * v / (4.0 * PI) / 64.0; t *= se; }
       if (sol > 0.0) { vec3 q = vec3(0.0, r, 0.0) + d * sol; float c = dot(normalize(q), S); L2 += t * max(0.0, c) * 0.3 / PI * texture(tT, uvPasse(RG + 0.001, c)).rgb / 64.0; } }
     o = vec4(L2 / (1.0 - F), 1.0); }`, { uBrume, tT: { value: T.texture } });
-  const pC = new Passe(`${AIR} uniform sampler2D tT, tM; uniform vec3 uSoleil; uniform float uAlt; in vec2 vUv; out vec4 o; void main() {
+  const pC = new Passe(`${AIR} uniform sampler2D tT, tM; uniform vec3 uSoleil, uAstre; uniform float uAlt; in vec2 vUv; out vec4 o; void main() {
     float v = vUv.y * 2.0 - 1.0, l = sign(v) * v * v * 1.57079633, az = (vUv.x - 0.5) * 6.28318531; vec3 d = vec3(sin(az) * cos(l), sin(l), cos(az) * cos(l)); float sy = uSoleil.y; vec3 S = vec3(0.0, sy, sqrt(max(0.0, 1.0 - sy * sy)));
     float r = RG + uAlt, sol = versSphere(r, d.y, RG), tm = sol > 0.0 ? sol : versSphere(r, d.y, RT_); vec3 t = vec3(1.0), L = vec3(0.0); float ct = dot(d, S), pr = phaseR(ct), pm = phaseM(ct, 0.8), av = 0.0;
     for (int i = 0; i < 40; i++) { float a = (float(i) + 1.0) / 40.0, x1 = tm * a * a, p = x1 - av, x = av + p * 0.4; av = x1; vec3 q = vec3(0.0, r, 0.0) + d * x; float rq = length(q), c = dot(q, S) / rq; vec3 sR, e; float sM; milieu(max(0.0, rq - RG), sR, sM, e); vec3 se = exp(-e * p);
       vec3 vs = versSphere(rq, c, RG) > 0.0 ? vec3(0.0) : texture(tT, uvPasse(rq, c)).rgb, ms = texture(tM, vec2(c * 0.5 + 0.5, clamp((rq - RG) / (RT_ - RG), 0.0, 1.0))).rgb;
       vec3 sc = vs * (sR * pr + sM * pm) + ms * (sR + sM); L += t * (sc - sc * se) / max(e, vec3(1e-7)); t *= se; }
-    o = vec4(L * 22.0, 1.0); }`, { uBrume, uSoleil, uAlt: { value: 0.02 }, tT: { value: T.texture }, tM: { value: M.texture } });
-  let brume = -1, hs = 9;
+    o = vec4(L * 22.0 * uAstre, 1.0); }`, { uBrume, uSoleil, uAstre, uAlt: { value: 0.02 }, tT: { value: T.texture }, tM: { value: M.texture } });
+  let brume = -1, hs = 9, astre = -1;
   // la couleur du soleil arrivée au sol, calculée aussi ici (pour les lampes de three.js)
   const passeCPU = (sy, alt = 0.01) => { const r = 6360 + alt, mu = sy, D = -r * mu + Math.sqrt(r * r * (mu * mu - 1) + 6460 * 6460), n = 48, s = [0, 0, 0]; let a = 0; for (let i = 0; i < n; i++) { const b = (i + 1) / n, x1 = D * b * b, p = x1 - a, x = (a + x1) / 2; a = x1; const h = Math.max(0, Math.sqrt(r * r + x * x + 2 * r * mu * x) - 6360), R = Math.exp(-h / 8), m = Math.exp(-h / 1.2) * uBrume.value, o = Math.max(0, 1 - Math.abs(h - 25) / 15); [[5.802, 0.65], [13.558, 1.881], [33.1, 0.085]].forEach(([q, z], c) => { s[c] += (q * 1e-3 * R + 4.44e-3 * m + z * 1e-3 * o) * p; }); } return s.map((v) => Math.exp(-v)); };
   return {
-    uBrume, uSoleil, tCiel: { value: C.texture }, tPasse: { value: T.texture },
-    couleurSoleil: (sy) => passeCPU(Math.max(sy, 0.004)).map((v) => v * 22),
+    uBrume, uSoleil, uAstre, tCiel: { value: C.texture }, tPasse: { value: T.texture },
+    couleurSoleil: (sy) => { const a = uAstre.value.toArray(); return passeCPU(Math.max(sy, 0.004)).map((v, i) => v * 22 * a[i]); },
     calculer(r) {
       if (uBrume.value !== brume) { pT.rendre(r, T); pM.rendre(r, M); }
-      if (uBrume.value !== brume || Math.abs(uSoleil.value.y - hs) > 1e-5) { pC.rendre(r, C); hs = uSoleil.value.y; } brume = uBrume.value;
+      const a = uAstre.value.x + uAstre.value.y * 3 + uAstre.value.z * 7; if (uBrume.value !== brume || Math.abs(uSoleil.value.y - hs) > 1e-5 || a !== astre) { pC.rendre(r, C); hs = uSoleil.value.y; astre = a; } brume = uBrume.value;
     },
   };
 }
