@@ -1,5 +1,5 @@
 // LA PAGE DU JEU : le chargement, le titre, l'affichage pendant la partie, la pause, la fin.
-import { creerJeu, MAREES } from "./partie.js";
+import { mesurerForce, imagePour } from "./force.js"; import { creerJeu, MAREES } from "./partie.js";
 import { decoder } from "../pirate-code.js"; import { creerReseau } from "./reseau.js";
 
 const $ = (i) => document.getElementById(i), P = new URLSearchParams(location.search), garde = { lire(k, d) { try { return JSON.parse(localStorage.getItem("ile-" + k)) ?? d; } catch { return d; } }, mettre(k, v) { try { localStorage.setItem("ile-" + k, JSON.stringify(v)); } catch { /* tant pis */ } } };
@@ -10,7 +10,7 @@ let touche = { KeyW: "Z", KeyA: "Q", KeyS: "S", KeyD: "D", KeyQ: "A", KeyF: "F" 
 function commandes() { const L = [[`${touche.KeyW} ${touche.KeyA} ${touche.KeyS} ${touche.KeyD}`, "courir"], ["Espace", "sauter, et encore en l'air"], ["Espace tenu", "planer"], ["Maj", "s'élancer"], ["Clic", "attaquer"], ["Clic droit", "pouvoir spécial"], [touche.KeyQ, "ultime"], [touche.KeyF, "changer de fruit"], ["Échap", "pause"]]; $("commandes").replaceChildren(...L.flatMap(([k, t]) => { const a = document.createElement("dt"), b = document.createElement("dd"), c = document.createElement("kbd"); c.textContent = k; a.append(c); b.textContent = t; return [a, b]; })); }
 
 const telephone = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches, essai = P.has("essai"); let jeu = null, qualite = P.get("q") || garde.lire("image", null);
-if (!qualite) qualite = "haute"; const $c = $("scene");
+if (!qualite) qualite = (telephone ? null : imagePour(mesurerForce())) || "legere"; /* la plus belle image que cette machine tienne sans saccade */ const $c = $("scene");
 async function charger() {
   await clavier(); commandes(); if (telephone && !essai) return impossible("L'île est un vrai monde en 3D : elle a besoin d'un ordinateur. Reviens dessus depuis ton PC ou ton Mac."); if (typeof DecompressionStream !== "function") return impossible("Ton navigateur est trop ancien pour l'île. Mets-le à jour, ou ouvre la page avec Chrome.");
   try { jeu = await creerJeu($c, { qualite, progres(k, t) { $("corde").style.width = `${Math.round(k * 100)}%`; texte($("etape"), t); }, ui, racine: "/" }); } catch (e) { console.error(e); return impossible("L'île ne veut pas s'ouvrir ici : ta carte graphique ou ton navigateur ne suit pas. Essaie avec Chrome, à jour."); }

@@ -10,5 +10,6 @@ export function mesurerForce() {
     tour(1); let n = 4, d = tour(n); while (d < 5 && n < 1024) { n *= 2; d = tour(n); } let m = d / n; for (let i = 0; i < 3 && d < 60; i++) { d = tour(n); m = Math.min(m, d / n); } return m / REPERE;
   } catch { return Infinity; } finally { try { gl?.getExtension("WEBGL_lose_context")?.loseContext(); } catch { /* tant pis */ } }
 }
-// combien de fois plus lente que la carte de repère : l'image qu'elle peut tenir (null : mieux vaut les images)
-export const imagePour = (f) => (f < 3 ? "ultra" : f < 16 ? "haute" : f < 48 ? "legere" : null);
+// l'image que cette machine peut tenir sans saccade, sur cet écran (null : mieux vaut les images). Mesuré en vrai : en 1920 x 1080, une
+// image demande environ 9 ms x f en ultra, 6 en haute, 3,6 en légère ; la finesse s'ajuste ensuite toute seule.
+export const imagePour = (f, l = innerWidth, h = innerHeight, d = devicePixelRatio) => { const c = (max) => f * l * h * Math.min(d, max) ** 2 / 2073600; return c(2) < 2.2 ? "ultra" : c(1.25) < 4.4 ? "haute" : c(1) < 9.5 ? "legere" : null; };

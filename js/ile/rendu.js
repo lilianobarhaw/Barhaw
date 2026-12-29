@@ -19,6 +19,9 @@ export function creerRendu(canvas, Q) {
   return r;
 }
 
+// le chronomètre de la carte graphique : une image sur douze (0 tant qu'on ne sait pas, ou si le navigateur ne le permet pas)
+export function creerChrono(r) { const gl = r.getContext(), X = gl.getExtension("EXT_disjoint_timer_query_webgl2"); let q = null, ouvert = false, n = 0, ms = 0; return { get ms() { return ms; }, zero() { ms = 0; }, debut() { if (!X || q || ++n % 12) return; q = gl.createQuery(); gl.beginQuery(X.TIME_ELAPSED_EXT, q); ouvert = true; }, fin() { if (ouvert) { gl.endQuery(X.TIME_ELAPSED_EXT); ouvert = false; } else if (q && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { const m = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); q = null; if (m > 0.05 && m < 400) ms = ms ? ms * 0.7 + m * 0.3 : m; } } }; }
+
 export function creerImage(r, { atmo, nuages, lumiere, eau, Q }) {
   let L = 0, H = 0, l = 0, h = 0, n = 0, coupe = true, k = 1; const F = { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
   const A = image(4, 4, { depthBuffer: true, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }), S = image(4, 4), VO = image(4, 4), Z = image(4, 4, F), Z2 = image(4, 4, F), AO = new Double(4, 4, { format: THREE.RGFormat }), AO0 = image(4, 4, { format: THREE.RedFormat, type: THREE.UnsignedByteType }), B = new Double(4, 4), T = new Double(4, 4), HA = [], HB = [], EX = new Double(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), LUM = image(64, 64, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });

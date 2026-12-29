@@ -107,6 +107,8 @@ void main() {
   vec3 Hh = normalize(uSoleil + V); float nh = max(dot(Nn, Hh), 0.0), nl = max(dot(Nn, uSoleil), 0.0), a2 = ru * ru; a2 = max(a2 * a2, 2e-5) + 0.00016 * smoothstep(30.0, 900.0, dist); float D = nh * nh * (a2 - 1.0) + 1.0; D = a2 / (3.14159 * D * D); float vis = 0.25 / max(mix(nv * nl, 0.5 * (nv + nl), 0.35), 0.02); vec3 brille = min(Ls * D * vis * nl * (0.02 + 0.98 * pow(1.0 - max(dot(Hh, V), 0.0), 5.0)), vec3(70.0));
   vec3 col = mix(corps, re, F) + brille; vec3 cm = vec3(0.80, 0.84, 0.86) * E * 0.318 * (0.62 + 0.55 * motif); col = mix(col, cm, clamp(mousse, 0.0, 0.96)); col = mix(texture(tScene, uv).rgb * mix(1.0, 0.72, smoothstep(0.0, 0.02, sous)), col, smoothstep(0.0, 0.16, film)); o = vec4(col, 1.0); }`;
 
+export const ENTETE_EAU = EAU_F.slice(0, EAU_F.indexOf("void main() {")).replace("uniform mat4 viewMatrix;", ""); // tout ce que la rivière partage avec la mer
+
 export function creerEau(vagues, U) {
   const R = 210, S = 720, pos = new Float32Array((R * S + 1) * 3), esp = new Float32Array(R * S + 1), idx = []; const ray = (i) => 0.35 * (Math.exp(i * 0.0487) - 1) + i * 0.045;
   for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = (j + (i & 1) * 0.5) / S * 2 * Math.PI, r = ray(i + 1), k = 1 + i * S + j; pos.set([Math.cos(a) * r, 0, Math.sin(a) * r], k * 3); esp[k] = Math.max(ray(i + 2) - r, r * 2 * Math.PI / S); }
