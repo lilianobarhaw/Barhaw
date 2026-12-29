@@ -8,6 +8,8 @@ import { creerFigurine, creerSocle, chargerPirates } from "./pirate-3d.js";
 import { CHOIX, PALETTES, DEFAUT, coder, decoder, pirateAuHasard } from "./pirate-code.js";
 
 const CLE_BROUILLON = "barhaw-pirate-brouillon";
+// le dernier pirate gardé par le bot, vu de cet appareil : le jeu (js/ile/mon-pirate.js) sait ainsi si le brouillon est plus récent
+const retenirGarde = (code) => { try { localStorage.setItem("barhaw-pirate-garde", code); } catch { /* navigation privée */ } };
 
 // les noms en français de chaque choix et de chaque valeur
 const NOMS = {
@@ -198,12 +200,12 @@ export function ouvrirEditeur(zone, ctx) {
     const code = coder(ed.choix);
     const pareil = ed.sauve === code;
     if (!ctx.connecte()) {
-      etat.textContent = ed.message?.texte || "Ton pirate est à toi : connecte-toi avec Discord pour le garder. C'est lui qui débarquera sur L'Île sans retour pendant les lives.";
+      etat.textContent = ed.message?.texte || "Ton pirate est à toi : connecte-toi avec Discord pour le garder. Sans connexion, il reste sur cet appareil. Dans tous les cas, c'est lui que tu joues dans L'Île sans retour.";
       etat.classList.toggle("erreur", Boolean(ed.message?.erreur));
       actions.replaceChildren(el("a", { class: "btn btn-plein", href: ctx.connexion }, "Se connecter pour le garder"));
       return;
     }
-    etat.textContent = ed.message?.texte || (ed.sauve === null ? "Le bot cherche ton pirate…" : pareil ? "✓ C'est ton pirate : il débarque sur L'Île sans retour quand tu tapes « !jouer » pendant un live (ton Twitch relié à Barhaw)." : ed.sauve ? "Tu as changé ton pirate : garde-le pour qu'il le soit aussi sur l'île." : "Fais ton pirate, puis garde-le : c'est lui qui débarquera sur L'Île sans retour pendant les lives.");
+    etat.textContent = ed.message?.texte || (ed.sauve === null ? "Le bot cherche ton pirate…" : pareil ? "✓ C'est ton pirate : c'est lui que tu joues dans L'Île sans retour." : ed.sauve ? "Tu as changé ton pirate : garde-le pour le retrouver sur tous tes appareils." : "Fais ton pirate, puis garde-le : c'est lui que tu joues dans L'Île sans retour.");
     etat.classList.toggle("erreur", Boolean(ed.message?.erreur));
     etat.classList.toggle("ok", !ed.message && pareil);
     actions.replaceChildren(...[
@@ -218,7 +220,7 @@ export function ouvrirEditeur(zone, ctx) {
     ed.demande = true;
     const d = await ctx.agir("pirate");
     if (d?.ok) {
-      ed.sauve = d.pirate?.code || "";
+      ed.sauve = d.pirate?.code || ""; retenirGarde(ed.sauve);
       ed.compagnons = Array.isArray(d.compagnons) ? d.compagnons : [];
       ed.bonnet = d.bonnet === true;
       // pas de brouillon sur cet appareil : on part de son pirate gardé
@@ -241,7 +243,7 @@ export function ouvrirEditeur(zone, ctx) {
     const code = coder(ed.choix);
     const d = await ctx.agir("pirate-enregistrer", { code });
     ed.occupe = false;
-    if (d?.ok) { ed.sauve = d.pirate?.code || code; ed.message = { texte: d.texte || "✓ Gardé ! Ton pirate t'attend sur l'île." }; }
+    if (d?.ok) { ed.sauve = d.pirate?.code || code; retenirGarde(ed.sauve); ed.message = { texte: d.texte || "✓ Gardé ! Ton pirate t'attend sur l'île." }; }
     else ed.message = { texte: d?.texte || "Le bot n'a pas pu le garder : réessaie dans un moment.", erreur: true };
     redessinerActions();
   }

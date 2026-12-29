@@ -6,7 +6,7 @@
 <title>Jeu live · Barhaw</title>
 <!-- 9/12/2026 : la CSP de cette page autorise « eval » pour le lecteur Spotify (vercel.json, voir le README). Quand la CSP
      change, ce fichier doit changer aussi : sinon les navigateurs qui ont déjà la page en cache gardent l'ancienne CSP. -->
-<meta name="description" content="L'onglet Jeu live de Barhaw : des jeux pour les lives, pour tous les streameurs. Le tournoi de sons, le blind test du chat et L'Île sans retour, la bataille de pirates de ton chat.">
+<meta name="description" content="L'onglet Jeu live de Barhaw : des jeux pour les lives, pour tous les streameurs. Le tournoi de sons, le blind test du chat et L'Île sans retour, le Battle Royale de la commu.">
 <meta name="theme-color" content="#ff4f9a">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
 <!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
@@ -41,7 +41,6 @@
 <script type="module" src="/js/blindtest.js"></script>
 <!-- Devine le rang : caché pour l'instant (9/12/2026). Pour le remettre : remettre ici
      <script type="module" src="/js/rang.js"></script>, et enlever « hidden » sur sa carte et sa partie plus bas. -->
-<script type="module" src="/js/bataille.js"></script>
 </head>
 <body class="mentions jl-page">
 <canvas id="ciel" aria-hidden="true"></canvas>
@@ -94,12 +93,12 @@
         <span class="btn btn-plein btn-petit">Jouer</span>
       </div>
     </a>
-    <a class="carte survol jl-jeu jl-jeu-ile" href="#jl-bataille">
+    <a class="carte survol jl-jeu jl-jeu-ile" href="/ile">
       <span class="jl-jeu-icone" aria-hidden="true">⚓</span>
       <div>
         <span class="etiquette live">Nouveau</span>
         <h2>L'Île sans retour</h2>
-        <p>Ton chat débarque sur une île en 3D avec des pirates et des fruits du démon : ils foncent sur le plus proche, !attaque lance les pouvoirs, la marée monte. Le dernier debout gagne.</p>
+        <p>Le Battle Royale de Barhaw, en 3D : douze pirates, des fruits du démon, la mer qui monte. Ouvre un salon et donne le code à ton chat : jusqu'à onze viewers te rejoignent, l'ordinateur complète.</p>
         <span class="btn btn-plein btn-petit">Jouer</span>
       </div>
     </a>
@@ -159,7 +158,8 @@
     <div class="jl-rang-clips" id="jl-rang-clips"></div>
   </section>
 
-  <section class="jl-partie" id="jl-bataille" aria-labelledby="jl-bat-titre-section">
+  <!-- la bataille du chat (js/bataille.js), retirée le 29/12/2026 : le vrai jeu, /ile, la remplace. Pour la remettre : enlever « hidden » et remettre son script en haut -->
+  <section class="jl-partie" id="jl-bataille" hidden aria-labelledby="jl-bat-titre-section">
     <div class="entete-section">
       <p class="surtitre revele">Jeu n° 3 · Les pirates du chat</p>
       <h2 class="titre-section revele" id="jl-bat-titre-section">L'Île sans <span class="degrade">retour.</span></h2>

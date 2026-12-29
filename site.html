@@ -81,7 +81,7 @@
     <a href="/manga" data-lien="manga" class="nav-manga" title="Le coin manga : les actus anime et manga, et le duel du jour">Manga <span class="compteur compteur-nouveau">Nouveau</span></a>
     <a href="#chasse" data-lien="chasse">Chasse</a>
     <a href="#pirate" data-lien="pirate" class="vf-seul">Ton pirate</a>
-    <a href="#battle" data-lien="battle" class="vf-seul">L'Île sans retour</a>
+    <a href="/ile" data-lien="ile" class="vf-seul" title="Le jeu : douze pirates sur une île, un seul debout">L'Île sans retour <span class="compteur compteur-nouveau">Nouveau</span></a>
     <a href="#faille" data-lien="faille">Faille <span class="compteur compteur-direct" id="compteur-faille" title="En game maintenant" hidden></span></a>
     <a href="#valorant" data-lien="valorant" class="vf-seul">Valorant</a>
     <a href="/clips" id="nav-clips" class="nav-clips" hidden>Clips ✂️</a>
@@ -582,19 +582,18 @@
     <div class="entete-section">
       <p class="surtitre revele">Celui qui se bat sur l'île</p>
       <h2 class="titre-section revele" id="titre-pirate">Crée ton <span class="degrade">pirate.</span></h2>
-      <p class="sous revele">Corps, visage, cheveux, chapeau, tenue, arme, pose… et une créature de ton Bestiaire à tes côtés. Regarde-le marcher et se battre, puis garde-le : c'est lui qui débarque sur L'Île sans retour quand tu tapes « !jouer » pendant un live (avec ton Twitch relié à Barhaw).</p>
+      <p class="sous revele">Corps, visage, cheveux, chapeau, tenue, arme, pose… et une créature de ton Bestiaire à tes côtés. Regarde-le marcher et se battre, puis garde-le : c'est lui que tu joues dans <a href="/ile">L'Île sans retour</a>, la bataille du site.</p>
     </div>
     <div class="revele" id="pirate-zone"><p class="pir-attente">Ton pirate arrive…</p></div>
   </section>
 
-  <!-- ===================== L'ÎLE SANS RETOUR, EN DIRECT (VF 1.0) ===================== -->
-  <section id="battle" class="vf-seul" data-section aria-labelledby="titre-battle">
+  <!-- ===================== L'ÎLE SANS RETOUR, EN DIRECT (VF 1.0 ; retirée du site le 29/12/2026 : le vrai jeu, /ile, la remplace ; voir BATTLE_RETIREE dans site.js) ===================== -->
+  <section id="battle" class="vf-seul" data-section aria-labelledby="titre-battle" hidden>
     <span class="kanji" aria-hidden="true">決勝</span>
     <div class="entete-section">
       <p class="surtitre revele">Le jeu live des pirates</p>
       <h2 class="titre-section revele" id="titre-battle">L'Île sans <span class="degrade">retour.</span><img class="titre-objet" src="/img/objets/epees.webp" alt="" width="144" height="160" loading="lazy" decoding="async"></h2>
       <p class="sous revele">Pendant les lives, le chat débarque sur l'île : chacun avec un pirate et un fruit du démon, et toi avec ton pirate en 3D et ton vrai fruit si ton Twitch est relié. Ils foncent sur le plus proche, « !attaque » lance les pouvoirs, la marée monte : le dernier debout gagne.</p>
-      <p class="revele"><a class="btn btn-plein" href="/ile">Joue à l'île toi-même, sur ordinateur</a></p>
     </div>
     <div class="btl-scene revele" id="btl-scene">
       <canvas class="btl-toile" id="btl-toile" aria-hidden="true"></canvas>

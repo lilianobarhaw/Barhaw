@@ -22,6 +22,10 @@ export class Double {
   tourner() { [this.a, this.b] = [this.b, this.a]; }
   taille(l, h) { this.a.setSize(l, h); this.b.setSize(l, h); }
 }
+// une toile à peindre, un dessin à y poser, les lettres du titre : les mêmes gestes dans la page et dans le fil à part (nuit-fil.js)
+export const toile = (l, h) => (typeof OffscreenCanvas === "function" ? new OffscreenCanvas(l, h) : Object.assign(document.createElement("canvas"), { width: l, height: h }));
+export const dessin = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob()); };
+export const lettresDuTitre = async () => { if (typeof document !== "undefined") return document.fonts?.load("92px Sancreek"); const f = new FontFace("Sancreek", "url(/polices/v1/sancreek-400-latin.woff2)"); await f.load(); self.fonts.add(f); };
 export const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 export const borne = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const lisse = (a, b, x) => { const t = borne((x - a) / (b - a)); return t * t * (3 - 2 * t); };
