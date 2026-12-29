@@ -1,57 +1,69 @@
 // L'ACCUEIL : la page qui défile fait passer la nuit. Le monde est dessiné derrière ; ici, le texte, l'heure et les données du site.
-import { creerJeu } from "./partie.js";
-import { creerNuit, glisser, vueA, ETAPES } from "./nuit.js";
-import { THREE, borne, lisse } from "./outils.js"; import { decoder } from "../pirate-code.js";
+// Le monde en 3D ne se charge que là où il tournera bien ; ailleurs (les téléphones, les petites machines), ce sont ses images.
+import { CH, ETAPES, glisser, heureA, poser, borne, lisse } from "./nuit-etapes.js";
 
-const $ = (i) => document.getElementById(i), P = new URLSearchParams(location.search), essai = P.has("essai"), corps = document.body, sections = [...document.querySelectorAll(".lieu")], texte = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
-const NOMS = { large: "Le large", phare: "Le phare", feu: "Le feu", fond: "Le fond", tempete: "La tempête", aube: "L'aube", jour: "Le jour" };
-let qualite = P.get("q"); try { qualite ||= JSON.parse(localStorage.getItem("ile-image")); } catch { /* tant pis */ } if (!["legere", "haute", "ultra"].includes(qualite)) qualite = "haute";
+const $ = (i) => document.getElementById(i), P = new URLSearchParams(location.search), essai = P.has("essai"), corps = document.body, sections = Array.from(document.querySelectorAll(".lieu")), texte = (e, t) => { if (e && e.textContent !== t) e.textContent = t; }, N = sections.length;
+const NOMS = { large: "Le large", phare: "Le phare", feu: "Le feu", fond: "Le fond", tempete: "La tempête", aube: "L’aube", jour: "Le jour" };
+const telephone = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches, calme = matchMedia("(prefers-reduced-motion: reduce)"), petit = matchMedia("(max-width: 860px)");
+let nuit = null, jeu = null, p0 = 0, saut = 0;
 
 // ================================================================ le ciel de l'en-tête : un arc, une étoile par étape, l'astre qui avance
 const arc = $("arc"), long = arc.getTotalLength(), surArc = (k) => { const q = arc.getPointAtLength(long * borne(k)); return [q.x / 640 * 100, q.y / 96 * 100]; };
-sections.forEach((s, i) => { const li = document.createElement("li"), a = document.createElement("a"), n = document.createElement("span"), [x, y] = surArc(i / (sections.length - 1)); a.href = `#${s.id}`; n.textContent = NOMS[s.id]; a.append(n); li.append(a); li.style.left = `${x}%`; li.style.top = `${y}%`; $("astres").append(li); });
-const dire = (h) => { const m = Math.round((h % 24) * 12) * 5, q = Math.floor(m / 60) % 24, r = m % 60; return q === 0 && r === 0 ? "minuit" : `${q} h ${String(r).padStart(2, "0")}`; };
+sections.forEach((s, i) => { const li = document.createElement("li"), a = document.createElement("a"), n = document.createElement("span"), [x, y] = surArc(i / (N - 1)); a.href = `#${s.id}`; n.textContent = NOMS[s.id]; a.append(n); li.append(a); li.style.left = `${x}%`; li.style.top = `${y}%`; $("astres").append(li); });
+const etoiles = Array.from(document.querySelectorAll("#astres a")), dire = (h) => { const m = Math.round((h % 24) * 12) * 5, q = Math.floor(m / 60) % 24, r = m % 60; return q === 0 && r === 0 ? "minuit" : `${q} h ${String(r).padStart(2, "0")}`; };
 // où en est la page : un nombre entier à chaque étape
-function ou() { const y = scrollY, H = innerHeight; for (let i = sections.length - 1; i >= 0; i--) { const s = sections[i], h = s.offsetTop; if (y >= h - 1) return i >= sections.length - 1 ? i : i + borne((y - h) / Math.max(1, s.offsetHeight)); } return 0; void H; }
-let nuit = null, jeu = null, p0 = 0; const oeil = new THREE.PerspectiveCamera(46, 1, 0.1, 9000), vise = new THREE.Vector3(); // oeil : la même vue, quand il n'y a pas de 3D
-const heureA = (p) => { const i = Math.min(ETAPES.length - 2, Math.floor(p)); return ETAPES[i].heure + (ETAPES[i + 1].heure - ETAPES[i].heure) * (p - i); };
-const calme = matchMedia("(prefers-reduced-motion: reduce)"); let saut = 0;
+function ou() { const y = scrollY; for (let i = N - 1; i >= 0; i--) { const s = sections[i], h = s.offsetTop; if (y >= h - 1) return i >= N - 1 ? i : i + borne((y - h) / Math.max(1, s.offsetHeight)); } return 0; }
 // un grand saut (la carte, un lien) : un instant de noir, et on y est ; pour qui préfère peu de mouvement, c'est toujours ainsi
-function suivre() { p0 = ou(); if (!nuit) return; const p = calme.matches ? Math.round(p0) : glisser(p0); if (saut || Math.abs(p - nuit.p) > (calme.matches ? 0.01 : 1.5)) { if (saut) return; $("noir").classList.add("oui"); saut = setTimeout(() => { nuit.sauter(calme.matches ? Math.round(p0) : glisser(p0)); setTimeout(() => { saut = 0; $("noir").classList.remove("oui"); suivre(); }, 120); }, 300); return; } nuit.aller(p); }
-function afficher() { const p = nuit ? nuit.p : glisser(p0), k = p / (sections.length - 1), [x, y] = surArc(k), h = heureA(p); for (const e of [$("astre"), $("heure")]) { e.style.left = `${x}%`; e.style.top = `${y}%`; } $("astre").className = p < 1.2 || p > 4.7 ? "soleil" : ""; texte($("heure"), dire(h)); corps.classList.toggle("parti", p > 0.25); sections.forEach((s, i) => { const d = Math.abs(p0 - i - (i < sections.length - 1 ? 0.065 : 0)); s.style.setProperty("--vu", (1 - lisse(0.10, 0.26, d)).toFixed(3)); }); const pres = Math.round(p); document.querySelectorAll("#astres a").forEach((a, i) => (i === pres ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))); poserLieux(p); if (!nuit) images(p); }
-// sans 3D : l'image de l'étape, qui glisse doucement et se fond dans la suivante
-const vues = $("vues"); function images(p) { if (!vues.children.length) return; oeil.aspect = innerWidth / innerHeight; oeil.fov = vueA(p, oeil.position, vise, oeil.aspect); oeil.lookAt(vise); oeil.updateProjectionMatrix(); oeil.updateMatrixWorld(); [...vues.children].forEach((e, i) => { const d = p - i; if (e.dataset.v && Math.abs(d) < 1.6) { e.style.backgroundImage = e.dataset.v; delete e.dataset.v; } const k = i === 0 ? 1 : lisse(-0.62, -0.38, d); e.style.opacity = k.toFixed(3); e.style.transform = `scale(${(1.03 + 0.10 * borne(Math.abs(d))).toFixed(4)})`; }); }
+function suivre() {
+  p0 = ou(); if (!nuit) return; const p = calme.matches ? Math.round(p0) : glisser(p0); if (saut) return;
+  if (Math.abs(p - nuit.p) > (calme.matches ? 0.01 : 1.5)) { $("noir").classList.add("oui"); saut = setTimeout(() => { nuit.sauter(calme.matches ? Math.round(p0) : glisser(p0)); setTimeout(() => { saut = 0; $("noir").classList.remove("oui"); suivre(); }, 140); }, 300); return; }
+  nuit.aller(p);
+}
+let vuP = -1, vuS = -1;
+function afficher() {
+  const p = nuit ? nuit.p : glisser(p0); if (Math.abs(p - vuP) < 1e-5 && p0 === vuS) return; vuP = p; vuS = p0; const [x, y] = surArc(p / (N - 1)); for (const e of [$("astre"), $("heure")]) { e.style.left = `${x}%`; e.style.top = `${y}%`; } $("astre").className = p < 1.2 || p > 4.7 ? "soleil" : ""; texte($("heure"), dire(heureA(p))); corps.classList.toggle("parti", p > 0.25);
+  sections.forEach((s, i) => { const d = Math.abs(p0 - i - (i < N - 1 ? 0.065 : 0)); s.style.setProperty("--vu", i === N - 1 && petit.matches ? 1 : (1 - lisse(0.10, 0.26, d)).toFixed(3)); }); const pres = Math.round(p); etoiles.forEach((a, i) => (i === pres ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))); poserLieux(p); if (!nuit) images(p);
+}
 
-// ================================================================ la carte : tout le site, posé sur l'île vue du ciel
-const LIEUX = [["Le phare", [112, 40, 15], [["Ma chaîne", "/#chaine"], ["Le programme", "/#evenements"], ["Barhaw Show", "/#barhaw-show"], ["Tournoi", "/#tournoi"]]], ["Le port", [-6, 8, 62], [["Discord", "/#discord"], ["Les potes", "/#potes"], ["YouTube", "/#youtube"], ["Les clips", "/clips"]]], ["Le navire", [-120, 6, 122], [["GRAND LINE", "/#grandline"], ["Guerre des commus", "/#guerre"], ["Boss live", "/#boss-live"], ["Créatures", "/#creatures"], ["Fruits du démon", "/#fruits"]]], ["L'arène", [16, 43, -38], [["L'Île sans retour", "/ile"], ["Mini-jeux", "/#jeux"], ["Jeu live", "/jeu-live"], ["Faille", "/#faille"], ["Le Spike des potes", "/valorant"]]], ["Les ruines", [-70, 14, 4], [["Manga", "/manga"], ["Chopper", "/#chopper"], ["Cartes", "/#cartes"]]], ["Le camp", [58, 9, 50], [["Ton pirate", "/#pirate"], ["Chasse aux primes", "/#chasse"], ["Musique", "/spotify"]]]], v = new THREE.Vector3();
-for (const [n, , l] of LIEUX) { const li = document.createElement("li"), s = document.createElement("strong"); s.textContent = n.replace("'", "’"); li.append(s, ...l.map(([t, h]) => Object.assign(document.createElement("a"), { href: h, textContent: t }))); $("lieux").append(li); }
-// (sur un petit écran, c'est une liste sous l'île)
-const petit = matchMedia("(max-width: 860px)"), ranger = () => { const L = $("lieux"), d = document.querySelector("#jour .texte"); if (petit.matches) { d.append(L); L.hidden = false; } else if (L.parentElement === d) document.body.append(L); }; ranger(); petit.addEventListener("change", ranger);
-function poserLieux(p) { if (petit.matches) return; const k = lisse(5.72, 5.98, p), L = $("lieux"); L.hidden = k <= 0; if (k <= 0) return; const cam = nuit ? jeu.camera : oeil; L.style.opacity = k; [...L.children].forEach((li, i) => { v.set(...LIEUX[i][1]).project(cam); li.style.transform = `translate(${((v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - v.y * 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -0.9rem)`; }); }
+// ================================================================ sans 3D : l'image de l'étape, qui glisse doucement et se fond dans la suivante
+const vues = $("vues");
+function enImages(dossier = P.get("vues") || "/img/nuit/") { corps.classList.add("sansmonde"); if (vues.children.length) return; const f = innerWidth < innerHeight ? "-haut" : ""; for (const s of sections) { const i = document.createElement("i"); i.dataset.v = `url(${dossier}${s.id}${f}.webp)`; vues.append(i); } vuP = -1; }
+function images(p) { Array.from(vues.children).forEach((e, i) => { const d = p - i; if (e.dataset.v && Math.abs(d) < 1.6) { e.style.backgroundImage = e.dataset.v; delete e.dataset.v; } e.style.opacity = (i === 0 ? 1 : lisse(-0.62, -0.38, d)).toFixed(3); e.style.transform = `scale(${(1.02 + 0.10 * borne(Math.abs(d))).toFixed(4)})`; }); }
+
+// ================================================================ la carte : tout le site, posé sur l'île vue du ciel (sur un petit écran, une liste sous l'île)
+const LIEUX = [["Le phare", [112, 40, 15], [["Ma chaîne", "/#chaine"], ["Le programme", "/#evenements"], ["Barhaw Show", "/#barhaw-show"], ["Tournoi", "/#tournoi"]]], ["Le port", [-6, 8, 62], [["Discord", "/#discord"], ["Les potes", "/#potes"], ["YouTube", "/#youtube"], ["Les clips", "/clips"]]], ["Le navire", [-120, 6, 122], [["GRAND LINE", "/#grandline"], ["Guerre des commus", "/#guerre"], ["Boss live", "/#boss-live"], ["Créatures", "/#creatures"], ["Fruits du démon", "/#fruits"]]], ["L’arène", [16, 43, -38], [["L’Île sans retour", "/ile"], ["Mini-jeux", "/#jeux"], ["Jeu live", "/jeu-live"], ["Faille", "/#faille"], ["Le Spike des potes", "/valorant"]]], ["Les ruines", [-70, 14, 4], [["Manga", "/manga"], ["Chopper", "/#chopper"], ["Cartes", "/#cartes"]]], ["Le camp", [58, 9, 50], [["Ton pirate", "/#pirate"], ["Chasse aux primes", "/#chasse"], ["Musique", "/spotify"]]]], L = $("lieux");
+for (const [n, , l] of LIEUX) { const li = document.createElement("li"), s = document.createElement("strong"); s.textContent = n; li.append(s, ...l.map(([t, h]) => Object.assign(document.createElement("a"), { href: h, textContent: t }))); L.append(li); }
+function ranger() { const d = document.querySelector("#jour .texte"); if (petit.matches) { d.append(L); L.hidden = false; } else if (L.parentElement === d) corps.append(L); vuP = -1; }
+function poserLieux(p) { if (petit.matches) return; const k = lisse(5.72, 5.98, p); L.hidden = k <= 0; if (k <= 0) return; L.style.opacity = k; const a = innerWidth / innerHeight; Array.from(L.children).forEach((li, i) => { const [x, y] = poser(LIEUX[i][1], CH[N - 1], a); li.style.transform = `translate(${(x * innerWidth).toFixed(1)}px, ${(y * innerHeight).toFixed(1)}px) translate(-50%, -0.9rem)`; }); }
+$("carte").addEventListener("click", () => { $("jour").scrollIntoView({ behavior: nuit ? "auto" : "smooth" }); });
 // le son du monde : les vagues, le feu, le silence sous l'eau ; jamais sans qu'on le demande
 $("son").addEventListener("click", () => { if (!jeu) return; const v = $("son").getAttribute("aria-pressed") !== "true"; if (v) jeu.sons.demarrer(); jeu.sons.couper(!v); $("son").setAttribute("aria-pressed", v); texte($("son"), v ? "Couper le son" : "Son"); });
-$("carte").addEventListener("click", () => document.getElementById("jour").scrollIntoView({ behavior: "smooth" }));
 
 // ================================================================ ce que le site sait : le live, le monde sur le Discord, le prochain rendez-vous
 async function donnees() {
-  try { const d = await (await fetch("/api/public", { headers: { Accept: "application/json" } })).json(); if (d.horsLigne) return; const c = d.chaine, m = d.discord?.membres, n = d.discord?.enLigne, dit = (id, t) => { const e = $(id); e.hidden = !t; texte(e, t || ""); };
-    if (m) { if (nuit) nuit.monde = Math.min(320, m); dit("etatmonde", `${m} lanternes ce soir${n ? `, ${n} pirates connectés` : ""}`); } const e = d.evenements?.aVenir?.[0], j = e && new Date(e.debut); if (jeu) jeu.enLive = Boolean(c?.enLive); texte($("voirlive"), c?.enLive ? "Regarder le live" : "Voir la chaîne");
-    dit("etatlive", c?.enLive ? `En live maintenant${c.jeu ? ` sur ${c.jeu}` : ""}${c.viewers > 1 ? `, ${c.viewers} personnes au pied du phare` : ""}` : e ? `${e.titre} : ${j.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}${e.heure ? `, ${j.getHours()} h${j.getMinutes() ? ` ${String(j.getMinutes()).padStart(2, "0")}` : ""}` : ""}` : ""); } catch { /* la nuit se passe aussi sans nouvelles */ }
+  try {
+    const d = await (await fetch("/api/public", { headers: { Accept: "application/json" } })).json(); if (!d || d.horsLigne) return; const c = d.chaine, m = d.discord?.membres, n = d.discord?.enLigne, dit = (id, t) => { const e = $(id); e.hidden = !t; texte(e, t || ""); };
+    if (m) { if (nuit) nuit.monde = Math.min(320, m); dit("etatmonde", `${m} lanternes ce soir${n ? `, ${n} pirates connectés` : ""}`); } const e = d.evenements?.aVenir?.[0], j = e && new Date(e.debut); if (jeu) jeu.enLive = Boolean(c?.enLive); texte($("voirlive"), c?.enLive ? "Regarder le live" : "Voir la chaîne"); if (d.discord?.lien) $("discord").href = $("discord2").href = d.discord.lien;
+    dit("etatlive", c?.enLive ? `En live maintenant${c.jeu ? ` sur ${c.jeu}` : ""}${c.viewers > 1 ? `, ${c.viewers} personnes au pied du phare` : ""}` : e ? `${e.titre} : ${j.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}${e.heure ? `, ${j.getHours()} h${j.getMinutes() ? ` ${String(j.getMinutes()).padStart(2, "0")}` : ""}` : ""}` : "");
+  } catch { /* la nuit se passe aussi sans nouvelles */ }
 }
 
 // ================================================================ le démarrage
-function enImages(dossier = P.get("vues") || "/img/nuit/") { corps.classList.add("sansmonde"); const f = innerWidth < innerHeight ? "-haut" : ""; for (const s of sections) { const i = document.createElement("i"); i.dataset.v = `url(${dossier}${s.id}${f}.webp)`; vues.append(i); } }
-const telephone = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 const pas = (k, t) => { $("corde").style.width = `${Math.round(k * 100)}%`; if (t) texte($("etape"), t); };
+async function qualite() { const q = P.get("q"); if (["legere", "haute", "ultra"].includes(q)) return q; if (telephone || P.has("vues") || typeof DecompressionStream !== "function") return null; const { mesurerForce, imagePour } = await import("./force.js"), f = mesurerForce(); let r = imagePour(f), choix = null; try { choix = JSON.parse(localStorage.getItem("ile-image")); } catch { /* aucun choix */ } if (r && choix === "legere") r = "legere"; if (essai) console.info("force", f.toFixed(2), r); return r; }
+async function monter(q) {
+  const [{ creerJeu }, { creerNuit }, { decoder }] = await Promise.all([import("./partie.js"), import("./nuit.js"), import("../pirate-code.js")]);
+  const j = await creerJeu($("scene"), { qualite: q, progres: (k, t) => pas(k * 0.9, t), racine: "/" }), taille = () => j.taille(innerWidth, innerHeight, devicePixelRatio); taille(); addEventListener("resize", taille); await j.chauffer(); pas(0.93, "On allume les néons");
+  const n = await creerNuit(j, { reduit: q === "legere" }); let moi = null; try { moi = decoder(localStorage.getItem("barhaw-pirate-brouillon") || ""); } catch { /* pas encore de pirate */ } if (moi) n.veillee.installer([null, null, null, moi]);
+  jeu = j; nuit = n; p0 = ou(); nuit.sauter(glisser(p0)); if (j.rendu.compileAsync) await j.rendu.compileAsync(j.scene, j.camera).catch(() => {}); for (let i = 0; i < 8; i++) { j.image_(performance.now()); j.lumiere.rebondir(j.rendu, 36); await new Promise((r) => setTimeout(r, 0)); }
+  // la machine ne suit pas quand même ? on finit la nuit en images
+  if (!essai) setTimeout(() => { if (jeu && document.visibilityState === "visible" && jeu.ips < 21) { jeu.arrete = true; jeu.sons.couper(true); jeu = nuit = null; enImages(); suivre(); } }, 9000);
+}
 async function charger() {
-  addEventListener("scroll", suivre, { passive: true }); addEventListener("resize", suivre);
-  try {
-    if (telephone || P.has("vues")) throw new Error("en images");
-    jeu = await creerJeu($("scene"), { qualite, progres: (k, t) => pas(k * 0.9, t), racine: "/" }); const taille = () => jeu.taille(innerWidth, innerHeight, devicePixelRatio); taille(); addEventListener("resize", taille); jeu.heure = null; await jeu.chauffer(); pas(0.93, "On allume les néons");
-    nuit = await creerNuit(jeu, { reduit: qualite === "legere" }); { let m = null; try { m = decoder(localStorage.getItem("barhaw-pirate-brouillon") || ""); } catch { /* pas encore de pirate */ } if (m) nuit.veillee.installer([null, null, null, m]); } suivre(); nuit.sauter(glisser(p0)); await jeu.rendu.compileAsync?.(jeu.scene, jeu.camera).catch(() => {}); for (let i = 0; i < 8; i++) { jeu.image_(performance.now()); jeu.lumiere.rebondir(jeu.rendu, 36); await new Promise((r) => setTimeout(r, 0)); }
-  } catch (e) { console.warn(e); jeu = nuit = null; enImages(); }
-  if (essai) { window.JEU = jeu; window.NUIT = nuit; } corps.classList.remove("charge"); $("chargement").classList.add("part"); setTimeout(() => { $("chargement").hidden = true; }, 1300);
+  ranger(); if (petit.addEventListener) petit.addEventListener("change", ranger); addEventListener("scroll", suivre, { passive: true }); addEventListener("resize", () => { vuP = -1; suivre(); });
+  const q = await qualite(); if (q) try { await monter(q); } catch (e) { console.warn(e); jeu = nuit = null; } if (!nuit) { enImages(); $("son").hidden = true; p0 = ou(); }
+  if (essai) { window.JEU = jeu; window.NUIT = nuit; window.NOUVELLES = donnees; } corps.classList.remove("charge"); $("chargement").classList.add("part"); setTimeout(() => { $("chargement").hidden = true; }, 1300);
   addEventListener("pointermove", (e) => { if (nuit && e.pointerType === "mouse") { nuit.souris.x = e.clientX / innerWidth * 2 - 1; nuit.souris.y = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
   const b = (t) => { requestAnimationFrame(b); if (jeu && nuit && !jeu.arrete) jeu.image_(t); afficher(); }; requestAnimationFrame(b); if (!essai) { donnees(); setInterval(donnees, 60000); } window.PRET = true;
 }
-charger();
+void ETAPES; charger();
