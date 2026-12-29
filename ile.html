@@ -4,24 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>L'Île sans retour · Barhaw</title>
-<meta name="description" content="Douze pirates tirés au canon sur une île, des fruits du démon à trouver, la mer qui monte. Le dernier debout gagne.">
+<meta name="description" content="Douze pirates arrivent en barque sur une île habitée. Des fruits du démon à trouver, un volcan, la mer qui monte. Le dernier debout gagne.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="L’Île sans retour, le jeu de Barhaw">
-<meta property="og:description" content="Douze pirates tirés au canon, des pouvoirs plein les mains, et la mer qui monte. Le dernier debout gagne.">
+<meta property="og:description" content="Douze pirates en barque, des pouvoirs plein les mains, un volcan et la mer qui monte. Le dernier debout gagne.">
 <meta property="og:image" content="/img/og-ile.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0d1416">
+<meta name="theme-color" content="#0b1c22">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
 <link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/polices/v1/m-plus-rounded-1c-800-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/ile.css">
 </head>
 <body class="charge">
 <canvas id="scene" aria-label="L'Île sans retour, le jeu"></canvas>
 
 <section id="chargement" aria-live="polite">
-  <h1>L'Île sans retour</h1>
+  <h1 class="lettres">L'Île<br>sans retour</h1>
   <div class="cordage"><i id="corde"></i></div>
   <p id="etape">On hisse les voiles</p>
 </section>
@@ -29,80 +30,95 @@
 <section id="titre" hidden>
   <a class="retour" href="/">Retour au port</a>
   <div class="affiche">
-    <h1>L'Île<br>sans retour</h1>
-    <p class="accroche">Douze pirates tirés au canon. Des fruits du démon cachés dans l'île. La mer monte, le dernier debout gagne.</p>
-    <div class="depart"><button id="jouer" class="grand">Au canon&nbsp;!</button><button id="potes">Avec tes potes</button></div>
-    <div class="reglages">
-      <fieldset id="niveau"><legend>Adversaires</legend><label><input type="radio" name="niveau" value="0.2"><span>Mousses</span></label><label><input type="radio" name="niveau" value="0.45" checked><span>Matelots</span></label><label><input type="radio" name="niveau" value="0.8"><span>Capitaines</span></label></fieldset>
-      <fieldset id="image"><legend>Image</legend><label><input type="radio" name="image" value="legere"><span>Légère</span></label><label><input type="radio" name="image" value="haute" checked><span>Haute</span></label><label><input type="radio" name="image" value="ultra"><span>Ultra</span></label></fieldset>
-      <fieldset data-cle="souris" data-defaut="tenue"><legend>Souris</legend><label><input type="radio" name="souris1" value="tenue"><span>Tenue dans le jeu</span></label><label><input type="radio" name="souris1" value="libre"><span>Libre</span></label></fieldset>
-      <fieldset data-cle="ecran" data-defaut="fenetre"><legend>Écran</legend><label><input type="radio" name="ecran1" value="fenetre"><span>Fenêtre</span></label><label><input type="radio" name="ecran1" value="plein"><span>Plein écran</span></label></fieldset>
-      <p class="sanstenue">Cette fenêtre ne sait pas tenir la souris. Ouvre le jeu dans Chrome, Edge ou Firefox.</p>
-    </div>
-    <a class="lien" id="monpirate" href="/site#pirate">Crée ton pirate</a>
+    <h1 class="lettres">L'Île<br>sans retour</h1>
+    <p class="accroche">Douze pirates en barque, des fruits du démon cachés partout, et la mer qui monte. Le dernier debout gagne.</p>
+    <div class="depart"><button id="jouer" class="grand">Embarquer</button><button id="potes" class="second">Jouer avec tes potes</button></div>
+    <fieldset id="niveau" class="choix"><legend>Contre des</legend><label><input type="radio" name="niveau" value="0.2"><span>mousses</span></label><label><input type="radio" name="niveau" value="0.45" checked><span>matelots</span></label><label><input type="radio" name="niveau" value="0.8"><span>capitaines</span></label></fieldset>
+    <p id="palmares" hidden></p>
   </div>
-  <dl class="commandes" id="commandes"></dl>
+  <div class="tiroirs">
+    <details name="tiroir"><summary>Commandes</summary><dl class="commandes" id="commandes"></dl></details>
+    <details name="tiroir"><summary>Réglages</summary>
+      <div class="reglages">
+        <fieldset id="image" class="choix"><legend>Image</legend><label><input type="radio" name="image" value="legere"><span>légère</span></label><label><input type="radio" name="image" value="haute" checked><span>haute</span></label><label><input type="radio" name="image" value="ultra"><span>ultra</span></label></fieldset>
+        <fieldset data-cle="souris" data-defaut="tenue" class="choix"><legend>Souris</legend><label><input type="radio" name="souris1" value="tenue"><span>tenue dans le jeu</span></label><label><input type="radio" name="souris1" value="libre"><span>libre</span></label></fieldset>
+        <fieldset data-cle="ecran" data-defaut="fenetre" class="choix"><legend>Écran</legend><label><input type="radio" name="ecran1" value="fenetre"><span>fenêtre</span></label><label><input type="radio" name="ecran1" value="plein"><span>plein écran</span></label></fieldset>
+        <p class="sanstenue">Cette fenêtre ne sait pas tenir la souris. Ouvre le jeu dans Chrome, Edge ou Firefox.</p>
+      </div>
+    </details>
+  </div>
+  <p class="cestmoi"><b id="titrenom"></b><a class="lien" id="monpirate" href="/site#pirate">Crée ton pirate</a></p>
 </section>
 
 <section id="salon" hidden>
   <button id="salonretour" class="retour">Retour au titre</button>
   <ul id="salonnoms" aria-hidden="true"></ul>
   <form id="salonentree">
-    <h2>Avec tes potes</h2>
+    <h2 class="lettres">Avec tes potes</h2>
     <label class="champ">Ton nom<input id="salonnom" maxlength="16" autocomplete="off" spellcheck="false" required></label>
     <div class="portes">
       <button id="salonouvrir" type="button" class="grand">Ouvrir un salon</button>
       <label class="champ code">Le code d'un pote<input id="saloncode" maxlength="4" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
-      <button id="salonentrer" type="submit">Entrer</button>
+      <button id="salonentrer" type="submit" class="second">Entrer</button>
     </div>
     <p id="salonmot" role="status"></p>
   </form>
   <div id="salondedans" hidden>
-    <p id="saloncodevu"><span>Code du salon</span><strong></strong></p>
-    <button id="saloncopier">Copier le lien</button>
+    <p id="saloncodevu"><span>Code du salon</span><strong class="lettres"></strong></p>
+    <div class="deux"><button id="saloncacher" class="second petit" aria-pressed="false">Montrer le code</button><button id="saloncopier" class="second petit">Copier le lien</button></div>
     <p id="salonetat" role="status"></p>
-    <button id="salonpartir" class="grand">Au canon&nbsp;!</button>
+    <button id="salonpartir" class="grand">Embarquer</button>
   </div>
 </section>
 
 <section id="hud" hidden aria-hidden="true">
+  <div id="sang"></div>
+  <div id="chiffres"></div>
+  <div id="bulles"></div>
   <div id="viseur"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="fleches"></div>
-  <div id="chiffres"></div>
-  <div id="haut"><strong id="debout">12</strong><span id="deboutmot">pirates debout</span><div id="maree"><span id="mareemot"></span><i><b id="mareebarre"></b></i></div></div>
+  <div id="haut"><p><strong id="debout" class="lettres">12</strong><span id="deboutmot">debout</span></p><ul id="tetes"></ul></div>
   <ol id="journal"></ol>
-  <div id="carte"><canvas id="mini" width="220" height="220"></canvas></div>
-  <div id="vie"><span id="monnom"></span><div class="barre"><b id="viebarre2"></b><b id="viebarre"></b></div><span id="vienb">100</span></div>
-  <ul id="pouvoirs"><li id="p0"><i></i><kbd></kbd><span></span></li><li id="p1"><i></i><kbd></kbd><span></span></li><li id="p2"><i></i><kbd></kbd><span></span></li></ul>
+  <canvas id="echelle"></canvas>
+  <div id="carte"><canvas id="mini" width="420" height="420"></canvas><p id="ou"></p></div>
+  <div id="vie"><canvas id="portrait" width="200" height="200"></canvas><span id="monnom"></span><div class="barre"><b id="viebarre2"></b><b id="viebarre"></b><span id="vienb">100</span></div></div>
+  <ul id="pouvoirs"><li id="p0"><i></i><b></b><kbd></kbd><span></span></li><li id="p1"><i></i><b></b><kbd></kbd><span></span></li><li id="p2"><i></i><b></b><kbd></kbd><span></span></li></ul>
   <p id="invite" hidden></p>
   <p id="annonce"></p>
   <p id="regarde" hidden></p>
   <p id="clic" hidden>Clique pour prendre la souris</p>
+  <div id="grandecarte" hidden><canvas width="1200" height="1200"></canvas><p></p></div>
 </section>
 
 <section id="pause" hidden>
-  <h2>À l'ancre</h2>
-  <button id="reprendre" class="grand">Reprendre</button>
-  <div class="reglages">
-      <fieldset data-cle="souris" data-defaut="tenue"><legend>Souris</legend><label><input type="radio" name="souris2" value="tenue"><span>Tenue dans le jeu</span></label><label><input type="radio" name="souris2" value="libre"><span>Libre</span></label></fieldset>
-      <fieldset data-cle="ecran" data-defaut="fenetre"><legend>Écran</legend><label><input type="radio" name="ecran2" value="fenetre"><span>Fenêtre</span></label><label><input type="radio" name="ecran2" value="plein"><span>Plein écran</span></label></fieldset>
+  <div class="cote">
+    <h2 class="lettres">À l'ancre</h2>
+    <button id="reprendre" class="grand">Reprendre</button>
+    <div class="reglages">
+      <label class="glisse">Vitesse de la souris<input id="sens" type="range" min="0.2" max="3" step="0.05" value="1"></label>
+      <label class="glisse">Son<input id="son" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+      <fieldset data-cle="souris" data-defaut="tenue" class="choix"><legend>Souris</legend><label><input type="radio" name="souris2" value="tenue"><span>tenue dans le jeu</span></label><label><input type="radio" name="souris2" value="libre"><span>libre</span></label></fieldset>
+      <fieldset data-cle="ecran" data-defaut="fenetre" class="choix"><legend>Écran</legend><label><input type="radio" name="ecran2" value="fenetre"><span>fenêtre</span></label><label><input type="radio" name="ecran2" value="plein"><span>plein écran</span></label></fieldset>
       <p class="sanstenue">Cette fenêtre ne sait pas tenir la souris. Ouvre le jeu dans Chrome, Edge ou Firefox.</p>
+    </div>
+    <div class="deux"><button id="recommencer" class="second petit">Recommencer</button><button id="quitter" class="second petit">Quitter la partie</button></div>
   </div>
-  <label class="glisse">Vitesse de la souris <input id="sens" type="range" min="0.2" max="3" step="0.05" value="1"></label>
-  <label class="glisse">Son <input id="son" type="range" min="0" max="1" step="0.05" value="0.8"></label>
-  <div class="deux"><button id="recommencer">Recommencer</button><button id="quitter">Quitter la partie</button></div>
+  <dl class="commandes" id="commandes2"></dl>
 </section>
 
 <section id="fin" hidden>
-  <h2 id="finmot"></h2>
-  <p id="fintexte"></p>
-  <dl id="finchiffres"></dl>
+  <div class="cote">
+    <p id="finplace" class="lettres"></p>
+    <h2 id="finmot" class="lettres"></h2>
+    <p id="fintexte"></p>
+    <dl id="finchiffres"></dl>
+    <div class="deux"><button id="rejouer" class="grand">Rejouer</button><button id="regarder" class="second">Regarder la suite</button><button id="menu" class="second">Retour au titre</button></div>
+  </div>
   <ol id="finrang"></ol>
-  <div class="deux"><button id="rejouer" class="grand">Rejouer</button><button id="regarder">Regarder la suite</button><button id="menu">Retour au titre</button></div>
 </section>
 
 <section id="impossible" hidden>
-  <h1>L'Île sans retour</h1>
+  <h1 class="lettres">L'Île<br>sans retour</h1>
   <p id="impossiblemot"></p>
   <a class="grand" href="/">Retour au port</a>
 </section>
