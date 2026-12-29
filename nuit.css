@@ -10,7 +10,7 @@ body { margin: 0; color: var(--papier); font: 400 clamp(1.12rem, 0.95rem + 0.42v
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; transition: opacity 1.6s ease; }
 .charge #scene, .charge main, .charge #haut { opacity: 0; }
 #voile { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(5, 8, 12, 0.62) 0, rgba(5, 8, 12, 0.28) 26%, transparent 52%), linear-gradient(180deg, rgba(5, 8, 12, 0.34) 0, transparent 17%); }
-h1, h2 { margin: 0; font: 400 1em/0.98 var(--t); }
+h1, h2 { margin: 0; font: 400 1em/1.03 var(--t); }
 p { margin: 0; }
 a { color: inherit; text-decoration-color: rgba(243, 232, 207, 0.45); text-decoration-thickness: 1px; text-underline-offset: 0.24em; }
 a:hover { text-decoration-color: currentColor; }
@@ -63,6 +63,9 @@ main { position: relative; z-index: 2; pointer-events: none; transition: opacity
 #lieux li { position: absolute; left: 0; top: 0; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.8); white-space: nowrap; }
 #lieux strong { display: block; font: 400 1.75rem/1 var(--t); }
 #lieux a { pointer-events: auto; font-size: 1.12rem; line-height: 1.45; display: block; }
+
+/* le noir d'un instant, quand on saute d'un bout à l'autre de la nuit */
+#noir { position: fixed; inset: 0; z-index: 1; background: #05080c; opacity: 0; pointer-events: none; transition: opacity 0.28s ease; } #noir.oui { opacity: 1; }
 
 #chargement { position: fixed; inset: 0; z-index: 8; display: grid; place-content: center; justify-items: center; gap: 1.1rem; background: radial-gradient(130% 80% at 50% 108%, #e07a3a 0, #7a3350 24%, #1f2042 52%, #0b1016 88%); transition: opacity 1.2s ease; } #chargement.part { opacity: 0; pointer-events: none; }
 #etape { font-style: italic; font-size: 1.3rem; }

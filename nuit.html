@@ -16,6 +16,7 @@
 <canvas id="scene" aria-hidden="true"></canvas>
 <div id="vues" aria-hidden="true"></div>
 <div id="voile" aria-hidden="true"></div>
+<div id="noir" aria-hidden="true"></div>
 
 <header id="haut">
   <a class="nom" href="#large">Barhaw</a>
@@ -44,17 +45,17 @@
   <section class="lieu" id="phare" data-p="1">
     <div class="texte">
       <h2>Le phare<br>s’allume</h2>
-      <p>Quand Liliano lance un live, la lanterne tourne et tout le monde la voit depuis la mer.</p>
-      <p class="etat" id="etatlive">Prochain live : mardi, 21 h</p>
-      <p class="suite"><a class="grand" href="https://www.twitch.tv/lilianobarhaw">Regarder le live</a><a href="/#evenements">Le programme</a></p>
+      <p>Il veille sur la mer toute la nuit. Quand sa lumière passe au rose, c’est que Liliano est en live.</p>
+      <p class="etat" id="etatlive" hidden></p>
+      <p class="suite"><a class="grand" id="voirlive" href="https://www.twitch.tv/lilianobarhaw">Voir la chaîne</a><a href="/#evenements">Le programme</a></p>
     </div>
   </section>
 
   <section class="lieu" id="feu" data-p="2">
     <div class="texte">
       <h2>Viens<br>t’asseoir</h2>
-      <p>Autour du feu, les pirates de la commu. Chaque lanterne qui monte, c'est quelqu'un qui est sur le Discord en ce moment.</p>
-      <p class="etat" id="etatmonde">128 lanternes dans le ciel</p>
+      <p>Autour du feu, les pirates de la commu. Et dans le ciel, une lanterne pour chaque membre du Discord.</p>
+      <p class="etat" id="etatmonde" hidden></p>
       <p class="suite"><a class="grand" href="/#discord">Rejoindre le Discord</a><a href="/#pirate">Créer ton pirate</a></p>
     </div>
   </section>
