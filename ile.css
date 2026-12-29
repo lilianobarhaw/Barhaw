@@ -1,0 +1,75 @@
+/* L'Île sans retour : la page du jeu. Papier de vieille carte, encre, corail et or ; le reste, c'est l'île. */
+@font-face { font-family: "Sancreek"; font-weight: 400; font-display: swap; src: url(/polices/v1/sancreek-400-latin.woff2) format("woff2"); }
+@font-face { font-family: "Journal"; font-weight: 400; font-display: swap; src: url(/polices/rature/im-fell-english-400.woff2) format("woff2"); }
+@font-face { font-family: "Journal"; font-style: italic; font-weight: 400; font-display: swap; src: url(/polices/rature/im-fell-english-400-italique.woff2) format("woff2"); }
+:root { --papier: #f1e6cc; --encre: #12100c; --corail: #e2502f; --or: #e9b44c; --mer: #3fa39b; --f: "Journal", "Iowan Old Style", Georgia, serif; --t: "Sancreek", "Rye", Georgia, serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1416; color: var(--papier); font: 400 18px/1.45 var(--f); -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+#scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; outline: none; }
+.charge #scene { opacity: 0; }
+#scene { transition: opacity 1.2s ease; }
+h1, h2 { font: 400 1em/0.95 var(--t); margin: 0; letter-spacing: 0.005em; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; border-bottom: 2px solid rgba(241, 230, 204, 0.4); padding: 0.35em 0.1em; }
+button:hover { border-color: var(--or); color: var(--or); }
+:focus-visible { outline: 3px solid var(--or); outline-offset: 4px; }
+.grand { display: inline-block; font: 400 1.75rem/1 var(--t); color: var(--encre); background: var(--or); border: 0; padding: 0.62em 1.05em 0.55em; text-decoration: none; clip-path: polygon(0 6%, 1.5% 0, 98% 3%, 100% 12%, 99% 92%, 97% 100%, 2% 97%, 0.6% 88%); transition: background 0.15s, transform 0.15s; }
+.grand:hover { background: #ffcf6b; color: var(--encre); transform: scale(1.025); }
+
+#chargement { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.5rem; text-align: center; background: radial-gradient(120% 90% at 50% 105%, #1d4648 0, #0d1c20 45%, #080d10 100%); transition: opacity 0.9s ease; z-index: 5; }
+#chargement h1 { font-size: clamp(2.6rem, 8vw, 6rem); color: var(--papier); }
+#chargement.part { opacity: 0; pointer-events: none; }
+.cordage { width: min(26rem, 74vw); height: 10px; border-radius: 6px; background: rgba(241, 230, 204, 0.14); overflow: hidden; }
+.cordage i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(115deg, #c89c5c 0 7px, #8f6a38 7px 11px); transition: width 0.35s ease; }
+#etape { margin: 0; font-style: italic; opacity: 0.85; }
+
+#titre { position: fixed; inset: 0; padding: clamp(1.2rem, 4vw, 3.5rem); display: grid; grid-template-columns: minmax(0, 34rem) 1fr; align-items: end; background: linear-gradient(90deg, rgba(8, 12, 14, 0.62), rgba(8, 12, 14, 0.12) 46%, transparent 70%); }
+.retour { position: absolute; top: clamp(1rem, 3vw, 2.2rem); left: clamp(1.2rem, 4vw, 3.5rem); color: var(--papier); text-decoration-color: rgba(241, 230, 204, 0.4); text-underline-offset: 0.25em; }
+.affiche h1 { font-size: clamp(3.6rem, 9.6vw, 8.6rem); color: var(--papier); text-shadow: 0 3px 30px rgba(0, 0, 0, 0.45); }
+.accroche { font-size: clamp(1.15rem, 1.6vw, 1.45rem); max-width: 27em; margin: 1.1rem 0 1.7rem; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
+.reglages { display: flex; flex-wrap: wrap; gap: 0.9rem 2.6rem; margin-top: 1.9rem; }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; align-items: baseline; gap: 0.95rem; }
+legend { float: left; padding: 0; opacity: 0.7; font-style: italic; margin-right: 0.35rem; }
+fieldset label { cursor: pointer; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { padding-bottom: 0.1em; border-bottom: 2px solid transparent; opacity: 0.72; }
+fieldset input:checked + span { border-color: var(--or); opacity: 1; color: var(--or); }
+fieldset input:focus-visible + span { outline: 3px solid var(--or); outline-offset: 4px; }
+.commandes { justify-self: end; margin: 0; display: grid; grid-template-columns: auto auto; gap: 0.35rem 1.1rem; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); font-size: 1.05rem; }
+.commandes dt { text-align: right; } .commandes dd { margin: 0; opacity: 0.86; }
+kbd { font: 400 0.95em/1 var(--f); padding: 0.15em 0.5em 0.2em; background: rgba(18, 16, 12, 0.62); color: var(--papier); border-radius: 3px; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.6); --marge: clamp(0.9rem, 2.2vw, 2rem); }
+#viseur { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#viseur b { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); }
+#viseur i { position: absolute; width: 11px; height: 2px; background: #fff; box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); transform-origin: 0 50%; opacity: 0; transition: opacity 0.12s; }
+#viseur i:nth-child(1) { transform: rotate(45deg) translate(7px, -1px); } #viseur i:nth-child(2) { transform: rotate(135deg) translate(7px, -1px); } #viseur i:nth-child(3) { transform: rotate(225deg) translate(7px, -1px); } #viseur i:nth-child(4) { transform: rotate(315deg) translate(7px, -1px); }
+#viseur.touche i { opacity: 1; transition: none; } #viseur.mort i { background: var(--corail); width: 16px; }
+#viseur.vise b { background: var(--corail); }
+#fleches i { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; animation: fleche 1.1s ease-out forwards; }
+#fleches i::before { content: ""; position: absolute; left: 50%; top: -58px; width: 64px; height: 16px; margin-left: -32px; background: radial-gradient(50% 100% at 50% 100%, transparent 62%, var(--corail) 64%); }
+@keyframes fleche { to { opacity: 0; } }
+#chiffres b { position: absolute; left: 0; top: 0; font: 400 1.5rem/1 var(--t); color: #fff; white-space: nowrap; will-change: transform, opacity; }
+#chiffres b.gros { color: var(--or); font-size: 2.1rem; }
+#haut { position: absolute; left: 50%; top: var(--marge); transform: translateX(-50%); text-align: center; }
+#debout { font: 400 2.4rem/1 var(--t); color: var(--papier); vertical-align: -0.08em; margin-right: 0.25em; }
+#deboutmot { font-size: 1.1rem; }
+#maree { margin-top: 0.3rem; font-style: italic; } #maree i { display: block; width: 15rem; height: 4px; margin: 0.3rem auto 0; background: rgba(18, 16, 12, 0.5); border-radius: 3px; overflow: hidden; } #maree b { display: block; height: 100%; width: 0; background: var(--mer); }
+#maree.monte { color: #a8f0e6; } #maree.monte b { background: #7fe6da; }
+#journal { position: absolute; left: var(--marge); top: var(--marge); margin: 0; padding: 0; list-style: none; font-size: 1.05rem; line-height: 1.5; } #journal li { animation: note 7s ease forwards; } #journal em { color: var(--or); font-style: normal; } #journal .moi { color: #ffd98a; }
+@keyframes note { 0% { opacity: 0; } 4%, 80% { opacity: 1; } 100% { opacity: 0; } }
+#carte { position: absolute; right: var(--marge); top: var(--marge); width: clamp(130px, 15vw, 210px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px rgba(18, 16, 12, 0.65), 0 0 0 5px rgba(233, 180, 76, 0.65), 0 6px 24px rgba(0, 0, 0, 0.4); } #mini { width: 100%; height: 100%; display: block; }
+#vie { position: absolute; left: var(--marge); bottom: var(--marge); width: min(23rem, 38vw); display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0.1rem 0.8rem; } #monnom { font-size: 1.15rem; } #vienb { font: 400 2.5rem/0.9 var(--t); grid-row: 1 / 3; grid-column: 2; }
+.barre { position: relative; height: 15px; background: rgba(18, 16, 12, 0.6); clip-path: polygon(0 18%, 2% 0, 60% 8%, 99% 0, 100% 78%, 97% 100%, 34% 92%, 1% 100%); } .barre b { position: absolute; inset: 0; transform-origin: 0 50%; } #viebarre { background: linear-gradient(#f06a45, #c93c1f); } #viebarre2 { background: #f7dca0; transition: transform 0.7s 0.15s ease; } #vie.bas #vienb { color: #ff7a5c; }
+#pouvoirs { position: absolute; right: var(--marge); bottom: var(--marge); display: flex; gap: 1.1rem; margin: 0; padding: 0; list-style: none; } #pouvoirs li { width: 6.4rem; text-align: center; position: relative; font-size: 0.98rem; line-height: 1.15; } #pouvoirs i { --k: 0; --c: #d8c49a; display: block; width: 4.3rem; height: 4.3rem; margin: 0 auto 0.45rem; border-radius: 50%; background: radial-gradient(circle at 50% 50%, rgba(18, 16, 12, 0.80) 0 57%, transparent 58%), conic-gradient(var(--c) calc((1 - var(--k)) * 360deg), rgba(18, 16, 12, 0.55) 0); transition: filter 0.2s; } #pouvoirs li.pret i { filter: drop-shadow(0 0 7px var(--c)); } #pouvoirs kbd { position: absolute; left: 50%; top: 2.15rem; transform: translate(-50%, -50%); background: none; font-size: 1.02rem; line-height: 0.95; padding: 0; text-align: center; } #pouvoirs #p2 i { width: 5.6rem; height: 5.6rem; } #pouvoirs #p2 kbd { top: 2.8rem; font-size: 1.5rem; } #pouvoirs { align-items: end; } #pouvoirs #p2.pret i { animation: bat 1.1s ease-in-out infinite; } #pouvoirs li.vide { opacity: 0.35; }
+@keyframes bat { 50% { filter: drop-shadow(0 0 20px var(--c)); } }
+#invite { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); margin: 0; font-size: 1.3rem; } #invite kbd { background: var(--or); color: var(--encre); text-shadow: none; margin-right: 0.35em; }
+#annonce { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); margin: 0; font: 400 clamp(2rem, 4.4vw, 3.9rem)/1 var(--t); white-space: nowrap; opacity: 0; } #annonce.vu { animation: annonce 2.4s ease forwards; } @keyframes annonce { 0% { opacity: 0; transform: translateX(-50%) scale(1.25); } 10%, 72% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; } }
+#regarde { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); margin: 0; font-size: 1.2rem; font-style: italic; }
+
+#pause, #fin { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.3rem; text-align: center; background: rgba(8, 12, 14, 0.62); padding: 1.5rem; } #pause h2, #fin h2 { font-size: clamp(2.8rem, 7vw, 5.6rem); } #fin { background: linear-gradient(0deg, rgba(8, 12, 14, 0.8), rgba(8, 12, 14, 0.15) 70%); place-content: end center; padding-bottom: 9vh; } #fin.gagne h2 { color: var(--or); }
+.glisse { display: flex; gap: 1rem; align-items: center; } .glisse input { width: 15rem; accent-color: var(--or); } .deux { display: flex; flex-wrap: wrap; gap: 1rem 1.9rem; align-items: center; justify-content: center; } #fintexte { margin: 0; font-size: 1.35rem; } #finchiffres { display: flex; gap: 2.6rem; margin: 0; } #finchiffres div { display: flex; flex-direction: column-reverse; } #finchiffres dd { margin: 0; font: 400 2.3rem/1 var(--t); } #finchiffres dt { opacity: 0.8; font-style: italic; }
+#impossible { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.4rem; text-align: center; padding: 1.5rem; background: #0d1416; z-index: 6; } #impossible h1 { font-size: clamp(2.6rem, 9vw, 5rem); } #impossible p { max-width: 30em; margin: 0; }
+@media (max-width: 760px) { #titre { grid-template-columns: 1fr; } .commandes { display: none; } #pouvoirs li { width: 4.6rem; font-size: 0.82rem; } }
+@media (prefers-reduced-motion: reduce) { #annonce.vu, #pouvoirs #p2.pret i { animation-duration: 0.01s; animation-iteration-count: 1; } #scene, #chargement { transition: none; } }

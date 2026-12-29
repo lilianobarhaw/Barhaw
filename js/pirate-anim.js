@@ -48,7 +48,7 @@ export class Squelette {
     this.ordre = []; const vu = new Set(), passer = (i) => { if (vu.has(i)) return; if (parents[i] >= 0) passer(parents[i]); vu.add(i); this.ordre.push(i); }; for (let i = 0; i < n; i++) passer(i);
     this.D = new Float32Array(n * 3); for (let i = 0; i < n; i++) if (parents[i] >= 0) for (let c = 0; c < 3; c++) this.D[3 * i + c] = J[i][c] - J[parents[i]][c];
     this.q = new Float32Array(n * 4); for (let i = 0; i < n; i++) this.q[4 * i + 3] = 1; // les rotations, chacune par rapport à l'os d'avant
-    this.racine = [0, 0, 0]; this.glisse = { r: [0, 0, 0], l: [0, 0, 0] }; this.porte = { r: 0, l: 0 }; this.etui = { r: null, l: null }; this.sol = 1; this.saut = 0;
+    this.racine = [0, 0, 0]; this.glisse = { r: [0, 0, 0], l: [0, 0, 0] }; this.porte = { r: 0, l: 0 }; this.etui = { r: null, l: null }; this.sol = 1; this.saut = 0; this.pieds = null;
     this.Q = new Float32Array(n * 4); this.T = new Float32Array(n * 3); this.mat = new Float32Array(16 * 16 * 4); this.texture = null; this.sale = true;
     // les points d'appui sous les pieds (talon, plante, pointe), pour que personne ne flotte ni ne s'enfonce
     this.appuis = ["l", "r"].flatMap((c) => { const f = J[ix[`foot_${c}`]], b = J[ix[`ball_${c}`]], y = -semelle; return [[ix[`foot_${c}`], [f[0], y, f[2] - 0.055]], [ix[`foot_${c}`], [b[0], y, b[2] - 0.02]], [ix[`ball_${c}`], [b[0] * 1.02, y, b[2] + 0.085]]]; }).map(([i, p]) => [i, moins(p, J[i])]);
@@ -68,8 +68,9 @@ export class Squelette {
       const e = this.etui[c], w = this.porte[c]; if (!e || w <= 0) continue;
       const i = ix[`arme_${c}`], P = Array.from(Q.subarray(4 * e.os, 4 * e.os + 4)), q1 = mulQ(P, e.q), t1 = plus(Array.from(T.subarray(3 * e.os, 3 * e.os + 3)), tourneQ(P, moins(e.p, J[e.os]))); let s = 0; for (let k = 0; k < 4; k++) s += q1[k] * Q[4 * i + k]; const sg = s < 0 ? -1 : 1, r = normQ([0, 1, 2, 3].map((k) => Q[4 * i + k] * (1 - w) + q1[k] * w * sg)); for (let k = 0; k < 4; k++) Q[4 * i + k] = r[k]; for (let k = 0; k < 3; k++) T[3 * i + k] += (t1[k] - T[3 * i + k]) * w;
     }
+    if (this.pieds) this.poserPieds();
     let bas = 1e9; if (this.sol > 0) for (const [i, d] of this.appuis) { const k = 4 * i, x = Q[k], y = Q[k + 1], z = Q[k + 2], w = Q[k + 3], a = 2 * (y * d[2] - z * d[1]), b = 2 * (z * d[0] - x * d[2]), c = 2 * (x * d[1] - y * d[0]), h = T[3 * i + 1] + d[1] + w * b + z * a - x * c; if (h < bas) bas = h; }
-    const dy = (this.sol > 0 ? -bas * this.sol : 0) + this.saut; this.leve = dy;
+    const dy = (this.sol > 0 ? (-bas + (this.pieds ? Math.min(this.pieds.l, this.pieds.r, 0) * (this.pieds.k ?? 1) : 0)) * this.sol : 0) + this.saut; this.leve = dy;
     for (let i = 0; i < this.n; i++) {
       const k = 4 * i, x = Q[k], y = Q[k + 1], z = Q[k + 2], w = Q[k + 3], o = 16 * i, xx = 2 * x * x, yy = 2 * y * y, zz = 2 * z * z, xy = 2 * x * y, xz = 2 * x * z, yz = 2 * y * z, wx = 2 * w * x, wy = 2 * w * y, wz = 2 * w * z, j = J[i];
       const a = 1 - yy - zz, b = xy + wz, c = xz - wy, d = xy - wz, e = 1 - xx - zz, f = yz + wx, g = xz + wy, h = yz - wx, l = 1 - xx - yy;
@@ -77,6 +78,12 @@ export class Squelette {
       mat[o + 12] = T[3 * i] - (a * j[0] + d * j[1] + g * j[2]); mat[o + 13] = T[3 * i + 1] + dy - (b * j[0] + e * j[1] + h * j[2]); mat[o + 14] = T[3 * i + 2] - (c * j[0] + f * j[1] + l * j[2]); mat[o + 15] = 1;
     }
     this.sale = true;
+  }
+  // sur un terrain en pente ou un escalier : chaque pied trouve son sol (pieds.l, pieds.r : la hauteur du sol sous ce pied), le genou plie, le bassin descend
+  poserPieds() {
+    const { ix, Q, T, pieds } = this, w = pieds.k ?? 1; if (w < 0.01) return; const lire = (A, i, n) => Array.from(A.subarray(n * i, n * i + n)), met = (A, i, v) => { for (let c = 0; c < v.length; c++) A[v.length * i + c] = v[c]; }, bas = Math.min(pieds.l, pieds.r, 0) * w; if (Math.abs(bas) > 1e-3) for (let i = 0; i < this.n; i++) T[3 * i + 1] += bas;
+    for (const c of ["l", "r"]) { const h = pieds[c] * w - bas; const a = ix[`thigh_${c}`], b = ix[`calf_${c}`], f = ix[`foot_${c}`], o = ix[`ball_${c}`], H = lire(T, a, 3), K = lire(T, b, 3), A = lire(T, f, 3), B = lire(T, o, 3); if (Math.abs(h) > 2e-3) { const l1 = long(moins(K, H)), l2 = long(moins(A, K)), C = [A[0], A[1] + h, A[2]], [d1, d2] = deuxOs(H, C, l1, l2, moins(K, plus(H, moins(A, H), 0.5))), q1 = entre(unite(moins(K, H)), d1), q2 = entre(unite(moins(A, K)), d2), K2 = plus(H, d1, l1), A2 = plus(K2, d2, l2); met(Q, a, normQ(mulQ(q1, lire(Q, a, 4)))); met(Q, b, normQ(mulQ(q2, lire(Q, b, 4)))); met(T, b, K2); met(T, f, A2); met(T, o, plus(A2, moins(B, A))); }
+      const n = pieds[`n${c}`]; if (n && w > 0.3) { const e = entre([0, 1, 0], n), A2 = lire(T, f, 3), g = tourneQ(e, moins(lire(T, o, 3), A2)); met(Q, f, normQ(mulQ(e, lire(Q, f, 4)))); met(Q, o, normQ(mulQ(e, lire(Q, o, 4)))); met(T, o, plus(A2, g)); } }
   }
   // la place d'un point accroché à un os (dans le repère du pirate)
   point(os, p = null) { const i = this.ix[os], q = Array.from(this.Q.subarray(4 * i, 4 * i + 4)), t = Array.from(this.T.subarray(3 * i, 3 * i + 3)); t[1] += this.leve || 0; return p ? plus(t, tourneQ(q, moins(p, this.J[i]))) : t; }
@@ -216,6 +223,27 @@ export function creerMouvements(sq, P, mesures = {}) {
     releve: () => GESTES.tombe() && [[0.35, fait("K1", null)], [0.75, "base"]],
   };
   GESTES.vue = GESTES.poing;
+  // ---------- les gestes du jeu « L'Île sans retour » : la main gauche lance le pouvoir, les deux mains poussent, les bras appellent le ciel
+  const appui = (p, k = 0) => p.bassin(0, -0.05 - 0.03 * k, 0.04 * k).pied("l", 0.18, 0.18 + 0.1 * k, { angle: 8 }).pied("r", -0.2, -0.2, { angle: 28, pointe: 6 * k });
+  const pousse = (p, c, y = 0.02) => { const m = c === "l" ? 1 : -1; return p.vise(`upperarm_${c}`, m * 0.16, y - 0.1, 1).vise(`lowerarm_${c}`, -m * 0.02, y + 0.06, 1).main(c, [0, 1, 0.12], [-m, 0, 0.05]).poing(c, crochet && c === "l" ? 0.5 : 0.05, 0); };
+  Object.assign(GESTES, {
+    lance: () => [[0.085, fait("J1", (p) => appui(garde(p), 0).tourne("spine_02", 0, 1, 0, 14).tourne("spine_03", 0, 1, 0, 16).tourne("head", 0, 1, 0, -26).vise("upperarm_l", 0.72, -0.42, -0.42).vise("lowerarm_l", 0.05, 0.35, 0.94).main("l", [-0.1, 0.8, 0.6], [-1, 0.1, 0]).poing("l", 0.6))], [0.16, fait("J2", (p) => pousse(appui(garde(p), 1).tourne("spine_02", 0, 1, 0, -14).tourne("spine_03", 0, 1, 0, -16).tourne("spine_02", 1, 0, 0, 6).tourne("head", 0, 1, 0, 26), "l"))], [0.30, "tenir"], [0.52, "base"]],
+    lance2: () => [[0.17, fait("J3", (p) => { appui(p, 0).tourne("spine_02", 1, 0, 0, -10).tourne("spine_03", 1, 0, 0, -8).tourne("head", 1, 0, 0, 10); for (const [c, m] of [["l", 1], ["r", -1]]) p.vise(`upperarm_${c}`, m * 0.6, -0.5, -0.55).vise(`lowerarm_${c}`, -m * 0.25, 0.25, 0.94).main(c, [0, 0.7, 0.7], [-m, 0, 0]).poing(c, c === "r" && fam !== "poing" ? 1 : 0.45); return p; })], [0.27, fait("J4", (p) => { appui(p, 1.6).tourne("spine_02", 1, 0, 0, 13).tourne("spine_03", 1, 0, 0, 8).tourne("head", 1, 0, 0, -16); pousse(p, "l"); return fam === "poing" ? pousse(p, "r") : p.vise("upperarm_r", -0.3, 0.0, 0.95).vise("lowerarm_r", 0.04, 0.05, 1).main("r", [0.05, 0.2, 1], [0, 1, -0.2]).poing("r"); })], [0.46, "tenir"], [0.74, "base"]],
+    invoque: () => [[0.26, fait("J5", (p) => { appui(p, 0).tourne("spine_02", 1, 0, 0, -9).tourne("spine_03", 1, 0, 0, -9).tourne("head", 1, 0, 0, -13); for (const [c, m] of [["l", 1], ["r", -1]]) p.vise(`upperarm_${c}`, m * 0.62, 0.78, 0.12).vise(`lowerarm_${c}`, m * 0.12, 0.98, 0.1).main(c, [m * 0.2, 1, 0.1], [-m, 0.1, 0]).poing(c, c === "r" && fam !== "poing" ? 1 : 0.1, 0); return p; })], [0.62, "tenir"], [0.80, fait("J6", (p) => { p.bassin(0, -0.30, 0.02).pied("l", 0.22, 0.26, { angle: 10 }).pied("r", -0.22, -0.26, { angle: 24, pointe: 26 }).tourne("spine_01", 1, 0, 0, 14).tourne("spine_02", 1, 0, 0, 16).tourne("head", 1, 0, 0, -18); for (const [c, m] of [["l", 1], ["r", -1]]) p.vise(`upperarm_${c}`, m * 0.34, -0.6, 0.72).vise(`lowerarm_${c}`, m * 0.05, -0.75, 0.66).main(c, [0, -0.6, 0.8], [-m, 0.1, 0]).poing(c, c === "r" && fam !== "poing" ? 1 : 0.1, 0); return p; }), { }], [1.05, "tenir"], [1.35, "base"]],
+    mange: () => [[0.2, fait("J7", (p) => garde(buste(jambes(p))).tourne("head", 1, 0, 0, 7).bras("l", [0.06, 1.50, 0.26], [0.9, -0.6, 0.1]).main("l", [-0.6, 0.55, -0.5], [0, 0.6, 0.8]).poing("l", 0.7, 0.6))], [0.34, fait("J8", (p) => garde(buste(jambes(p))).tourne("head", 1, 0, 0, -3).bras("l", [0.06, 1.55, 0.23], [0.9, -0.6, 0.1]).main("l", [-0.6, 0.55, -0.5], [0, 0.6, 0.8]).poing("l", 0.7, 0.6))], [0.48, fait("J7", null)], [0.60, fait("J8", null)], [0.95, "base"]],
+    atterrit: () => [[0.07, fait("J9", (p) => { bas(p).bassin(0, -0.20, -0.03).pied("l", 0.20, 0.10, { angle: 14 }).pied("r", -0.20, -0.06, { angle: 20 }).tourne("spine_01", 1, 0, 0, 14).tourne("spine_02", 1, 0, 0, 10).tourne("head", 1, 0, 0, -14); return p.vise("upperarm_l", 0.66, -0.7, 0.1).vise("lowerarm_l", 0.3, -0.5, 0.8).main("l", [0.1, -0.5, 0.86], [-0.5, 0.7, 0.4]).poing("l", 0.3); })], [0.26, "base"]],
+  });
+  // dans les airs : on monte (un genou haut), on retombe, on plane sous sa voile, on file ; et le corps qui se tourne vers où il va
+  const AIRS = {
+    monte: () => fait("V1", (p) => { p.vise("thigh_l", 0.10, -0.55, 0.83).vise("calf_l", 0.02, -0.98, -0.2).vise("thigh_r", -0.08, -0.97, -0.22).vise("calf_r", -0.02, -0.86, -0.5).tourne("spine_02", 1, 0, 0, -4); garde(p); return p.vise("upperarm_l", 0.86, -0.18, 0.1).vise("lowerarm_l", 0.6, 0.35, 0.7).main("l", [0.4, 0.5, 0.75], [-0.5, 0.8, -0.2]).poing("l", 0.25); }),
+    descend: () => fait("V2", (p) => { p.vise("thigh_l", 0.16, -0.86, 0.45).vise("calf_l", 0.05, -0.93, -0.35).vise("thigh_r", -0.14, -0.96, 0.14).vise("calf_r", -0.05, -0.86, -0.5).tourne("spine_01", 1, 0, 0, 6).tourne("head", 1, 0, 0, 6); garde(p); return p.vise("upperarm_l", 0.88, 0.28, 0.0).vise("lowerarm_l", 0.55, 0.75, 0.35).main("l", [0.4, 0.85, 0.3], [-0.7, 0.5, 0]).poing("l", 0.2); }),
+    plane: () => fait("V3", (p) => { p.tourne("pelvis", 1, 0, 0, 24).vise("thigh_l", 0.10, -0.83, -0.52).vise("calf_l", 0.03, -0.72, -0.70).vise("thigh_r", -0.10, -0.90, -0.40).vise("calf_r", -0.03, -0.62, -0.78).tourne("head", 1, 0, 0, -20); for (const [c, m] of [["l", 1], ["r", -1]]) p.vise(`upperarm_${c}`, m * 0.60, 0.78, 0.18).vise(`lowerarm_${c}`, m * 0.16, 0.98, 0.02).main(c, [-m * 0.7, 0.7, 0.1], [0, 0.1, -1]).poing(c); return p.range("r").range("l"); }),
+    file: () => fait("V4", (p) => { p.tourne("pelvis", 1, 0, 0, 34).vise("thigh_l", 0.08, -0.62, 0.78).vise("calf_l", 0.02, -0.82, -0.56).vise("thigh_r", -0.08, -0.66, -0.75).vise("calf_r", -0.02, -0.42, -0.90).tourne("head", 1, 0, 0, -30); garde(p); return p.vise("upperarm_l", 0.46, -0.55, -0.7).vise("lowerarm_l", 0.25, -0.35, -0.9).main("l", [0.1, -0.3, -0.95], [-0.4, 0.8, -0.3]).poing("l", 0.7).vise("upperarm_r", -0.46, -0.55, -0.7).vise("lowerarm_r", -0.25, -0.35, -0.9); }),
+  };
+  // la brasse : on glisse les bras devant, on tire sur les côtés, on ramène, et les jambes poussent
+  const nageur = (p, bras, avant, cuisse, mollet) => { for (const [c, m] of [["l", 1], ["r", -1]]) { p.vise(`thigh_${c}`, m * cuisse[0], cuisse[1], cuisse[2]).vise(`calf_${c}`, m * mollet[0], mollet[1], mollet[2]).vise(`upperarm_${c}`, m * bras[0], bras[1], bras[2]).vise(`lowerarm_${c}`, m * avant[0], avant[1], avant[2]).main(c, [m * avant[0], avant[1], avant[2]], [-m * 0.75, 0.1, 0.6]).poing(c, 0.08, 0); } return p.tourne("head", 1, 0, 0, -30).tourne("spine_03", 1, 0, 0, -8).range("r").range("l"); };
+  Object.assign(AIRS, { n1: () => fait("N1", (p) => nageur(p, [0.26, 0.95, 0.20], [-0.06, 1, 0.06], [0.07, -1, -0.10], [0.03, -1, -0.14])), n2: () => fait("N2", (p) => nageur(p, [0.92, 0.22, 0.22], [0.42, 0.05, 0.62], [0.09, -1, -0.04], [0.04, -1, -0.20])), n3: () => fait("N3", (p) => nageur(p, [0.52, -0.62, 0.42], [-0.42, 0.55, 0.62], [0.50, -0.70, 0.46], [0.10, -0.52, -0.84])) });
+  const jeu = { nage: 0, nageV: 0, brasse: 0, elanN: 0, on: false, air: 0, airV: 0, vy: 0, plane: 0, planeV: 0, file: 0, fileV: 0, angle: 0, angleV: 0, arriere: 1, haut: 0, hautV: 0, penche: 0, pencheV: 0, roule: 0, rouleV: 0 };
   // ---------- l'état
   const cour = { q: base.q.slice(), racine: base.racine.slice(), glisse: { r: base.glisse.r.slice(), l: base.glisse.l.slice() }, porte: { ...base.porte }, sol: 1, saut: 0 };
   const copie = () => ({ q: cour.q.slice(), racine: cour.racine.slice(), glisse: { r: cour.glisse.r.slice(), l: cour.glisse.l.slice() }, porte: { ...cour.porte }, sol: cour.sol, saut: 0 });
@@ -258,13 +286,23 @@ export function creerMouvements(sq, P, mesures = {}) {
   const reste = { q: base.q.slice(), racine: [0, 0, 0], glisse: { r: [0, 0, 0], l: [0, 0, 0] }, porte: { r: 0, l: 0 }, sol: 1 };
   function animer(t, dt) {
     temps = t; vit = vers(vit, vitVoulue, 9, dt); if (vit < 0.02 && !vitVoulue) vit = 0; cour.saut = 0;
-    part = vers(part, lisse(vitVoulue / 0.9), 6.5, dt); if (part < 0.004 && !vitVoulue) part = 0; const k = lisse(part), r = lisse((vit - 1.9) / 1.4); /* (il passe de sa pose à la marche en un tiers de seconde) */ phase = (phase + dt * (vit > 0 ? 2.2 + vit * 2.55 : 0)) % TAU;
+    part = vers(part, lisse(vitVoulue / 0.9), 6.5, dt); if (part < 0.004 && !vitVoulue) part = 0; const k = lisse(part), r = lisse((vit - 1.9) / 1.4); /* (il passe de sa pose à la marche en un tiers de seconde) */ phase = (((phase + dt * jeu.arriere * (vit > 0 ? 2.2 + vit * (jeu.on ? 2.72 : 2.55) : 0)) % TAU) + TAU) % TAU;
     // 1. la pose, ou la marche
     melange(base, r > 0 ? melange(debout, course, r, reste) : debout, k, cour); if (k > 0) pas(k, r);
     // 2. la vie : le souffle, le poids du corps, le regard
     const s = Math.sin(t * 1.9 + graine), calme = 1 - k * 0.7; ajoute("spine_02", 1, 0, 0, -0.9 * s * calme); ajoute("spine_03", 1, 0, 0, -1.3 * s * calme); ajoute("clavicle_l", 0, 0, 1, 1.4 * s * calme); ajoute("clavicle_r", 0, 0, 1, -1.4 * s * calme); ajoute("neck_01", 1, 0, 0, 1.2 * s * calme); ajoute("upperarm_l", 0, 0, 1, 1.1 * Math.sin(t * 1.1 + graine) * calme); ajoute("lowerarm_r", 1, 0, 0, 1.2 * Math.sin(t * 1.3 + graine * 2) * calme * (fam === "hampe" || fam === "long" ? 0 : 1));
     const reg = Math.sin(t * 0.37 + graine) * 0.6 + Math.sin(t * 0.83 + graine * 1.7) * 0.4; ajoute("head", 0, 1, 0, 6 * reg * calme); ajoute("neck_01", 0, 1, 0, 2.5 * reg * calme); ajoute("head", 1, 0, 0, 2 * Math.sin(t * 0.61 + graine) * calme);
     if (nomBase === "salut" && k < 1) { const w = Math.sin(t * 6.2) * 17 * (0.55 + 0.45 * Math.sin(t * 0.9)); ajoute("lowerarm_l", 0, 0, 1, w * (1 - k)); ajoute("hand_l", 0, 0, 1, w * 0.45 * (1 - k)); }
+    // (dans le jeu : l'air, la voile, et les jambes qui vont où il court pendant que le buste vise)
+    if (jeu.on) {
+      const plage = (p, k) => { const P = { ...p, sol: 0 }; melange(cour, P, lisse(k), cour); };
+      jeu.air = vers(jeu.air, jeu.airV, jeu.airV ? 16 : 20, dt); jeu.plane = vers(jeu.plane, jeu.planeV, 8, dt); jeu.file = vers(jeu.file, jeu.fileV, 18, dt); jeu.angle = vers(jeu.angle, jeu.angleV, 11, dt); jeu.haut = vers(jeu.haut, jeu.hautV, 14, dt); jeu.penche = vers(jeu.penche, jeu.pencheV, 7, dt); jeu.roule = vers(jeu.roule, jeu.rouleV, 7, dt);
+      if (Math.abs(jeu.penche) + Math.abs(jeu.roule) > 0.2) { const c = 1 - jeu.plane, a = jeu.penche * c, b = jeu.roule * c; ajoute("spine_01", 1, 0, 0, a * 0.5); ajoute("pelvis", 1, 0, 0, a * 0.5); ajoute("pelvis", 0, 0, 1, b * 0.6); ajoute("spine_01", 0, 0, 1, b * 0.4); ajoute("head", 1, 0, 0, -a * 0.6); ajoute("head", 0, 0, 1, -b * 0.7); }
+      if (jeu.air > 0.01) plage(melange(AIRS.monte(), AIRS.descend(), lisse(0.5 - jeu.vy * 0.11), tampon2), jeu.air); if (jeu.plane > 0.01) plage(AIRS.plane(), jeu.plane); if (jeu.file > 0.01) plage(AIRS.file(), jeu.file);
+      jeu.nage = vers(jeu.nage, jeu.nageV, 6, dt); if (jeu.nage > 0.01) { jeu.brasse = (jeu.brasse + dt * (0.55 + 0.50 * jeu.elanN)) % 1; const u = jeu.brasse, [A, B, w] = u < 0.32 ? [AIRS.n1(), AIRS.n2(), u / 0.32] : u < 0.55 ? [AIRS.n2(), AIRS.n3(), (u - 0.32) / 0.23] : u < 0.80 ? [AIRS.n3(), AIRS.n1(), (u - 0.55) / 0.25] : [AIRS.n1(), AIRS.n1(), 0]; plage(melange(A, B, lisse(w), tampon3), jeu.nage); }
+      if (Math.abs(jeu.angle) > 0.5) { const a = jeu.angle * k * (1 - jeu.plane); ajoute("pelvis", 0, 1, 0, a); ajoute("spine_01", 0, 1, 0, -a * 0.34); ajoute("spine_02", 0, 1, 0, -a * 0.33); ajoute("spine_03", 0, 1, 0, -a * 0.25); }
+      if (Math.abs(jeu.haut) > 0.5) { const h = -jeu.haut * (1 - jeu.plane) * (1 - jeu.file); ajoute("spine_02", 1, 0, 0, h * 0.22); ajoute("spine_03", 1, 0, 0, h * 0.22); ajoute("head", 1, 0, 0, h * 0.30); }
+    }
     // 3. le geste
     if (geste) {
       geste.t += dt * geste.vite; const l = geste.cles; while (geste.i < l.length && geste.t >= l[geste.i][0]) { geste.de = geste.vers(geste.i); geste.i++; }
@@ -275,6 +313,8 @@ export function creerMouvements(sq, P, mesures = {}) {
     // 4. les tissus suivent le corps tel qu'il est maintenant (les os d'un pas plus tôt suffisent)
     if (!dt) { sq.calculer(); for (const x of ressorts) x.pret = false; } tissus(dt);
   }
+  const tampon3 = { q: base.q.slice(), racine: [0, 0, 0], glisse: { r: [0, 0, 0], l: [0, 0, 0] }, porte: { r: 0, l: 0 }, sol: 1 };
+  const tampon2 = { q: base.q.slice(), racine: [0, 0, 0], glisse: { r: [0, 0, 0], l: [0, 0, 0] }, porte: { r: 0, l: 0 }, sol: 1 };
   const tampon = { q: base.q.slice(), racine: [0, 0, 0], glisse: { r: [0, 0, 0], l: [0, 0, 0] }, porte: { r: 0, l: 0 }, sol: 1 };
   return {
     famille: fam, animer, allure(v) { vitVoulue = Math.max(0, v); }, get vitesse() { return vit; }, get occupe() { return geste ? geste.nom : ""; },
@@ -285,5 +325,7 @@ export function creerMouvements(sq, P, mesures = {}) {
       g.vers = (i) => { let j = i; while (bouts[j] === "tenir") j--; return bouts[j]; }; geste = g; const fin = cles[cles.length - 1][0]; return fin > 1e6 ? cles[cles.length - 2][0] / vite : fin / vite;
     },
     arreter() { geste = null; },
+    // pour le jeu : air et plane (de 0 à 1), vy (il monte ou il tombe), angle (où vont ses jambes, en degrés), haut (où il regarde)
+    bouger({ air = 0, plane = 0, file = 0, vy = 0, angle = 0, haut = 0, penche = 0, roule = 0, nage = 0, elanNage = 0 } = {}) { let a = ((angle + 180) % 360 + 360) % 360 - 180; jeu.arriere = 1; if (Math.abs(a) > 105) { jeu.arriere = -1; a -= Math.sign(a) * 180; } Object.assign(jeu, { on: true, nageV: nage, elanN: elanNage, airV: air, planeV: plane, fileV: file, vy, angleV: Math.max(-75, Math.min(75, a)), hautV: Math.max(-55, Math.min(55, haut)), pencheV: Math.max(-16, Math.min(20, penche)), rouleV: Math.max(-16, Math.min(16, roule)) }); },
   };
 }
