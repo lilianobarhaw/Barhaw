@@ -61,5 +61,5 @@ export async function creerNuit(jeu, { reduit = false } = {}) {
     veillee.montrer(p > 1.15 && p < 2.8, p > 4.5 && p < 5.8); veillee.avancer(dt, t, Math.abs(p - 2) > 0.6); recif.groupe.visible = meduses.maille.visible = p > 2.2 && p < 3.75; recif.avancer(t); recif.U.uLu.value = 0.8; meduses.u.uK.value = 0.85; meduses.avancer(t);
     bras.maille.visible = p > 3.3 && p < 4.9; bras.u.uSort.value = lisse(3.45, 3.98, p) * (1 - lisse(4.25, 4.8, p)); bras.avancer(t); ombres.maille.visible = p > 3.02 && p < 3.6; ombres.avancer(t); battre(dt, t, p > 4.62 && p < 5.7);
   };
-  return Object.assign(N, { lettres, volantes, veillee, recif, meduses, bras, souris, aller(p) { N.vise = borne(p, 0, CH.length - 1); }, sauter(p) { N.vise = N.p = borne(p, 0, CH.length - 1); jeu.image.net(); }, chemin: CH, heure: () => horloge(N.p) });
+  return Object.assign(N, { lettres, volantes, veillee, recif, meduses, bras, souris, aller(p) { N.vise = borne(p, 0, CH.length - 1); }, sauter(p) { N.vise = N.p = borne(p, 0, CH.length - 1); jeu.saut(); }, chemin: CH, heure: () => horloge(N.p) });
 }

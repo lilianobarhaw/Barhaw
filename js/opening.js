@@ -154,7 +154,7 @@ function affiche(c, classe = "") {
 const egaliseur = () => el("span", { class: "op-egaliseur", "aria-hidden": "true" }, el("i"), el("i"), el("i"), el("i"), el("i"));
 const boutonDiscord = (s, lien, { second = false } = {}) => (lien
   ? el("a", { class: "btn btn-plein", href: lien, target: "_blank", rel: "noopener", text: "Voter sur Discord" })
-  : el("a", { class: `btn ${second ? "btn-contour" : "btn-plein"}`, href: s.invite || "/#discord", ...(s.invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }));
+  : el("a", { class: `btn ${second ? "btn-contour" : "btn-plein"}`, href: s.invite || "/site#discord", ...(s.invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }));
 
 // L'arène : « duel » : les deux affiches face à face ; « verdict » : le gagnant et le perdant du dernier duel
 function arene(s) {
@@ -429,7 +429,7 @@ function rendre(d) {
     document.title = "Duel d'opening · Barhaw";
     vider(z,
       ESSAI ? el("p", { class: "duel-essai", role: "note", text: "Essai : pour voir la page. Le vrai duel vient du bot." }) : null,
-      el("div", { class: "carte duel-vide" }, el("b", { text: titre }), el("p", { text: phrase }), lien ? el("a", { class: "btn btn-plein", href: s?.invite || "/#discord", ...(s?.invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }) : null));
+      el("div", { class: "carte duel-vide" }, el("b", { text: titre }), el("p", { text: phrase }), lien ? el("a", { class: "btn btn-plein", href: s?.invite || "/site#discord", ...(s?.invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }) : null));
   };
   if (s.horsLigne) return message("Le bot fait une pause", "Il ne répond pas pour l'instant : le duel d'opening revient dans un moment.", false);
   if (s.absent) return message("Le duel d'opening arrive bientôt ici", "Tous les samedis à 20 h, deux openings d'anime face à face sur le Discord Barhaw : tu écoutes, tu votes, et le gagnant est annoncé le dimanche.");

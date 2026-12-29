@@ -4,7 +4,7 @@ import { CH, ETAPES, glisser, heureA, poser, borne, lisse } from "./nuit-etapes.
 
 const $ = (i) => document.getElementById(i), P = new URLSearchParams(location.search), essai = P.has("essai"), corps = document.body, sections = Array.from(document.querySelectorAll(".lieu")), texte = (e, t) => { if (e && e.textContent !== t) e.textContent = t; }, N = sections.length;
 const NOMS = { large: "Le large", phare: "Le phare", feu: "Le feu", fond: "Le fond", tempete: "La tempête", aube: "L’aube", jour: "Le jour" };
-const telephone = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches, calme = matchMedia("(prefers-reduced-motion: reduce)"), petit = matchMedia("(max-width: 860px)");
+const telephone = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches, calme = matchMedia("(prefers-reduced-motion: reduce)"), petit = matchMedia("(max-width: 860px), (max-aspect-ratio: 1/1)");
 let nuit = null, jeu = null, p0 = 0, saut = 0;
 
 // ================================================================ le ciel de l'en-tête : un arc, une étoile par étape, l'astre qui avance
@@ -15,7 +15,7 @@ const etoiles = Array.from(document.querySelectorAll("#astres a")), dire = (h) =
 function ou() { const y = scrollY; for (let i = N - 1; i >= 0; i--) { const s = sections[i], h = s.offsetTop; if (y >= h - 1) return i >= N - 1 ? i : i + borne((y - h) / Math.max(1, s.offsetHeight)); } return 0; }
 // un grand saut (la carte, un lien) : un instant de noir, et on y est ; pour qui préfère peu de mouvement, c'est toujours ainsi
 function suivre() {
-  p0 = ou(); if (!nuit) return; const p = calme.matches ? Math.round(p0) : glisser(p0); if (saut) return;
+  p0 = ou(); corps.classList.toggle("enbas", petit.matches && scrollY > sections[N - 1].offsetTop + 40); if (!nuit) return; const p = calme.matches ? Math.round(p0) : glisser(p0); if (saut) return;
   if (Math.abs(p - nuit.p) > (calme.matches ? 0.01 : 1.5)) { $("noir").classList.add("oui"); saut = setTimeout(() => { nuit.sauter(calme.matches ? Math.round(p0) : glisser(p0)); setTimeout(() => { saut = 0; $("noir").classList.remove("oui"); suivre(); }, 140); }, 300); return; }
   nuit.aller(p);
 }
@@ -31,10 +31,12 @@ function enImages(dossier = P.get("vues") || "/img/nuit/") { const f = innerWidt
 function images(p) { Array.from(vues.children).forEach((e, i) => { const d = p - i; if (e.dataset.v && Math.abs(d) < 1.6) { e.style.backgroundImage = e.dataset.v; delete e.dataset.v; } e.style.opacity = (i === 0 ? 1 : lisse(-0.62, -0.38, d)).toFixed(3); e.style.transform = `scale(${(1.02 + 0.10 * borne(Math.abs(d))).toFixed(4)})`; }); }
 
 // ================================================================ la carte : tout le site, posé sur l'île vue du ciel (sur un petit écran, une liste sous l'île)
-const LIEUX = [["Le phare", [112, 40, 15], [["Ma chaîne", "/#chaine"], ["Le programme", "/#evenements"], ["Barhaw Show", "/#barhaw-show"], ["Tournoi", "/#tournoi"]]], ["Le port", [-6, 8, 62], [["Discord", "/#discord"], ["Les potes", "/#potes"], ["YouTube", "/#youtube"], ["Les clips", "/clips"]]], ["Le navire", [-120, 6, 122], [["GRAND LINE", "/#grandline"], ["Guerre des commus", "/#guerre"], ["Boss live", "/#boss-live"], ["Créatures", "/#creatures"], ["Fruits du démon", "/#fruits"]]], ["L’arène", [16, 43, -38], [["L’Île sans retour", "/ile"], ["Mini-jeux", "/#jeux"], ["Jeu live", "/jeu-live"], ["Faille", "/#faille"], ["Le Spike des potes", "/valorant"]]], ["Les ruines", [-70, 14, 4], [["Manga", "/manga"], ["Chopper", "/#chopper"], ["Cartes", "/#cartes"]]], ["Le camp", [58, 9, 50], [["Ton pirate", "/#pirate"], ["Chasse aux primes", "/#chasse"], ["Musique", "/spotify"]]]], L = $("lieux");
-for (const [n, , l] of LIEUX) { const li = document.createElement("li"), s = document.createElement("strong"); s.textContent = n; li.append(s, ...l.map(([t, h]) => Object.assign(document.createElement("a"), { href: h, textContent: t }))); L.append(li); }
-function ranger() { const d = document.querySelector("#jour .texte"); if (petit.matches) { d.append(L); L.hidden = false; } else if (L.parentElement === d) corps.append(L); vuP = -1; }
-function poserLieux(p) { if (petit.matches) return; const k = lisse(5.72, 5.98, p); L.hidden = k <= 0; if (k <= 0) return; L.style.opacity = k; const a = innerWidth / innerHeight; Array.from(L.children).forEach((li, i) => { const [x, y] = poser(LIEUX[i][1], CH[N - 1], a); li.style.transform = `translate(${(x * innerWidth).toFixed(1)}px, ${(y * innerHeight).toFixed(1)}px) translate(-50%, -0.9rem)`; }); }
+const L = $("lieux"), chezElle = L.parentElement, LIEUX = Array.from(L.children).map((li) => [li, li.getAttribute("data-place").split(",").map(Number)]); // la liste est écrite dans la page : elle sert même sans ce script
+function ranger() { if (petit.matches) { if (L.parentElement !== chezElle) chezElle.insertBefore(L, chezElle.querySelector(".bas")); L.hidden = false; } else if (L.parentElement === chezElle) corps.append(L); vuP = -1; }
+function poserLieux(p) { if (petit.matches) return; const k = lisse(5.72, 5.98, p); L.hidden = k <= 0; if (k <= 0) return; L.style.opacity = k; const a = innerWidth / innerHeight; 
+  const R = LIEUX.map(([li, ou_]) => { const [x, y] = poser(ou_, CH[N - 1], a), l = li.offsetWidth, h = li.offsetHeight; return { li, l, h, x: x * innerWidth - l / 2, y: Math.min(y * innerHeight - 14, innerHeight - h - 12) }; }).sort((q, r) => q.y - r.y);
+  R.forEach((r, i) => { for (const q of R.slice(0, i)) if (q.x < r.x + r.l && r.x < q.x + q.l && r.y < q.y + q.h + 4) r.y = q.y + q.h + 4; r.li.style.transform = `translate(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px)`; }); /* deux listes ne se marchent jamais dessus */
+}
 $("carte").addEventListener("click", () => { $("jour").scrollIntoView({ behavior: nuit ? "auto" : "smooth" }); });
 // le son du monde : les vagues, le feu, le silence sous l'eau ; jamais sans qu'on le demande
 $("son").addEventListener("click", () => { if (!jeu) return; const v = $("son").getAttribute("aria-pressed") !== "true"; if (v) jeu.sons.demarrer(); jeu.sons.couper(!v); $("son").setAttribute("aria-pressed", v); texte($("son"), v ? "Couper le son" : "Son"); });
@@ -48,6 +50,11 @@ async function donnees() {
   } catch { /* la nuit se passe aussi sans nouvelles */ }
 }
 
+// ton compte Discord, s'il est ouvert : ton image et ton nom à la place du bouton
+async function compte() {
+  try { const m = await (await fetch("/api/moi", { headers: { Accept: "application/json" }, cache: "no-store" })).json(), a = $("moi"); if (!m || !m.connecte) return; const n = document.createElement("span"); n.textContent = m.nom || "Ton compte"; a.textContent = ""; if (m.avatar) a.append(Object.assign(new Image(), { src: m.avatar, alt: "", width: 30, height: 30 })); a.append(n); a.href = "/site#pirate"; a.title = "Ton pirate et ton compte"; a.classList.add("connu"); } catch { /* le bouton de connexion reste */ }
+}
+
 // ================================================================ le démarrage
 const pas = (k) => { $("arcfait").style.strokeDashoffset = (1 - borne(k)).toFixed(3); };
 async function qualite() { const q = P.get("q"); if (["legere", "haute", "ultra"].includes(q)) return q; if (telephone || P.has("vues") || (navigator.connection && navigator.connection.saveData) || typeof DecompressionStream !== "function") return null; const { mesurerForce, imagePour } = await import("./force.js"), f = mesurerForce(); let r = imagePour(f), choix = null; try { choix = JSON.parse(localStorage.getItem("ile-image")); } catch { /* aucun choix */ } if (r && choix === "legere") r = "legere"; if (essai) console.info("force", f.toFixed(2), r); return r; }
@@ -55,7 +62,7 @@ async function monter(q) {
   const [{ creerJeu }, { creerNuit }, { decoder }] = await Promise.all([import("./partie.js"), import("./nuit.js"), import("../pirate-code.js")]);
   const j = await creerJeu($("scene"), { qualite: q, progres: (k) => pas(k * 0.9), racine: "/" }), taille = () => j.taille(innerWidth, innerHeight, devicePixelRatio); taille(); addEventListener("resize", taille); await j.chauffer(); pas(0.93);
   const n = await creerNuit(j, { reduit: q === "legere" }); let moi = null; try { moi = decoder(localStorage.getItem("barhaw-pirate-brouillon") || ""); } catch { /* pas encore de pirate */ } if (moi) n.veillee.installer([null, null, null, moi]);
-  const ici = () => { const p = glisser(ou()); return calme.matches ? Math.round(p) : p; }; n.sauter(ici()); if (j.rendu.compileAsync) await j.rendu.compileAsync(j.scene, j.camera).catch(() => {}); for (let i = 0; i < 8; i++) { n.sauter(ici()); j.image_(performance.now()); j.lumiere.rebondir(j.rendu, 36); await new Promise((r) => setTimeout(r, 0)); }
+  const ici = () => { const p = glisser(ou()); return calme.matches ? Math.round(p) : p; }; n.sauter(ici()); if (j.rendu.compileAsync) await j.rendu.compileAsync(j.scene, j.camera).catch(() => {}); for (let i = 0; i < 8; i++) { const p = ici(); if (Math.abs(p - n.p) > 0.01) n.sauter(p); j.image_(performance.now()); j.lumiere.rebondir(j.rendu, 36); await new Promise((r) => setTimeout(r, 0)); }
   jeu = j; nuit = n; p0 = ou(); pas(1); corps.classList.add("vivant"); $("son").hidden = false;
   // la machine ne suit pas quand même ? on finit la nuit en images
   if (!essai) setTimeout(() => { if (jeu && document.visibilityState === "visible" && jeu.ips < 21) { jeu.arrete = true; jeu.sons.couper(true); jeu = nuit = null; format = null; enImages(); corps.classList.remove("vivant"); $("son").hidden = true; suivre(); } }, 9000);
@@ -64,10 +71,10 @@ async function charger() {
   ranger(); if (petit.addEventListener) petit.addEventListener("change", ranger); enImages(); p0 = ou();
   addEventListener("scroll", suivre, { passive: true }); addEventListener("resize", () => { vuP = -1; if (!nuit) enImages(); suivre(); });
   addEventListener("pointermove", (e) => { if (nuit && e.pointerType === "mouse") { nuit.souris.x = e.clientX / innerWidth * 2 - 1; nuit.souris.y = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
-  const b = (t) => { requestAnimationFrame(b); if (jeu && nuit && !jeu.arrete && jeu.cadence.oui(t)) jeu.image_(t); afficher(); }; requestAnimationFrame(b); afficher(); if (!essai) { donnees(); setInterval(donnees, 60000); }
+  const b = (t) => { requestAnimationFrame(b); if (jeu && nuit && !jeu.arrete && jeu.cadence.oui(t)) jeu.image_(t); afficher(); }; requestAnimationFrame(b); afficher(); if (!essai) { donnees(); setInterval(donnees, 60000); compte(); }
   // la première image d'abord ; le monde ensuite
   if (document.readyState !== "complete") await new Promise((r) => addEventListener("load", r, { once: true }));
   const q = await qualite(); if (q) try { await monter(q); } catch (e) { console.warn(e); jeu = nuit = null; } if (!nuit) corps.classList.add("sansmonde"); else if (!essai) donnees();
-  if (essai) { window.JEU = jeu; window.NUIT = nuit; window.NOUVELLES = donnees; } window.PRET = true;
+  if (essai) { window.JEU = jeu; window.NUIT = nuit; window.NOUVELLES = donnees; window.COMPTE = compte; } window.PRET = true;
 }
 void ETAPES; charger();

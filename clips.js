@@ -141,7 +141,7 @@
       return vider(boite,
         el("h3", { text: "Tu n'es pas encore certifié" }),
         el("p", { text: d.texte || "L'atelier des clips est réservé aux clippeurs certifiés par Liliano. Demande-lui sur le Discord." }),
-        el("div", { class: "fm-actions" }, el("a", { class: "btn btn-contour", href: "/#discord", text: "Aller sur le Discord" })));
+        el("div", { class: "fm-actions" }, el("a", { class: "btn btn-contour", href: "/site#discord", text: "Aller sur le Discord" })));
     }
     if (d.erreur) return vider(boite, message(d.texte || d.erreur, true));
     const m = d.moteur || {};

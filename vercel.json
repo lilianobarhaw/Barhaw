@@ -3,6 +3,11 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/nuit",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/api/auth/logout",
       "destination": "/api/auth/login?sortir=1",
       "permanent": false

@@ -39,7 +39,7 @@ POLICES = [
     ("mplusrounded1c/MPLUSRounded1c-Bold.ttf", "M PLUS Rounded 1c", "m-plus-rounded-1c", 700),
     ("mplusrounded1c/MPLUSRounded1c-ExtraBold.ttf", "M PLUS Rounded 1c", "m-plus-rounded-1c", 800),
 ]
-FICHIERS_SITE = ["index.html", "site.js", "site.css", "obs.html", "obs.js", "mentions.html", "valorant.html",
+FICHIERS_SITE = ["index.html", "site.html", "site.js", "site.css", "obs.html", "obs.js", "mentions.html", "valorant.html",
                  "manifest.webmanifest"] + glob.glob(os.path.join(DEPOT, "appli", "*.js")) + [f for f in glob.glob(os.path.join(DEPOT, "js", "*.js")) if "three" not in f]
 
 
