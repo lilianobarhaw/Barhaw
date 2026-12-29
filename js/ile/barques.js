@@ -8,11 +8,13 @@ const VITE = 10.6, TIRE = 0.44; // m/s à fond ; la part du coup de pagaie qui p
 export function creerBarques(jeu) {
   const { carte, monde, vie } = jeu, H = (x, z) => carte.hauteur(x, z), P = (o) => jeu.effets.particule(o);
   // ---------- les coques : une par pirate, et sa pagaie
-  const L = PEINTES.map(([c, liston], i) => { const b = vie.coque({ x: 0, z: 4000 + i * 8, a: 0, c, liston, rames: false }, i + 40); b.arrivee = true; b.pagaie = vie.pagaie(liston); b.g.visible = false; b.vie = false; for (const r of b.ronds) r.vie = false; vie.barques.push(b); return b; });
+  const L = (GRANDE ? PEINTES : []).map(([c, liston], i) => { const b = vie.coque({ x: 0, z: 4000 + i * 8, a: 0, c, liston, rames: false }, i + 40); b.arrivee = true; b.pagaie = vie.pagaie(liston); b.g.visible = false; b.vie = false; for (const r of b.ronds) r.vie = false; vie.barques.push(b); return b; });
   // ---------- où l'on peut débarquer : le tour de l'île, là où ça monte doucement
   const N = 144, rivage = [], plages = []; for (let i = 0; i < N; i++) {
     const a = i / N * TAU, dx = sin(a), dz = cos(a); let r = LARGE.r - 6; const h = (d) => H(CENTRE[0] + dx * d, CENTRE[1] + dz * d); while (r > 30 && !(h(r) > -0.05 && Math.max(h(r - 14), h(r - 22)) > 0.7)) r -= 1.5; rivage.push(r); const h4 = h(r - 5), h9 = h(r - 11), h16 = h(r - 18); if (h4 < 2.4 && h9 < 4.8 && h9 > 0.25 && h16 < 8.5) plages.push({ a, r, x: CENTRE[0] + dx * r, z: CENTRE[1] + dz * r });
   }
+  // les îlots autour de l'île : on peut y accoster, mais l'ordinateur préfère la grande terre (on y va à pied depuis le village)
+  const trier = () => { api.triees = true; const g = jeu.chemins; if (!g) return; const vu = new Uint8Array(g.n * g.n), F = [g.case(-4, 66)]; vu[F[0]] = 1; while (F.length) { const q = F.pop(); for (const d of [1, -1, g.n, -g.n]) { const r = q + d; if (r >= 0 && r < vu.length && !vu[r] && g.h[r] > -0.45) { vu[r] = 1; F.push(r); } } } for (const q of plages) { q.ilot = true; for (const d of [6, 10, 15]) { const k = g.case(q.x - sin(q.a) * d, q.z - cos(q.a) * d); if (k >= 0 && vu[k]) q.ilot = false; } } };
   const bord = (a) => { const u = ((a / TAU) % 1 + 1) % 1 * N, i = Math.floor(u); return Math.max(rivage[i % N], rivage[(i + 1) % N], rivage[(i + N - 1) % N]); };
   // la barque est à (x, z), le nez vers « cap »
   const poser = (b, x, z, cap) => { b.x = x; b.z = z; b.cap = cap; b.a = cap - Math.PI / 2; b.ca = cos(b.a); b.sa = sin(b.a); };
@@ -68,7 +70,7 @@ export function creerBarques(jeu) {
       api.pres = jeu.phase === "jeu" && jeu.moi ? api.libre(jeu.moi) : null;
     },
     // une plage pour un pirate de l'ordinateur : de son côté, pas trop loin d'un fruit que personne ne vise
-    plagePour(p) { const l = jeu.fruits.filter((f) => !f.pris && !f.vise); let m = null, ms = 1e9; for (const q of plages) { const d = hyp(q.x - p.x, q.z - p.z); if (d > 190) continue; let f0 = null, fd = 70; for (const f of l) { const e = hyp(f.x - q.x, f.z - q.z); if (e < fd) { fd = e; f0 = f; } } const s = d + fd * 0.8 + al(0, 26); if (s < ms) { ms = s; m = { x: q.x, z: q.z, f: f0 }; } } if (m?.f) m.f.vise = true; return m || { x: CENTRE[0], z: CENTRE[1] }; },
+    plagePour(p) { if (!api.triees) trier(); const l = jeu.fruits.filter((f) => !f.pris && !f.vise); let m = null, ms = 1e9; for (const q of plages) { const d = hyp(q.x - p.x, q.z - p.z); if (d > 190 || q.ilot) continue; let f0 = null, fd = 70; for (const f of l) { const e = hyp(f.x - q.x, f.z - q.z); if (e < fd) { fd = e; f0 = f; } } const s = d + fd * 0.8 + al(0, 26); if (s < ms) { ms = s; m = { x: q.x, z: q.z, f: f0 }; } } if (m?.f) m.f.vise = true; return m || { x: CENTRE[0], z: CENTRE[1] }; },
   };
-  void GRANDE; return api;
+  return api;
 }
