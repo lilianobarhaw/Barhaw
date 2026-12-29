@@ -435,13 +435,13 @@
   // sur ordinateur, une barre en bas de l'écran sur téléphone. Si la VF 1.0 se referme (le bot la retient), tout revient.
   const RUBRIQUES_VF = [
     { id: "live", nom: "Le Live", court: "Live", icone: "camera", liens: ["chaine", "jeu-live", "boss-live", "barhaw-show", "evenements"] },
-    { id: "aventure", nom: "L'Aventure", court: "Aventure", icone: "bouteille", liens: ["grandline", "guerre", "creatures", "fruits", "chasse", "pirate", "battle", "chopper"] },
+    { id: "aventure", nom: "L'Aventure", court: "Aventure", icone: "bouteille", liens: ["grandline", "guerre", "creatures", "fruits", "chasse", "pirate", "ile", "chopper"] },
     { id: "jeux", nom: "Les Jeux", court: "Jeux", icone: "borne", liens: ["jeux", "faille", "valorant"] },
     { id: "commu", nom: "La Commu", court: "Commu", icone: "chopes", liens: ["bahriot", "potes", "manga", "youtube", "discord"] },
   ];
   const LIENS_VF = {
     chaine: ["camera", "Le live, le tchat, le planning"], "jeu-live": ["borne", "Des jeux pour tous les streameurs"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en avril"],
-    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], pirate: ["epees", "Ta figurine 3D pour l'île"], battle: ["epees", "L'Île sans retour, en live : ton chat se bat"],
+    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], pirate: ["epees", "Ta figurine 3D pour l'île"], ile: ["epees", "Le jeu : douze pirates, une île, un seul debout"],
     chopper: ["gamelle", "La mascotte à faire vivre"], jeux: ["borne", "Les mini-jeux et leurs records"], manga: ["panneau", "Les actus anime et le duel du jour"], cartes: ["coffre", "La collection de la commu"],
     faille: ["epees", "Les games de LoL entre potes"], valorant: ["cible", "Vos games notées entre potes"], bahriot: ["trophee", "Toute la flotte sur les jeux Riot"], potes: ["chopes", "Les streamers potes"], youtube: ["clap", "Les vidéos"], discord: ["cloche", "Rejoindre le serveur"],
   };
@@ -5148,8 +5148,12 @@
         : el("p", { class: "note", text: "Aucune pour l'instant : la première se jouera pendant un live." }));
   }
 
+  // La bataille en direct du chat a été retirée du site le 29/12/2026 : le vrai jeu (/ile) la remplace. Sa partie reste dans la page, cachée.
+  // Pour la remettre : BATTLE_RETIREE = false, et enlever « hidden » sur sa partie (site.html).
+  const BATTLE_RETIREE = true;
   function ileDemarrer() {
-    const s = $("battle");
+    const s = $("battle"), versLeJeu = () => { if (location.hash === "#battle") location.replace("/ile"); };
+    if (BATTLE_RETIREE) { versLeJeu(); window.addEventListener("hashchange", versLeJeu); return; }
     if (!s) return;
     new IntersectionObserver(([e]) => {
       ILE.vu = e.isIntersecting;

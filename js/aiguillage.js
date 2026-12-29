@@ -8,6 +8,7 @@
     var appli = navigator.standalone === true || !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches), ici = NUIT.test(location.hash);
     if (ici && !appli && !SITE.test(location.search)) return;
     document.documentElement.style.visibility = "hidden";
+    if (location.hash === "#battle") return location.replace("/ile"); // l'ancienne bataille du chat : le vrai jeu la remplace
     location.replace("/site" + location.search + (ici ? "" : location.hash));
   }
   aller();

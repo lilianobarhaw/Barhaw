@@ -35,6 +35,9 @@
     <div class="reglages">
       <fieldset id="niveau"><legend>Adversaires</legend><label><input type="radio" name="niveau" value="0.2"><span>Mousses</span></label><label><input type="radio" name="niveau" value="0.45" checked><span>Matelots</span></label><label><input type="radio" name="niveau" value="0.8"><span>Capitaines</span></label></fieldset>
       <fieldset id="image"><legend>Image</legend><label><input type="radio" name="image" value="legere"><span>Légère</span></label><label><input type="radio" name="image" value="haute" checked><span>Haute</span></label><label><input type="radio" name="image" value="ultra"><span>Ultra</span></label></fieldset>
+      <fieldset data-cle="souris" data-defaut="tenue"><legend>Souris</legend><label><input type="radio" name="souris1" value="tenue"><span>Tenue dans le jeu</span></label><label><input type="radio" name="souris1" value="libre"><span>Libre</span></label></fieldset>
+      <fieldset data-cle="ecran" data-defaut="fenetre"><legend>Écran</legend><label><input type="radio" name="ecran1" value="fenetre"><span>Fenêtre</span></label><label><input type="radio" name="ecran1" value="plein"><span>Plein écran</span></label></fieldset>
+      <p class="sanstenue">Cette fenêtre ne sait pas tenir la souris. Ouvre le jeu dans Chrome, Edge ou Firefox.</p>
     </div>
     <a class="lien" id="monpirate" href="/site#pirate">Crée ton pirate</a>
   </div>
@@ -80,7 +83,12 @@
 <section id="pause" hidden>
   <h2>À l'ancre</h2>
   <button id="reprendre" class="grand">Reprendre</button>
-  <label class="glisse">Souris <input id="sens" type="range" min="0.2" max="3" step="0.05" value="1"></label>
+  <div class="reglages">
+      <fieldset data-cle="souris" data-defaut="tenue"><legend>Souris</legend><label><input type="radio" name="souris2" value="tenue"><span>Tenue dans le jeu</span></label><label><input type="radio" name="souris2" value="libre"><span>Libre</span></label></fieldset>
+      <fieldset data-cle="ecran" data-defaut="fenetre"><legend>Écran</legend><label><input type="radio" name="ecran2" value="fenetre"><span>Fenêtre</span></label><label><input type="radio" name="ecran2" value="plein"><span>Plein écran</span></label></fieldset>
+      <p class="sanstenue">Cette fenêtre ne sait pas tenir la souris. Ouvre le jeu dans Chrome, Edge ou Firefox.</p>
+  </div>
+  <label class="glisse">Vitesse de la souris <input id="sens" type="range" min="0.2" max="3" step="0.05" value="1"></label>
   <label class="glisse">Son <input id="son" type="range" min="0" max="1" step="0.05" value="0.8"></label>
   <div class="deux"><button id="recommencer">Recommencer</button><button id="quitter">Quitter la partie</button></div>
 </section>
@@ -89,6 +97,7 @@
   <h2 id="finmot"></h2>
   <p id="fintexte"></p>
   <dl id="finchiffres"></dl>
+  <ol id="finrang"></ol>
   <div class="deux"><button id="rejouer" class="grand">Rejouer</button><button id="regarder">Regarder la suite</button><button id="menu">Retour au titre</button></div>
 </section>
 
