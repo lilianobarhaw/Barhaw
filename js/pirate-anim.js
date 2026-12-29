@@ -258,7 +258,7 @@ export function creerMouvements(sq, P, mesures = {}) {
   const reste = { q: base.q.slice(), racine: [0, 0, 0], glisse: { r: [0, 0, 0], l: [0, 0, 0] }, porte: { r: 0, l: 0 }, sol: 1 };
   function animer(t, dt) {
     temps = t; vit = vers(vit, vitVoulue, 9, dt); if (vit < 0.02 && !vitVoulue) vit = 0; cour.saut = 0;
-    part = vers(part, lisse(vitVoulue / 0.9), 6.5, dt); if (part < 0.004 && !vitVoulue) part = 0; const k = lisse(part), r = lisse((vit - 1.9) / 1.4); // (il passe de sa pose à la marche en un tiers de seconde) phase = (phase + dt * (vit > 0 ? 2.2 + vit * 2.55 : 0)) % TAU;
+    part = vers(part, lisse(vitVoulue / 0.9), 6.5, dt); if (part < 0.004 && !vitVoulue) part = 0; const k = lisse(part), r = lisse((vit - 1.9) / 1.4); /* (il passe de sa pose à la marche en un tiers de seconde) */ phase = (phase + dt * (vit > 0 ? 2.2 + vit * 2.55 : 0)) % TAU;
     // 1. la pose, ou la marche
     melange(base, r > 0 ? melange(debout, course, r, reste) : debout, k, cour); if (k > 0) pas(k, r);
     // 2. la vie : le souffle, le poids du corps, le regard
