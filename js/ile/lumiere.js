@@ -109,6 +109,8 @@ export function creerLumiere(atmo, nuages, { ombre = 2048 } = {}) {
     habillerTout(o) { o.traverse((x) => { if (x.material) for (const m of [].concat(x.material)) if (m.isMeshStandardMaterial) L.habiller(m); }); return o; },
     cube(x, y, z, r, g, b, a) { const [ox, oy, oz] = VOX.o, i = Math.floor((x - ox) / VOX.pas), j = Math.floor((y - oy) / VOX.pas), k = Math.floor((z - oz) / VOX.pas); if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return; const p = (k * nx * ny + j * nx + i) * 4; vox[p] = r * a; vox[p + 1] = g * a; vox[p + 2] = b * a; vox[p + 3] = 255 * a; },
     cubesPrets() { tVox.needsUpdate = true; }, ombresAuLoin() { forcer = true; },
+    // une autre heure d'un coup : toutes les ombres tout de suite, et la lumière qui rebondit repart à neuf
+    reprendre() { forcer = true; etage = tour = L.tours = 0; },
     // à appeler avant le dessin : three.js redessine alors lui-même les cartes d'ombre demandées
     ombrer(camera) {
       U.uN.value = image_; const s = atmo.uSoleil.value; const col = atmo.couleurSoleil(s.y), k = borne((s.y + 0.02) / 0.06); soleil.color.setRGB(col[0] * k, col[1] * k, col[2] * k); pG.u.uCoul.value.set(col[0] * k, col[1] * k, col[2] * k);
