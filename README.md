@@ -8,7 +8,10 @@ Le site ne stocke rien lui-même : tout vient du **bot Barhaw** sur le VPS (son 
 
 | Fichier | Rôle |
 | --- | --- |
-| `index.html`, `site.css`, `site.js` | La page (parties Accueil, Events, Tournoi, Ma chaîne, Potes, YouTube, Chopper avec son mini-jeu, Discord) |
+| `index.html`, `nuit.css`, `js/ile/nuit-page.js`, `js/ile/nuit.js`, `js/ile/nuit-etapes.js`, `img/nuit/` | **L'accueil** (adresse `/`) : une nuit sur l'île. On descend, l'heure avance (19 h 10 au large, 8 h 30 quand le jour est levé) et la caméra traverse le vrai monde du jeu ; à la fin, la carte mène partout. Le texte et les liens sont écrits dans la page. Le monde en 3D ne se charge que là où il tournera bien ; ailleurs (téléphones, petites machines, économie de données) ce sont les images de `img/nuit/` (des captures du monde ; `?vues` les montre partout) |
+| `js/aiguillage.js` | Le premier script de l'accueil : les anciens liens (`/#grandline`, `/?page=longue`…) et l'appli installée filent vers `/site`, avant que la page se dessine. Une nouvelle partie du site n'a rien à y ajouter |
+| `ile.html`, `ile.css`, `js/ile/`, `modeles/ile/` | **L'Île sans retour**, le jeu (adresse `/ile`) : douze pirates, seul contre l'ordinateur ou en ligne avec un code de 4 lettres. Le moteur est fait maison sur three.js (océan FFT, nuages volumétriques, fluide 3D, lumière rebondie, tissus) : `rendu.js` (l'ordre de l'image), `partie.js` (le montage et la boucle), `combat.js`, `pouvoirs.js`, `vie.js` (les objets du village, qui se cassent), `cadence.js` (les images régulières) |
+| `site.html`, `site.css`, `site.js` | Le site (adresse `/site`, l'accueil jusqu'au 29/12/2026) : la mer de la VF 1.0 et toutes les parties (Events, Ma chaîne, Potes, YouTube, GRAND LINE, les jeux, Chopper, ton compte, Discord) |
 | `mentions.html` | Mentions, données personnelles, cookies, crédits (adresse `/mentions`) |
 | `js/fruits.js`, `img/fruits/`, `videos/fruits/` | Les Fruits du démon (VF 1.0) : la partie du site (chargée à son approche), et pour chaque fruit son affiche (`<id>.webp`), la planche de son tour (`<id>-tour.webp`, 48 vues), sa carte pour Discord (`<id>.jpg`) et sa révélation en vidéo (`<id>.mp4`) ; `mystere.webp` / `mystere.jpg` : le fruit qui dérive tant qu'on ne sait pas lequel |
 | `obs.html`, `obs.js`, `img/obs/` | Les alertes de GRAND LINE pour OBS (adresse `/obs`) : une page transparente à poser dans le live, voir plus bas |
@@ -162,7 +165,7 @@ Une tache d'encre au bout du pied de page ouvre un cadenas à 4 molettes (12 sym
 ## Limites
 
 - Offre Hobby de Vercel : 12 fonctions au plus dans `api/` ; le site en utilise 10 (les jeux live partagent `api/sons.js` pour en garder deux de libres).
-- Le lecteur Twitch exige que l'adresse du site soit en `https` : il ne marche pas en ouvrant `index.html` directement sur ton PC.
+- Le lecteur Twitch exige que l'adresse du site soit en `https` : il ne marche pas en ouvrant `site.html` directement sur ton PC.
 
 ## Les modèles 3D de GRAND LINE (Blender)
 

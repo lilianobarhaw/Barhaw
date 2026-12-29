@@ -2272,7 +2272,7 @@
   }
 
   function rendreTournoi() {
-    if ($("tournoi")?.hidden) return; // le tournoi est reporté : sa partie est cachée (index.html), on ne la remplit pas
+    if ($("tournoi")?.hidden) return; // le tournoi est reporté : sa partie est cachée (site.html), on ne la remplit pas
     const t = donnees?.tournoi;
     const etat = $("etat-tournoi");
     // sans données du bot : on garde l'en-tête, le teaser et le message, sans cases vides
@@ -2808,7 +2808,7 @@
   // Le tirage est fait par le bot (une carte par jour et par membre) : la page ne fait qu'afficher.
   // LES CARTES DE LA COMMU sont retirées du site (9/12/2026) : leur partie reste dans la page, cachée, rien n'est demandé
   // au bot, et le reste du site n'en parle plus (les éclats des jeux, la carte trophée du boss, les gains). Pour les
-  // remettre : CARTES_RETIREES = false, et enlever « hidden » sur leur partie et leur lien du menu (index.html), puis
+  // remettre : CARTES_RETIREES = false, et enlever « hidden » sur leur partie et leur lien du menu (site.html), puis
   // remettre « cartes » dans la rubrique Jeux (RUBRIQUES_VF).
   const CARTES_RETIREES = true;
   let mesCartes = null; // l'album du membre connecté : { possede, nb, total, tirageDuJour, eclats, bonus, prochain, derniere, complet }
@@ -4771,7 +4771,7 @@
   }
   async function partagerAffiche(p) {
     const texte = `Ma prime sur Barhaw : ${berrys(p.prime)} (${p.titre}) 🏴‍☠️`;
-    const lien = `${location.origin}/#chasse`;
+    const lien = `${location.origin}/site#chasse`;
     try {
       const img = await fetch(`/api/chopper?image=wanted&cle=${p.cle}`);
       const fichier = new File([await img.blob()], "wanted-barhaw.png", { type: "image/png" });
@@ -6065,7 +6065,7 @@
     );
   }
   async function copierLienFlotte(c, bouton) {
-    const lien = `${location.origin}/#grandline-${c.id}`;
+    const lien = `${location.origin}/site#grandline-${c.id}`;
     let ok = false;
     try { await navigator.clipboard.writeText(lien); ok = true; } catch {}
     bouton.textContent = ok ? "✅ Lien copié !" : `🔗 ${lien.replace(/^https?:\/\//, "")}`;
@@ -11381,7 +11381,7 @@
   const tempsMer = (s) => { if (s === null || s === undefined) return "—"; const m = Math.floor(s / 60); const x = (s - m * 60).toFixed(2).replace(".", ","); return m ? `${m}:${x.padStart(5, "0")}` : `${x} s`; };
   const rangMer = (n) => (n === 1 ? "1er" : `${n}e`);
   // LA MER EN DIRECT est retirée du site (9/12/2026) : sa partie reste dans la page, cachée, et rien n'est demandé au bot.
-  // Pour la remettre : MER_RETIREE = false, enlever « hidden » sur son lien du menu (index.html), remettre « mer » dans la
+  // Pour la remettre : MER_RETIREE = false, enlever « hidden » sur son lien du menu (site.html), remettre « mer » dans la
   // rubrique Live (RUBRIQUES_VF), et la rallumer dans le bot (MER_RETIREE dans son bot.js).
   const MER_RETIREE = true;
   function infosMer() {

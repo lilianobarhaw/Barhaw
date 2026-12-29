@@ -13,6 +13,8 @@
   const d = document.documentElement;
   const $ = (id) => document.getElementById(id);
   const enAppli = d.classList.contains("appli"); // posée par appli/appli-tot.js (ouverte depuis l'écran d'accueil, ou ?appli=oui)
+  // dans l'appli, « Accueil » et le logo restent sur cette page (sur le site, ils mènent à « / », la nuit sur l'île)
+  if (enAppli && document.getElementById("accueil")) for (const a of document.querySelectorAll('a[href="/"]')) a.setAttribute("href", "#accueil");
   const lire = (cle) => { try { return localStorage.getItem(cle); } catch { return null; } };
   const ecrire = (cle, valeur) => { try { localStorage.setItem(cle, valeur); } catch { /* navigation privée : tant pis */ } };
   const ua = navigator.userAgent || "";

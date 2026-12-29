@@ -222,7 +222,7 @@ function carteVs(vs) {
     el("div", { class: "jl-vs-duel" }, cote(vs.a, "a", "🔴"), el("span", { class: "jl-vs-vs", "aria-hidden": "true", text: "VS" }), cote(vs.b, "b", "🔵")),
     el("div", { class: "jl-vs-pied" },
       el("p", { text: sondage ? (Number(sondage.fin) > Date.now() ? `Le sondage est sur le Discord : résultat ${ilYaOuDans(sondage.fin)}.` : "Le sondage vient de se fermer : le résultat arrive sur le Discord.") : Number(vs.prochain) > Date.now() ? `Le prochain duel part sur le Discord ${ilYaOuDans(vs.prochain)}.` : "Le duel part bientôt sur le Discord." }),
-      lienSur(sondage?.lien) ? el("a", { class: "btn btn-plein btn-petit", href: sondage.lien, target: "_blank", rel: "noopener", text: "Voter sur Discord" }) : el("a", { class: "btn btn-contour btn-petit", href: "/#discord", text: "Rejoindre le Discord" })),
+      lienSur(sondage?.lien) ? el("a", { class: "btn btn-plein btn-petit", href: sondage.lien, target: "_blank", rel: "noopener", text: "Voter sur Discord" }) : el("a", { class: "btn btn-contour btn-petit", href: "/site#discord", text: "Rejoindre le Discord" })),
     vs.dernier ? el("p", { class: "jl-vs-hier", text: vs.dernier.egalite ? `Hier : égalité, le tirage au sort a gardé « ${vs.dernier.gagnant} ».` : `Hier : « ${vs.dernier.gagnant} » a battu « ${vs.dernier.perdant} » (${Math.max(...vs.dernier.votes)} votes contre ${Math.min(...vs.dernier.votes)}).` }) : null);
 }
 
@@ -483,7 +483,7 @@ async function vueCreer() {
     vider(app(), boutonRetour(), el("div", { class: "carte jl-invite" },
       el("h2", { text: "Rejoins le Discord Barhaw" }),
       el("p", { class: "jl-sous", text: "Les tournois sont créés par les membres du Discord Barhaw. Rejoins-le, puis reviens ici : tu pourras créer le tien." }),
-      el("a", { class: "btn btn-plein", href: "/#discord", text: "Rejoindre le Discord" })));
+      el("a", { class: "btn btn-plein", href: "/site#discord", text: "Rejoindre le Discord" })));
     return;
   }
   if (infos && infos.restants === 0) {
