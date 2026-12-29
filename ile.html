@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>L'Île sans retour · Barhaw</title>
+<meta name="description" content="Douze pirates tirés au canon sur une île, des fruits du démon à trouver, la mer qui monte. Le dernier debout gagne.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d1416">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/ile.css">
+</head>
+<body class="charge">
+<canvas id="scene" aria-label="L'Île sans retour, le jeu"></canvas>
+
+<section id="chargement" aria-live="polite">
+  <h1>L'Île sans retour</h1>
+  <div class="cordage"><i id="corde"></i></div>
+  <p id="etape">On hisse les voiles</p>
+</section>
+
+<section id="titre" hidden>
+  <a class="retour" href="/">Retour au port</a>
+  <div class="affiche">
+    <h1>L'Île<br>sans retour</h1>
+    <p class="accroche">Douze pirates tirés au canon. Des fruits du démon cachés dans l'île. La mer monte, le dernier debout gagne.</p>
+    <div class="depart"><button id="jouer" class="grand">Au canon&nbsp;!</button><button id="potes">Avec tes potes</button></div>
+    <div class="reglages">
+      <fieldset id="niveau"><legend>Adversaires</legend><label><input type="radio" name="niveau" value="0.2"><span>Mousses</span></label><label><input type="radio" name="niveau" value="0.45" checked><span>Matelots</span></label><label><input type="radio" name="niveau" value="0.8"><span>Capitaines</span></label></fieldset>
+      <fieldset id="image"><legend>Image</legend><label><input type="radio" name="image" value="legere"><span>Légère</span></label><label><input type="radio" name="image" value="haute" checked><span>Haute</span></label><label><input type="radio" name="image" value="ultra"><span>Ultra</span></label></fieldset>
+    </div>
+    <a class="lien" id="monpirate" href="/#pirate">Crée ton pirate</a>
+  </div>
+  <dl class="commandes" id="commandes"></dl>
+</section>
+
+<section id="salon" hidden>
+  <button id="salonretour" class="retour">Retour au titre</button>
+  <ul id="salonnoms" aria-hidden="true"></ul>
+  <form id="salonentree">
+    <h2>Avec tes potes</h2>
+    <label class="champ">Ton nom<input id="salonnom" maxlength="16" autocomplete="off" spellcheck="false" required></label>
+    <div class="portes">
+      <button id="salonouvrir" type="button" class="grand">Ouvrir un salon</button>
+      <label class="champ code">Le code d'un pote<input id="saloncode" maxlength="4" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
+      <button id="salonentrer" type="submit">Entrer</button>
+    </div>
+    <p id="salonmot" role="status"></p>
+  </form>
+  <div id="salondedans" hidden>
+    <p id="saloncodevu"><span>Code du salon</span><strong></strong></p>
+    <button id="saloncopier">Copier le lien</button>
+    <p id="salonetat" role="status"></p>
+    <button id="salonpartir" class="grand">Au canon&nbsp;!</button>
+  </div>
+</section>
+
+<section id="hud" hidden aria-hidden="true">
+  <div id="viseur"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="fleches"></div>
+  <div id="chiffres"></div>
+  <div id="haut"><strong id="debout">12</strong><span id="deboutmot">pirates debout</span><div id="maree"><span id="mareemot"></span><i><b id="mareebarre"></b></i></div></div>
+  <ol id="journal"></ol>
+  <div id="carte"><canvas id="mini" width="220" height="220"></canvas></div>
+  <div id="vie"><span id="monnom"></span><div class="barre"><b id="viebarre2"></b><b id="viebarre"></b></div><span id="vienb">100</span></div>
+  <ul id="pouvoirs"><li id="p0"><i></i><kbd></kbd><span></span></li><li id="p1"><i></i><kbd></kbd><span></span></li><li id="p2"><i></i><kbd></kbd><span></span></li></ul>
+  <p id="invite" hidden></p>
+  <p id="annonce"></p>
+  <p id="regarde" hidden></p>
+  <p id="clic" hidden>Clique pour prendre la souris</p>
+</section>
+
+<section id="pause" hidden>
+  <h2>À l'ancre</h2>
+  <button id="reprendre" class="grand">Reprendre</button>
+  <label class="glisse">Souris <input id="sens" type="range" min="0.2" max="3" step="0.05" value="1"></label>
+  <label class="glisse">Son <input id="son" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+  <div class="deux"><button id="recommencer">Recommencer</button><button id="quitter">Quitter la partie</button></div>
+</section>
+
+<section id="fin" hidden>
+  <h2 id="finmot"></h2>
+  <p id="fintexte"></p>
+  <dl id="finchiffres"></dl>
+  <div class="deux"><button id="rejouer" class="grand">Rejouer</button><button id="regarder">Regarder la suite</button><button id="menu">Retour au titre</button></div>
+</section>
+
+<section id="impossible" hidden>
+  <h1>L'Île sans retour</h1>
+  <p id="impossiblemot"></p>
+  <a class="grand" href="/">Retour au port</a>
+</section>
+<script type="module" src="/js/ile/page.js"></script>
+</body>
+</html>

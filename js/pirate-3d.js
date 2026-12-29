@@ -206,7 +206,7 @@ function pieces(P, B, hd) {
   ajoute(`haut-${P.haut}${coudes ? "-r" : ""}`, { cache, garder: (x, y, z, k) => (k === 0 ? y > 1.005 && !(couvert && Math.abs(x) > 0.2) : k === 1 && P.haut === "chemise" ? !couvert && (!cache || z > 0.075) : !cache || z > 0) });
   ajoute(`pantalon-${P.pantalon}${botte === "hautes" ? "-h" : ""}`, { garder: bois ? (x, y) => x > 0 || y > 0.44 : null });
   ajoute("ceinture", { cache, serrer: Boolean(cache) }); if (manteau !== "aucun") ajoute(`manteau-${manteau}`);
-  if (P.cape) ajoute("cape", { large: couvert ? 0.03 : manteau === "gilet" ? 0.012 : 0 }); if (P.bandouliere) ajoute(`bandouliere-${manteau === "aucun" ? 0 : manteau}`);
+  if (P.cape && !P.tissu) ajoute("cape", { large: couvert ? 0.03 : manteau === "gilet" ? 0.012 : 0 }); if (P.bandouliere) ajoute(`bandouliere-${manteau === "aucun" ? 0 : manteau}`);
   if (P.bijoux.includes("collier")) ajoute("collier"); if (P.bijoux.includes("boucle")) ajoute("boucle"); if (P.bijoux.includes("bagues")) { ajoute("bagues-r"); if (!P.crochet) ajoute("bagues-l"); }
   if (P.marques.includes("cicatrice")) ajoute("cicatrice"); if (P.marques.includes("cacheoeil")) ajoute("cacheoeil"); if (P.marques.includes("tatouage") && coudes) ajoute("tatouage");
   if (P.coiffure !== "rase") ajoute(`cheveux-${P.coiffure}`, { coiffe: true });
@@ -401,8 +401,8 @@ function renormaler(P, N, I, a, b, v0, n) {
 // ================================================================ la figurine
 export const HAUTEUR = 1.94;
 const TAILLES = { petit: 0.9, moyen: 1, grand: 1.09 };
-export function creerFigurine(choix = {}, { qualite = "haute", creature = null, ombrePlusTard = false, lueur = 0 } = {}) {
-  const P = { ...DEFAUT, ...(choix || {}) }; P.bijoux = Array.isArray(P.bijoux) ? P.bijoux : []; P.marques = Array.isArray(P.marques) ? P.marques : [];
+export function creerFigurine(choix = {}, { qualite = "haute", creature = null, ombrePlusTard = false, lueur = 0, tissu = false } = {}) {
+  const P = { ...DEFAUT, ...(choix || {}), tissu }; /* tissu : la cape est faite à part (js/ile/tissu.js) */ P.bijoux = Array.isArray(P.bijoux) ? P.bijoux : []; P.marques = Array.isArray(P.marques) ? P.marques : [];
   const niveau = qualite === "haute" && paquets.hd ? "hd" : paquets.ile ? "ile" : "hd";
   if (!base || !paquets[niveau]) throw new Error("les pièces des pirates ne sont pas chargées (chargerPirates)");
   const A = assembler(P, niveau), geo = new THREE.BufferGeometry(), att = (nom, t, k, norme = false) => { const a = new THREE.BufferAttribute(t, k, norme); geo.setAttribute(nom, a); return a; };
