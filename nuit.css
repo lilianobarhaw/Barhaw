@@ -7,8 +7,7 @@
 html { background: var(--nuit); scrollbar-color: rgba(243, 232, 207, 0.35) transparent; }
 body { margin: 0; color: var(--papier); font: 400 clamp(1.12rem, 0.95rem + 0.42vw, 1.42rem)/1.42 var(--f); -webkit-font-smoothing: antialiased; }
 [hidden] { display: none !important; }
-#scene { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; transition: opacity 1.6s ease; }
-.charge #scene, .charge main, .charge #haut { opacity: 0; }
+#scene { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; }
 #voile { position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: linear-gradient(0deg, rgba(5, 8, 12, 0.62) 0, rgba(5, 8, 12, 0.28) 26%, transparent 52%), linear-gradient(180deg, rgba(5, 8, 12, 0.34) 0, transparent 17%); }
 h1, h2 { margin: 0; font: 400 1em/1.03 var(--t); }
 p { margin: 0; }
@@ -20,13 +19,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .saut { position: fixed; left: var(--marge); top: 0; z-index: 9; transform: translateY(-110%); background: var(--papier); color: var(--encre); padding: 0.6em 1em; } .saut:focus { transform: none; }
 
 /* en haut : le nom, le ciel (la lune avance sur son arc), et de quoi circuler */
-#haut { position: fixed; top: 0; right: 0; left: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; padding: clamp(0.9rem, 2.2vh, 1.7rem) var(--marge) 0; pointer-events: none; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55); transition: opacity 1.2s ease 0.4s; }
+#haut { position: fixed; top: 0; right: 0; left: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; padding: clamp(0.9rem, 2.2vh, 1.7rem) var(--marge) 0; pointer-events: none; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55); }
 #haut a, #haut button { pointer-events: auto; }
 .nom { justify-self: start; font: 400 1.75rem/1 var(--t); text-decoration: none; opacity: 0; transition: opacity 0.5s ease; } .parti .nom { opacity: 1; }
 .outils { justify-self: end; display: flex; white-space: nowrap; gap: clamp(0.9rem, 1.7vw, 2rem); padding-top: 0.25rem; }
 .outils button { text-decoration: underline; text-decoration-color: rgba(243, 232, 207, 0.45); text-decoration-thickness: 1px; text-underline-offset: 0.24em; } .outils button:hover { text-decoration-color: currentColor; }
 #ciel { position: relative; width: min(40rem, 44vw); height: min(6rem, 6.6vw); }
 #ciel svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; } #arc { fill: none; stroke: var(--papier); stroke-opacity: 0.42; stroke-width: 1.2; stroke-dasharray: 1 7; stroke-linecap: round; }
+/* pendant que le monde se prépare, le trait se remplit le long du ciel */
+#arcfait { fill: none; stroke: var(--papier); stroke-opacity: 0.8; stroke-width: 1.3; stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.6s ease, stroke-opacity 1.4s ease; } .vivant #arcfait, .sansmonde #arcfait { stroke-opacity: 0; }
 #astres { list-style: none; margin: 0; padding: 0; }
 #astres li { position: absolute; transform: translate(-50%, -50%); }
 #astres a { display: block; width: 30px; height: 30px; display: grid; place-items: center; text-decoration: none; }
@@ -39,7 +40,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #heure { position: absolute; transform: translate(-50%, 1.05rem); white-space: nowrap; font: 400 1.35rem/1 var(--f); font-variant-numeric: oldstyle-nums; transition: opacity 0.2s ease; }
 
 /* une étape : le texte tient en bas, pendant que le monde passe derrière */
-main { position: relative; z-index: 2; pointer-events: none; transition: opacity 1.2s ease 0.5s; }
+main { position: relative; z-index: 2; pointer-events: none; }
 .lieu { height: 235vh; } .lieu:last-child { height: 100vh; }
 .texte { position: sticky; top: 0; height: 100vh; height: 100svh; display: grid; align-content: end; justify-items: start; gap: clamp(0.7rem, 1.6vh, 1.15rem); padding: 0 var(--marge) clamp(1.8rem, 6.4vh, 4.6rem); text-shadow: 0 1px 14px rgba(0, 0, 0, 0.75); }
 .texte > * { max-width: 31em; opacity: var(--vu, 1); }
@@ -54,8 +55,9 @@ main { position: relative; z-index: 2; pointer-events: none; transition: opacity
 /* le matin, l'île vue du ciel : le texte se range dans la mer, à gauche */
 #jour .texte { align-content: center; padding-bottom: 0; } #jour .texte > * { max-width: 14em; } #jour .texte h2 { max-width: none; font-size: clamp(3rem, 5.6vw, 6.4rem); }
 
-/* sans 3D (les téléphones, les petites machines) : les mêmes endroits, en images */
-#vues { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: none; } .sansmonde #vues { display: block; } .sansmonde #scene { display: none; }
+/* d'abord, l'image de l'endroit ; puis le monde s'éveille derrière et l'image s'efface. Sans 3D (les téléphones, les petites machines), on reste en images */
+#vues { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: url(/img/nuit/large.webp) center / cover no-repeat; transition: opacity 2.2s ease, visibility 0s linear 2.2s; } .vivant #vues { opacity: 0; visibility: hidden; } .sansmonde #scene { display: none; }
+@media (max-aspect-ratio: 1/1) { #vues { background-image: url(/img/nuit/large-haut.webp); } }
 #vues i { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: center / cover no-repeat; opacity: 0; will-change: opacity, transform; }
 
 /* la carte : l'île vue du ciel, et le nom des endroits posé dessus */
@@ -67,10 +69,6 @@ main { position: relative; z-index: 2; pointer-events: none; transition: opacity
 /* le noir d'un instant, quand on saute d'un bout à l'autre de la nuit */
 #noir { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; background: #05080c; opacity: 0; pointer-events: none; transition: opacity 0.28s ease; } #noir.oui { opacity: 1; }
 
-#chargement { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; display: grid; place-content: center; justify-items: center; gap: 1.1rem; background: radial-gradient(130% 80% at 50% 108%, #e07a3a 0, #7a3350 24%, #1f2042 52%, #0b1016 88%); transition: opacity 1.2s ease; } #chargement.part { opacity: 0; pointer-events: none; }
-#etape { font-style: italic; font-size: 1.3rem; }
-.corde { width: min(24rem, 70vw); height: 2px; background: rgba(243, 232, 207, 0.22); } .corde i { display: block; height: 100%; width: 0; background: var(--papier); transition: width 0.35s ease; }
-
 @media (max-width: 860px) {
   #haut { grid-template-columns: 1fr auto; } #ciel { grid-column: 1 / -1; grid-row: 2; width: min(28rem, 80vw); height: min(4.2rem, 12vw); justify-self: center; margin-top: 0.5rem; } .outils #son { display: none; } .nom { font-size: 1.45rem; } .outils { font-size: 1.05rem; }
   .texte { padding-bottom: 1.6rem; } .texte h2 { font-size: clamp(2.7rem, 13vw, 5.4rem); } .suite { display: grid; justify-items: start; gap: 0.35rem; } .suite a + a { margin-left: 0; }
@@ -79,4 +77,4 @@ main { position: relative; z-index: 2; pointer-events: none; transition: opacity
   #jour { height: auto; min-height: 100vh; } #jour .texte { position: relative; height: auto; align-content: start; padding: 46vh var(--marge) 3rem; } #jour .texte h2 { font-size: clamp(2.7rem, 13vw, 5.4rem); }
   .texte #lieux { position: static; opacity: 1 !important; max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 1.2rem; margin-top: 0.9rem; } .texte #lieux li { position: static; transform: none !important; white-space: normal; } #lieux strong { font-size: 1.55rem; margin-bottom: 0.2rem; } #lieux a { line-height: 1.75; }
 }
-@media (prefers-reduced-motion: reduce) { .grand, #scene, #haut, main { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .grand { transition: none; } }

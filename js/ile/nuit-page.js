@@ -25,9 +25,9 @@ function afficher() {
   sections.forEach((s, i) => { const d = Math.abs(p0 - i - (i < N - 1 ? 0.065 : 0)); s.style.setProperty("--vu", i === N - 1 && petit.matches ? 1 : (1 - lisse(0.10, 0.26, d)).toFixed(3)); }); const pres = Math.round(p); etoiles.forEach((a, i) => (i === pres ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))); poserLieux(p); if (!nuit) images(p);
 }
 
-// ================================================================ sans 3D : l'image de l'étape, qui glisse doucement et se fond dans la suivante
-const vues = $("vues");
-function enImages(dossier = P.get("vues") || "/img/nuit/") { corps.classList.add("sansmonde"); if (vues.children.length) return; const f = innerWidth < innerHeight ? "-haut" : ""; for (const s of sections) { const i = document.createElement("i"); i.dataset.v = `url(${dossier}${s.id}${f}.webp)`; vues.append(i); } vuP = -1; }
+// ================================================================ en images : celle de l'étape, qui glisse doucement et se fond dans la suivante (pendant que le monde se prépare, ou pour toute la nuit)
+const vues = $("vues"); let format = null;
+function enImages(dossier = P.get("vues") || "/img/nuit/") { const f = innerWidth < innerHeight ? "-haut" : ""; if (f === format) return; format = f; vues.textContent = ""; for (const s of sections) { const i = document.createElement("i"); i.dataset.v = `url(${dossier}${s.id}${f}.webp)`; vues.append(i); } vuP = -1; }
 function images(p) { Array.from(vues.children).forEach((e, i) => { const d = p - i; if (e.dataset.v && Math.abs(d) < 1.6) { e.style.backgroundImage = e.dataset.v; delete e.dataset.v; } e.style.opacity = (i === 0 ? 1 : lisse(-0.62, -0.38, d)).toFixed(3); e.style.transform = `scale(${(1.02 + 0.10 * borne(Math.abs(d))).toFixed(4)})`; }); }
 
 // ================================================================ la carte : tout le site, posé sur l'île vue du ciel (sur un petit écran, une liste sous l'île)
@@ -49,21 +49,25 @@ async function donnees() {
 }
 
 // ================================================================ le démarrage
-const pas = (k, t) => { $("corde").style.width = `${Math.round(k * 100)}%`; if (t) texte($("etape"), t); };
-async function qualite() { const q = P.get("q"); if (["legere", "haute", "ultra"].includes(q)) return q; if (telephone || P.has("vues") || typeof DecompressionStream !== "function") return null; const { mesurerForce, imagePour } = await import("./force.js"), f = mesurerForce(); let r = imagePour(f), choix = null; try { choix = JSON.parse(localStorage.getItem("ile-image")); } catch { /* aucun choix */ } if (r && choix === "legere") r = "legere"; if (essai) console.info("force", f.toFixed(2), r); return r; }
+const pas = (k) => { $("arcfait").style.strokeDashoffset = (1 - borne(k)).toFixed(3); };
+async function qualite() { const q = P.get("q"); if (["legere", "haute", "ultra"].includes(q)) return q; if (telephone || P.has("vues") || (navigator.connection && navigator.connection.saveData) || typeof DecompressionStream !== "function") return null; const { mesurerForce, imagePour } = await import("./force.js"), f = mesurerForce(); let r = imagePour(f), choix = null; try { choix = JSON.parse(localStorage.getItem("ile-image")); } catch { /* aucun choix */ } if (r && choix === "legere") r = "legere"; if (essai) console.info("force", f.toFixed(2), r); return r; }
 async function monter(q) {
   const [{ creerJeu }, { creerNuit }, { decoder }] = await Promise.all([import("./partie.js"), import("./nuit.js"), import("../pirate-code.js")]);
-  const j = await creerJeu($("scene"), { qualite: q, progres: (k, t) => pas(k * 0.9, t), racine: "/" }), taille = () => j.taille(innerWidth, innerHeight, devicePixelRatio); taille(); addEventListener("resize", taille); await j.chauffer(); pas(0.93, "On allume les néons");
+  const j = await creerJeu($("scene"), { qualite: q, progres: (k) => pas(k * 0.9), racine: "/" }), taille = () => j.taille(innerWidth, innerHeight, devicePixelRatio); taille(); addEventListener("resize", taille); await j.chauffer(); pas(0.93);
   const n = await creerNuit(j, { reduit: q === "legere" }); let moi = null; try { moi = decoder(localStorage.getItem("barhaw-pirate-brouillon") || ""); } catch { /* pas encore de pirate */ } if (moi) n.veillee.installer([null, null, null, moi]);
-  jeu = j; nuit = n; p0 = ou(); nuit.sauter(glisser(p0)); if (j.rendu.compileAsync) await j.rendu.compileAsync(j.scene, j.camera).catch(() => {}); for (let i = 0; i < 8; i++) { j.image_(performance.now()); j.lumiere.rebondir(j.rendu, 36); await new Promise((r) => setTimeout(r, 0)); }
+  const ici = () => { const p = glisser(ou()); return calme.matches ? Math.round(p) : p; }; n.sauter(ici()); if (j.rendu.compileAsync) await j.rendu.compileAsync(j.scene, j.camera).catch(() => {}); for (let i = 0; i < 8; i++) { n.sauter(ici()); j.image_(performance.now()); j.lumiere.rebondir(j.rendu, 36); await new Promise((r) => setTimeout(r, 0)); }
+  jeu = j; nuit = n; p0 = ou(); pas(1); corps.classList.add("vivant"); $("son").hidden = false;
   // la machine ne suit pas quand même ? on finit la nuit en images
-  if (!essai) setTimeout(() => { if (jeu && document.visibilityState === "visible" && jeu.ips < 21) { jeu.arrete = true; jeu.sons.couper(true); jeu = nuit = null; enImages(); suivre(); } }, 9000);
+  if (!essai) setTimeout(() => { if (jeu && document.visibilityState === "visible" && jeu.ips < 21) { jeu.arrete = true; jeu.sons.couper(true); jeu = nuit = null; format = null; enImages(); corps.classList.remove("vivant"); $("son").hidden = true; suivre(); } }, 9000);
 }
 async function charger() {
-  ranger(); if (petit.addEventListener) petit.addEventListener("change", ranger); addEventListener("scroll", suivre, { passive: true }); addEventListener("resize", () => { vuP = -1; suivre(); });
-  const q = await qualite(); if (q) try { await monter(q); } catch (e) { console.warn(e); jeu = nuit = null; } if (!nuit) { enImages(); $("son").hidden = true; p0 = ou(); }
-  if (essai) { window.JEU = jeu; window.NUIT = nuit; window.NOUVELLES = donnees; } corps.classList.remove("charge"); $("chargement").classList.add("part"); setTimeout(() => { $("chargement").hidden = true; }, 1300);
+  ranger(); if (petit.addEventListener) petit.addEventListener("change", ranger); enImages(); p0 = ou();
+  addEventListener("scroll", suivre, { passive: true }); addEventListener("resize", () => { vuP = -1; if (!nuit) enImages(); suivre(); });
   addEventListener("pointermove", (e) => { if (nuit && e.pointerType === "mouse") { nuit.souris.x = e.clientX / innerWidth * 2 - 1; nuit.souris.y = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
-  const b = (t) => { requestAnimationFrame(b); if (jeu && nuit && !jeu.arrete) jeu.image_(t); afficher(); }; requestAnimationFrame(b); if (!essai) { donnees(); setInterval(donnees, 60000); } window.PRET = true;
+  const b = (t) => { requestAnimationFrame(b); if (jeu && nuit && !jeu.arrete) jeu.image_(t); afficher(); }; requestAnimationFrame(b); afficher(); if (!essai) { donnees(); setInterval(donnees, 60000); }
+  // la première image d'abord ; le monde ensuite
+  if (document.readyState !== "complete") await new Promise((r) => addEventListener("load", r, { once: true }));
+  const q = await qualite(); if (q) try { await monter(q); } catch (e) { console.warn(e); jeu = nuit = null; } if (!nuit) corps.classList.add("sansmonde"); else if (!essai) donnees();
+  if (essai) { window.JEU = jeu; window.NUIT = nuit; window.NOUVELLES = donnees; } window.PRET = true;
 }
 void ETAPES; charger();
