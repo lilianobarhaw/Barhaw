@@ -56,8 +56,8 @@ main { position: relative; z-index: 2; pointer-events: none; }
 #jour .texte { align-content: center; padding-bottom: 0; } #jour .texte > * { max-width: 14em; } #jour .texte h2 { max-width: none; font-size: clamp(3rem, 5.6vw, 6.4rem); }
 
 /* d'abord, l'image de l'endroit ; puis le monde s'éveille derrière et l'image s'efface. Sans 3D (les téléphones, les petites machines), on reste en images */
-#vues { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: url(/img/nuit/large.webp) center / cover no-repeat; transition: opacity 2.2s ease, visibility 0s linear 2.2s; } .vivant #vues { opacity: 0; visibility: hidden; } .sansmonde #scene { display: none; }
-@media (max-aspect-ratio: 1/1) { #vues { background-image: url(/img/nuit/large-haut.webp); } }
+#vues { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: url(/img/nuit/large.webp?r2) center / cover no-repeat; transition: opacity 2.2s ease, visibility 0s linear 2.2s; } .vivant #vues { opacity: 0; visibility: hidden; } .sansmonde #scene { display: none; }
+@media (max-aspect-ratio: 1/1) { #vues { background-image: url(/img/nuit/large-haut.webp?r2); } }
 #vues i { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: center / cover no-repeat; opacity: 0; will-change: opacity, transform; }
 
 /* la carte : l'île vue du ciel, et le nom des endroits posé dessus */
