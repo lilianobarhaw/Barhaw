@@ -29,6 +29,17 @@ button:hover { border-color: var(--or); color: var(--or); }
 .affiche h1 { font-size: clamp(3.2rem, min(9.6vw, 18.5vh), 8.8rem); line-height: 0.92; white-space: nowrap; color: var(--papier); text-shadow: 0 3px 30px rgba(0, 0, 0, 0.45); }
 .accroche { font-size: clamp(1.15rem, 1.6vw, 1.45rem); max-width: 27em; margin: 1.1rem 0 1.7rem; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
 .lien { display: inline-block; margin-top: 1.35rem; color: var(--papier); text-decoration-color: rgba(241, 230, 204, 0.4); text-underline-offset: 0.25em; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); } .lien:hover, .retour:hover { text-decoration-color: currentColor; }
+.depart { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.7rem; } .depart #potes { font-size: 1.3rem; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
+#salon { position: fixed; inset: 0; background: linear-gradient(0deg, rgba(8, 12, 14, 0.78), rgba(8, 12, 14, 0.1) 46%, transparent 62%); }
+#salon .retour { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+#salonentree, #salondedans { position: absolute; left: 50%; bottom: clamp(1.6rem, 5.5vh, 3.6rem); transform: translateX(-50%); width: min(46rem, 92vw); display: grid; justify-items: center; gap: 1.1rem; text-align: center; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
+#salonentree[hidden], #salondedans[hidden] { display: none; }
+#salonentree h2 { font-size: clamp(2.4rem, 4.6vw, 4rem); }
+.champ { display: grid; gap: 0.3rem; font-style: italic; } .champ input { font: 400 1.35rem/1 var(--f); color: var(--encre); background: var(--papier); border: 0; padding: 0.55em 0.8em; width: 13rem; text-align: center; clip-path: polygon(0 6%, 1.5% 0, 60% 4%, 99% 0, 100% 90%, 98% 100%, 40% 96%, 1% 100%); } .champ input:focus-visible { outline: 3px solid var(--or); outline-offset: -3px; } .champ.code input { width: 8.4rem; letter-spacing: 0.22em; text-transform: uppercase; }
+.portes { display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 1rem 2rem; } #salonmot, #salonetat { margin: 0; min-height: 1.4em; font-size: 1.15rem; }
+#saloncodevu { margin: 0; display: grid; gap: 0.1rem; font-style: italic; } #saloncodevu strong { font: 400 clamp(3.4rem, 7vw, 6rem)/0.95 var(--t); letter-spacing: 0.08em; margin-right: -0.08em; color: var(--or); font-style: normal; }
+#salonnoms { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; } #salonnoms li { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 1.15rem; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.7); will-change: transform; } #salonnoms li.moi { color: var(--or); } #salonnoms li span { display: block; transform: translate(-50%, -100%); text-align: center; } #salonnoms small { display: block; font-style: italic; opacity: 0.85; }
+#clic { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); margin: 0; padding: 0.5em 1em 0.6em; font-size: 1.5rem; background: rgba(18, 16, 12, 0.72); border-radius: 4px; }
 .reglages { display: flex; flex-wrap: wrap; gap: 0.9rem 2.6rem; margin-top: 1.9rem; }
 fieldset { border: 0; padding: 0; margin: 0; display: flex; align-items: baseline; gap: 0.95rem; }
 legend { float: left; padding: 0; opacity: 0.7; font-style: italic; margin-right: 0.35rem; }

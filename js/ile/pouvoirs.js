@@ -65,5 +65,7 @@ export function creerPouvoirs(jeu) {
   jeu.bombe = bombe;
   return { F, liste: Object.keys(F).filter((k) => k !== "rien"),
     // q : 0 principal, 1 spécial, 2 ultime. Renvoie vrai si l'attaque part.
-    lancer(l, q, v) { const f = F[l.fruit || "rien"]; if (!l.vivant || l.gele > 0 || l.etourdi > 0 || l.mange > 0) return false; if (q === 2) { if (l.ulti < 1 || !f.ultime) return false; l.ulti = 0; f.ultime(l, v); jeu.surUltime(l, f); return true; } if (l.cd[q] > 0) return false; l.cd[q] = f.cd[q]; l.attaqueT = jeu.t; f[q ? "special" : "principal"](l, v); if (!q) jeu.bruit((l.fruit || "pistolet") + "1", l, 0.8); return true; } };
+    // un pouvoir lancé sur un autre ordinateur : on le montre ici (les coups, eux, sont comptés là-bas)
+    jouer(l, q, v) { const f = F[l.fruit || "rien"]; if (q === 2) { l.ulti = 0; if (!f.ultime) return; f.ultime(l, v); jeu.surUltime(l, f); return; } l.attaqueT = jeu.t; f[q ? "special" : "principal"](l, v); if (!q) jeu.bruit((l.fruit || "pistolet") + "1", l, 0.8); },
+    lancer(l, q, v) { const f = F[l.fruit || "rien"]; if (!l.vivant || l.gele > 0 || l.etourdi > 0 || l.mange > 0) return false; if (q === 2) { if (l.ulti < 1 || !f.ultime) return false; if (jeu.reseau) jeu.reseau.lancer(l, q, v); l.ulti = 0; f.ultime(l, v); jeu.surUltime(l, f); return true; } if (l.cd[q] > 0) return false; l.cd[q] = f.cd[q]; if (jeu.reseau) jeu.reseau.lancer(l, q, v); l.attaqueT = jeu.t; f[q ? "special" : "principal"](l, v); if (!q) jeu.bruit((l.fruit || "pistolet") + "1", l, 0.8); return true; } };
 }

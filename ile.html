@@ -25,7 +25,7 @@
   <div class="affiche">
     <h1>L'Île<br>sans retour</h1>
     <p class="accroche">Douze pirates tirés au canon. Des fruits du démon cachés dans l'île. La mer monte, le dernier debout gagne.</p>
-    <button id="jouer" class="grand">Au canon&nbsp;!</button>
+    <div class="depart"><button id="jouer" class="grand">Au canon&nbsp;!</button><button id="potes">Avec tes potes</button></div>
     <div class="reglages">
       <fieldset id="niveau"><legend>Adversaires</legend><label><input type="radio" name="niveau" value="0.2"><span>Mousses</span></label><label><input type="radio" name="niveau" value="0.45" checked><span>Matelots</span></label><label><input type="radio" name="niveau" value="0.8"><span>Capitaines</span></label></fieldset>
       <fieldset id="image"><legend>Image</legend><label><input type="radio" name="image" value="legere"><span>Légère</span></label><label><input type="radio" name="image" value="haute" checked><span>Haute</span></label><label><input type="radio" name="image" value="ultra"><span>Ultra</span></label></fieldset>
@@ -33,6 +33,27 @@
     <a class="lien" id="monpirate" href="/#pirate">Crée ton pirate</a>
   </div>
   <dl class="commandes" id="commandes"></dl>
+</section>
+
+<section id="salon" hidden>
+  <button id="salonretour" class="retour">Retour au titre</button>
+  <ul id="salonnoms" aria-hidden="true"></ul>
+  <form id="salonentree">
+    <h2>Avec tes potes</h2>
+    <label class="champ">Ton nom<input id="salonnom" maxlength="16" autocomplete="off" spellcheck="false" required></label>
+    <div class="portes">
+      <button id="salonouvrir" type="button" class="grand">Ouvrir un salon</button>
+      <label class="champ code">Le code d'un pote<input id="saloncode" maxlength="4" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
+      <button id="salonentrer" type="submit">Entrer</button>
+    </div>
+    <p id="salonmot" role="status"></p>
+  </form>
+  <div id="salondedans" hidden>
+    <p id="saloncodevu"><span>Code du salon</span><strong></strong></p>
+    <button id="saloncopier">Copier le lien</button>
+    <p id="salonetat" role="status"></p>
+    <button id="salonpartir" class="grand">Au canon&nbsp;!</button>
+  </div>
 </section>
 
 <section id="hud" hidden aria-hidden="true">
@@ -47,6 +68,7 @@
   <p id="invite" hidden></p>
   <p id="annonce"></p>
   <p id="regarde" hidden></p>
+  <p id="clic" hidden>Clique pour prendre la souris</p>
 </section>
 
 <section id="pause" hidden>
