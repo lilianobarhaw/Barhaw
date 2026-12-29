@@ -66,7 +66,7 @@ const lire = (cle) => { try { return localStorage.getItem(cle) || ""; } catch { 
 const enPlace = () => ({ taille: [innerWidth, innerHeight, devicePixelRatio], p: but(), brouillon: lire("barhaw-pirate-brouillon") });
 // ce que dit le monde
 function ecouter(m) {
-  if (m.k !== undefined) pas(m.k); if (m.s) sons?.[m.s](...m.a); if (m.arrive) arriver(); if (m.pret) { vivant = true; vu = vise = but(); corps.classList.add("vivant"); import("./sons.js").then((x) => { sons = x.creerSons(); $("son").hidden = false; }); suivre(); }
+  if (essai) (window.JALONS ||= []).push([Math.round(performance.now()), JSON.stringify(m).slice(0, 60)]); if (m.k !== undefined) pas(m.k); if (m.s) sons?.[m.s](...m.a); if (m.arrive) arriver(); if (m.pret) { vivant = true; vu = vise = but(); corps.classList.add("vivant"); import("./sons.js").then((x) => { sons = x.creerSons(); $("son").hidden = false; }); suivre(); }
   if (m.lent || m.rate) { if (m.rate) console.warn(m.rate); enVues(); } // la machine ne suit pas quand même ? on finit la nuit en images
 }
 function enVues() { fil?.fermer(); fil = null; vivant = false; enImages(); vuP = -1; corps.classList.remove("vivant"); corps.classList.add("sansmonde"); $("son").hidden = true; if (saut) arriver(); suivre(); }
@@ -91,7 +91,7 @@ async function charger() {
   ranger(); if (petit.addEventListener) petit.addEventListener("change", ranger); enImages(); p0 = ou();
   addEventListener("scroll", suivre, { passive: true }); addEventListener("resize", () => { vuP = -1; if (!vivant) enImages(); fil?.dire({ taille: [innerWidth, innerHeight, devicePixelRatio] }); suivre(); });
   addEventListener("pointermove", (e) => { if (vivant && e.pointerType === "mouse") fil.dire({ souris: [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1] }); }, { passive: true });
-  let der = 0; const b = (t) => { requestAnimationFrame(b); if (vivant) { vu += (vise - vu) * (1 - Math.exp(-Math.min(0.1, (t - der) / 1000) * 3.4)); if (Math.abs(vise - vu) < 1e-4) vu = vise; } der = t; afficher(); }; requestAnimationFrame(b); afficher(); if (!essai) { donnees(); setInterval(donnees, 60000); compte(); }
+  let der = 0; const b = (t) => { requestAnimationFrame(b); if (essai) (window.IMAGES ||= []).push(t); if (vivant) { vu += (vise - vu) * (1 - Math.exp(-Math.min(0.1, (t - der) / 1000) * 3.4)); if (Math.abs(vise - vu) < 1e-4) vu = vise; } der = t; afficher(); }; requestAnimationFrame(b); afficher(); if (!essai) { donnees(); setInterval(donnees, 60000); compte(); }
   // la première image d'abord ; le monde ensuite
   if (document.readyState !== "complete") await new Promise((r) => addEventListener("load", r, { once: true }));
   const r = await monter().catch((e) => { console.warn(e); return "images"; }); if (r === "images") enVues(); else if (!essai) donnees();
