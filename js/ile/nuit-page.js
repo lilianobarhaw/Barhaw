@@ -64,7 +64,7 @@ async function charger() {
   ranger(); if (petit.addEventListener) petit.addEventListener("change", ranger); enImages(); p0 = ou();
   addEventListener("scroll", suivre, { passive: true }); addEventListener("resize", () => { vuP = -1; if (!nuit) enImages(); suivre(); });
   addEventListener("pointermove", (e) => { if (nuit && e.pointerType === "mouse") { nuit.souris.x = e.clientX / innerWidth * 2 - 1; nuit.souris.y = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
-  const b = (t) => { requestAnimationFrame(b); if (jeu && nuit && !jeu.arrete) jeu.image_(t); afficher(); }; requestAnimationFrame(b); afficher(); if (!essai) { donnees(); setInterval(donnees, 60000); }
+  const b = (t) => { requestAnimationFrame(b); if (jeu && nuit && !jeu.arrete && jeu.cadence.oui(t)) jeu.image_(t); afficher(); }; requestAnimationFrame(b); afficher(); if (!essai) { donnees(); setInterval(donnees, 60000); }
   // la première image d'abord ; le monde ensuite
   if (document.readyState !== "complete") await new Promise((r) => addEventListener("load", r, { once: true }));
   const q = await qualite(); if (q) try { await monter(q); } catch (e) { console.warn(e); jeu = nuit = null; } if (!nuit) corps.classList.add("sansmonde"); else if (!essai) donnees();
