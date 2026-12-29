@@ -7,6 +7,8 @@ export const CRATERE = GRANDE ? { x: 8, z: -158, r: 17.4, lave: 49.0, rl: 14.4 }
 export const auCratere = (x, z) => CRATERE !== null && (x - CRATERE.x) ** 2 + (z - CRATERE.z) ** 2 < CRATERE.r ** 2;
 // les cabanes de la mangrove : x, z, angle (les palétuviers poussent autour)
 export const CABANES = [[-160, -96, 0.3], [-172, -84, 1.7], [-149, -84, -0.7], [-171, -110, 2.6], [-147, -112, -2.3]];
+// les hameaux : x, z, angle (null : le devant regarde la mer), et ce qu'on y fait
+export const HAMEAUX = GRANDE ? [[-42, 81, null, "bar"], [-87, 78, null, "pecheurs"], [-213, -45, null, "naufrage"], [-135, -153, null, "hamacs"], [-207, -189, null, "bivouac"], [54, 96, null, "hamacs"], [90, 75, null, "chantier"], [129, -69, null, "bar"], [144, -126, null, "pecheurs"], [162, -165, null, "bivouac"], [-129, 12, null, "chantier"], [-75, 48, 0.6, "bergers"], [-99, -57, 1.2, "bucherons"], [108, -189, 0.9, "bivouac"], [63, 15, 1.0, "hamacs"], [75, -39, 0.3, "bivouac"], [-126, -162, null, "bar"], [-33, 9, 2.2, "bucherons"], [45, 66, 0.5, "bergers"]] : [];
 // jusqu'où l'on peut aller
 export const LARGE = GRANDE ? { x: 2, z: -96, r: 330 } : { x: 0, z: 0, r: 232 };
 // la lumière qui rebondit : l'île en petits cubes (combien, leur taille, le coin), et les sondes

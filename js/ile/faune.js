@@ -1,7 +1,7 @@
 // LA VIE DE L'ÎLE : les mouettes, les poissons, les crabes, les papillons, et les requins qui suivent ceux qui nagent.
 // Toutes les bêtes sont modelées ici, anneau par anneau ; leurs mouvements (battre des ailes, onduler, courir de côté) se font dans la carte graphique.
 import { THREE, borne, lisse, mix } from "./outils.js";
-import { GRANDE, CENTRE, RAYON } from "./etendue.js";
+import { GRANDE, CENTRE, RAYON } from "./etendue.js"; import { creerBetes } from "./betes.js";
 
 const hyp = Math.hypot, PI = Math.PI, al = (a = 0, b = 1) => a + Math.random() * (b - a), C_ = new THREE.Color(), H = (h) => { C_.set(h); return [C_.r, C_.g, C_.b]; }, me = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t);
 const tourne = (a, b, v) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + borne(d, -v, v); };
@@ -67,8 +67,8 @@ export function creerFaune(jeu) {
     diffuseColor.rgb = mix(c * ec, vec3(0.01), oe); }`, { rugueux: 0.30, metal: 0.15, ombre: false });
   const iMou = fabrique("mouette", geoMouette(), 40, /* glsl */`if (extra.x > 8.0) { pB.y = mix(pB.y + 0.07, pB.y, iAnim.z); pB.z = mix(pB.z - 0.05, pB.z, iAnim.z); } else if (abs(extra.x) > 0.0) { float cote = sign(extra.x), v = abs(extra.x), ph = iAnim.x, A = iAnim.y, t1 = A * 0.78 * sin(ph) + 0.10, t2 = t1 + A * 0.55 * sin(ph - 1.0) - 0.22 + 0.12 * A, v1 = min(v, 0.42), v2 = max(v - 0.42, 0.0), S = 0.575; vec3 P = vec3(cote * (0.045 + S * (v1 * cos(t1) + v2 * cos(t2))), pB.y + S * (v1 * sin(t1) + v2 * sin(t2)), pB.z - v2 * 0.10 * A * max(0.0, -sin(ph))); float an = v < 0.42 ? t1 : t2; vec3 nn = vec3(objectNormal.x * cos(an) - cote * objectNormal.y * sin(an), cote * objectNormal.x * sin(an) + objectNormal.y * cos(an), objectNormal.z);
     vec3 R = vec3(cote * (0.076 - 0.030 * v + 0.004 * objectNormal.y), 0.044 - 0.066 * extra.y * (1.0 - v * 0.6) - 0.012 * v, 0.055 - 0.34 * v); pB = mix(P, R, iAnim.z); objectNormal = normalize(mix(nn, vec3(cote, 0.35, 0.0), iAnim.z)); }`, "", { rugueux: 0.72 });
-  const iCra = fabrique("crabe", geoCrabe(), 18, /* glsl */`{ float id = extra.x; if (id > 0.5 && id < 8.5) { float ph = iAnim.x + mod(id, 2.0) * 3.1416 + floor((id - 0.5) / 4.0) * 1.57, k = extra.y * iAnim.y; pB.y += max(0.0, sin(ph)) * 0.035 * k; pB.x += cos(ph) * 0.030 * k; } else if (id > 8.5) { float w = iAnim.z * (0.6 + 0.4 * sin(iAnim.x * 0.5 + id)); pB.y += w * 0.075 * smoothstep(0.05, 0.16, pB.z); pB.z -= w * 0.02; } }`, "", { rugueux: 0.42 });
-  const iPap = fabrique("papillon", geoPapillon(), 44, /* glsl */`if (extra.x != 0.0) { float an = (0.45 + 0.95 * sin(iAnim.x)) * extra.x; float x = pB.x; pB.x = x * cos(an); pB.y += x * sin(an); objectNormal = vec3(-sin(an), cos(an), 0.0); }`, /* glsl */`if (vX.x != 0.0) { float e = vI.z, r = length(vB.xz * vec2(1.0, 1.15)); vec3 c = e < 0.5 ? vec3(0.95, 0.36, 0.02) : e < 1.5 ? vec3(0.06, 0.30, 0.90) : e < 2.5 ? vec3(0.95, 0.93, 0.86) : vec3(0.95, 0.78, 0.08); float ne = smoothstep(0.012, 0.006, abs(fract(atan(vB.z, abs(vB.x)) * 2.2) - 0.5) * r); c = mix(c, vec3(0.012), max(ne * 0.7, smoothstep(0.050, 0.060, r) * (e > 1.5 && e < 2.5 ? 0.3 : 1.0))); diffuseColor.rgb = c; } else diffuseColor.rgb = vec3(0.02);`, { rugueux: 0.8, ombre: false, double: true });
+  const iCra = fabrique("crabe", geoCrabe(), 32, /* glsl */`{ float id = extra.x; if (id > 0.5 && id < 8.5) { float ph = iAnim.x + mod(id, 2.0) * 3.1416 + floor((id - 0.5) / 4.0) * 1.57, k = extra.y * iAnim.y; pB.y += max(0.0, sin(ph)) * 0.035 * k; pB.x += cos(ph) * 0.030 * k; } else if (id > 8.5) { float w = iAnim.z * (0.6 + 0.4 * sin(iAnim.x * 0.5 + id)); pB.y += w * 0.075 * smoothstep(0.05, 0.16, pB.z); pB.z -= w * 0.02; } }`, "", { rugueux: 0.42 });
+  const iPap = fabrique("papillon", geoPapillon(), 104, /* glsl */`if (extra.x != 0.0) { float an = (0.45 + 0.95 * sin(iAnim.x)) * extra.x; float x = pB.x; pB.x = x * cos(an); pB.y += x * sin(an); objectNormal = vec3(-sin(an), cos(an), 0.0); }`, /* glsl */`if (vX.x != 0.0) { float e = vI.z, r = length(vB.xz * vec2(1.0, 1.15)); vec3 c = e < 0.5 ? vec3(0.95, 0.36, 0.02) : e < 1.5 ? vec3(0.06, 0.30, 0.90) : e < 2.5 ? vec3(0.95, 0.93, 0.86) : vec3(0.95, 0.78, 0.08); float ne = smoothstep(0.012, 0.006, abs(fract(atan(vB.z, abs(vB.x)) * 2.2) - 0.5) * r); c = mix(c, vec3(0.012), max(ne * 0.7, smoothstep(0.050, 0.060, r) * (e > 1.5 && e < 2.5 ? 0.3 : 1.0))); diffuseColor.rgb = c; } else diffuseColor.rgb = vec3(0.02);`, { rugueux: 0.8, ombre: false, double: true });
 
   const prof = (x, z) => jeu.niveau - carte.hauteur(x, z);
   // la place libre sous la surface : le fond, mais aussi les toits et les murs noyés
@@ -129,7 +129,7 @@ export function creerFaune(jeu) {
 
   // ---------- les crabes : ils restent au bord de l'eau et filent de côté
   const crabes = []; const rivage = (c, large) => { for (let k = 0; k < 40; k++) { const a = al(0, 6.283), r = large ? al(40, RAYON - 10) : al(2, 9), x = large ? CENTRE[0] + Math.cos(a) * r : c.x + Math.cos(a) * r, z = large ? CENTRE[1] + Math.sin(a) * r : c.z + Math.sin(a) * r, h = carte.hauteur(x, z) - jeu.niveau; if (h > 0.12 && h < 1.9 && carte.normale(x, z).y > 0.86) return [x, z]; } return null; };
-  for (let i = 0; i < Math.round(16 * Math.max(0.5, fin)); i++) crabes.push({ x: 0, z: 0, cap: al(0, 6), v: 0, t: al(0, 3), ph: al(0, 6), la: false, s: al(1.1, 1.7), leve: 0, bx: 0, bz: 0, sens: 1 });
+  for (let i = 0; i < Math.round((GRANDE ? 30 : 16) * Math.max(0.5, fin)); i++) crabes.push({ x: 0, z: 0, cap: al(0, 6), v: 0, t: al(0, 3), ph: al(0, 6), la: false, s: al(1.1, 1.7), leve: 0, bx: 0, bz: 0, sens: 1 });
   const nn = {}; function crabe(c, dt) {
     if (!c.la) { const q = rivage(c, true); if (!q) return; [c.x, c.z] = q; c.bx = c.x; c.bz = c.z; c.la = true; } c.t -= dt; const y = carte.hauteur(c.x, c.z), hs = y - jeu.niveau; let V = 0; if (hs < -0.6) { c.la = false; return; }
     let peur = null; for (const p of jeu.pirates) { if (!p.vivant) continue; const d = hyp(p.x - c.x, p.z - c.z); if (d < 5.5 && Math.abs(p.y - y) < 3) peur = p; } const D = hyp(c.bx - c.x, c.bz - c.z);
@@ -138,23 +138,23 @@ export function creerFaune(jeu) {
   }
 
   // ---------- les papillons, autour des buissons
-  const papillons = []; for (let i = 0; i < Math.round(40 * fin); i++) { let x = 0, z = 0; for (let k = 0; k < 30; k++) { const a = al(0, 6.283), r = al(15, RAYON - 50); x = CENTRE[0] + Math.cos(a) * r; z = CENTRE[1] + Math.sin(a) * r; if (carte.hauteur(x, z) > 3 && carte.nature(x, z, 3) > 0.5) break; } papillons.push({ x, z, ph: al(0, 6), e: i % 4, a: al(0, 6), w: al(0.6, 1.1), s: al(1.7, 2.4) }); }
+  const papillons = []; for (let i = 0; i < Math.round((GRANDE ? 100 : 40) * fin); i++) { let x = 0, z = 0; for (let k = 0; k < 30; k++) { const a = al(0, 6.283), r = al(15, RAYON - 50); x = CENTRE[0] + Math.cos(a) * r; z = CENTRE[1] + Math.sin(a) * r; if (carte.hauteur(x, z) > 3 && carte.nature(x, z, 3) > 0.5) break; } papillons.push({ x, z, ph: al(0, 6), e: i % 4, a: al(0, 6), w: al(0.6, 1.1), s: al(1.7, 2.4) }); }
   function papillon(p, t) { const cam = jeu.camera.position; if (hyp(p.x - cam.x, p.z - cam.z) > 34) return; const u = t * p.w, x = p.x + Math.sin(u * 0.9 + p.ph) * 2.2 + Math.sin(u * 2.7 + p.a) * 0.5, z = p.z + Math.cos(u * 0.7 + p.a) * 2.4 + Math.cos(u * 2.3 + p.ph) * 0.5, h = carte.hauteur(x, z); if (h < jeu.niveau + 0.2) return; const e = 0.05, u2 = (t + e) * p.w, x2 = p.x + Math.sin(u2 * 0.9 + p.ph) * 2.2 + Math.sin(u2 * 2.7 + p.a) * 0.5, z2 = p.z + Math.cos(u2 * 0.7 + p.a) * 2.4 + Math.cos(u2 * 2.3 + p.ph) * 0.5; iPap.pose(x, h + 0.85 + Math.sin(u * 1.9 + p.ph) * 0.4 + Math.abs(Math.sin(t * 9 + p.ph)) * 0.05, z, Math.atan2(x2 - x, z2 - z), -0.25, 0, p.s, t * 19 + p.ph * 5, 0, p.e, 0); }
 
   let temoin = null; const F = {
-    groupe, requins,
+    groupe, requins, betes: creerBetes(jeu, { Forme, fabrique }),
     // une nouvelle partie : tout le monde reprend sa place
-    remettre() { requins.length = 0; for (let i = 0; i < 3; i++) requins.push(nouveauRequin(i)); for (const c of crabes) c.la = false; for (const b of bancs) { b.x = b.hx; b.z = b.hz; b.peur = 0; } for (const o of oiseaux) if (o.etat !== "vol") { o.etat = "vol"; o.t = al(4, 20); } },
+    remettre() { F.betes?.remettre(); requins.length = 0; for (let i = 0; i < 3; i++) requins.push(nouveauRequin(i)); for (const c of crabes) c.la = false; for (const b of bancs) { b.x = b.hx; b.z = b.hz; b.peur = 0; } for (const o of oiseaux) if (o.etat !== "vol") { o.etat = "vol"; o.t = al(4, 20); } },
     // un grand bruit : les mouettes s'envolent, les requins et les poissons se sauvent
-    peur(x, y, z, R) { for (const o of oiseaux) if (o.etat === "pose" && hyp(o.x - x, o.z - z) < R * 3 + 14) { o.etat = "vol"; o.t = al(14, 30); o.cap = Math.atan2(o.x - x, o.z - z); o.vx = Math.sin(o.cap) * 4; o.vz = Math.cos(o.cap) * 4; o.vy = 4.6; o.force = 2.4; } for (const r of requins) if (Math.abs(r.y - y) < R + 4 && hyp(r.x - x, r.z - z) < R + 5) { r.etat = "fuite"; r.t = al(6, 10); const a = Math.atan2(r.x - x, r.z - z); r.bx = r.x + Math.sin(a) * 50; r.bz = r.z + Math.cos(a) * 50; } for (const b of bancs) if (hyp(b.x - x, b.z - z) < R + 9) { b.peur = 1; b.bx = b.x + (b.x - x) * 4; b.bz = b.z + (b.z - z) * 4; b.t = 2; } },
+    peur(x, y, z, R) { F.betes?.peur(x, y, z, R); for (const o of oiseaux) if (o.etat === "pose" && hyp(o.x - x, o.z - z) < R * 3 + 14) { o.etat = "vol"; o.t = al(14, 30); o.cap = Math.atan2(o.x - x, o.z - z); o.vx = Math.sin(o.cap) * 4; o.vz = Math.cos(o.cap) * 4; o.vy = 4.6; o.force = 2.4; } for (const r of requins) if (Math.abs(r.y - y) < R + 4 && hyp(r.x - x, r.z - z) < R + 5) { r.etat = "fuite"; r.t = al(6, 10); const a = Math.atan2(r.x - x, r.z - z); r.bx = r.x + Math.sin(a) * 50; r.bz = r.z + Math.cos(a) * 50; } for (const b of bancs) if (hyp(b.x - x, b.z - z) < R + 9) { b.peur = 1; b.bx = b.x + (b.x - x) * 4; b.bz = b.z + (b.z - z) * 4; b.t = 2; } },
     avancer(dt, t) {
-      if (temoin) return F.montrer(temoin);
+      if (temoin) return F.montrer(temoin); F.betes?.avancer(dt, t);
       for (const p of jeu.pirates) { const n = p.vivant && p.eau > 0.85 && !p.sol; p.nageT = n ? (p.nageT || 0) + dt : Math.max(0, (p.nageT || 0) - dt * 2); if (!n) p.chasse = 0; else { const v = hyp(p.vx, p.vz); p.trace = (p.trace || 0) - dt * (v + 0.35); if (p.trace < 0) { p.trace = 0.42; jeu.sillage(p.visX - Math.sin(p.cap) * 0.3, p.visZ - Math.cos(p.cap) * 0.3, 0.42 + v * 0.06, borne(0.25 + v * 0.16)); } } }
       iReq.debut(); for (const r of requins) if (!jeu.reseau || jeu.reseau.estHote) requin(r, dt); else requinLoin(r, dt); iReq.fin(); iPoi.debut(); for (const b of bancs) banc(b, dt, t); iPoi.fin(); iMou.debut(); for (const o of oiseaux) mouette(o, dt, t); iMou.fin(); iCra.debut(); for (const c of crabes) crabe(c, dt); iCra.fin(); iPap.debut(); if (jeu.pluie < 0.3) for (const p of papillons) papillon(p, t); iPap.fin();
     },
     // au chargement : une bête de chaque devant l'œil, pour que la carte graphique les prépare
     chauffer(p) { temoin = p; },
-    montrer(p) { let k = 0; for (const i of [iReq, iPoi, iMou, iCra, iPap]) { i.debut(); i.pose(p.x + k++ * 0.4, p.y, p.z, 0, 0, 0, 0.6, 0, 0.5, 0, 0); i.fin(); } },
+    montrer(p) { F.betes?.chauffer(p); let k = 0; for (const i of [iReq, iPoi, iMou, iCra, iPap]) { i.debut(); i.pose(p.x + k++ * 0.4, p.y, p.z, 0, 0, 0, 0.6, 0, 0.5, 0, 0); i.fin(); } },
   };
   F.remettre(); return F;
 }
