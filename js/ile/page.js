@@ -1,7 +1,7 @@
 // LA PAGE DU JEU : le chargement, le titre, l'affichage pendant la partie, la pause, la fin.
 import "./grande-ile.js";
 import { mesurerForce, imagePour } from "./force.js"; import { creerJeu } from "./partie.js";
-import { creerReseau } from "./reseau.js"; import { creerSouris } from "./souris.js"; import { chargerMonPirate, monCode, monPirate, monNom } from "./mon-pirate.js"; import { creerHud } from "./hud.js"; import { pirateAuHasard } from "../pirate-code.js";
+import { creerReseau } from "./reseau.js"; import { creerSouris } from "./souris.js"; import { chargerMonPirate, monCode, monPirate, monNom } from "./mon-pirate.js"; import { creerHud } from "./hud.js"; import { coder, pirateAuHasard } from "../pirate-code.js";
 
 const $ = (i) => document.getElementById(i), P = new URLSearchParams(location.search), garde = { lire(k, d) { try { return JSON.parse(localStorage.getItem("ile-" + k)) ?? d; } catch { return d; } }, mettre(k, v) { try { localStorage.setItem("ile-" + k, JSON.stringify(v)); } catch { /* tant pis */ } } };
 const montrer = (id, v) => { $(id).hidden = !v; }, texte = (e, t) => { if (e.textContent !== t) e.textContent = t; };
@@ -41,7 +41,7 @@ document.querySelectorAll("[data-cle]").forEach((f) => { const cle = f.dataset.c
 $("jouer").addEventListener("click", lancer); $("rejouer").addEventListener("click", () => (jeu.reseau ? retourSalon() : lancer())); $("recommencer").addEventListener("click", lancer); $("menu").addEventListener("click", titre); $("quitter").addEventListener("click", titre); $("regarder").addEventListener("click", () => { montrer("fin", false); if (!jeu.cam.spectre) jeu.suivant(); saisir(); });
 $("reprendre").addEventListener("click", () => { montrer("pause", false); jeu.pause = false; saisir(); }); $("sens").value = garde.lire("sens", 1); $("sens").addEventListener("input", (e) => garde.mettre("sens", Number(e.target.value))); $("son").value = garde.lire("son", 0.8); $("son").addEventListener("input", (e) => { garde.mettre("son", Number(e.target.value)); jeu?.sons.volume(Number(e.target.value)); });
 // ================================================================ avec tes potes : le salon
-const codePirate = monCode, nomSalon = () => $("salonnom").value.replace(/\s+/g, " ").trim(), POURQUOI = { inconnu: "Ce salon n'existe pas, ou il s'est vidé. Vérifie le code.", "en-jeu": "La bataille a déjà commencé là-bas. Réessaie à la fin.", plein: "Ce salon est plein : douze pirates, pas un de plus.", trop: "Il y a trop de salons ouverts en ce moment. Réessaie dans quelques minutes." };
+const codePirate = () => monCode() || coder(lePirate()), nomSalon = () => $("salonnom").value.replace(/\s+/g, " ").trim(), POURQUOI = { inconnu: "Ce salon n'existe pas, ou il s'est vidé. Vérifie le code.", "en-jeu": "La bataille a déjà commencé là-bas. Réessaie à la fin.", plein: "Ce salon est plein : douze pirates, pas un de plus.", trop: "Il y a trop de salons ouverts en ce moment. Réessaie dans quelques minutes." };
 let minuterie = null; const motSalon = (t) => texte($("salonmot"), t);
 const R = creerReseau({ ...(essai && P.has("canal") ? { ouvrir: (a) => window.CANAL(a) } : {}), sur: {
   gens(r, arrive, change) { if (arrive) { montrer("salonentree", false); montrer("salondedans", true); garde.mettre("nom", nomSalon()); } if (jeu.reseau && jeu.phase !== "titre") { if (change && r.etat === "attente") texte($("rejouer"), "Retour au salon"); return; } montrerSalon(); },
