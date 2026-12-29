@@ -27,7 +27,7 @@ function afficher() {
 
 // ================================================================ en images : celle de l'étape, qui glisse doucement et se fond dans la suivante (pendant que le monde se prépare, ou pour toute la nuit)
 const vues = $("vues"); let format = null;
-function enImages(dossier = P.get("vues") || "/img/nuit/") { const f = innerWidth < innerHeight ? "-haut" : ""; if (f === format) return; format = f; vues.textContent = ""; for (const s of sections) { const i = document.createElement("i"); i.dataset.v = `url(${dossier}${s.id}${f}.webp?r2)`; /* r2 : à changer avec les images, pour que personne ne garde les anciennes */ vues.append(i); } vuP = -1; }
+function enImages(dossier = P.get("vues") || "/img/nuit/") { const f = innerWidth < innerHeight ? "-haut" : ""; if (f === format) return; format = f; vues.textContent = ""; for (const s of sections) { const i = document.createElement("i"); i.dataset.v = `url(${dossier}${s.id}${f}.webp?r3)`; /* r2 : à changer avec les images, pour que personne ne garde les anciennes */ vues.append(i); } vuP = -1; }
 function images(p) { Array.from(vues.children).forEach((e, i) => { const d = p - i; if (e.dataset.v && Math.abs(d) < 1.6) { e.style.backgroundImage = e.dataset.v; delete e.dataset.v; } e.style.opacity = (i === 0 ? 1 : lisse(-0.62, -0.38, d)).toFixed(3); e.style.transform = `scale(${(1.02 + 0.10 * borne(Math.abs(d))).toFixed(4)})`; }); }
 
 // ================================================================ la carte : tout le site, posé sur l'île vue du ciel (sur un petit écran, une liste sous l'île)
