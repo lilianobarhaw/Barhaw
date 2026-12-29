@@ -7,9 +7,9 @@ import { OMBRES } from "./lumiere.js";
 
 const COMMUN = "precision highp float; precision highp sampler3D; precision highp sampler2DShadow; in vec2 vUv; out vec4 o;";
 export const QUALITES = {
-  legere: { pasEau: 7, nom: "légère", echelle: 0.62, dpr: 1, nuages: 0.34, pasNuages: 26, brume: 0.34, pasBrume: 12, ao: 0.5, ombre: 1024, herbe: 0.35, halo: 5, volumes: 13 },
-  haute: { pasEau: 13, nom: "haute", echelle: 0.85, dpr: 1.25, nuages: 0.5, pasNuages: 40, brume: 0.5, pasBrume: 18, ao: 0.6, ombre: 2048, herbe: 0.7, halo: 6, volumes: 22, fluide: [[72, 48, 72, 8, 12, 34]] },
-  ultra: { pasEau: 20, nom: "ultra", echelle: 1, dpr: 2, nuages: 0.67, pasNuages: 72, brume: 0.5, pasBrume: 28, ao: 1, ombre: 3072, herbe: 1, halo: 6, volumes: 34, fluide: [[96, 64, 96, 8, 14, 52], [72, 48, 72, 8, 12, 36]] }, // fluide : les boîtes où la fumée est calculée (largeur, hauteur, profondeur, tranches par rangée, tours de pression, pas du regard)
+  legere: { pasEau: 7, nom: "légère", echelle: 0.62, dpr: 1, nuages: 0.34, pasNuages: 26, brume: 0.34, pasBrume: 12, ao: 0.5, ombre: 1024, herbe: 0.35, feuilles: 1, halo: 5, volumes: 13 },
+  haute: { pasEau: 13, nom: "haute", echelle: 0.85, dpr: 1.25, nuages: 0.5, pasNuages: 40, brume: 0.5, pasBrume: 18, ao: 0.6, ombre: 2048, herbe: 0.7, feuilles: 1.6, halo: 6, volumes: 22, fluide: [[72, 48, 72, 8, 12, 34]] },
+  ultra: { pasEau: 20, nom: "ultra", echelle: 1, dpr: 2, nuages: 0.67, pasNuages: 72, brume: 0.5, pasBrume: 28, ao: 1, ombre: 3072, herbe: 1, feuilles: 2.4, halo: 6, volumes: 34, fluide: [[96, 64, 96, 8, 14, 52], [72, 48, 72, 8, 12, 36]] }, // fluide : les boîtes où la fumée est calculée (largeur, hauteur, profondeur, tranches par rangée, tours de pression, pas du regard)
 };
 
 export function creerRendu(canvas, Q) {
