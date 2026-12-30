@@ -101,11 +101,10 @@ export function ouvrirEditeur(zone, ctx) {
   const aide = el("span", { class: "pir-aide", text: "↻ Fais-le tourner" });
   const hasard = el("button", { class: "pir-hasard", type: "button", title: "Un pirate au hasard", onclick: () => auHasard() }, "🎲 Au hasard");
   // le voir vivre : il marche (jusqu'à ce qu'on l'arrête), il attaque avec son arme, il fait la fête
-  const allures = ["🥾 Marche", "🏃 Course"].map((t, i) => el("button", { class: "pir-geste", type: "button", "aria-pressed": "false", onclick: (e) => { const oui = e.currentTarget.getAttribute("aria-pressed") !== "true"; allures.forEach((b, j) => b.setAttribute("aria-pressed", String(oui && j === i))); sc.marcher(oui ? i + 1 : 0); } }, t));
+  const geste = (image, mot, o) => el("button", { class: "pir-geste", type: "button", "aria-label": mot, title: mot, ...o }, image, el("span", { class: "pir-mot", text: ` ${mot}` })); // (sur un téléphone, l'image seule : on voit ses pieds)
+  const allures = [["🥾", "Marche"], ["🏃", "Course"]].map(([im, mot], i) => geste(im, mot, { "aria-pressed": "false", onclick: (e) => { const oui = e.currentTarget.getAttribute("aria-pressed") !== "true"; allures.forEach((b, j) => b.setAttribute("aria-pressed", String(oui && j === i))); sc.marcher(oui ? i + 1 : 0); } }));
   const gestes = el("div", { class: "pir-gestes", role: "group", "aria-label": "Le voir bouger" }, allures,
-    el("button", { class: "pir-geste", type: "button", onclick: () => sc.sauter() }, "🦘 Saut"),
-    el("button", { class: "pir-geste", type: "button", onclick: () => sc.jouer("frappe") }, "⚔️ Attaque"),
-    el("button", { class: "pir-geste", type: "button", onclick: () => sc.jouer("fete") }, "🎉 Fête"));
+    geste("🦘", "Saut", { onclick: () => sc.sauter() }), geste("⚔️", "Attaque", { onclick: () => sc.jouer("frappe") }), geste("🎉", "Fête", { onclick: () => sc.jouer("fete") }));
   // en grand : la scène prend tout l'écran (Échap pour revenir)
   const grand = document.fullscreenEnabled ? el("button", { class: "pir-geste pir-grand", type: "button", title: "En grand", "aria-label": "Voir en grand", onclick: () => (document.fullscreenElement ? document.exitFullscreen() : vue.requestFullscreen().catch(() => {})) }, "⛶") : null;
   const vue = el("div", { class: "pir-vue carte" }, toile, aide, hasard, grand, gestes);

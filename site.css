@@ -5432,6 +5432,7 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 .pir-etat.erreur { color: #ffb0b8; }
 .pir-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
 @media (min-width: 901px) { .pir-vue { position: sticky; top: calc(var(--entete) + 80px); } }
+@media (max-width: 620px) { .pir-mot { display: none; } .pir-gestes { flex-wrap: nowrap; gap: 6px; } .pir-geste { min-width: 42px; padding: 7px 8px 8px; text-align: center; } }
 @media (max-width: 900px) {
   .pir { grid-template-columns: 1fr; }
   .pir-vue { position: sticky; top: calc(var(--entete) + 66px); z-index: 3; aspect-ratio: auto; min-height: 230px; height: min(40vh, 350px); width: 100%; } /* (on le voit changer pendant qu'on choisit) */
