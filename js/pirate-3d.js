@@ -746,11 +746,20 @@ function renormaler(P, N, I, a, b, v0, n) {
 // ================================================================ la figurine
 export const HAUTEUR = 1.94;
 const TAILLES = { petit: 0.9, moyen: 1, grand: 1.09 };
+// Une pointe refermée sur elle-même (un bout de semelle) n'a pas de direction : la carte graphique en ferait un point « fou », que la lueur
+// de la bataille étale en carré noir. On lui donne celle de ses voisins.
+function redresser({ nor, idx, nv }) {
+  const nul = new Uint8Array(nv); let n = 0;
+  for (let i = 0, j = 0; i < nv; i++, j += 3) if (!(nor[j] * nor[j] + nor[j + 1] * nor[j + 1] + nor[j + 2] * nor[j + 2] > 0.01)) { nul[i] = 1; nor[j] = nor[j + 1] = nor[j + 2] = 0; n++; }
+  if (!n) return;
+  for (let t = 0; t < idx.length; t += 3) for (let a = 0; a < 3; a++) { const i = idx[t + a]; if (nul[i]) for (let b = 1; b < 3; b++) { const v = idx[t + (a + b) % 3]; if (!nul[v]) for (let k = 0; k < 3; k++) nor[3 * i + k] += nor[3 * v + k]; } }
+  for (let i = 0; i < nv; i++) if (nul[i]) { const j = 3 * i, l = Math.hypot(nor[j], nor[j + 1], nor[j + 2]); if (l > 1e-4) { nor[j] /= l; nor[j + 1] /= l; nor[j + 2] /= l; } else nor[j + 1] = 1; }
+}
 export function creerFigurine(choix = {}, { qualite = "haute", creature = null, ombrePlusTard = false, lueur = 0, tissu = false, details = null, brins = 1 } = {}) {
   const P = { ...DEFAUT, ...(choix || {}), tissu }; /* tissu : la cape est faite à part (js/ile/tissu.js) */ P.bijoux = Array.isArray(P.bijoux) ? P.bijoux : []; P.marques = Array.isArray(P.marques) ? P.marques : [];
   const niveau = qualite === "haute" && paquets.hd ? "hd" : paquets.ile ? "ile" : "hd";
   if (!base || !paquets[niveau]) throw new Error("les pièces des pirates ne sont pas chargées (chargerPirates)");
-  const A = assembler(P, niveau, { brins }), geo = new THREE.BufferGeometry(), att = (nom, t, k, norme = false) => { const a = new THREE.BufferAttribute(t, k, norme); geo.setAttribute(nom, a); return a; };
+  const A = assembler(P, niveau, { brins }); redresser(A); const geo = new THREE.BufferGeometry(), att = (nom, t, k, norme = false) => { const a = new THREE.BufferAttribute(t, k, norme); geo.setAttribute(nom, a); return a; };
   att("position", A.pos, 3); att("normal", A.nor, 3); const aCol = att("color", A.col, 3), aEnv = att("envers", A.env, 3); att("mat", A.mat, 4); att("fil", A.fil, 2); att("skinIndex", A.si, 4); att("skinWeight", A.sw, 4, true);
   geo.setIndex(new THREE.BufferAttribute(A.nv > 65535 ? A.idx : new Uint16Array(A.idx), 1));
   const zones = A.lots.filter((l) => !l.brins).map((l) => [l.v0, l.L.nv, l.i0, l.ni]);

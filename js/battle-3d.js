@@ -5222,9 +5222,9 @@ float brBruit(vec3 p) {
     const cible = (samples = 0) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });
     const P = { scene: cible(4), l1: cible(), l1b: cible(), l2: cible(), l2b: cible(), taille: new THREE.Vector2(-1, -1) };
     P.reduire = passe(`uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uSeuil; varying vec2 vUv;
+      vec3 lire(vec2 u) { vec3 c = texture2D(tSrc, u).rgb; return any(isnan(c)) || any(isinf(c)) ? vec3(0.0) : c; } // (un point « fou » resterait un point : il ne s'étale pas en carré noir)
       void main() {
-        vec3 c = (texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb
-          + texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb) * 0.25;
+        vec3 c = (lire(vUv + uTexel * vec2(-1.0, -1.0)) + lire(vUv + uTexel * vec2(1.0, -1.0)) + lire(vUv + uTexel * vec2(-1.0, 1.0)) + lire(vUv + uTexel * vec2(1.0, 1.0))) * 0.25;
         float m = max(c.r, max(c.g, c.b));
         gl_FragColor = vec4(c * smoothstep(uSeuil, uSeuil + 0.8, m), 1.0);
       }`, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uSeuil: { value: 1.1 } });
