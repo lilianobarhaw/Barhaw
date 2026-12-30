@@ -152,7 +152,7 @@ const POIL = /* glsl */`
     float ca = cos(-0.07), sa = sin(-0.07), dec = 2.0 * sa * (ca * ch * sqrt(1.0 - sv * sv) + sa * sv); S += cloche_(r2 * 1.4142 * max(ch, 0.12), sl + sv - dec) * 0.25 * ch * fresnel_(sqrt(clamp(0.5 + 0.5 * vl, 0.0, 1.0)));
     float a = 1.0 / n1, h = ch * (1.0 + a * (0.6 - 0.8 * cp)), f = fresnel_(cd * sqrt(clamp(1.0 - h * h, 0.0, 1.0))); S += cloche_(r2 * 0.5, sl + sv - 0.035) * exp(-3.65 * cp - 3.98) * (1.0 - f) * (1.0 - f) * pow(teinte, vec3(0.5 * sqrt(max(0.0, 1.0 - h * h * a * a)) / cd)) * dos;
     f = fresnel_(cd * 0.5); S += cloche_(r2 * 2.0, sl + sv - 0.14) * exp(17.0 * cp - 16.78) * (1.0 - f) * (1.0 - f) * f * pow(teinte, vec3(0.8 / cd));
-    vec3 N = normalize(V - T * sv); float lam = dot(teinte, vec3(0.3, 0.6, 0.1)) + 1e-3, w = clamp((dot(N, L) + 1.0) * 0.25, 0.0, 1.0); S += sqrt(teinte) * mix(w, 1.0 - abs(sl), 0.33) * 0.31831 * pow(teinte / lam, vec3(0.35));
+    vec3 N = normalize(V - T * sv); float lam = dot(teinte, vec3(0.3, 0.6, 0.1)) + 1e-3, w = clamp((dot(N, L) + 1.0) * 0.25, 0.0, 1.0); S += sqrt(teinte) * mix(w, 1.0 - abs(sl), 0.33) * 0.31831 * 0.46 * pow(teinte / lam, vec3(0.35));
     return max(S, vec3(0.0)); }
   void RE_Pirate(const in IncidentLight l, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 Nc, const in PhysicalMaterial m, inout ReflectedLight r) {
     if (gCouche == ${BRIN}.0) { float forme = clamp(dot(N, l.direction) * 0.60 + 0.40, 0.0, 1.0); r.directSpecular += l.color * poil(m.diffuseColor, m.roughness, l.direction, V, gTan, 0.55 * gOcc) * mix(0.18, 1.0, forme) * gOcc * 1.25; return; }
@@ -172,7 +172,7 @@ function matiere({ details, visage = details, lueur = 0, transparent = false, te
   m.userData.teint = U;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    if (details) { sh.uniforms.tTrames = { value: trames() }; sh.uniforms.uTrame = { value: ECHELLES.map((e, i) => new THREE.Vector3(e, RELIEFS[i], PENTES[i])) }; sh.uniforms.uPlis = { value: new THREE.Vector3(2.4, 0.0050, PENTES[12]) }; if (visage) { const c = cartesVisage(); sh.uniforms.tPlis = c.plis; sh.uniforms.tTeint = c.teint; } }
+    if (details) { sh.uniforms.tTrames = { value: trames() }; sh.uniforms.uTrame = { value: ECHELLES.map((e, i) => new THREE.Vector3(e, RELIEFS[i], PENTES[i])) }; sh.uniforms.uPlis = { value: new THREE.Vector3(2.1, 0.0082, PENTES[12]) }; if (visage) { const c = cartesVisage(); sh.uniforms.tPlis = c.plis; sh.uniforms.tTeint = c.teint; } }
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
       uniform float uHaut; attribute vec3 envers; attribute vec4 mat; attribute vec2 fil; varying vec3 vEnvers; varying vec4 vMat; varying vec2 vFil; varying vec3 vRep; varying vec3 vRepN;`)
       .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n vEnvers = envers; vMat = mat; vFil = fil; vRep = position; vRepN = normal;")
@@ -189,15 +189,17 @@ function matiere({ details, visage = details, lueur = 0, transparent = false, te
           if (i == 8 || i == 7 || i == 6 || i == 5 || i == 3) { vec2 k = i == 8 ? vec2(1.0) : i == 5 ? vec2(1.0, p.x) : i == 3 ? vec2(5.0, p.x) : vec2(p.x, 1.0); vec4 t = textureGrad(tTrames, vec3(vFil * k, c), fx * k, fy * k); vec2 s = (t.xy - 0.5) * p.z * k; gRel = t.z; gDh = vec2(dot(s, fx), dot(s, fy)) * p.y * vMat.w; return; } // (ceux-là suivent leur dépliage : la mèche, la corde, le galon, le bois, les mailles)
           vec3 w = pow(abs(normalize(vRepN)), vec3(6.0)); w /= w.x + w.y + w.z; vec3 q = vRep * p.x; rx *= p.x; ry *= p.x; vec4 a = textureGrad(tTrames, vec3(q.zy, c), rx.zy, ry.zy), b = textureGrad(tTrames, vec3(q.xz, c), rx.xz, ry.xz), d = textureGrad(tTrames, vec3(q.xy, c), rx.xy, ry.xy);
           gRel = dot(vec3(a.z, b.z, d.z), w); vec3 g = (vec3(0.0, a.y - 0.5, a.x - 0.5) * w.x + vec3(b.x - 0.5, 0.0, b.y - 0.5) * w.y + vec3(d.x - 0.5, d.y - 0.5, 0.0) * w.z) * p.z * p.y * vMat.w; gDh = vec2(dot(g, rx), dot(g, ry));
-          if (i < 2 || i == 11 || i == 2) { vec3 e = vec3(1.0, 0.42, 1.0) * uPlis.x; q = vRep * e + 0.31; rx = dFdx(vRep) * e; ry = dFdy(vRep) * e; a = textureGrad(tTrames, vec3(q.zy, 12.0), rx.zy, ry.zy); b = textureGrad(tTrames, vec3(q.xz, 12.0), rx.xz, ry.xz); d = textureGrad(tTrames, vec3(q.xy, 12.0), rx.xy, ry.xy); float fo = uPlis.z * uPlis.y * (i == 2 ? 0.45 : i == 0 ? 1.0 : 1.25); g = (vec3(0.0, a.y - 0.5, a.x - 0.5) * w.x + vec3(b.x - 0.5, 0.0, b.y - 0.5) * w.y + vec3(d.x - 0.5, d.y - 0.5, 0.0) * w.z) * fo; gDh += vec2(dot(g, rx), dot(g, ry)); gRel = mix(gRel, dot(vec3(a.z, b.z, d.z), w), 0.35); } } // les plis de l'étoffe
+          if (i < 2 || i == 11 || i == 2) { vec3 e = vec3(1.0, 0.42, 1.0) * uPlis.x; q = vRep * e + 0.31; rx = dFdx(vRep) * e; ry = dFdy(vRep) * e; a = textureGrad(tTrames, vec3(q.zy, 12.0), rx.zy, ry.zy); b = textureGrad(tTrames, vec3(q.xz, 12.0), rx.xz, ry.xz); d = textureGrad(tTrames, vec3(q.xy, 12.0), rx.xy, ry.xy); float fo = uPlis.z * uPlis.y * (i == 2 ? 0.45 : i == 0 ? 1.0 : 1.25); g = (vec3(0.0, a.y - 0.5, a.x - 0.5) * w.x + vec3(b.x - 0.5, 0.0, b.y - 0.5) * w.y + vec3(d.x - 0.5, d.y - 0.5, 0.0) * w.z) * fo; gDh += vec2(dot(g, rx), dot(g, ry)); gRel = mix(gRel, dot(vec3(a.z, b.z, d.z), w), 0.46); } } // les plis de l'étoffe
       #endif`)
       .replace("#include <color_fragment>", `
         gCouche = floor(vMat.z + 0.5); vec3 cSommet = gl_FrontFacing || gCouche == 11.0 || gCouche == ${BRIN}.0 ? vColor : vEnvers; diffuseColor.rgb *= cSommet;
         #ifdef TRAMES
-          if (gCouche < 12.0) { lireTrame(gCouche); diffuseColor.rgb *= 1.0 + (gRel - 0.5) * vMat.w * (gCouche == 8.0 ? 1.0 : gCouche == 5.0 ? 0.9 : gCouche == 9.0 ? 0.10 : gCouche == 10.0 ? 0.25 : 0.55); }
+          if (gCouche < 12.0) { lireTrame(gCouche); diffuseColor.rgb *= 1.0 + (gRel - 0.5) * vMat.w * (gCouche == 8.0 ? 1.0 : gCouche == 5.0 ? 0.9 : gCouche == 9.0 ? 0.10 : gCouche == 10.0 ? 0.25 : 0.55);
+            if (gCouche < 2.0 || gCouche == 11.0) { /* l'étoffe a vécu : passée par endroits, blanchie par le soleil sur les épaules, poussiéreuse en bas */ float us = texture(tTrames, vec3(vRep.xy * vec2(0.9, 0.7) + vRep.z * vec2(0.55, 0.35), 4.0)).z + 0.5 * texture(tTrames, vec3(vRep.yx * 2.3 + vRep.z * 1.1, 4.0)).z - 0.75; diffuseColor.rgb *= 1.0 + us * 0.62; float lu = dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)), so = smoothstep(0.35, 0.95, vRepN.y) * 0.16, bas = smoothstep(0.66, 0.28, vRep.y + us * 0.35) * 0.55; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lu * 1.12, lu * 1.08, lu), so); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.082, 0.055) * (0.55 + 1.4 * lu), bas * 0.62); }
+          }
           #ifdef CARTES
           else if (gCouche == ${VISAGE}.0) { // le visage : ses pores, ses plis, ses rides ; les lèvres, le sang sous la peau, les creux
-            lireTrame(9.0); vec4 pl = texture(tPlis, vFil) - 0.5, te = texture(tTeint, vFil); vec2 s = pl.xy * mix(0.85, 0.42, uTeint.z) + pl.zw * (uTeint.x * 0.92), fx = dFdx(vFil), fy = dFdy(vFil); gDh = gDh * mix(1.0, 0.45, te.r) + vec2(dot(s, fx), dot(s, fy)) * 0.30; gLevre = te.r; gMince = te.a;
+            lireTrame(9.0); vec4 pl = texture(tPlis, vFil) - 0.5, te = texture(tTeint, vFil); te.b = mix(te.b, 1.0, 0.20 + 0.34 * uTeint.z); vec2 s = pl.xy * mix(0.85, 0.42, uTeint.z) + pl.zw * (uTeint.x * 0.92), fx = dFdx(vFil), fy = dFdy(vFil); gDh = gDh * mix(1.0, 0.45, te.r) + vec2(dot(s, fx), dot(s, fy)) * 0.30; gLevre = te.r; gMince = te.a;
             diffuseColor.rgb = mix(diffuseColor.rgb, uLevres * (diffuseColor.rgb / max(uPeau, vec3(0.03))), te.r * 0.85); float sang = te.g * (1.0 - te.r); diffuseColor.rgb *= mix(vec3(1.0), vec3(1.03, 0.82, 0.79), sang * 0.72); { vec4 n1 = texture(tTrames, vec3(vFil * vec2(1.7, 2.3), 4.0)), n2 = texture(tTrames, vec3(vFil * vec2(5.0, 6.0) + 0.37, 4.0)); diffuseColor.rgb *= 1.0 + (n1.z - 0.5) * vec3(0.10, 0.24, 0.26) + (n2.z - 0.5) * vec3(0.12, 0.16, 0.16); } /* la peau n'est jamais d'une seule couleur */ diffuseColor.rgb *= 1.0 + (gRel - 0.62) * 0.16; gOcc = mix(0.55, 1.0, te.b) ; diffuseColor.rgb *= mix(vec3(0.62, 0.44, 0.40), vec3(1.0), te.b); }
           #endif
         #endif
@@ -227,7 +229,8 @@ function matiere({ details, visage = details, lueur = 0, transparent = false, te
         #endif`)
       .replace("#include <lights_physical_pars_fragment>", `#include <lights_physical_pars_fragment>\n${POIL}`)
       .replace("#include <aomap_fragment>", `#include <aomap_fragment>
-        reflectedLight.indirectDiffuse *= gOcc; reflectedLight.indirectSpecular *= gOcc * gOcc; if (gCouche == 9.0 || gCouche == ${VISAGE}.0) reflectedLight.indirectDiffuse *= vec3(1.10, 0.99, 0.95); if (gCouche == ${BRIN}.0) { reflectedLight.indirectDiffuse *= 1.25; reflectedLight.indirectSpecular *= 0.55; }`)
+        reflectedLight.indirectDiffuse *= gOcc; reflectedLight.indirectSpecular *= gOcc * gOcc; if (gCouche == 9.0 || gCouche == ${VISAGE}.0) reflectedLight.indirectDiffuse *= vec3(1.10, 0.99, 0.95); if (gCouche == ${BRIN}.0) { reflectedLight.indirectDiffuse *= 1.12; reflectedLight.indirectSpecular *= 0.50; }
+        if (vMat.y > 0.5) { float g = dot(reflectedLight.indirectSpecular, vec3(0.30, 0.59, 0.11)); reflectedLight.indirectSpecular = mix(vec3(g), reflectedLight.indirectSpecular, 0.52); } /* l'acier ne devient pas bleu sous un ciel bleu */`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (${lueur.toFixed(3)}${"" /* la lueur demandée par le jeu */} + (gCouche == ${EMAIL}.0 ? 0.13 : 0.0));`);
   };
   if (details) m.defines = { ...(m.defines || {}), TRAMES: 1, ...(visage ? { CARTES: 1 } : {}) };
@@ -334,15 +337,16 @@ function ombrer(P, N, I, n, cols, { R = 0.17, force = 1.25, nDisques = 4200, min
 // rubans qui partent de la racine, suivent la mèche, s'écartent un peu, frisent, et finissent en pointe à des hauteurs différentes.
 //   n : cheveux par centimètre de mèche ; pas : segments ; l : demi-largeur d'un cheveu ; onde : combien il s'écarte ; ouvre : la pointe de la mèche reste large
 const BRINS = {
-  hd: { court: { n: 15, pas: 7, l: 0.00062, onde: 0.0022, ouvre: 0.55 }, longs: { n: 15, pas: 14, l: 0.00068, onde: 0.0034, ouvre: 0.62 }, queue: { n: 15, pas: 9, l: 0.00060, onde: 0.0022, ouvre: 0.55 }, tresses: { n: 15, pas: 12, l: 0.00056, onde: 0.0010, ouvre: 0.25 }, crete: { n: 17, pas: 7, l: 0.00070, onde: 0.0030, ouvre: 0.50 }, chignon: { n: 15, pas: 9, l: 0.00060, onde: 0.0016, ouvre: 0.45 }, boucles: { n: 20, pas: 22, l: 0.00062, onde: 0.0026, ouvre: 0.80 },
+  hd: { court: { n: 15, pas: 7, l: 0.00062, onde: 0.0022, ouvre: 0.55 }, longs: { n: 15, pas: 14, l: 0.00068, onde: 0.0034, ouvre: 0.62 }, queue: { n: 15, pas: 9, l: 0.00060, onde: 0.0022, ouvre: 0.55 }, tresses: { n: 15, pas: 12, l: 0.00056, onde: 0.0010, ouvre: 0.25 }, crete: { n: 17, pas: 7, l: 0.00070, onde: 0.0030, ouvre: 0.50 }, chignon: { n: 15, pas: 9, l: 0.00060, onde: 0.0016, ouvre: 0.45 }, boucles: { n: 20, pas: 22, l: 0.00062, onde: 0.0026, ouvre: 0.80 }, dreads: { corde: { cotes: 9, anneaux: 26, poils: 24, pas: 13, l: 0.00042 } },
     barbe: { n: 19, pas: 7, l: 0.00054, onde: 0.0026, ouvre: 0.55 }, collier: { n: 19, pas: 5, l: 0.00048, onde: 0.0016, ouvre: 0.65 }, moustache: { n: 24, pas: 7, l: 0.00050, onde: 0.0012, ouvre: 0.35 }, sourcils: { n: 46, pas: 4, l: 0.00034, onde: 0.0007, ouvre: 0.70 }, cils: { n: 0, pas: 4, l: 0.00030, onde: 0, ouvre: 1 } },
-  ile: { court: { n: 3.2, pas: 4, l: 0.0030, onde: 0.0022, ouvre: 0.5 }, longs: { n: 3.2, pas: 7, l: 0.0032, onde: 0.0034, ouvre: 0.6 }, queue: { n: 3, pas: 5, l: 0.0030, onde: 0.0020, ouvre: 0.5 }, tresses: { n: 3, pas: 9, l: 0.0028, onde: 0.0008, ouvre: 0.25 }, crete: { n: 3.6, pas: 4, l: 0.0032, onde: 0.0030, ouvre: 0.45 }, chignon: { n: 3, pas: 5, l: 0.0030, onde: 0.0014, ouvre: 0.45 }, boucles: { n: 3, pas: 11, l: 0.0032, onde: 0.0020, ouvre: 0.8 },
+  ile: { court: { n: 3.2, pas: 4, l: 0.0030, onde: 0.0022, ouvre: 0.5 }, longs: { n: 3.2, pas: 7, l: 0.0032, onde: 0.0034, ouvre: 0.6 }, queue: { n: 3, pas: 5, l: 0.0030, onde: 0.0020, ouvre: 0.5 }, tresses: { n: 3, pas: 9, l: 0.0028, onde: 0.0008, ouvre: 0.25 }, crete: { n: 3.6, pas: 4, l: 0.0032, onde: 0.0030, ouvre: 0.45 }, chignon: { n: 3, pas: 5, l: 0.0030, onde: 0.0014, ouvre: 0.45 }, boucles: { n: 3, pas: 11, l: 0.0032, onde: 0.0020, ouvre: 0.8 }, dreads: { corde: { cotes: 5, anneaux: 9, poils: 0, pas: 0, l: 0 } },
     barbe: { n: 4, pas: 4, l: 0.0026, onde: 0.0024, ouvre: 0.5 }, collier: { n: 4, pas: 3, l: 0.0024, onde: 0.0014, ouvre: 0.6 }, moustache: { n: 5, pas: 4, l: 0.0020, onde: 0.0008, ouvre: 0.35 } },
 };
 const styleBrins = (nom, niveau) => { const B = BRINS[niveau], q = nom.replace(/^(cheveux|barbe)-/, ""); return nom.startsWith("sourcils") ? B.sourcils : nom.startsWith("cils") ? B.cils : nom.startsWith("cheveux") ? B[q] : nom === "barbe-moustache" ? B.moustache : nom === "barbe-collier" ? B.collier : nom.startsWith("barbe") ? B.barbe : null; };
 const des = (g) => () => { g = (g + 0x6d2b79f5) | 0; let t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 // combien de cheveux dans chaque mèche (selon sa largeur), et donc combien de points au total
 function compter(M, B, st, g = null) {
+  if (st.corde) { const { cotes, anneaux, poils, pas } = st.corde, l = []; let p = 0; for (const [nc, np] of M.groupes) for (let c = 0; c < nc; c++, p += np) l.push([p, np]); return { l, nv: l.length * ((anneaux + 1) * (cotes + 1) + poils * (pas + 1) * 2), ni: l.length * (anneaux * cotes + poils * pas) * 6 }; }
   const l = [], T = B.T; let p = M.v, nv = 0, ni = 0, q = 0;
   for (const [nc, np] of M.groupes) for (let c = 0; c < nc; c++, p += np) { if (g && g[q++].semee) continue; let w = 0; for (let i = 0; i < np; i++) w = Math.max(w, T.guv[(p + i) * 2]); w = (w / 65535) * 0.08; const n = st.n ? Math.max(st.n > 8 ? 5 : 2, Math.round(st.n * w * 200)) : 1, pas = np > 24 ? Math.round(st.pas * 2.2) : st.pas; l.push([p - M.v, np, n, w, pas]); nv += n * (pas + 1) * 2; ni += n * pas * 6; }
   return { l, nv, ni };
@@ -363,6 +367,27 @@ function pousser(S, lot, G, st, c, graine) {
         for (const z of [-1, 1]) { const d = 3 * v, f = 4 * v; for (let e = 0; e < 3; e++) { pos[d + e] = P[e] + D[e] * z; nor[d + e] = N[e] / ln; env[d + e] = Tg[e] / lt; } col[d] = c[0] * cc * chaud; col[d + 1] = c[1] * cc; col[d + 2] = c[2] * cc / chaud; mat[f] = m[0]; mat[f + 1] = cil ? 1 : creux; mat[f + 2] = BRIN; mat[f + 3] = cil ? 0 : hw * z; fil[2 * v] = id; fil[2 * v + 1] = Math.min(0.999, u); if (gi) for (let e = 0; e < 4; e++) { si[f + e] = gi[gq + e]; sw[f + e] = gk[gq + e]; } else { si[f] = G.os; sw[f] = 255; } v++; }
         if (j && !(sous && avant)) { idx[k++] = v - 4; idx[k++] = v - 3; idx[k++] = v - 2; idx[k++] = v - 3; idx[k++] = v - 1; idx[k++] = v - 2; } avant = sous;
       }
+    }
+  }
+  S.i0 = k;
+}
+// Les dreads : de vraies cordes de cheveux feutrés autour de leur chemin, bosselées, et des poils qui s'en échappent.
+function corder(S, lot, G, { cotes: nc, anneaux: na, poils, pas, l: fin }, c, graine) {
+  const { l } = lot.brins, { gp, gh, gw, gi, gk, cache } = G, al = des(graine), { pos, nor, col, env, mat, fil, si, sw, idx } = S, mC = MATIERES.cheveux, mB = MATIERES.brin, C = new Float64Array(3 * (na + 1)), T = new Float64Array(3 * (na + 1)), X = new Float64Array(3 * (na + 1)), Y = new Float64Array(3 * (na + 1)), R = new Float64Array(na + 1), Q = new Int32Array(na + 1); let v = lot.v0, k = S.i0;
+  const os = (f, q) => { if (gi) for (let e = 0; e < 4; e++) { si[f + e] = gi[4 * q + e]; sw[f + e] = gk[4 * q + e]; } else { si[f] = G.os; sw[f] = 255; } };
+  for (const [o, np] of l) {
+    for (let t = 0; t < 3; t++) for (let i = 1; i < np - 1; i++) { const q = 3 * (o + i); for (let e = 0; e < 3; e++) gp[q + e] = gp[q + e] * 0.5 + (gp[q - 3 + e] + gp[q + 3 + e]) * 0.25; } // (une corde n'a pas de coude)
+    const f0 = al() * TAU, f1 = al() * TAU, cl = 0.74 + 0.40 * al(), gros = 0.92 + 0.22 * al();
+    for (let s = 0; s <= na; s++) { const u = s / na, x = u * (np - 1), i = Math.min(np - 2, Math.floor(x)), t = x - i, a = 3 * (o + Math.max(0, i - 1)), b = 3 * (o + i), d = b + 3, f = 3 * (o + Math.min(np - 1, i + 2)), q = 3 * s; Q[s] = o + Math.round(x); R[s] = (gw[2 * (o + i)] * (1 - t) + gw[2 * (o + i) + 2] * t) * gros * (1 + 0.12 * Math.sin(s * 1.7 + f0) + 0.09 * Math.sin(s * 3.3 + f1)) * (u > 0.9 ? 1 - 0.8 * ((u - 0.9) / 0.1) ** 2 : 1);
+      for (let e = 0; e < 3; e++) { const A = gp[a + e], B = gp[b + e], D = gp[d + e], E = gp[f + e]; C[q + e] = 0.5 * (2 * B + (D - A) * t + (2 * A - 5 * B + 4 * D - E) * t * t + (3 * B - A - 3 * D + E) * t * t * t); X[q + e] = gh[b + e] * (1 - t) + gh[d + e] * t; } }
+    for (let s = 0; s <= na; s++) { const q = 3 * s, a = 3 * Math.max(0, s - 1), b = 3 * Math.min(na, s + 1); let x = C[b] - C[a], y = C[b + 1] - C[a + 1], z = C[b + 2] - C[a + 2]; const lt = Math.hypot(x, y, z) || 1; x /= lt; y /= lt; z /= lt; T[q] = x; T[q + 1] = y; T[q + 2] = z; const h = X[q] * x + X[q + 1] * y + X[q + 2] * z; let hx = X[q] - x * h, hy = X[q + 1] - y * h, hz = X[q + 2] - z * h; const lh = Math.hypot(hx, hy, hz) || 1; hx /= lh; hy /= lh; hz /= lh; X[q] = hx; X[q + 1] = hy; X[q + 2] = hz; Y[q] = y * hz - z * hy; Y[q + 1] = z * hx - x * hz; Y[q + 2] = x * hy - y * hx; }
+    const cachee = (s) => cache && cache[Q[s]];
+    for (let s = 0; s <= na; s++) for (let j = 0; j <= nc; j++) { const a = (TAU * j) / nc, ca = Math.cos(a), sa = Math.sin(a), q = 3 * s, d = 3 * v, f = 4 * v, u = s / na, r = R[s] * (1 + 0.11 * Math.sin(a * 2 + s * 1.4 + f1)), w = cl * (0.40 + 0.60 * Math.min(1, u * 3.2)) * (0.70 + 0.30 * ca) * (0.86 + 0.28 * Math.sin(s * 2.3 + f0) ** 2); for (let e = 0; e < 3; e++) { const n = X[q + e] * ca + Y[q + e] * sa; pos[d + e] = C[q + e] + n * r; nor[d + e] = n; col[d + e] = c[e] * w; env[d + e] = c[e] * w * 0.5; } mat[f] = mC[0]; mat[f + 1] = 0; mat[f + 2] = mC[2]; mat[f + 3] = 1.6; fil[2 * v] = (j / nc) * 1.2 + u * 1.5; fil[2 * v + 1] = u * 4; os(f, Q[s]); v++;
+      if (s && j && !(cachee(s) && cachee(s - 1))) { const p = nc + 1; idx[k++] = v - 1; idx[k++] = v - 2; idx[k++] = v - 2 - p; idx[k++] = v - 1; idx[k++] = v - 2 - p; idx[k++] = v - 1 - p; } }
+    for (let h = 0; h < poils; h++) { // les poils : ils tournent autour de la corde ; certains finissent en l'air
+      const u0 = al() * 0.72, u1 = Math.min(1, u0 + 0.16 + al() * 0.34), a0 = al() * TAU, tours = (al() < 0.5 ? -1 : 1) * (0.5 + 1.3 * al()), libre = al() < 0.4 ? 0.004 + 0.010 * al() : 0, id = al(), cc = cl * (0.9 + 0.5 * al()), P = []; let avant = false;
+      for (let j = 0; j <= pas; j++) { const t = j / pas, u = u0 + (u1 - u0) * t, x = u * na, s = Math.min(na - 1, Math.floor(x)), g = x - s, q = 3 * s, a = a0 + tours * TAU * t * (u1 - u0) * 2.2, ca = Math.cos(a), sa = Math.sin(a), r = (R[s] * (1 - g) + R[s + 1] * g) * (1.03 + 0.07 * Math.sin(t * 7 + a0)) + 0.0006 + libre * t ** 3, p = [0, 0, 0, 0, 0, 0]; for (let e = 0; e < 3; e++) { const n = (X[q + e] * (1 - g) + X[q + 3 + e] * g) * ca + (Y[q + e] * (1 - g) + Y[q + 3 + e] * g) * sa; p[e] = C[q + e] * (1 - g) + C[q + 3 + e] * g + n * r; p[3 + e] = n; } p.push(s, u); P.push(p); }
+      for (let j = 0; j <= pas; j++) { const p = P[j], a = P[Math.max(0, j - 1)], b = P[Math.min(pas, j + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], lt = Math.hypot(...t) || 1, w = [t[1] * p[5] - t[2] * p[4], t[2] * p[3] - t[0] * p[5], t[0] * p[4] - t[1] * p[3]], lw = Math.hypot(...w) || 1, hw = fin * (1 - (j / pas) ** 4 * 0.85), sous = cachee(p[6]); for (const z of [-1, 1]) { const d = 3 * v, f = 4 * v; for (let e = 0; e < 3; e++) { pos[d + e] = p[e] + (w[e] / lw) * hw * z; nor[d + e] = p[3 + e]; env[d + e] = t[e] / lt; col[d + e] = c[e] * cc; } mat[f] = mB[0] + 0.05; mat[f + 1] = 0.8; mat[f + 2] = BRIN; mat[f + 3] = hw * z; fil[2 * v] = id; fil[2 * v + 1] = Math.min(0.99, 0.25 + p[7] * 0.7); os(f, Q[p[6]]); v++; } if (j && !(sous && avant)) { idx[k++] = v - 4; idx[k++] = v - 3; idx[k++] = v - 2; idx[k++] = v - 3; idx[k++] = v - 1; idx[k++] = v - 2; } avant = sous; }
     }
   }
   S.i0 = k;
@@ -392,7 +417,7 @@ const SEMIS = {
   "cheveux-court": { n: 9600, pas: 7, l: 0.00036, r: 0.0210, gonfle: 0.0060, touffe: 0.40, serre: 0.7, onde: 0.0020, fin: 1 }, "cheveux-longs": { n: 9200, pas: 14, l: 0.00040, r: 0.0290, gonfle: 0.0070, touffe: 0.45, serre: 0.7, onde: 0.0032, fin: 1 }, "cheveux-crete": { n: 4600, pas: 8, l: 0.00038, r: 0.0130, gonfle: 0.0040, touffe: 0.45, serre: 0.8, onde: 0.0028, fin: 1 },
   "cheveux-queue": { n: 9000, pas: 9, l: 0.00038, r: 0.0190, gonfle: 0.0036, leve: 0.0052, touffe: 0.30, serre: 0.8, onde: 0.0012, fin: 1 }, "cheveux-chignon": { n: 9000, pas: 9, l: 0.00038, r: 0.0190, gonfle: 0.0036, leve: 0.0052, touffe: 0.30, serre: 0.8, onde: 0.0012, fin: 1 }, "cheveux-tresses": { n: 8600, pas: 9, l: 0.00038, r: 0.0200, gonfle: 0.0036, leve: 0.0052, touffe: 0.30, serre: 0.8, onde: 0.0012, fin: 1 },
   "cheveux-boucles": { n: 6800, pas: 24, l: 0.00036, r: 0.0165, gonfle: 0.0030, touffe: 0.96, serre: 0.42, onde: 0.0022, fin: 1 },
-  "sourcils-fins": { n: 460, pas: 4, l: 0.00016, r: 0.0046, gonfle: 0.0008, touffe: 0.2, serre: 1, onde: 0.0004, fin: 0.42 }, "sourcils-epais": { n: 900, pas: 5, l: 0.00017, r: 0.0060, gonfle: 0.0011, touffe: 0.2, serre: 1, onde: 0.0006, fin: 0.44 }, "sourcils-broussailleux": { n: 1250, pas: 5, l: 0.00018, r: 0.0072, gonfle: 0.0016, touffe: 0.15, serre: 1, onde: 0.0011, fin: 0.60 },
+  "sourcils-fins": { n: 760, pas: 4, l: 0.00015, r: 0.015, arc: { demi: 0.0030, long: 0.0068, dresse: 0.0006 } }, "sourcils-epais": { n: 1300, pas: 4, l: 0.00016, r: 0.016, arc: { demi: 0.0046, long: 0.0084, dresse: 0.0009 } }, "sourcils-broussailleux": { n: 1700, pas: 4, l: 0.00017, r: 0.017, arc: { demi: 0.0058, long: 0.0112, dresse: 0.0020 } },
 };
 // où ils poussent (calculé une fois par coiffure) : les triangles de la peau près des racines des mèches, et les mèches voisines de chacun
 const VOISINES = 5;
@@ -408,6 +433,33 @@ function terrain(f, tete, r) {
   }
   for (const q of g) q.semee = q.np <= 24 && q.libre < 0.016;
   return (f.terrain = { g, tris });
+}
+// Les sourcils : une courbe par côté. Près du nez les poils montent, au milieu ils se couchent, vers la tempe ils redescendent ; ceux
+// du haut et du bas se rejoignent sur l'arête.
+function sourciller(S, lot, G, c, graine, peau, femme) {
+  const { sem, n, pas, gros } = lot.pousse, { g, tris } = lot.f.terrain, { gp } = G, { demi, long, dresse } = sem.arc, al = des(graine), { pos, nor, col, env, mat, fil, si, sw, idx } = S, m = MATIERES.brin, guide = lot.guide = new Int32Array(lot.L.nv / 2); let v = lot.v0, k = S.i0;
+  const cotes = [-1, 1].map((s) => {
+    const l = g.filter((q) => Math.sign(q.p[0]) === s), lire = (q, i) => [0, 1, 2].map((e) => gp[3 * (q.o + i) + e]); let A = l.map((q) => lire(q, 0)); const d = l[l.length - 1]; A.push(lire(d, d.np - 1));
+    for (let t = 0; t < 4; t++) A = A.map((p, i) => (i === 0 || i === A.length - 1 ? p : p.map((x, e) => 0.25 * A[i - 1][e] + 0.5 * x + 0.25 * A[i + 1][e])));
+    const N_ = A.length - 1; A = A.map((p, i) => { const u = i / N_; return [p[0], p[1] - (femme ? 0.0062 - 0.0030 * Math.sin(Math.PI * Math.min(1, u * 0.95)) : 0.0062 - 0.0008 * u), p[2]]; }); return { l, A, s, N_ };
+  });
+  const cum = new Float64Array(tris.length); let aire = 0; for (let i = 0; i < tris.length; i++) { const { t } = tris[i], A = 3 * (peau + t[0]), B = 3 * (peau + t[1]), C = 3 * (peau + t[2]), ux = pos[B] - pos[A], uy = pos[B + 1] - pos[A + 1], uz = pos[B + 2] - pos[A + 2], vx = pos[C] - pos[A], vy = pos[C + 1] - pos[A + 1], vz = pos[C + 2] - pos[A + 2]; aire += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx); cum[i] = aire; } if (!tris.length) return;
+  const place = [0, 0, 0], nn = [0, 0, 0];
+  for (let s = 0; s < n; s++) {
+    let u = -1, w = 0, h = 1, tg = null, C = null, seg = 0;
+    for (let e = 0; e < 60 && u < 0; e++) { // un point de la peau, gardé s'il tombe dans la forme du sourcil
+      const x = al() * aire; let a = 0, b = tris.length - 1; while (a < b) { const q = (a + b) >> 1; if (cum[q] < x) a = q + 1; else b = q; } let r1 = al(), r2 = al(); if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; } const { t } = tris[a], r0 = 1 - r1 - r2, i0 = 3 * (peau + t[0]), i1 = 3 * (peau + t[1]), i2 = 3 * (peau + t[2]); for (let q = 0; q < 3; q++) { place[q] = pos[i0 + q] * r0 + pos[i1 + q] * r1 + pos[i2 + q] * r2; nn[q] = nor[i0 + q] * r0 + nor[i1 + q] * r1 + nor[i2 + q] * r2; }
+      C = cotes[place[0] < 0 ? 0 : 1]; const { A, N_ } = C; let md = 9, mu = 0, mw = 0;
+      for (let i = 0; i < N_; i++) { const p = A[i], q = A[i + 1], dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], l2 = dx * dx + dy * dy + dz * dz, f = Math.max(i ? 0 : -0.3, Math.min(1, ((place[0] - p[0]) * dx + (place[1] - p[1]) * dy + (place[2] - p[2]) * dz) / l2)), ex = place[0] - p[0] - dx * f, ey = place[1] - p[1] - dy * f, ez = place[2] - p[2] - dz * f, d = Math.hypot(ex, ey, ez); if (d < md) { md = d; mu = (i + f) / N_; seg = i; const l = Math.sqrt(l2); tg = [dx / l, dy / l, dz / l]; mw = ey >= 0 ? d : -d; } }
+      if (mu < 0.005 || mu > 0.985) continue; const L_ = demi * (femme ? 0.80 : 1); h = L_ * (mu < 0.16 ? 0.62 + 2.4 * mu : mu < 0.55 ? 1.0 : 1.0 - 0.86 * lissage((mu - 0.55) / 0.45)); const r = Math.abs(mw) / h; if (r > 1.12 || al() > (1.12 - r * r * 0.55) * lissage(mu / 0.09 + 0.25)) continue; u = mu; w = mw / h;
+    }
+    if (u < 0) { u = 0.5; w = 0; C = cotes[s & 1]; tg = [C.s, 0, 0]; } const ln = Math.hypot(...nn) || 1, N = nn.map((x) => x / ln);
+    // la direction : dans la peau, de « vers le haut » (près du nez) à « vers la tempe », puis un peu vers le bas
+    const kt = tg[0] * N[0] + tg[1] * N[1] + tg[2] * N[2], t0 = tg.map((x, e) => x - N[e] * kt), lt = Math.hypot(...t0) || 1, T = t0.map((x) => x / lt), H = [N[1] * T[2] - N[2] * T[1], N[2] * T[0] - N[0] * T[2], N[0] * T[1] - N[1] * T[0]], sg = H[1] < 0 ? -1 : 1, an = ((u < 0.10 ? 68 - 180 * u : u < 0.45 ? 50 - 122 * (u - 0.10) : 7.3 - 26 * (u - 0.45)) - w * (18 + 16 * u) + (al() - 0.5) * 20) * Math.PI / 180, ca = Math.cos(an), sa = Math.sin(an) * sg, D = [0, 1, 2].map((e) => T[e] * ca + H[e] * sa), E = [N[1] * D[2] - N[2] * D[1], N[2] * D[0] - N[0] * D[2], N[0] * D[1] - N[1] * D[0]];
+    const L1 = long * (femme ? 0.84 : 1) * (0.66 + 0.42 * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.8))) * (0.72 + 0.46 * al()), fou = al() < 0.035 ? 2.2 : 1, le = dresse * fou * (0.6 + 0.8 * al()), co = (al() - 0.5) * 0.10 * L1 - 0.10 * L1 * w, id = al(), cc = (0.78 + 0.42 * al()), chaud = 0.95 + 0.10 * al(), tour = (al() - 0.5) * 1.4, ct = Math.cos(tour), sn = Math.sin(tour), q = C.l[Math.min(C.l.length - 1, seg)], pt = q.o + Math.min(q.np - 1, 1);
+    for (let j = 0; j <= pas; j++) { const t = j / pas, d1 = L1 * t, d2 = co * t * t, d3 = 0.00015 + le * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.05)), hw = sem.l * gros * (1 - t ** 3 * 0.85); guide[(v - lot.v0) >> 1] = lot.f.meches.v + pt; for (const z of [-1, 1]) { const o = 3 * v, f = 4 * v; for (let e = 0; e < 3; e++) { pos[o + e] = place[e] + D[e] * d1 + E[e] * d2 + N[e] * d3 + (E[e] * ct + N[e] * sn) * hw * z; nor[o + e] = N[e]; env[o + e] = D[e]; } const ci = cc * (0.80 + 0.25 * t); col[o] = c[0] * ci * chaud; col[o + 1] = c[1] * ci; col[o + 2] = (c[2] * ci) / chaud; mat[f] = m[0] + 0.06; mat[f + 1] = 0.75; mat[f + 2] = BRIN; mat[f + 3] = hw * z; fil[2 * v] = id; fil[2 * v + 1] = 0.30 + 0.69 * t; si[f] = G.os; sw[f] = 255; v++; } if (j) { idx[k++] = v - 4; idx[k++] = v - 3; idx[k++] = v - 2; idx[k++] = v - 3; idx[k++] = v - 1; idx[k++] = v - 2; } }
+  }
+  S.i0 = k;
 }
 const FINS = 24; // les mèches, relues à pas réguliers
 function planter(S, lot, G, c, graine, peau) {
@@ -443,6 +495,7 @@ function planter(S, lot, G, c, graine, peau) {
 }
 
 // ================================================================ assembler le pirate
+const HABILLE = /longs|dreads|boucles|tresses|queue/; // (les coiffures qui touchent les épaules)
 const hache = (t) => { let h = 7; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const AGES = { jeune: 0, adulte: 0.42, vieux: 1.25 };
 function assembler(P, niveau, { brins = 1 } = {}) {
@@ -459,10 +512,10 @@ function assembler(P, niveau, { brins = 1 } = {}) {
   const liste = pieces(P, B, hd), coul = couleurs(P, graine), lots = [];
   let nv = 0, ni = 0;
   for (const p of liste) B.pieces[p.nom].forEach((f, k) => {
-    const L = f.lod[lod], st = f.meches && brins > 0 ? styleBrins(p.nom, niveau) : null, sem = hd && st ? (P.genre === "femme" && p.nom.startsWith("sourcils") ? { ...SEMIS[p.nom], n: SEMIS[p.nom].n * 0.62, l: SEMIS[p.nom].l * 0.92 } : SEMIS[p.nom]) : null; if (!hd && p.nom === "plume" && k) return;
-    if (st && (/^(cils|sourcils)/.test(p.nom) || sem && p.nom.startsWith("barbe") && p.nom !== "barbe-tressee")) { /* seulement des poils, sans mèche dessous */ } else { lots.push({ p, f, L, k, v0: nv, sous: Boolean(st) }); nv += L.nv; ni += L.ni; }
+    const L = f.lod[lod], st = f.meches && (brins > 0 || p.nom === "cheveux-dreads") ? styleBrins(p.nom, niveau) : null, sem = hd && st && !st.corde ? (P.genre === "femme" && p.nom.startsWith("sourcils") ? { ...SEMIS[p.nom], n: SEMIS[p.nom].n * 0.80, l: SEMIS[p.nom].l * 0.90 } : SEMIS[p.nom]) : null; if (!hd && p.nom === "plume" && k) return;
+    if (st && (/^(cils|sourcils)/.test(p.nom) || sem && p.nom.startsWith("barbe") && p.nom !== "barbe-tressee")) { /* seulement des poils, sans mèche dessous */ } else { lots.push({ p, f, L, k, v0: nv, sous: Boolean(st) && !st.corde }); nv += L.nv; ni += L.ni; }
     let g = null; if (sem) { g = terrain(f, B.pieces["peau-tete"][0].lod[0], sem.r).g; const n = Math.round(sem.n * brins), l = { nv: n * (sem.pas + 1) * 2, ni: n * sem.pas * 6 }; lots.push({ p, f, L: l, k, v0: nv, brins: true, pousse: { sem, n, pas: sem.pas, gros: brins < 1 ? 1 / Math.sqrt(brins) : 1 } }); nv += l.nv; ni += l.ni; }
-    if (st) { const q = compter(f.meches, B, brins < 1 ? { ...st, n: st.n * brins } : st, g); if (q.nv) { lots.push({ p, f, L: { nv: q.nv, ni: q.ni }, k, v0: nv, brins: q, st }); nv += q.nv; ni += q.ni; } }
+    if (st) { const q = compter(f.meches, B, brins < 1 && !st.corde ? { ...st, n: st.n * brins } : st, g); if (q.nv) { lots.push({ p, f, L: { nv: q.nv, ni: q.ni }, k, v0: nv, brins: q, st }); nv += q.nv; ni += q.ni; } }
   });
   // la barbe de trois jours, et les cheveux ras : de petits poils semés sur la peau
   if (hd && brins > 0) { const tete = lots.find((l) => l.p.nom === "peau-tete"), poils = (canal, n, o) => { const q = Math.round(n * brins); lots.push({ p: { nom: "poils" }, f: { mat: "brin", teinte: "cheveux", accroche: "peau" }, L: { nv: q * 3, ni: q * 3 }, k: 0, v0: nv, brins: { n: q }, semis: { canal, tete, ...o } }); nv += q * 3; ni += q * 3; }; if (P.barbe === "3jours") poils(3, 9000, { long: 0.0030, l: 0.00020, seuil: 0.28, fonce: 0.34 }); if (P.coiffure === "rase" && P.chapeau === "sans" || P.coiffure === "crete") poils(2, 9000, { long: 0.0026, l: 0.00020, seuil: 0.55, fonce: 0.45 }); }
@@ -489,9 +542,9 @@ function assembler(P, niveau, { brins = 1 } = {}) {
       const M = f.meches, G = B.T, N = M.nv, gp = new Float32Array(N * 3), gh = new Float32Array(N * 3), gw = new Float32Array(N * 2), e = M.ech.map((x) => x / 65535);
       for (let i = 0; i < N; i++) { const a = (M.v + i) * 3, [x, y, z] = ancrer(M.lo[0] + G.gpos[a] * e[0], M.lo[1] + G.gpos[a + 1] * e[1], M.lo[2] + G.gpos[a + 2] * e[2], G.gai, G.gab, a, (M.v + i) * 2, acc); gp[3 * i] = x; gp[3 * i + 1] = y; gp[3 * i + 2] = z; for (let c = 0; c < 3; c++) gh[3 * i + c] = G.gnor[a + c] / 127; gw[2 * i] = (G.guv[(M.v + i) * 2] / 65535) * 0.08; gw[2 * i + 1] = (G.guv[(M.v + i) * 2 + 1] / 65535) * 0.08; }
       const g = { gp, gh, gw, os: head, gi: null, gk: null, cache: null }; if (M.poids !== undefined) { g.gi = G.gij.subarray(M.poids * 4, (M.poids + N) * 4); g.gk = G.giw.subarray(M.poids * 4, (M.poids + N) * 4); }
-      if (p.coiffe) poserSurEpaules(gp, 0, N, lots.filter((l) => l.v0 < v0), false, Rp, S.pos, P.tissu && P.cape ? 0.040 : 0);
+      if (p.coiffe) { const l = lots.filter((l) => l.v0 < v0); poserSurEpaules(gp, 0, N, l, false, Rp, S.pos, P.tissu && P.cape ? 0.040 : 0); if (HABILLE.test(p.nom)) { const plus = lot.st?.corde ? 0.007 : 0; sortir(gp, 0, N, l, S.nor, Rp, (P.tissu && P.cape ? 0.032 : 0.016) + plus, { source: S.pos, loin: 0.095 }); nuque(gp, 0, N, l, Rp, (P.tissu && P.cape ? 0.030 : 0.012) + plus, S.pos); } }
       if (p.coiffe && chapeau) { const l = {}; rentrer(gp, 0, N, chapeau, cale, l, Rp); g.cache = l.jete || l.jete3; if (g.cache) for (let i = 0; i < N; i++) if (g.cache[i]) { gw[2 * i] *= 0.35; gw[2 * i + 1] *= 0.3; } }
-      const c = p.nom.startsWith("cils") ? [0.012, 0.008, 0.008] : teinte(f.teinte).map((v) => Math.min(1, (p.nom.startsWith("sourcils") ? v * 0.72 : v * 1.02) + 0.003)); lot.i0 = S.i0; if (lot.pousse) planter(S, lot, g, c, graine + v0, lots.find((l) => l.p.nom === "peau-tete").v0); else pousser(S, lot, g, lot.st, c, graine + v0); lot.ni = S.i0 - lot.i0; continue;
+      const c = p.nom.startsWith("cils") ? [0.012, 0.008, 0.008] : teinte(f.teinte).map((v) => Math.min(1, (p.nom.startsWith("sourcils") ? v * 0.72 : v * 1.02) + 0.003)); lot.i0 = S.i0; if (lot.pousse?.sem.arc) sourciller(S, lot, g, c, graine + v0, lots.find((l) => l.p.nom === "peau-tete").v0, P.genre === "femme"); else if (lot.pousse) planter(S, lot, g, c, graine + v0, lots.find((l) => l.p.nom === "peau-tete").v0); else if (lot.st.corde) corder(S, lot, g, lot.st.corde, c, graine + v0); else pousser(S, lot, g, lot.st, c, graine + v0); lot.ni = S.i0 - lot.i0; continue;
     }
     const m = p.nom === "peau-tete" && hd ? [MATIERES.peau[0], 0, VISAGE, 1] : MATIERES[f.mat] || MATIERES.mat, c = teinte(f.teinte).map((v) => (f.mat === "cheveux" ? Math.min(1, v * (lot.sous ? 0.42 : 1.2) + 0.002) : v)), ce = f.mat === "rayures" ? rgb(coul.rayure) : f.envers ? teinte(f.envers).map((v) => v * 0.85) : c.map((v) => v * 0.55), e = L.ech.map((x) => x / 65535), lo = L.lo, u = L.uv, oeil = f.mat === "oeil" ? (f.cote === "l" ? 0 : 1) : -1, osOeil = oeil >= 0 ? B.ix[oeil ? "oeil_r" : "oeil_l"] : -1;
     for (let i = 0; i < n; i++) {
@@ -523,22 +576,25 @@ function assembler(P, niveau, { brins = 1 } = {}) {
     }
     // la cape passe par-dessus le manteau
     if (p.large && acc === "corps") { const y1 = Rp.Y(1.49); for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, x = pos[d], z = pos[d + 2] - 0.02, r = Math.hypot(x, z) || 1, k = p.large * borne((y1 - pos[d + 1]) / 0.09); pos[d] += (x / r) * k; pos[d + 2] += (z / r) * k; } }
-    if (p.large && acc === "corps") { poserSurEpaules(pos, v0, n, lots.filter((l) => l.v0 < v0), true, Rp); if (p.nom === "cape") autour(pos, v0, n, lots.filter((l) => l.v0 < v0 && /^(manteau|haut|pantalon|ceinture)/.test(l.p.nom)), Rp, S.si, S.sw, BRAS); }
+    if (p.large && acc === "corps") { poserSurEpaules(pos, v0, n, lots.filter((l) => l.v0 < v0), true, Rp); if (p.nom === "cape" && f.mat !== "metal") sortir(pos, v0, n, lots.filter((l) => l.v0 < v0), nor, Rp, 0.012, { bas: 1.28, tours: 3, filtre: /^(manteau|haut)/ }); if (p.nom === "cape") autour(pos, v0, n, lots.filter((l) => l.v0 < v0 && /^(manteau|haut|pantalon|ceinture)/.test(l.p.nom)), Rp, S.si, S.sw, BRAS); }
+    // la chemise reste sous les épaules du gilet
+    if (P.manteau === "gilet" && p.nom.startsWith("haut") && lot.k === 0) for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, g = Rp.depuis([pos[d], pos[d + 1], pos[d + 2]]), k = 0.008 * borne((g[1] - 1.30) / 0.05) * borne((0.205 - Math.abs(g[0])) / 0.03) * Math.max(borne((Math.abs(g[0]) - 0.060) / 0.03), borne((0.03 - g[2]) / 0.03)); if (k > 0) for (let e = 0; e < 3; e++) pos[d + e] -= nor[d + e] * k; }
     // les bottes courtes passent dans le pantalon
     if (p.mince) { const f = J[B.ix[`foot_${p.mince}`]]; for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, t = borne((pos[d + 1] - 0.045) / 0.065), k = 1 - 0.17 * t * t * (3 - 2 * t); pos[d] = f[0] + (pos[d] - f[0]) * k; pos[d + 2] = f[2] - 0.010 + (pos[d + 2] - f[2] + 0.010) * k; } }
     // les cheveux longs se posent sur les épaules (au lieu de passer à travers le manteau)
-    if (p.coiffe) poserSurEpaules(pos, v0, n, lots.filter((l) => l.v0 < v0), false, Rp, pos, P.tissu && P.cape ? 0.034 : 0);
+    if (p.coiffe) { const l = lots.filter((l) => l.v0 < v0); poserSurEpaules(pos, v0, n, l, false, Rp, pos, P.tissu && P.cape ? 0.034 : 0); if (HABILLE.test(p.nom)) sortir(pos, v0, n, l, nor, Rp, (P.tissu && P.cape ? 0.016 : 0) + (lot.sous ? 0.005 : 0.011), { epais: lot.sous ? 0.002 : 0.007, loin: 0.095 }); if (HABILLE.test(p.nom)) nuque(pos, v0, n, l, Rp, (P.tissu && P.cape ? 0.016 : 0) + (lot.sous ? 0.004 : 0.010)); }
     // l'écharpe et la ceinture, plus serrées sous le manteau (sauf devant, où on les voit)
     if (p.serrer) for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, x = pos[d], z = pos[d + 2] - 0.02, r = Math.hypot(x, z); const k = 0.012 * borne((Math.abs(x) - 0.078) / 0.05 + (z < 0 ? 1 : 0)); if (r < 0.4) { pos[d] -= (x / r) * k; pos[d + 2] -= (z / r) * k; } }
     // les cheveux rentrent sous le chapeau
     if (p.coiffe && chapeau) rentrer(pos, v0, n, chapeau, cale, lot, Rp);
+    if (p.nom === "peau-tete" && chapeau) calotter(pos, v0, n, chapeau, cale, lot, Rp);
     const garder = p.garder || null; let i0 = S.i0;
     lot.i0 = i0;
     for (let i = 0; i < L.ni; i += 3) {
       const a = T.idx[L.i + i], b = T.idx[L.i + i + 1], q = T.idx[L.i + i + 2];
       if (garder) { const cx = (k) => { const s = (L.v + a) * 3 + k, r = (L.v + b) * 3 + k, w = (L.v + q) * 3 + k; return lo[k] + ((T.pos[s] + T.pos[r] + T.pos[w]) / 3) * e[k]; }, g = Rp.depuis([cx(0), cx(1), cx(2)]); if (!garder(g[0], g[1], g[2], lot.k)) continue; }
       if (p.cache && L.cache !== undefined && T.ca[L.cache + i / 3] & p.cache) continue; // caché sous le manteau
-      if (lot.jete3 && lot.jete3[a] && lot.jete3[b] && lot.jete3[q]) continue; // sous le chapeau
+      if (lot.jete3 && (lot.jete3[a] && lot.jete3[b] && lot.jete3[q] || lot.jete3[a] + lot.jete3[b] + lot.jete3[q] > 3)) continue; // sous le chapeau
       if (lot.jete && (lot.jete[a] || lot.jete[b] || lot.jete[q])) continue;
       idx[i0++] = v0 + a; idx[i0++] = v0 + b; idx[i0++] = v0 + q;
     }
@@ -580,6 +636,25 @@ function poserSurEpaules(pos, v0, n, lots, tissu, Rp, source = pos, cape = 0) { 
     const bord = tissu ? borne((0.3 - Math.abs(x)) / 0.08) : 1; if (mini === devant) pos[d + 2] = z + devant * bord; else if (mini === derriere) pos[d + 2] = z - derriere * bord; else pos[d + 1] = y + haut * bord;
   }
 }
+// Rien ne passe à travers l'étoffe : chaque point regarde le morceau d'habit le plus proche ; s'il est du mauvais côté, il ressort.
+function sortir(pos, v0, n, lots, nor, Rp, marge, { source = pos, tours = 2, bas = 0.92, haut = 1.62, loin = 0.05, filtre = /^(manteau|haut|cape|bandouliere)/, pas = 0, epais = 0 } = {}) { // epais : une mèche pleine garde son épaisseur (le dessus sort plus que le dessous)
+  const C = loin / 2 + 0.005, NX = Math.ceil(1.08 / C), NZ = Math.ceil(0.96 / C), X0 = -0.54, Z0 = -0.48, y0 = Rp.Y(bas), y1 = Rp.Y(haut), NY = Math.ceil((y1 - y0) / C) + 1, tete = new Int32Array(NX * NY * NZ).fill(-1), suite = [], pt = [], c_ = (v, m) => (v < 0 ? 0 : v >= m ? m - 1 : v | 0);
+  for (const lot of lots) { if (lot.brins || !filtre.test(lot.p.nom)) continue; for (let i = 0; i < lot.L.nv; i++) { const d = (lot.v0 + i) * 3, y = source[d + 1]; if (y < y0 || y > y1) continue; const k = (c_((source[d] - X0) / C, NX) * NY + c_((y - y0) / C, NY)) * NZ + c_((source[d + 2] - Z0) / C, NZ); suite.push(tete[k]); pt.push(d); tete[k] = pt.length - 1; } }
+  if (!pt.length) return;
+  for (let t = 0; t < tours; t++) for (let i = 0; i < n; i++) {
+    const d = (v0 + i) * 3, x = pos[d], y = pos[d + 1], z = pos[d + 2]; if (y < y0 || y > y1 + 0.01) continue; const a = c_((x - X0) / C, NX), b = c_((y - y0) / C, NY), c = c_((z - Z0) / C, NZ); let m = loin * loin, q = -1;
+    for (let p = Math.max(0, a - 2); p <= Math.min(NX - 1, a + 2); p++) for (let r = Math.max(0, b - 2); r <= Math.min(NY - 1, b + 2); r++) for (let s = Math.max(0, c - 2); s <= Math.min(NZ - 1, c + 2); s++) for (let e = tete[(p * NY + r) * NZ + s]; e >= 0; e = suite[e]) { const o = pt[e], l = (source[o] - x) ** 2 + (source[o + 1] - y) ** 2 + (source[o + 2] - z) ** 2; if (l < m) { m = l; q = o; } }
+    if (q < 0) continue; const s = (x - source[q]) * nor[q] + (y - source[q + 1]) * nor[q + 1] + (z - source[q + 2]) * nor[q + 2]; const mg = epais ? marge + epais * (nor[d] * nor[q] + nor[d + 1] * nor[q + 1] + nor[d + 2] * nor[q + 2]) : marge; if (s >= mg) continue; const k = (mg - s) * borne((loin - Math.sqrt(m)) / (loin * 0.4)); pos[d] = x + nor[q] * k; pos[d + 1] = y + nor[q + 1] * k; pos[d + 2] = z + nor[q + 2] * k;
+  }
+  if (pas) for (let i = 1; i < n - 1; i++) if (i % pas && (i + 1) % pas) { const d = (v0 + i) * 3; for (let e = 0; e < 3; e++) pos[d + e] = pos[d + e] * 0.5 + (pos[d - 3 + e] + pos[d + 3 + e]) * 0.25; }
+}
+// Dans la nuque, les cheveux passent par-dessus le col (qui a deux épaisseurs : son dos les repousse).
+function nuque(pos, v0, n, lots, Rp, marge, source = pos) {
+  const NA = 40, NY = 9, y0 = Rp.Y(1.475), y1 = Rp.Y(1.60), R = new Float32Array(NA * NY), za = 0.005, dir = (x, z) => (Math.atan2(x, -z) / Math.PI + 1) * 0.5 * (NA - 1);
+  for (const lot of lots) { if (lot.brins || !/^(manteau|haut|cape|bandouliere)/.test(lot.p.nom)) continue; for (let i = 0; i < lot.L.nv; i++) { const d = (lot.v0 + i) * 3, y = source[d + 1]; if (y < y0 || y > y1) continue; const x = source[d], z = source[d + 2] - za, r = Math.hypot(x, z), k = Math.min(NY - 1, Math.floor(((y - y0) / (y1 - y0)) * NY)) * NA + Math.round(dir(x, z)); if (r < 0.20 && r > R[k]) R[k] = r; } }
+  for (let t = 0; t < 2; t++) { const A = R.slice(); for (let b = 0; b < NY; b++) for (let a = 0; a < NA; a++) { let m = 0; for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) m = Math.max(m, A[Math.max(0, Math.min(NY - 1, b + p)) * NA + Math.max(0, Math.min(NA - 1, a + q))] * (p > 0 || t ? 0.97 : 1)); R[b * NA + a] = Math.max(A[b * NA + a], m); } }
+  for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, y = pos[d + 1]; if (y < y0 - 0.004 || y > y1 + 0.03) continue; const x = pos[d], z = pos[d + 2] - za, r = Math.hypot(x, z) || 1, c = -z / r, w = borne((c + 0.05) / 0.35); if (!w) continue; const v = Math.max(0, Math.min(NY - 1.001, ((y - y0) / (y1 - y0)) * NY - 0.5)), b = Math.floor(v), f = v - b, u = dir(x, z), a = Math.min(NA - 2, Math.floor(u)), g = u - a, l = (p, q) => R[p * NA + q], m = (l(b, a) * (1 - g) + l(b, a + 1) * g) * (1 - f) + (l(b + 1, a) * (1 - g) + l(b + 1, a + 1) * g) * f, but = m + marge; if (m && r < but) { const k = 1 + ((but - r) / r) * w * borne((y1 + 0.03 - y) / 0.03); pos[d] = x * k; pos[d + 2] = z * k + za; } }
+}
 // La cape tombe autour du manteau, jamais dedans : pour chaque direction et chaque hauteur, on sait jusqu'où va l'habit de dessous.
 function autour(pos, v0, n, lots, Rp, si, sw, BRAS) {
   const NA = 48, NY = 40, Y1 = Rp.Y(1.34), R = new Float32Array(NA * NY), cle = (x, z) => ((Math.atan2(x, z) / TAU + 1) % 1) * NA;
@@ -587,13 +662,18 @@ function autour(pos, v0, n, lots, Rp, si, sw, BRAS) {
   for (let t = 0; t < 3; t++) { const A = R.slice(); for (let b = 0; b < NY; b++) for (let a = 0; a < NA; a++) { let m = 0, s = 0; for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) { const v = A[Math.max(0, Math.min(NY - 1, b + p)) * NA + ((a + q + NA) % NA)]; m = Math.max(m, v); s += v / 9; } R[b * NA + a] = t ? Math.max(s, A[b * NA + a]) : m; } }
   for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, y = pos[d + 1]; if (y > Y1) continue; const x = pos[d], z = pos[d + 2] - 0.01, r = Math.hypot(x, z) || 1, u = cle(x, z), a = Math.floor(u) % NA, f = u - Math.floor(u), w = Math.max(0, Math.min(NY - 1.001, (y / Y1) * NY - 0.5)), b = Math.floor(w), g = w - b, l = (p, q) => R[Math.min(NY - 1, p) * NA + (q % NA)], v = (l(b, a) * (1 - f) + l(b, a + 1) * f) * (1 - g) + (l(b + 1, a) * (1 - f) + l(b + 1, a + 1) * f) * g, m = v + 0.018 * borne((Y1 - y) / 0.12) + 0.014 * borne((Y1 * 0.7 - y) / 0.3); if (r < m) { pos[d] = (x / r) * m; pos[d + 2] = (z / r) * m + 0.01; } }
 }
+// le crâne sous un chapeau : personne ne le voit, et il pourrait dépasser par le haut
+function calotter(pos, v0, n, c, cale, lot, Rp) {
+  if (c[0] === "capuche") return; const o = cale ? c[0].map((v, k) => cale.f[k] + (v - cale.r[k]) * cale.sr[k]) : c[0], [, up, seuil] = c, m = lot.jete3 = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const d = (v0 + i) * 3; if ((pos[d] - o[0]) * up[0] + (pos[d + 1] - o[1]) * up[1] + (pos[d + 2] - o[2]) * up[2] > seuil + 0.030 * Rp.tete) m[i] = 1; }
+}
 function rentrer(pos, v0, n, c, cale, lot, Rp) {
   const kt = Rp.tete;
   const place = (o) => (cale ? o.map((v, k) => cale.f[k] + (v - cale.r[k]) * cale.sr[k]) : o), large = cale ? (cale.sr[0] + cale.sr[2]) / 2 : 1;
   if (c[0] === "capuche") { const [x0, y0, z0] = place(c[1]); lot.jete = new Uint8Array(n); for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, x = pos[d] - x0, y = pos[d + 1] - y0, r = Math.hypot(x, y); if (pos[d + 2] < z0 - 0.01 * kt || y < -0.13 * kt) lot.jete[i] = 1; else if (r > 0.205 * kt) { pos[d] = x0 + (x * 0.205 * kt) / r; pos[d + 1] = y0 + (y * 0.205 * kt) / r; } } return; }
   const o = place(c[0]), [, up, seuil] = c, lim = c[3] * large; lot.jete3 = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    const d = (v0 + i) * 3, x = pos[d] - o[0], y = pos[d + 1] - o[1], z = pos[d + 2] - o[2]; let h = x * up[0] + y * up[1] + z * up[2]; if (h < seuil) continue; if (h > seuil + 0.02 * kt) lot.jete3[i] = 1;
+    const d = (v0 + i) * 3, x = pos[d] - o[0], y = pos[d + 1] - o[1], z = pos[d + 2] - o[2]; let h = x * up[0] + y * up[1] + z * up[2]; if (h < seuil) continue; if (h > seuil + 0.02 * kt) lot.jete3[i] = h > seuil + 0.045 * kt ? 2 : 1;
     const rx = x - h * up[0], ry = y - h * up[1], rz = z - h * up[2], r = Math.hypot(rx, ry, rz), m = lim * (1 - 0.45 * borne((h - 0.02 * kt) / (0.12 * kt))), k = r > m ? m / r : 1; h = Math.min(h, 0.075 * kt);
     pos[d] = o[0] + h * up[0] + rx * k; pos[d + 1] = o[1] + h * up[1] + ry * k; pos[d + 2] = o[2] + h * up[2] + rz * k;
   }

@@ -4,7 +4,7 @@ import { THREE, borne, lisse, toile, lettresDuTitre } from "./outils.js";
 import { Pousse, hasard, rgb, V, add, sub, cro, nor, mel } from "./plantes.js";
 import { VENT } from "./vegetation.js";
 import { T } from "./effets.js";
-import { Plan } from "./batis.js"; import { formesHameaux, poserHameaux, PENTE_HAMEAUX, MENU_HAMEAUX } from "./hameaux.js";
+import { Plan } from "./batis.js"; import { formesHameaux, poserHameaux, PENTE_HAMEAUX, MENU_HAMEAUX } from "./hameaux.js"; import { batirMerveilles } from "./merveilles.js";
 
 const TAU = Math.PI * 2, hyp = Math.hypot, sin = Math.sin, cos = Math.cos, min = Math.min, max = Math.max, abs = Math.abs;
 // de quoi c'est fait. Jusqu'à 12 : une matière de l'île (6 écorce, 7 bois, 9 enduit, 11 paille…) ; à partir de 30 : ce qui est fin et bouge au vent
@@ -276,7 +276,7 @@ export function meubler(monde, F) {
     q = "clairiere"; { const k = lieux.clairiere; for (const [x, z, f, o] of [[-5.2, -1.6, "jarre", { e: 0.8 }], [0.9, -5.4, "panier", {}], [-0.6, -5.2, "pot", { c: FL[2] }], [5.6, -1.6, "jarre", { e: 0.9 }], [5.0, 3.6, "pot", { c: FL[4] }]]) mets(f, k.x + x, k.z + z, x, o); }
     q = "chemins"; for (const [x, z, m] of [[30, -78, ["VOLCAN", "FORT", "PIERRES", "SOMMET"]], [58, -170, ["FORT", "VOLCAN", "ÉPAVE"]], [-58, -186, ["TEMPLE", "VOLCAN", "ÉPAVE"]], [-112, -56, ["MANGROVE", "MOULIN", "BELVÉDÈRE"]], [96, -100, ["FORT", "PIERRES", "PHARE"]], [-98, 8, ["MOULIN", "RUINES", "CRIQUE"]]]) if (H(x, z) > 2) panneau(x, z, m);
   }
-  if (carte.grande) poserHameaux({ monde, F, H, plan, mets, dans, mat, tendre, table, banc, chevalet, reverbere, barriere, barques, quartier: (n) => { q = n; } });
+  if (carte.grande) poserHameaux({ monde, F, H, plan, mets, dans, mat, tendre, table, banc, chevalet, reverbere, barriere, barques, quartier: (n) => { q = n; } }); if (carte.grande) batirMerveilles({ monde, F, H, plan, mets, dans, tendre, table, barques, quartier: (n) => { q = n; } });
   return F.vie;
 }
 

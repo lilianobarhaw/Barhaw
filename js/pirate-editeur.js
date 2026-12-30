@@ -323,7 +323,7 @@ export function studio(scene, ren, ton = null, decor = null, leger = false) {
 // l'appareil le suit : on voit ses pieds se poser, ses départs, ses freinages, ses virages.
 //   .montrer(choix, mod, geste)  .cadrer("pied" | "buste" | "visage" | "chapeau")  .marcher(0 | 1 | 2)  .sauter()  .jouer("frappe" | "fete")
 //   .pret (promesse)
-const CADRES = { pied: { y: 0.97, d: 5.1, haut: 0.10, large: 0.80 }, visage: { oeil: -0.035, d: 1.38, haut: 0.03, large: 0.80 }, chapeau: { oeil: 0.06, d: 2.0, haut: 0.06, large: 0.80 }, buste: { oeil: -0.36, d: 2.9, haut: 0.05, large: 0.80 }, action: { y: 0.98, d: 6.0, haut: 0.13, large: 0.95 } };
+const CADRES = { pied: { y: 0.97, d: 5.1, haut: 0.10, large: 0.80 }, visage: { oeil: -0.035, d: 1.38, haut: 0.03, large: 0.80 }, chapeau: { oeil: 0.06, d: 2.0, haut: 0.06, large: 0.80 }, buste: { oeil: -0.36, d: 2.9, haut: 0.05, large: 0.80 }, action: { y: 1.0, d: 5.6, haut: 0.12, large: 0.92 } };
 // le tour du pont : un ovale (deux longueurs, deux demi-tours)
 const OVALE = { x0: -2.0, x1: 3.0, r: 0.85 }, LONG = OVALE.x1 - OVALE.x0, TOURNE = Math.PI * OVALE.r, TOUR = 2 * (LONG + TOURNE);
 function surOvale(s) { s = ((s % TOUR) + TOUR) % TOUR; const { x0, x1, r } = OVALE; if (s < LONG) return [x0 + s, r]; s -= LONG; if (s < TOURNE) { const a = s / r; return [x1 + Math.sin(a) * r, Math.cos(a) * r]; } s -= TOURNE; if (s < LONG) return [x1 - s, -r]; const a = (s - LONG) / r; return [x0 - Math.sin(a) * r, -Math.cos(a) * r]; }
@@ -350,7 +350,7 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
   const gOmbre = new THREE.CircleGeometry(4.5, 40), mOmbre = new THREE.ShadowMaterial({ color: 0x0c0510, opacity: 0.62 }), ombreSol = new THREE.Mesh(gOmbre, mOmbre); ombreSol.rotation.x = -Math.PI / 2; ombreSol.position.y = 0.003; ombreSol.receiveShadow = true; scene.add(ombreSol);
   const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 90);
 
-  let figure = null, angle = angle0, pente = 0, visible = false, glisse = null, sale = true, vivant = true, t0 = performance.now(), voulu = null, ombre = 0, temps = 1, libre = 0, charge = false, occupe = 0, cadre = "pied", allure = 0, az = -angle0, moi = null;
+  let figure = null, angle = angle0, pente = 0, visible = false, glisse = null, sale = true, vivant = true, t0 = performance.now(), voulu = null, ombre = 0, temps = 1, libre = 0, charge = false, occupe = 0, cadre = "pied", allure = 0, az = -angle0, moi = null, retour = false;
   const ici = { x: 0, z: 0, cap: 0, v: 0 }, vise = { x: 0, z: 0 }; // où il est, où l'appareil regarde
   const vue = { y: CADRES.pied.y, d: CADRES.pied.d, haut: CADRES.pied.haut, large: CADRES.pied.large };
   const but = () => { const c = CADRES[allure ? "action" : cadre], f = figure?.userData, k = figure?.children[0].scale.x || 1; const saut = (f?.squelette.saut || 0) > 0.06 ? f.squelette.saut * 0.75 : 0; return { y: (c.oeil !== undefined ? ((f?.yeux || 1.76) + c.oeil) * k : c.y * (0.5 + 0.5 * k)) + saut, d: c.d + saut * 1.2, haut: c.haut, large: c.large }; };
@@ -431,7 +431,7 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
     for (const k of ["y", "d", "haut", "large"]) { const e = b[k] - vue[k]; if (Math.abs(e) > 1e-3) { vue[k] += reduit ? e : e * (1 - Math.exp(-(k === "y" && figure?.userData.squelette.saut > 0.06 ? 9 : 4.2) * dt)); bouge = true; } }
     { const f = 1 - Math.exp(-(allure ? 9 : 5) * dt), av = allure ? ici.v * 0.13 : 0, ex = ici.x + Math.sin(ici.cap) * av - vise.x, ez = ici.z + Math.cos(ici.cap) * av - vise.z; if (Math.abs(ex) + Math.abs(ez) > 1e-4) { vise.x += ex * f; vise.z += ez * f; bouge = true; } }
     if (tourne && !glisse && !reduit && temps > libre) {
-      if (!allure) { if (cadre === "pied") angle += dt * 0.24; else { const e = ecart(0.12 + 0.42 * Math.sin(temps * 0.5), angle); angle += e * (1 - Math.exp(-2.2 * dt)); } if (Math.abs(pente) > 1e-3) pente *= Math.exp(-0.6 * dt); }
+      if (!allure) { if (retour) { const e = ecart(0.38, angle); angle += e * (1 - Math.exp(-2.6 * dt)); if (Math.abs(e) < 0.05) retour = false; } else if (cadre === "pied") angle += dt * 0.24; else { const e = ecart(0.12 + 0.42 * Math.sin(temps * 0.5), angle); angle += e * (1 - Math.exp(-2.2 * dt)); } if (Math.abs(pente) > 1e-3) pente *= Math.exp(-0.6 * dt); }
       else az += dt * 0.10;
     }
     if (!allure || glisse) { if (!allure) { const e = ecart(ici.cap - angle, az); az += e * (glisse || reduit ? 1 : 1 - Math.exp(-5 * dt)); } } else angle = ici.cap - az;
@@ -466,7 +466,7 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
     if (visible) boucle();
   }
   function jouer(nom) { if (!figure) return; const d = figure.userData.jouer(nom); occupe = Math.max(occupe, temps + d + 0.4); boucle(); }
-  function marcher(n) { const a = allure; allure = Number(n) || 0; if (allure && !a) az = ecart(az, 0); if (!allure && a) { angle = ecart(ici.cap, az); if (Math.abs(angle) > 1.4) libre = temps + 0.4; } occupe = temps + 1; boucle(); }
+  function marcher(n) { const a = allure; allure = Number(n) || 0; if (allure && !a) az = ecart(az, 0); if (!allure && a) { angle = ecart(ici.cap, az); retour = true; libre = temps + 0.7; } else retour = false; /* (il s'arrête : l'appareil revient devant lui) */ occupe = temps + 1; boucle(); }
   function sauter() { if (!figure) return; const d = figure.userData.mouvements.sauter(ici.v > 3 ? 0.85 : 0.62); occupe = Math.max(occupe, temps + d + 0.4); boucle(); }
   function cadrer(nom) { cadre = CADRES[nom] ? nom : "pied"; if (nette) { Object.assign(vue, but()); placer(); } sale = true; boucle(); }
   // (pour les essais : une image fixe)

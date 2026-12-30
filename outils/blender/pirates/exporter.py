@@ -160,11 +160,11 @@ def main(sortie=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
             elif mat == "bois" and acc != "socle": uv = np.c_[np.arctan2(m.V[:, 0], m.V[:, 2]) / (2 * np.pi) * 3, m.V[:, 1]]
             elif mat == "tricot": c = m.V.mean(0); uv = np.c_[np.arctan2(m.V[:, 0] - c[0], m.V[:, 2] - c[2]) / (2 * np.pi), m.V[:, 1]]
             elif not (acc == "socle" and mat == "bois") and mat not in ("cheveux", "plume", "galon", "corde", "oeil", "tatouage") and bt["uv"] != "long": uv = None
-            c0 = CIBLE.get(n) if q == 0 and n in CIBLE else {"cheveux": 5200 if n == "cheveux-boucles" else 6400 if n == "cheveux-dreads" else 4200 if n.startswith("cheveux") else 2000 if n.startswith("barbe") else 260, "plume": 3400, "fourrure": 3800, "galon": min(tris, 3600)}.get(mat, min(tris, 2600))
+            c0 = CIBLE.get(n) if q == 0 and n in CIBLE else {"cheveux": 5200 if n == "cheveux-boucles" else 2600 if n == "cheveux-dreads" else 4200 if n.startswith("cheveux") else 2000 if n.startswith("barbe") else 260, "plume": 3400, "fourrure": 3800, "galon": min(tris, 3600)}.get(mat, min(tris, 2600))
             if n.startswith("peau-main"): c0 = tris
             if acc == "socle": c0 = tris
             if n in ("peau-tete",) or n.startswith("peau-pied") or n.startswith("peau-av") or n in ("dents", "langue", "dentor"): c0 = tris
-            c1 = {"peau-tete": 2300, "dents": 400, "langue": 60, "dentor": 60}.get(n, {"cheveux": 2200 if n in ("cheveux-boucles", "cheveux-dreads") else 1500 if n.startswith("cheveux") else 700 if n.startswith("barbe") else 110, "plume": 420, "fourrure": 620, "galon": 420, "oeil": 110, "metal": 170, "corde": 160, "cuir": 230, "mat": 60, "bois": 170}.get(mat, 260)) if q or n not in CIBLE else int(CIBLE[n] * .20)
+            c1 = {"peau-tete": 2300, "dents": 400, "langue": 60, "dentor": 60}.get(n, {"cheveux": 2200 if n == "cheveux-boucles" else 420 if n == "cheveux-dreads" else 1500 if n.startswith("cheveux") else 700 if n.startswith("barbe") else 110, "plume": 420, "fourrure": 620, "galon": 420, "oeil": 110, "metal": 170, "corde": 160, "cuir": 230, "mat": 60, "bois": 170}.get(mat, 260)) if q or n not in CIBLE else int(CIBLE[n] * .20)
             if n.startswith("peau-main"): c1 = 700
             if n.startswith("peau-pied"): c1 = 420
             if n.startswith("peau-av"): c1 = 110

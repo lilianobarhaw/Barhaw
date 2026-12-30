@@ -46,7 +46,7 @@ export class Cerveau {
   // dans sa barque : il rame vers une plage de son côté, et il contourne ce qui dépasse de l'eau
   ramer(dt) {
     const { jeu, p, c } = this, A = this.atter ||= jeu.barques.plagePour(p), dx = A.x - p.x, dz = A.z - p.z, d = hyp(dx, dz) || 1, a0 = Math.atan2(dx, dz), H = jeu.carte, L = jeu.niveau; let a = a0; this.ram = (this.ram || 0) + dt;
-    if (d > 24) for (const e of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.8, -1.8]) { const x = Math.sin(a0 + e), z = Math.cos(a0 + e); if ([6, 12, 19].some((r) => H.hauteur(p.x + x * r, p.z + z * r) > L - 0.5)) continue; a = a0 + e; break; }
+    if (d > 24) for (const e of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.8, -1.8]) { const x = Math.sin(a0 + e), z = Math.cos(a0 + e); if ([6, 12, 19].some((r) => H.hauteur(p.x + x * r, p.z + z * r) > L - 0.5 || jeu.ecueils?.some((e) => (p.x + x * r - e.x) ** 2 + (p.z + z * r - e.z) ** 2 < (e.r + 2.2) ** 2))) continue; a = a0 + e; break; }
     c.mx = Math.sin(a); c.mz = Math.cos(a); p.vise = p.barque.cap; p.haut = 0; if (this.ram > 40 && Math.random() < dt) c.saut = true; return c;
   }
   decider() {

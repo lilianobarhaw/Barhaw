@@ -137,13 +137,13 @@ def chignon(c, rnd):
     return joindre(l)
 def rase(c, rnd): return None
 def dreads(c, rnd):
-    from outils3d import tube
+    import meches2 # (la calotte seule ; les cordes sont tressées par le site autour de leurs chemins)
     V, F, U = calotte(c, .008); L = [(V, F, U)]
-    for t, a in racines(rnd, 74, bord=.95):
+    for t, a in racines(rnd, 88, bord=.95):
         s = np.sign(np.sin(a)) or 1
         if t > R(48) and abs(a) < R(42): continue
-        def champ(d, u): k = 1 if d[2] > -.15 else .28; return np.array([(1 if d[0] >= 0 else -1) * .8 * k, -.75 if k == 1 else -1.0, -.9 if d[2] > -.1 else -.3])
-        P, H = couler(c, t, a, champ, .27 + .12 * (1 - t / R(131)) + rnd.uniform(-.03, .03), n=10, h=lambda u: .016 + .012 * np.sin(np.pi * min(1, 1.5 * u)), chute=.42, marge=.020); C = lisser_chemin(P, 20); r = (.0112 + .0016 * np.sin(np.arange(20) * 1.9 + rnd.uniform(0, 6))) * np.interp(np.linspace(0, 1, 20), [0, .1, .85, 1], [.8, 1, .95, .55]); g = tube(C, r, 7); UU = np.array([(j / 7, i / 19) for i in range(20) for j in range(7)]); L.append((g.V, g.F, UU))
+        def champ(d, u): k = 1 if d[2] > -.15 else .06; return np.array([(1 if d[0] >= 0 else -1) * .8 * k, -.75 if k == 1 else -1.0, -.9 if d[2] > -.1 else -.3])
+        P, H = couler(c, t, a, champ, .27 + .12 * (1 - t / R(131)) + rnd.uniform(-.03, .03), n=10, h=lambda u: .016 + .012 * np.sin(np.pi * min(1, 1.5 * u)), chute=.42, marge=.020); C = lisser_chemin(P, 20); r = (.0112 + .0016 * np.sin(np.arange(20) * 1.9 + rnd.uniform(0, 6))) * np.interp(np.linspace(0, 1, 20), [0, .1, .85, 1], [.8, 1, .95, .55]); HH = np.broadcast_to(_haut(np.asarray(H), 20), C.shape); meches2.CARNET.append((np.asarray(C).copy(), HH.copy(), r, r))
     return joindre(L)
 def boucles(c, rnd):
     l = [calotte(c, .012)]
