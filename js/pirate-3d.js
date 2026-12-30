@@ -546,7 +546,7 @@ function assembler(P, niveau, { brins = 1 } = {}) {
       if (p.coiffe && chapeau) { const l = {}; rentrer(gp, 0, N, chapeau, cale, l, Rp); g.cache = l.jete || l.jete3; if (g.cache) for (let i = 0; i < N; i++) if (g.cache[i]) { gw[2 * i] *= 0.35; gw[2 * i + 1] *= 0.3; } }
       const c = p.nom.startsWith("cils") ? [0.012, 0.008, 0.008] : teinte(f.teinte).map((v) => Math.min(1, (p.nom.startsWith("sourcils") ? v * 0.72 : v * 1.02) + 0.003)); lot.i0 = S.i0; if (lot.pousse?.sem.arc) sourciller(S, lot, g, c, graine + v0, lots.find((l) => l.p.nom === "peau-tete").v0, P.genre === "femme"); else if (lot.pousse) planter(S, lot, g, c, graine + v0, lots.find((l) => l.p.nom === "peau-tete").v0); else if (lot.st.corde) corder(S, lot, g, lot.st.corde, c, graine + v0); else pousser(S, lot, g, lot.st, c, graine + v0); lot.ni = S.i0 - lot.i0; continue;
     }
-    const m = p.nom === "peau-tete" && hd ? [MATIERES.peau[0], 0, VISAGE, 1] : MATIERES[f.mat] || MATIERES.mat, c = teinte(f.teinte).map((v) => (f.mat === "cheveux" ? Math.min(1, v * (lot.sous ? 0.42 : 1.2) + 0.002) : v)), ce = f.mat === "rayures" ? rgb(coul.rayure) : f.envers ? teinte(f.envers).map((v) => v * 0.85) : c.map((v) => v * 0.55), e = L.ech.map((x) => x / 65535), lo = L.lo, u = L.uv, oeil = f.mat === "oeil" ? (f.cote === "l" ? 0 : 1) : -1, osOeil = oeil >= 0 ? B.ix[oeil ? "oeil_r" : "oeil_l"] : -1;
+    const m = p.nom === "peau-tete" && hd ? [MATIERES.peau[0], 0, VISAGE, 1] : MATIERES[f.mat] || MATIERES.mat, c = p.nom.startsWith("sourcils") ? teinte("peau").map((v, i) => v * 0.52 + teinte(f.teinte)[i] * 0.48) /* des sourcils pleins, vus de loin : la peau passe entre les poils */ : teinte(f.teinte).map((v) => (f.mat === "cheveux" ? Math.min(1, v * (lot.sous ? 0.42 : 1.2) + 0.002) : v)), ce = f.mat === "rayures" ? rgb(coul.rayure) : f.envers ? teinte(f.envers).map((v) => v * 0.85) : c.map((v) => v * 0.55), e = L.ech.map((x) => x / 65535), lo = L.lo, u = L.uv, oeil = f.mat === "oeil" ? (f.cote === "l" ? 0 : 1) : -1, osOeil = oeil >= 0 ? B.ix[oeil ? "oeil_r" : "oeil_l"] : -1;
     for (let i = 0; i < n; i++) {
       const s = (L.v + i) * 3, d = (v0 + i) * 3;
       let x = lo[0] + T.pos[s] * e[0], y = lo[1] + T.pos[s + 1] * e[1], z = lo[2] + T.pos[s + 2] * e[2], nx = T.nor[s] / 127, ny = T.nor[s + 1] / 127, nz = T.nor[s + 2] / 127;
@@ -610,7 +610,9 @@ function assembler(P, niveau, { brins = 1 } = {}) {
     if (/^(haut|manteau|bandouliere)/.test(lot.p.nom)) for (let i = 0; i < lot.L.nv; i++) { const d = (lot.v0 + i) * 3, y = pos[d + 1], x = Math.abs(pos[d]); if (y > ya && y < yb && x < 0.14) m.torse = Math.max(m.torse, pos[d + 2]); if (/^manteau/.test(lot.p.nom) && Math.abs(y - yc) < 0.03 && Math.abs(pos[d + 2]) < 0.08 && x < 0.33) m.taille = Math.max(m.taille, x); }
   }
   if (nc) m.ceinture = hc / nc;
-  return { pos, nor, col, env, mat, fil, si, sw, idx: idx.slice(0, S.i0), nv, sq, mv: creerMouvements(sq, P, m), lots, Dv, J, F, mesures: m, coul };
+  // les cheveux à la fin : l'ombre se contente des mèches pleines
+  const rang = new Uint32Array(S.i0); let i1 = 0, plein = 0; for (const l of [...lots.filter((q) => !q.brins), ...lots.filter((q) => q.brins)]) { const n = l.ni || 0; rang.set(idx.subarray(l.i0, l.i0 + n), i1); l.i0 = i1; i1 += n; if (!l.brins) plein = i1; }
+  return { pos, nor, col, env, mat, fil, si, sw, idx: rang.slice(0, i1), plein, nv, sq, mv: creerMouvements(sq, P, m), lots, Dv, J, F, mesures: m, coul };
 }
 // Les cheveux longs passent par-dessus les vêtements : on relève la forme des épaules habillées (de dessus, de devant et de
 // derrière, en cases de 2 cm) ; une mèche qui serait dedans ressort par le côté le plus proche.
@@ -702,7 +704,7 @@ export function creerFigurine(choix = {}, { qualite = "haute", creature = null, 
   if (!ombrePlusTard) cuire();
   const femme = P.genre === "femme", teint = { age: AGES[P.age] ?? 0.42, taches: 0, fard: femme ? 1 : 0, levres: rgb(melange(P.peau, femme ? "#a8303c" : "#9c4a46", femme ? 0.62 : 0.44)), peau: rgb(P.peau) };
   const m = matiere({ details: details ?? niveau === "hd", visage: niveau === "hd", lueur, teint }), maille = new THREE.SkinnedMesh(geo, m), g = new THREE.Group(), interieur = new THREE.Group();
-  maille.name = "pirate"; maille.castShadow = maille.receiveShadow = true; maille.bindMode = THREE.DetachedBindMode; maille.skeleton = A.sq.pourThree(); maille.bindMatrix.identity(); maille.bindMatrixInverse.identity(); maille.boundingSphere = new THREE.Sphere(V(0, 1.05, 0), 1.5); maille.boundingBox = new THREE.Box3(V(-1, -0.1, -1), V(1, 2.3, 1));
+  maille.onBeforeShadow = () => geo.setDrawRange(0, A.plein); maille.onAfterShadow = () => geo.setDrawRange(0, Infinity); maille.name = "pirate"; maille.castShadow = maille.receiveShadow = true; maille.bindMode = THREE.DetachedBindMode; maille.skeleton = A.sq.pourThree(); maille.bindMatrix.identity(); maille.bindMatrixInverse.identity(); maille.boundingSphere = new THREE.Sphere(V(0, 1.05, 0), 1.5); maille.boundingBox = new THREE.Box3(V(-1, -0.1, -1), V(1, 2.3, 1));
   const k = TAILLES[P.taille] || 1; interieur.scale.setScalar(k); interieur.add(maille); g.add(interieur); g.name = "figurine";
   // le compagnon : à côté de lui
   let animerCompagnon = null; const aLiberer = [];

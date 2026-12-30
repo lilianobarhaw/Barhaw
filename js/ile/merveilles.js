@@ -11,14 +11,15 @@ export const AIGUILLES = GRANDE ? [
 ] : [];
 export const ARCHE = GRANDE ? { x: 98, z: 114, a: -PI / 4, s: 1 } : null;
 export const ARBRE = GRANDE ? { x: -53, z: 54, a: 0, s: 1 } : null;
+export const RACINES = GRANDE ? { x: -113.4, z: -208.4, a: 2.2, s: 0.50 } : null; // le banian du temple : la moitié de l'autre, mais ses racines tiennent la pyramide
 const NIVEAU = 8.4, R0 = 3.7, R1 = 8.4; // la grande plate-forme de l'arbre : sa hauteur, du tronc au bord
 
 // chaque géant, prêt à être posé : { k (le moule), x, y, z, s, a }
 export function poserGeants(moules, carte) {
   const de = (nom) => moules.map((m, k) => (m.nom === nom ? k : -1)).filter((k) => k >= 0), A = de("aiguille"), G = [];
-  for (const [x, z, n, s, a] of AIGUILLES) G.push({ k: A[n], x, y: 0, z, s, a }); if (ARCHE) G.push({ k: de("arche")[0], ...ARCHE, y: 0 }); if (ARBRE) G.push({ k: de("arbre")[0], ...ARBRE, y: solArbre(carte) }); return G;
+  for (const [x, z, n, s, a] of AIGUILLES) G.push({ k: A[n], x, y: 0, z, s, a }); if (ARCHE) G.push({ k: de("arche")[0], ...ARCHE, y: 0 }); if (ARBRE) G.push({ k: de("arbre")[0], ...ARBRE, y: solArbre(carte) }); if (RACINES) G.push({ k: de("arbre")[0], ...RACINES, y: solArbre(carte, RACINES) }); return G;
 }
-export const solArbre = (carte) => { let y = 99; for (let i = 0; i < 24; i++) y = Math.min(y, carte.hauteur(ARBRE.x + cos(i * 2.4) * 7.5, ARBRE.z + sin(i * 2.4) * 7.5)); return y + 0.12; };
+export const solArbre = (carte, O = ARBRE) => { let y = 99; for (let i = 0; i < 24; i++) y = Math.min(y, carte.hauteur(O.x + cos(i * 2.4) * 7.5 * O.s, O.z + sin(i * 2.4) * 7.5 * O.s)); return y + 0.12 * O.s; };
 const mene = (g, x, y, z) => { const c = cos(g.a), s = sin(g.a); return [g.x + (x * c + z * s) * g.s, g.y + y * g.s, g.z + (-x * s + z * c) * g.s]; };
 
 // ---------- où l'on se cogne, et ce sur quoi on marche
@@ -37,12 +38,12 @@ export const ecueils = (moules, G) => G.flatMap((g) => { const m = moules[g.k]; 
 export function planterGeants(moules, G, L, ESPECES) {
   const r = hasard(9107), mettre = (e, x, y, z, s, o = {}) => L.push({ e, x, y, z, s, a: r(TAU), px: 0, pz: 0, v: Math.floor(r(ESPECES[e].n)), sy: 1, vie: 1, haut: true, ...o }), P = [0, 0, 0], N = [0, 0, 0];
   // autour de l'arbre, la place est à lui
-  if (ARBRE) { const gros = new Set(["arbre", "cocotier", "arbuste", "bananier", "geant", "buisson", "buissonFleuri", "rocher", "troncCouche", "flamboyant", "jacaranda", "rosee", "liane"]); let k = 0; for (const e of L) { const d = hyp(e.x - ARBRE.x, e.z - ARBRE.z); if (gros.has(e.e) && (d < 13 || d < 24 && /arbre|geant|cocotier|flamboyant|jacaranda|rosee/.test(e.e))) continue; if (d < 4.6) continue; L[k++] = e; } L.length = k; }
+  for (const O of [ARBRE, RACINES]) if (O) { const gros = new Set(["arbre", "cocotier", "arbuste", "bananier", "geant", "buisson", "buissonFleuri", "rocher", "troncCouche", "flamboyant", "jacaranda", "rosee", "liane"]); let k = 0; for (const e of L) { const d = hyp(e.x - O.x, e.z - O.z) / O.s; if (gros.has(e.e) && (d < 13 || d < 24 && /arbre|geant|cocotier|flamboyant|jacaranda|rosee/.test(e.e))) continue; if (d < 4.6) continue; L[k++] = e; } L.length = k; }
   for (const g of G) {
     const m = moules[g.k];
     if (m.nom === "arbre") {
-      for (const [x, y, z, t, b] of m.bouts) { const q = mene(g, x, y, z), pen = 0.16 + r(0.22); mettre("arbre", q[0], q[1] - 1.1, q[2], t * r(1.38, 1.62), { a: PI / 2 - b + g.a, px: y > 30 ? 0.05 : pen, sy: r(0.80, 0.95) }); mettre("arbre", ...mene(g, x - cos(b) * 3.4 + r(-1, 1), y - 1.6, z - sin(b) * 3.4 + r(-1, 1)), t * r(0.95, 1.2), { sy: 0.85 }); for (let i = 0; i < 2; i++) if (r() < 0.75) mettre("liane", ...mene(g, x - cos(b) * r(1, 6) + r(-1.6, 1.6), y - r(0.2, 1.6), z - sin(b) * r(1, 6) + r(-1.6, 1.6)), r(1.3, 2.3), { sy: r(0.9, 1.35) }); }
-      for (let i = 0; i < 46; i++) { const a = r(TAU), d = r(4.8, 13), e = r(); const x = g.x + cos(a) * d, z = g.z + sin(a) * d; mettre(e < 0.55 ? "fougere" : e < 0.72 ? "champignons" : e < 0.9 ? "fleurs" : "grandesFleurs", x, null, z, r(0.7, 1.4), { haut: false }); }
+      for (const [x, y, z, t_, b] of m.bouts) { const q = mene(g, x, y, z), pen = 0.16 + r(0.22), t = t_ * (g.s < 1 ? g.s * 1.25 : 1); if (g.s < 1 && y < 13) continue; mettre("arbre", q[0], q[1] - 1.1 * g.s, q[2], t * r(1.38, 1.62), { a: PI / 2 - b + g.a, px: y > 30 ? 0.05 : pen, sy: r(0.80, 0.95) }); mettre("arbre", ...mene(g, x - cos(b) * 3.4 + r(-1, 1), y - 1.6, z - sin(b) * 3.4 + r(-1, 1)), t * r(0.95, 1.2), { sy: 0.85 }); for (let i = 0; i < 2; i++) if (r() < 0.75) mettre("liane", ...mene(g, x - cos(b) * r(1, 6) + r(-1.6, 1.6), y - r(0.2, 1.6), z - sin(b) * r(1, 6) + r(-1.6, 1.6)), r(1.3, 2.3), { sy: r(0.9, 1.35) }); }
+      for (let i = 0; i < (g.s < 1 ? 26 : 46); i++) { const a = r(TAU), d = r(4.8, 13) * g.s, e = r(); const x = g.x + cos(a) * d, z = g.z + sin(a) * d; mettre(e < 0.55 ? "fougere" : e < 0.72 ? "champignons" : e < 0.9 ? "fleurs" : "grandesFleurs", x, null, z, r(0.7, 1.4), { haut: false }); }
       continue;
     }
     // les bouts de la surface qui regardent le ciel, et ceux qui regardent le sol
