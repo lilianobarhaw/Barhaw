@@ -3,11 +3,63 @@
 #   la mâchoire, l'expression) · « os:nom » (dur, tenu par un os)
 import numpy as np, bpy, corps, visage, cheveux, yeux, habits, finitions, chapeaux, armes, tetes, meches, outils3d as o3, accessoires as ac, mh
 from outils3d import n_, Morceau, ruban, tube, tour, bouton, grille, lisser_chemin, trancher, lissage, bords
+from meches2 import CARNET
 R = np.radians; DR = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "drapes") + "/"
 L = lambda a: [[int(i) for i in f if i >= 0] for f in a]
 def charge(n): z = np.load(DR + n); return Morceau(z["V"], L(z["F"]))
 class Bout(dict):
     def __init__(s, mat, teinte, m, accroche="corps", doublure=None, ep=.006, uv=None, lisse=True, poids=None, garde=1.0): super().__init__(mat=mat, teinte=teinte, m=m, accroche=accroche, doublure=doublure, ep=ep, uv=uv, poids=poids, garde=garde)
+def cils(X, genre):
+    """les cils un par un : du bord de la paupière vers la pointe, d'après les petites nappes de la base"""
+    l, rnd = [], np.random.default_rng(4)
+    for c in "lr":
+        q, r, _ = yeux.centre(X, c)
+        for k, (n, long_) in ((2, (58, .74 if genre == "homme" else 1.0)), (1, (34, .55 if genre == "homme" else .75))):
+            I, V, F = corps.extraire(corps.groupe(f"helper-{c}-eyelashes-{k}"), X); d = np.linalg.norm(V - q, axis=1); vois = {}
+            for f in F:
+                for a, b in zip(f, f[1:] + f[:1]): vois.setdefault(a, set()).add(b); vois.setdefault(b, set()).add(a)
+            col = 13 if k == 2 else 12; rang = [int(i) for i in np.argsort(d)[:col]]; cols = [[i] for i in sorted(rang, key=lambda i: V[i, 0])]; pris = set(rang)
+            for _ in range(4):
+                for ch in cols:
+                    s_ = [j for j in vois[ch[-1]] if j not in pris]
+                    if s_: j = max(s_, key=lambda j: (V[j] - V[ch[-1]]) @ (V[ch[-1]] - q)); ch.append(j); pris.add(j)
+            G = np.array([V[ch + [ch[-1]] * (5 - len(ch))] for ch in cols])
+            for u in np.linspace(.02, .98, n): x = u * (col - 1) + rnd.uniform(-.15, .15); x = min(max(0, x), col - 1.001); i = int(x); t = x - i; P = G[i] * (1 - t) + G[i + 1] * t; lg = long_ * rnd.uniform(.75, 1.1); P = np.array([P[0] + (p - P[0]) * lg for p in P]) + np.linspace(0, 1, 5)[:, None] * rnd.uniform(-.0012, .0012, 3); l.append((P, np.tile(o3.n_(P[0] - q), (5, 1)), np.zeros(5), np.zeros(5)))
+    return l
+DENTS_HAUT = [0, -.0118, -.0015] # (la bouche s'ouvre : on voit les dents du haut)
+def dentition(X):
+    """de vraies dents, une par une, le long de l'arcade, et leurs gencives ; à part, la canine en or"""
+    haut, bas, or_ = Morceau(), Morceau(), None; G = []
+    plus = lambda a, b: b if not len(a.V) else a.plus(b)
+    for g, sg, dec, rang in (("helper-upper-teeth", 1, np.array(DENTS_HAUT), [(.0142, .0255), (.0116, .0230), (.0128, .0262), (.0118, .0205), (.0116, .0190), (.0150, .0175), (.0150, .0165)]), ("helper-lower-teeth", -1, np.zeros(3), [(.0092, .0205), (.0100, .0205), (.0116, .0235), (.0112, .0200), (.0114, .0185), (.0150, .0170), (.0150, .0160)])):
+        V = X[np.unique(np.concatenate(corps.groupe(g)))] + dec; a = np.abs(np.arctan2(V[:, 0], V[:, 2] - .19)); r = np.hypot(V[:, 0], V[:, 2] - .19); an = np.linspace(0, np.radians(100), 14); rr = np.array([r[np.abs(a - x) < .16].max() for x in an]); yy = np.array([(V[np.abs(a - x) < .16][:, 1].min() if sg > 0 else V[np.abs(a - x) < .16][:, 1].max()) for x in an])
+        for _ in range(2): rr[1:-1] = (rr[:-2] + 2 * rr[1:-1] + rr[2:]) / 4; yy[1:-1] = (yy[:-2] + 2 * yy[1:-1] + yy[2:]) / 4
+        fin = np.linspace(0, np.radians(100), 200); C = np.stack([np.sin(fin) * np.interp(fin, an, rr), np.interp(fin, an, yy), .19 + np.cos(fin) * np.interp(fin, an, rr)], 1); ab = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; at = lambda s: np.array([np.interp(s, ab, C[:, k]) for k in range(3)])
+        for cote in (1, -1):
+            s0 = .0002
+            for k, (w, h) in enumerate(rang):
+                if s0 + w > ab[-1]: break
+                m = s0 + w / 2; p, q = at(m), at(m + .002); t = n_((q - p) * [1, 0, 1]); o = np.array([t[2], 0, -t[0]]); o = o if o @ (p - [0, 0, .19]) > 0 else -o; gr = []; ca = k == 2; mol = k > 2
+                for v in np.r_[np.linspace(0, 1, 9), 1.02]:
+                    l = []
+                    for u in np.linspace(-1, 1, 9):
+                        lar = (.80 + .20 * np.sin(np.pi * min(1, v * 1.15) * .5)) * (1 - .10 * max(0, v - .75) / .25); coin = (abs(u) ** (1.4 if ca else 3.2)) * (.24 if ca else .10 if not mol else .16) * v ** 3; ep = .0078 * (1 - .62 * u ** 4 - .30 * u * u) * (1 - .55 * v ** 3) * (.75 + .5 * np.sin(np.pi * min(1, .15 + v * .8))); ep = ep - .0060 * (v > 1); l.append(p + t * (u * w * .494 * lar) + np.array([0, sg, 0]) * (h * (1 - min(1, v)) + coin * h) + o * (ep - .0052))
+                    gr.append(l)
+                gr = np.array(gr) * [cote, 1, 1]; md = grille(gr if (cote * sg) > 0 else gr[:, ::-1])
+                if sg > 0: haut = plus(haut, md)
+                else: bas = plus(bas, md)
+                if sg > 0 and cote < 0 and k == 2: c0 = md.V.mean(0) - np.array([0, 0, .006]); or_ = Morceau(c0 + (md.V - c0) * 1.07 + [0, -.0004, .0006], [list(f) for f in md.F])
+                s0 += w
+        # la gencive : un bourrelet qui monte entre les dents
+        S = np.linspace(0, ab[-1] * .97, 60); gg = []
+        for y, e in ((.006, -.006), (.002, .0002), (.000, .0024), (-.0020, .0026), (-.0045, .0012)):
+            l = []
+            for cote in (-1, 1):
+                q = [at(s) for s in (S[::-1] if cote < 0 else S[1:])]
+                for s, p in zip(S[::-1] if cote < 0 else S[1:], q): t = n_((at(s + .002) - at(max(0, s - .001))) * [1, 0, 1]); o = np.array([t[2], 0, -t[0]]); o = o if o @ (p - [0, 0, .19]) > 0 else -o; k = min(len(rang) - 1, int(np.searchsorted(np.cumsum([x[0] for x in rang]), s))); h = rang[k][1]; c_0 = sum(x[0] for x in rang[:k]); f = min(1, abs((s - c_0) / rang[k][0] * 2 - 1)); l.append((p + np.array([0, sg, 0]) * (h * (.90 - .16 * f ** 2.5 * (y < .001)) + y) + o * e) * [cote, 1, 1])
+            gg.append(l)
+        g_ = grille(np.array(gg) if sg < 0 else np.array(gg)[:, ::-1]); G.append(g_)
+    B = lambda te, m, a: (lambda b: (b.__setitem__("ancres", a), b)[1])(Bout("email", te, m, "visage")); return [B("dents", haut, "dents_h"), B("dents", bas, "dents_b"), B("#a4525a", G[0], "dents_h"), B("#a4525a", G[1], "dents_b")], [B("or", or_, "dents_h")]
 def fabriquer():
     X, J, e = visage.corps_de(); A = habits.Atelier(X, J); C = cheveux.Crane(X, corps, yeux); Ma = cheveux.Machoire(C, X, corps); P = {}; z = np.load(DR + "hab.npz"); t = A.taille
     ch = Morceau(z["chV"], L(z["chF"])); pa = Morceau(z["paV"], L(z["paF"])); pl = charge("pantalon-large-drape.npz"); ma = charge("manteau-drape.npz"); ve = charge("veste-drape.npz"); gi = charge("gilet-drape.npz"); ca = charge("cape-drape.npz")
@@ -22,23 +74,20 @@ def fabriquer():
         P["peau-pied-" + c] = peau(lambda f: (w["pied_" + c][f].mean() + w["mol_" + c][f].mean()) > .10 and c_(f)[1] < .60)
     for n, g, te in (("dents", ("helper-upper-teeth", "helper-lower-teeth"), "dents"), ("langue", ("helper-tongue",), "langue")):
         fs = [f for q in g for f in corps.groupe(q)]; I, V, F = corps.extraire(fs, X)
-        if n == "dents": haut = np.isin(I, np.unique(np.concatenate(corps.groupe("helper-upper-teeth")))); V[haut] -= [0, .0118, .0015]  # la bouche s'ouvre : on voit les dents du haut
-        else: V -= [0, .020, .012]
-        b = Bout("email" if n == "dents" else "peau", te, Morceau(V, F), "visage"); b["base"] = I; P[n] = [b]
-        if n == "dents":  # la dent en or : une canine du haut, à droite
-            c3 = np.array([V[f].mean(0) for f in F]); k = [f for f, q in zip(F, c3) if haut[f].all() and -.0335 < q[0] < -.0165 and q[2] > .24]; u = np.unique(np.concatenate(k)); r = {int(a): i for i, a in enumerate(u)}; VV = V[u]; o = VV.mean(0) - [0, 0, .02]; d = VV - o; VV = VV + d / np.linalg.norm(d, axis=1)[:, None] * .0011; b2 = Bout("email", "or", Morceau(VV, [[r[int(i)] for i in f] for f in k]), "visage"); b2["base"] = I[u]; P["dentor"] = [b2]
+        if n == "dents": P["dents"], P["dentor"] = dentition(X); continue
+        V -= [0, .024, .014]; b = Bout("peau", te, Morceau(V, F), "visage"); b["base"] = I; P[n] = [b]
     # ---------- les yeux, les cils, les sourcils
     ye = []; cil = {"homme": Morceau(), "femme": Morceau()}
     for c, s in (("l", 1), ("r", -1)):
-        q, r, _ = yeux.centre(X, c); W, FF, An = yeux.boule(q, r * .99, np.array([s * .02, -.01, 1.0]), 24, 18); m = Morceau(W, FF, np.c_[An / np.pi, np.zeros(len(An))]); b = Bout("oeil", "oeil", m, "visage"); b["centre"] = q; b["cote"] = c; ye.append(b)
+        q, r, _ = yeux.centre(X, c); W, FF, An = yeux.boule(q, r * .99, np.array([s * .02, -.01, 1.0]), 24, 18); az = np.tile(2 * np.pi * np.arange(24) / 24, 19); m = Morceau(W, FF, np.c_[An * np.cos(az), An * np.sin(az)]); b = Bout("oeil", "oeil", m, "visage"); b["centre"] = q; b["cote"] = c; ye.append(b)
         _, CV, CF = corps.extraire(corps.groupe(f"helper-{c}-eyelashes-2"), X)
         for g, k, ep in (("homme", .75, .0022), ("femme", 1.12, .0024)): V = q + (CV - q) * (1 + (k - 1) * np.clip((np.linalg.norm(CV - q, axis=1) / r - 1.02) / .35, 0, 1))[:, None]; nn = corps.normales(V, CF); m = Morceau(np.concatenate([V + nn * ep / 2, V - nn * ep / 2]), CF + [[i + len(V) for i in f[::-1]] for f in CF]); cil[g].V = np.concatenate([cil[g].V, m.V]); k0 = len(cil[g].V) - len(m.V); cil[g].F += [[i + k0 for i in f] for f in m.F]
     P["yeux"] = ye
-    for g in cil: P["cils-" + g] = [Bout("mat", "noir", cil[g], "visage")]
+    for g in cil: P["cils-" + g] = [Bout("mat", "noir", cil[g], "visage")]; P["cils-" + g][0]["guides"] = cils(X, g)
     for g in ("fins", "epais", "broussailleux"):
-        l = [tetes.sourcil(C.peau, *yeux.centre(X, c)[:2], s, g) for c, s in (("l", 1), ("r", -1))]; V, F, U = meches.joindre(l); P["sourcils-" + g] = [Bout("cheveux", "cheveux", Morceau(V, F, U), "visage")]
+        CARNET.clear(); l = [tetes.sourcil(C.peau, *yeux.centre(X, c)[:2], s, g) for c, s in (("l", 1), ("r", -1))]; V, F, U = meches.joindre(l); P["sourcils-" + g] = [Bout("cheveux", "cheveux", Morceau(V, F, U), "visage")]; P["sourcils-" + g][0]["guides"] = list(CARNET)
     # ---------- les cheveux et les barbes
-    for n in ("court", "longs", "queue", "tresses", "crete", "chignon", "dreads", "boucles"): V, F, U = cheveux.coiffer(C, n); P["cheveux-" + n] = [Bout("cheveux", "cheveux", Morceau(V, F, U), "tete", poids="cheveux" if n in ("longs", "queue", "tresses", "dreads", "boucles") else None)]
+    for n in ("court", "longs", "queue", "tresses", "crete", "chignon", "dreads", "boucles"): CARNET.clear(); V, F, U = cheveux.coiffer(C, n); P["cheveux-" + n] = [Bout("cheveux", "cheveux", Morceau(V, F, U), "tete", poids="cheveux" if n in ("longs", "queue", "tresses", "dreads", "boucles") else None)]; P["cheveux-" + n][0]["guides"] = list(CARNET)
     pq = C.p(R(112), np.pi, .020)[0]; li = tube([pq + .0165 * np.array([np.cos(a), 0, np.sin(a)]) - [0, .006, .010] for a in np.linspace(0, 2 * np.pi, 21)], .0052, 7, bouts=False); nd = Morceau()
     for s in (1, -1):
         for k, (dx, dy) in enumerate(((.040, .016), (.024, -.070))): b0 = pq + np.array([0, -.006, -.030]); cc = lisser_chemin([b0, b0 + [s * dx * .6, dy * .7 + .006, -.012], b0 + [s * dx, dy, -.004]] + ([b0 + [s * dx * .5, dy * .1 - .004, .002], b0] if k == 0 else []), 14); m = ruban(cc, [0, .2, -1.0], .016, .002); nd = m if not len(nd.V) else nd.plus(m)
@@ -48,7 +97,7 @@ def fabriquer():
         q = np.array([s * .0, 0, 0]); I = np.argsort(P["cheveux-tresses"][0]["m"].V[:, 1] + 9 * (np.sign(P["cheveux-tresses"][0]["m"].V[:, 0]) != s))[:200]; b0 = P["cheveux-tresses"][0]["m"].V[I].mean(0) + [0, .034, 0]; m = tour([(.009, -.006), (.0125, -.004), (.0125, .004), (.009, .006)], 14, centre=b0); li = m if s == 1 else li.plus(m)
     P["cheveux-tresses"].append(Bout("laine", "#7a1f2b", li, "tete", poids="cheveux"))
     b0 = C.p(R(48), np.pi, .058)[0]; d = C.d(R(48), np.pi); P["cheveux-chignon"].append(Bout("bois", "#7b4f2f", tube([b0 + np.array([-.098, .040, 0]) - d * .010, b0 + np.array([.098, -.028, 0]) - d * .010], [.0050, .0042, .0030], 8, n=8), "tete"))
-    for n in ("bouc", "collier", "longue", "tressee", "moustache"): V, F, U = cheveux.barbe(C, Ma, n); P["barbe-" + n] = [Bout("cheveux", "cheveux", Morceau(V, F, U), "visage", poids="barbe" if n in ("longue", "tressee") else None)]
+    for n in ("bouc", "collier", "longue", "tressee", "moustache"): CARNET.clear(); V, F, U = cheveux.barbe(C, Ma, n); P["barbe-" + n] = [Bout("cheveux", "cheveux", Morceau(V, F, U), "visage", poids="barbe" if n in ("longue", "tressee") else None)]; P["barbe-" + n][0]["guides"] = list(CARNET)
     I = P["barbe-tressee"][0]["m"].V; b0 = I[np.argsort(I[:, 1])[:160]].mean(0) + [0, .030, 0]; P["barbe-tressee"].append(Bout("metal", "laiton", tour([(.010, -.008), (.0145, -.006), (.0150, 0), (.0145, .006), (.010, .008)], 16, centre=b0), "visage", poids="barbe"))
     # ---------- les chapeaux
     T = chapeaux.tous(C, (np.concatenate([A.CV, ma.V]), A.CF + [[i + len(A.CV) for i in f] for f in ma.F])); F_ = lambda q: dict(coiffe=("feutre", "chapeau"), feutre=("feutre", "chapeau"), bord=("feutre", "chapeau"), tissu=("lin", "chapeau"), bande=("lin", "chapeauFonce"), pans=("lin", "chapeau"), tricot=("tricot", "chapeau"), revers=("tricot", "chapeauFonce"), laine=("laine", "chapeau"), fourrure=("fourrure", "#f4f1ea"), drap=("laine", "chapeau"), pelerine=("laine", "chapeau"), galon=("galon", "or"), lisere=("galon", "or"), ourlet=("galon", "or"), tour=("laine", "ruban"), cocarde=("laine", "cocarde"), bouton=("metal", "laiton"), boucle=("metal", "laiton"), agrafe=("metal", "laiton"))[q]

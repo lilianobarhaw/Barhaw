@@ -135,5 +135,8 @@ export function pirateAuHasard(graine = Math.random()) {
   choix.jambeBois = r() < 0.1;
   choix.crochet = r() < 0.1;
   choix.compagnon = null;
+  // (une pirate sans barbe ; et surtout des cheveux naturels)
+  if (choix.genre === "femme") choix.barbe = "aucune";
+  if (PALETTES.cheveux.indexOf(choix.cheveux) > 5 && r() < 0.75) choix.cheveux = PALETTES.cheveux[Math.floor(r() * 6)];
   return choix;
 }

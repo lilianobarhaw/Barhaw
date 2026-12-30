@@ -59,6 +59,6 @@ export class Pantin {
     met("pelvis", B); met("spine_01", melQ(B, T, 0.35)); met("spine_02", melQ(B, T, 0.7)); met("spine_03", T); const te = suit(T, 2, CRANE); met("neck_01", melQ(T, te, 0.5)); met("head", te);
     for (const [c, e, k, h] of [["l", 3, 4, 5], ["r", 6, 7, 8]]) { const a = suit(T, e, k), b = suit(a, k, h); met(`clavicle_${c}`, T); met(`upperarm_${c}`, a); met(`lowerarm_${c}`, b); } for (const [c, h, g, f, o] of [["l", 9, 10, 11, 15], ["r", 12, 13, 14, 16]]) { const a = suit(B, h, g), b = suit(a, g, f), d = suit(b, f, o); met(`thigh_${c}`, a); met(`calf_${c}`, b); met(`foot_${c}`, d); }
     const Q = this.Qt ||= Array.from({ length: sq.n }, () => [0, 0, 0, 1]); for (const i of ordre) { const p = parents[i], d = D.get(i), o = 4 * i, anim = [q[o], q[o + 1], q[o + 2], q[o + 3]]; let loc = anim; if (d) { const g = mulQ(d, [Q0[o], Q0[o + 1], Q0[o + 2], Q0[o + 3]]); loc = p < 0 ? g : mulQ(invQ(Q[p]), g); if (w < 1) loc = melQ(anim, loc, w); loc = normQ(loc); for (let c = 0; c < 4; c++) q[o + c] = loc[c]; } Q[i] = p < 0 ? loc : mulQ(Q[p], loc); }
-    const j = J[ix.pelvis]; for (let c = 0; c < 3; c++) sq.racine[c] += (P[0][c] - j[c] - sq.racine[c]) * w; sq.sol = (sq.sol ?? 1) * (1 - w); sq.saut *= 1 - w; if (w > 0.4) sq.pieds = null; sq.calculer();
+    const j = J[ix.pelvis]; for (let c = 0; c < 3; c++) sq.racine[c] += (P[0][c] - j[c] - sq.racine[c]) * w; sq.sol = (sq.sol ?? 1) * (1 - w); sq.saut *= 1 - w; sq.baisse *= 1 - w; if (w > 0.4) sq.pieds = null; sq.calculer();
   }
 }

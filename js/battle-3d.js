@@ -1117,7 +1117,7 @@ vec3 brLumieres() {
       q.x = g.x; q.z = g.z;
       if (dt > 0) { const v = d / dt / (FIG_K * p.echelle); q.v += ((v > 60 ? 0 : v) - q.v) * Math.min(1, dt * 9); if (d > 1e-3) q.cap = Math.atan2(dx, dz); }
       const court = debout && !reduit && q.v > 0.3;
-      u.allure(court ? Math.min(4.4, q.v) : 0);
+      u.allure(court ? Math.min(7.6, q.v * 1.7) : 0); // (en mètres par seconde)
       // où il regarde : devant lui ; en duel, l'autre (un peu de trois quarts) ; sinon la caméra
       const camera_ = Math.atan2(camera.position.x - g.x, camera.position.z - g.z), duel = combat && (combat.a === p ? combat.b : combat.b === p ? combat.a : null);
       if (debout || p.cap === undefined) {
