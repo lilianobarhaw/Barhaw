@@ -9,6 +9,8 @@ export class Chemins {
   constructor(monde) {
     const n = this.n = GRILLE.n, L = this.L = GRILLE.L, c = this.c = L / n, X0 = this.X0 = GRILLE.x - L / 2, Z0 = this.Z0 = GRILLE.z - L / 2, h = this.h = new Float32Array(n * n), k = this.k = new Float32Array(n * n); this.monde = monde;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = monde.carte.hauteur((i + 0.5) * c + X0, (j + 0.5) * c + Z0); k.fill(1); for (const b of monde.blocs) if (!b.fantome && b.y + b.e[1] > monde.carte.hauteur(b.x, b.z) + 0.9 && b.y - b.e[1] < monde.carte.hauteur(b.x, b.z) + 1.6) { const p = this.case(b.x, b.z); if (p >= 0) k[p] = 5; }
+    // les rochers : on les contourne, sauf s'ils sont bas (une marche)
+    if (monde.pierre) { const vu = new Uint8Array(n * n), bas = { x: 0, y: -1, z: 0 }; for (const q of monde.pierre.R) if (!q.geant) for (let j = Math.max(0, Math.floor((q.lo[2] - Z0) / c)); j <= Math.min(n - 1, Math.floor((q.hi[2] - Z0) / c)); j++) for (let i = Math.max(0, Math.floor((q.lo[0] - X0) / c)); i <= Math.min(n - 1, Math.floor((q.hi[0] - X0) / c)); i++) { const p = j * n + i; if (vu[p]) continue; vu[p] = 1; const x = (i + 0.5) * c + X0, z = (j + 0.5) * c + Z0, y = h[p] + 9, t = monde.pierre.rayon({ x, y, z }, bas, 9, { geants: false }), haut = t ? 9 - t.t : 0; if (haut > 1.3) k[p] = Math.max(k[p], 6); else if (haut > 0.6) k[p] = Math.max(k[p], 2); } }
     this.g = new Float32Array(n * n); this.p = new Int32Array(n * n); this.v = new Int32Array(n * n); this.t = 0;
   }
   case(x, z) { const i = Math.floor((x - this.X0) / this.c), j = Math.floor((z - this.Z0) / this.c); return i < 0 || j < 0 || i >= this.n || j >= this.n ? -1 : j * this.n + i; }
@@ -46,7 +48,7 @@ export class Cerveau {
   // dans sa barque : il rame vers une plage de son côté, et il contourne ce qui dépasse de l'eau
   ramer(dt) {
     const { jeu, p, c } = this, A = this.atter ||= jeu.barques.plagePour(p), dx = A.x - p.x, dz = A.z - p.z, d = hyp(dx, dz) || 1, a0 = Math.atan2(dx, dz), H = jeu.carte, L = jeu.niveau; let a = a0; this.ram = (this.ram || 0) + dt;
-    if (d > 24) for (const e of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.8, -1.8]) { const x = Math.sin(a0 + e), z = Math.cos(a0 + e); if ([6, 12, 19].some((r) => H.hauteur(p.x + x * r, p.z + z * r) > L - 0.5)) continue; a = a0 + e; break; }
+    if (d > 24) for (const e of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.8, -1.8]) { const x = Math.sin(a0 + e), z = Math.cos(a0 + e); if ([6, 12, 19].some((r) => H.hauteur(p.x + x * r, p.z + z * r) > L - 0.5 || jeu.ecueils?.some((e) => (p.x + x * r - e.x) ** 2 + (p.z + z * r - e.z) ** 2 < (e.r + 2.2) ** 2))) continue; a = a0 + e; break; }
     c.mx = Math.sin(a); c.mz = Math.cos(a); p.vise = p.barque.cap; p.haut = 0; if (this.ram > 40 && Math.random() < dt) c.saut = true; return c;
   }
   decider() {
@@ -57,7 +59,7 @@ export class Cerveau {
     // le volcan crache : on s'écarte du cratère, tant que la mer le permet
     if (jeu.lave?.fureur > 0 && jeu.niveau < 30) { const V = jeu.carte.refuge, dx = p.x - V.x, dz = p.z - V.z, d = hyp(dx, dz) || 1; if (d < 40) { this.presse = true; this.vers(V.x + dx / d * 56, V.z + dz / d * 56, true); return; } }
     if (sol < menace || jeu.niveau > sol - 0.5) { this.presse = true; const h = this.haut(); if (!this.but || jeu.carte.hauteur(this.but.x, this.but.z) < menace) this.vers(h.x, h.z); else if (!this.chemin) this.vers(this.but.x, this.but.z, true); return; }
-    if (!p.fruit) { let f = null, fd = 1e9; for (const x of jeu.fruits) { if (x.pris || x.y < jeu.niveau || this.evite.get(x) > jeu.t) continue; const d = hyp(x.x - p.x, x.z - p.z) + Math.abs(x.y - p.y) * 1.5; if (d < fd) { fd = d; f = x; } } if (f && fd < 90 && (!this.voit || fd < 24 || this.dist > 20)) { if (this.voit && this.dist < 14) { /* il se défend d'abord */ } else { this.presse = fd < 30; this.vise_ = f; this.vers(f.x, f.z); return; } } }
+    if (!p.fruit) { let f = null, fd = 1e9; for (const x of jeu.fruits) { if (x.pris || x.bord || x.y < jeu.niveau || this.evite.get(x) > jeu.t) continue; const d = hyp(x.x - p.x, x.z - p.z) + Math.abs(x.y - p.y) * 1.5; if (d < fd) { fd = d; f = x; } } if (f && fd < 90 && (!this.voit || fd < 24 || this.dist > 20)) { if (this.voit && this.dist < 14) { /* il se défend d'abord */ } else { this.presse = fd < 30; this.vise_ = f; this.vers(f.x, f.z); return; } } }
     if (this.voit) return; if (m && ms < 46) { this.vers(m.x + al(-3, 3), m.z + al(-3, 3)); return; } if (!this.chemin) { this.patience = 0; const k = al(0, 6.283), h = Math.max(jeu.niveau + 3, 4), V = jeu.carte.refuge, u = borne(jeu.niveau / (GRANDE ? 34 : 20)); for (let i = 0; i < 8; i++) { const R = GRANDE ? mix(165, 23, borne(jeu.niveau / 40)) : mix(95, 14, borne(jeu.niveau / 30)), cx = V ? mix(CENTRE[0], V.x, u) : S.x * u, cz = V ? mix(CENTRE[1], V.z, u) : S.z * u, x = cx + Math.cos(k + i) * R * al(0.3, 1), z = cz + Math.sin(k + i) * R * al(0.3, 1); if (auCratere(x, z)) continue; if (jeu.carte.hauteur(x, z) > h) { this.vers(x, z); break; } } }
   }
   viser(dt, e, d) {

@@ -3,6 +3,7 @@
 // sert de jour comme de nuit : la nuit, elle est éclairée par la lune et par chaque lanterne du modèle (la lueur de toutes les
 // lanternes est calculée une fois par sommet, au chargement : rien à recalculer ensuite).
 import * as THREE from "./three-r170.module.min.js";
+import { aller } from "./aller.js";
 
 const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const MAXI = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
@@ -15,8 +16,7 @@ async function telecharger(url) {
       if (r.ok && r.body) return await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     } catch { /* le .glb tel quel */ }
   }
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url} : ${r.status}`);
+  const r = await aller(url);
   return r.arrayBuffer();
 }
 // le chemin inverse de outils/blender/compresser_glb.py
@@ -67,8 +67,7 @@ function accesseur(g, bin, i, brut = false) {
 // avant sa version 17, Safari lit mal les images avec createImageBitmap (three.js l'évite aussi) : on passe par une image classique
 const VIEUX_SAFARI = (() => { const a = navigator.userAgent, m = /OS (\d+)_\d+.*like Mac OS X/.exec(a) || (/Safari\//.test(a) && !/Chrome|Chromium|Android/.test(a) ? /Version\/(\d+)/.exec(a) : null); return Boolean(m) && Number(m[1]) < 17; })();
 export async function lireImage(url, { lisse = true, anisotropie = 4, srgb = true } = {}) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url} : ${r.status}`);
+  const r = await aller(url);
   const blob = new Blob([await r.arrayBuffer()], { type: r.headers.get("content-type") || "image/webp" });
   let image;
   if (typeof createImageBitmap === "function" && !VIEUX_SAFARI) image = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });

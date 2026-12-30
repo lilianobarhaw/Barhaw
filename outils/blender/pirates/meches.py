@@ -19,6 +19,7 @@ def meche(pts, large, epais, haut, n=12, m=8, pointe=.12, racine=.7, creux=.35, 
     c = lisser_chemin(pts, n); T = np.gradient(c, axis=0); T /= np.maximum(1e-9, np.linalg.norm(T, axis=1))[:, None]; H = np.broadcast_to(np.asarray(haut, float), c.shape).copy()
     H -= (H * T).sum(1)[:, None] * T; H /= np.maximum(1e-9, np.linalg.norm(H, axis=1))[:, None]; B = np.cross(T, H); u = np.linspace(0, 1, n)
     k = np.where(u < .35, racine + (1 - racine) * np.sin(u / .35 * np.pi / 2), 1 - (1 - pointe) * ((u - .35) / .65) ** 1.7)
+    import meches2; meches2.CARNET.append((c.copy(), H.copy(), large * np.nan_to_num(k), epais * np.nan_to_num(k)))
     V, F, UV = [], [], []
     for i in range(n):
         for j in range(m):

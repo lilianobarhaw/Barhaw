@@ -1,5 +1,5 @@
 // L'ÎLE : les petits outils du rendu. Une « passe » dessine un calcul sur toute une image (la carte graphique fait le travail).
-import * as THREE from "../three-r170.module.min.js";
+import * as THREE from "../three-r170.module.min.js"; import { aller } from "../aller.js";
 export { THREE };
 
 const tri = new THREE.BufferGeometry();
@@ -24,7 +24,7 @@ export class Double {
 }
 // une toile à peindre, un dessin à y poser, les lettres du titre : les mêmes gestes dans la page et dans le fil à part (nuit-fil.js)
 export const toile = (l, h) => (typeof OffscreenCanvas === "function" ? new OffscreenCanvas(l, h) : Object.assign(document.createElement("canvas"), { width: l, height: h }));
-export const dessin = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob()); };
+export const dessin = async (url) => { return createImageBitmap(await (await aller(url)).blob()); };
 export const lettresDuTitre = async () => { if (typeof document !== "undefined") return document.fonts?.load("92px Sancreek"); const f = new FontFace("Sancreek", "url(/polices/v1/sancreek-400-latin.woff2)"); await f.load(); self.fonts.add(f); };
 export const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 export const borne = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));

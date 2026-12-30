@@ -6,7 +6,7 @@ import { Combattant } from "./combat.js"; import { pirateAuHasard } from "../pir
 
 const PI = Math.PI, al = (a, b) => a + Math.random() * (b - a);
 // ================================================================ l'heure : où est l'astre, ce qu'il donne, et ce qui brille
-const BASE = { haut: 0.5, azim: 0.8, nuages: -0.2, amb: 1, vent: 5, brume: 0.0014, expo: 0.27, ciel: [1.25, 1.75, 2.4], astre: [1, 1, 1], etoiles: 0, lune: 0, tourne: 0, nuit: 0, halo: 0.045, lampes: 0, lueur: 1, phare: 0, orage: 0.06, eau: 1, clair: 1, eclair: 0.09, neon: 8, ampoule: 22, mur: 1, volantes: 0 };
+const BASE = { nerf: 0, haut: 0.5, azim: 0.8, nuages: -0.2, amb: 1, vent: 5, brume: 0.0014, expo: 0.27, ciel: [1.25, 1.75, 2.4], astre: [1, 1, 1], etoiles: 0, lune: 0, tourne: 0, nuit: 0, halo: 0.045, lampes: 0, lueur: 1, phare: 0, orage: 0.06, eau: 1, clair: 1, eclair: 0.09, neon: 8, ampoule: 22, mur: 1, volantes: 0 };
 const h = (o) => ({ ...BASE, ...o });
 const COUCHER = h({ haut: 0.085, azim: PI + 0.42, nuages: -0.03, amb: 1.15, vent: 5, expo: 0.25, ciel: [0.62, 0.55, 0.80], lampes: 0.6, lueur: 0.7 });
 const CREPUSCULE = h({ haut: -0.028, azim: PI + 0.55, nuages: -0.10, amb: 6.5, vent: 3.5, brume: 0.0018, expo: 0.195, ciel: [0.18, 0.19, 0.34], astre: [0.75, 1.0, 2.1], etoiles: 0.4, tourne: 0.2, nuit: 0.3, halo: 0.07, lampes: 1, lueur: 0.26, phare: 0.24, neon: 7, ampoule: 16, mur: 0.8 });

@@ -5367,6 +5367,10 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
   position: relative; overflow: hidden; aspect-ratio: 4 / 5; min-height: 380px;
   background: radial-gradient(120% 80% at 50% 20%, #3a1c40 0%, #241029 55%, #170a16 100%);
 }
+.pir-vue::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(110% 95% at 50% 45%, transparent 55%, rgba(16, 5, 16, 0.55) 100%); }
+.pir-vue:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border: 0; border-radius: 0; transform: none; }
+.pir-vue > button, .pir-gestes, .pir-aide { z-index: 1; }
+.pir-grand { position: absolute; left: 12px; bottom: 12px; padding: 6px 11px 7px; }
 .pir-toile { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
 .pir-toile:active { cursor: grabbing; }
 .pir-sans3d { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--brume); }
@@ -5428,6 +5432,7 @@ button.frt-case:hover, button.frt-case:focus-visible { transform: translateY(-3p
 .pir-etat.erreur { color: #ffb0b8; }
 .pir-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
 @media (min-width: 901px) { .pir-vue { position: sticky; top: calc(var(--entete) + 80px); } }
+@media (max-width: 620px) { .pir-mot { display: none; } .pir-gestes { flex-wrap: nowrap; gap: 6px; } .pir-geste { min-width: 42px; padding: 7px 8px 8px; text-align: center; } }
 @media (max-width: 900px) {
   .pir { grid-template-columns: 1fr; }
   .pir-vue { position: sticky; top: calc(var(--entete) + 66px); z-index: 3; aspect-ratio: auto; min-height: 230px; height: min(40vh, 350px); width: 100%; } /* (on le voit changer pendant qu'on choisit) */

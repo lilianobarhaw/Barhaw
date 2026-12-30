@@ -1117,7 +1117,7 @@ vec3 brLumieres() {
       q.x = g.x; q.z = g.z;
       if (dt > 0) { const v = d / dt / (FIG_K * p.echelle); q.v += ((v > 60 ? 0 : v) - q.v) * Math.min(1, dt * 9); if (d > 1e-3) q.cap = Math.atan2(dx, dz); }
       const court = debout && !reduit && q.v > 0.3;
-      u.allure(court ? Math.min(4.4, q.v) : 0);
+      u.allure(court ? Math.min(7.6, q.v * 1.7) : 0); // (en mètres par seconde)
       // où il regarde : devant lui ; en duel, l'autre (un peu de trois quarts) ; sinon la caméra
       const camera_ = Math.atan2(camera.position.x - g.x, camera.position.z - g.z), duel = combat && (combat.a === p ? combat.b : combat.b === p ? combat.a : null);
       if (debout || p.cap === undefined) {
@@ -5222,9 +5222,9 @@ float brBruit(vec3 p) {
     const cible = (samples = 0) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });
     const P = { scene: cible(4), l1: cible(), l1b: cible(), l2: cible(), l2b: cible(), taille: new THREE.Vector2(-1, -1) };
     P.reduire = passe(`uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uSeuil; varying vec2 vUv;
+      vec3 lire(vec2 u) { vec3 c = texture2D(tSrc, u).rgb; return all(lessThan(c, vec3(6.0e4))) ? c : vec3(0.0); } // (un point « fou » resterait un point : il ne s'étale pas en carré noir)
       void main() {
-        vec3 c = (texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb
-          + texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb) * 0.25;
+        vec3 c = (lire(vUv + uTexel * vec2(-1.0, -1.0)) + lire(vUv + uTexel * vec2(1.0, -1.0)) + lire(vUv + uTexel * vec2(-1.0, 1.0)) + lire(vUv + uTexel * vec2(1.0, 1.0))) * 0.25;
         float m = max(c.r, max(c.g, c.b));
         gl_FragColor = vec4(c * smoothstep(uSeuil, uSeuil + 0.8, m), 1.0);
       }`, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uSeuil: { value: 1.1 } });

@@ -1,8 +1,8 @@
 // LE SOL DE L'ÎLE : sable, herbe, terre, roche, galets et feuilles mortes, mélangés selon la pente, l'eau et les sentiers.
-import { THREE, GRAIN } from "./outils.js"; import { VOLCAN, uBraise } from "./volcan.js"; import { GRANDE } from "./etendue.js";
+import { THREE, GRAIN } from "./outils.js"; import { aller } from "../aller.js"; import { VOLCAN, uBraise } from "./volcan.js"; import { GRANDE } from "./etendue.js";
 
 const MATIERES = ["sable", "herbe", "terre", "roche", "galets", "sousbois", "ecorce", "planches", "pierre", "enduit", "tuiles", "chaume", "paves"], LARGEUR = [2.0, 1.6, 2.0, 3.4, 1.6, 1.8];
-export async function lireImage(url) { const r = await fetch(url); if (!r.ok) throw new Error(url); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }), c = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(b.width, b.height) : Object.assign(document.createElement("canvas"), { width: b.width, height: b.height }), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, b.width, b.height); b.close?.(); return d; }
+export async function lireImage(url) { const b = await createImageBitmap(await (await aller(url)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }), c = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(b.width, b.height) : Object.assign(document.createElement("canvas"), { width: b.width, height: b.height }), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, b.width, b.height); b.close?.(); return d; }
 // toutes les matières dans deux piles d'images : la couleur (et la rugosité), le relief (et les creux)
 export async function chargerMatieres(noms, { dossier = "modeles/ile/mat/", cote = 1024, aniso = 8, progres = () => {} } = {}) {
   const n = noms.length, C = new Uint8Array(cote * cote * 4 * n), R = new Uint8Array(cote * cote * 4 * n); let fait = 0;
