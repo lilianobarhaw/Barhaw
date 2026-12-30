@@ -138,11 +138,26 @@ def fabriquer():
         for s in (1, -1): a, b = np.array([s * x, y, .3]), np.array([-s * (x + .0105), y + .024, .3]); pts = []; [pts.append((lambda h: h[0] + h[1] * .0045 if h else None)(nk.rayon(a + (b - a) * u, [0, 0, -1.0]) or o3.Surface(A.CV, A.CF).rayon(a + (b - a) * u, [0, 0, -1.0]))) for u in np.linspace(0, 1, 7)]; q = np.array(pts); q[1:-1, 2] = np.maximum(q[1:-1, 2], np.linspace(q[0, 2], q[-1, 2], 7)[1:-1] - .001); m = tube(q, .0026, 5, n=12); lac = m if not len(lac.V) else lac.plus(m)
     for s in (1, -1): b0 = np.array([s * .012, 1.352, nk.rayon([s * .012, 1.345, .5], [0, 0, -1.0])[0][2] + .005]); m = tube([b0, b0 + [s * .010, -.030, .006], b0 + [s * .016, -.075, .004]], .0026, 5, n=10); lac.plus(m)
     P["haut-chemise"] = [Bout("lin", "chemise", manches(chv, True), garde=.30), Bout("lin", "chemise", colc, doublure="chemise", ep=.003), Bout("cuir", "#6b4529", lac)]; P["haut-chemise-r"] = [Bout("lin", "chemise", manches(chv, False), garde=.30), P["haut-chemise"][1], P["haut-chemise"][2]]
-    ras = trancher(ch, [((0, 1.505, 0), (0, 1, -.10))], lambda q: True); Dm = n_((base - [0, 0, .03]) * [1, 0, 1]); enc = tube(np.concatenate([base, base[:0]]), .0075, 8, n=60)
-    nk2 = o3.Surface(ch.V, ch.F); an2 = np.linspace(0, 2 * np.pi, 49); bs = []
-    for a in an2: d = np.array([np.sin(a), 0, np.cos(a)]); y = 1.492 - .034 * max(0, np.cos(a)); h = nk2.rayon(np.array([0, y, .03]) + d * .22, -d); bs.append(np.array([0, y, .03]) + d * min(.12, ((h[0] - [0, y, .03]) @ d) if h else .085))
-    bs = np.array(bs); bs[-1] = bs[0]; enc = ruban(bs, n_((bs - [0, 0, .03]) * [1, .3, 1]), .024, .006, ferme=True, bombe=.3)
-    P["haut-mariniere"] = [Bout("rayures", "chemise", manches(ch, True), garde=.30), Bout("tricot", "chemise", enc)]; P["haut-mariniere-r"] = [Bout("rayures", "chemise", manches(ch, False), garde=.30), P["haut-mariniere"][1]]
+    # la marinière : on referme l'échancrure de la chemise, on coupe une encolure ronde, bien nette, et on y coud une bande de tricot
+    def fermer(m):
+        l = next(l for l in o3.bords(m.F) if m.V[l][:, 1].mean() > 1.40 and np.abs(m.V[l][:, 0]).max() < .25); n = len(l) - 1; Q = m.V[l[:-1]]; i0 = int(np.argmin(np.abs(Q[:, 0]) + 1e3 * (Q[:, 2] < 0) + 10 * np.abs(Q[:, 1] - 1.4))); ch_ = [l[(i0 + k) % n] for k in range(-14, 15)]
+        if m.V[ch_[0]][0] > 0: ch_ = ch_[::-1]
+        G_, B_, D_ = ch_[:11], ch_[10:19], ch_[18:][::-1]; u = np.linspace(0, 1, 9)[:, None]; v = np.linspace(0, 1, 11)[:, None]; g, d, b = m.V[G_], m.V[D_], m.V[B_]; h = g[0] * (1 - u) + d[0] * u + np.sin(np.pi * u) * [0, -.003, .006]; idx = np.zeros((11, 9), int); N = [];
+        for i in range(11):
+            for j in range(9):
+                if j == 0: idx[i, j] = G_[i]; continue
+                if j == 8: idx[i, j] = D_[i]; continue
+                if i == 10: idx[i, j] = B_[j]; continue
+                p, q = v[i], u[j]; N.append((1 - p) * h[j] + p * b[j] + (1 - q) * g[i] + q * d[i] - ((1 - p) * (1 - q) * g[0] + (1 - p) * q * d[0] + p * (1 - q) * g[10] + p * q * d[10])); idx[i, j] = len(m.V) + len(N) - 1
+        V = np.concatenate([m.V, N]); F = [[int(idx[i, j]), int(idx[i + 1, j]), int(idx[i + 1, j + 1]), int(idx[i, j + 1])] for i in range(10) for j in range(8)]; f = F[4]; s = 1 if np.cross(V[f[1]] - V[f[0]], V[f[3]] - V[f[0]])[2] > 0 else -1
+        r = Morceau(V, m.F + (F if s > 0 else [x[::-1] for x in F])); w = np.zeros(len(V)); w[len(m.V):] = 1; w[ch_] = .8; return o3.lissage(r, w, 8)
+    pk = .622; hk = 1.5413; mar = trancher(fermer(ch), [((0, hk - pk * .150, .150), n_(np.array([0, 1, pk])))], lambda q: q[1] + pk * q[2] < hk or abs(q[0]) > .25)
+    bs = mar.V[next(l for l in o3.bords(mar.F) if mar.V[l][:, 1].mean() > 1.40 and np.abs(mar.V[l][:, 0]).max() < .25)]; lo = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(bs, axis=0), axis=1))]); x = np.linspace(0, lo[-1], 65); bs = np.stack([np.interp(x, lo, bs[:, c]) for c in range(3)], 1)[:-1]
+    for _ in range(4): bs = (np.roll(bs, 1, 0) + 2 * bs + np.roll(bs, -1, 0)) / 4
+    nm = o3.Surface(mar.V, mar.F); nr = np.array([(lambda q: q[1] if q[1] @ (p - [0, 1.32, .02]) > 0 else -q[1])(nm.pres(p)) for p in bs])
+    for _ in range(6): nr = n_((np.roll(nr, 1, 0) + 2 * nr + np.roll(nr, -1, 0)) / 4)
+    bs = bs + nr * .0012; bs, nr = np.concatenate([bs, bs[:1]]), np.concatenate([nr, nr[:1]]); enc = ruban(bs, nr, .021, .0052, ferme=True, bombe=.3)
+    P["haut-mariniere"] = [Bout("rayures", "chemise", manches(mar, True), garde=.30), Bout("tricot", "rayure", enc)]; P["haut-mariniere-r"] = [Bout("rayures", "chemise", manches(mar, False), garde=.30), P["haut-mariniere"][1]]
     for c, m in man_l: P["manchette-" + c] = [Bout("lin", "chemise", m, doublure="chemise", ep=.003)]
     for c, m in man_r: P["retrousse-" + c] = [Bout("lin", "chemise", m)]
     # ---------- la ceinture et l'écharpe (par-dessus chemise et pantalon)

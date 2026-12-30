@@ -95,6 +95,11 @@ def trancher(m, plans, garder):
     for co, no in plans: bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=list(map(float, co)), plane_no=list(map(float, no)), dist=1e-5)
     b.faces.ensure_lookup_table(); x = [f for f in b.faces if not garder(np.array(f.calc_center_median()))]; bmesh.ops.delete(b, geom=x, context="FACES"); b.verts.ensure_lookup_table(); b.verts.index_update()
     r = Morceau(np.array([v.co[:] for v in b.verts]), [[v.index for v in f.verts] for f in b.faces]); b.free(); bpy.data.meshes.remove(me); return r
+def adoucir(m, v, tours=20):
+    """une valeur par sommet, lissée de proche en proche (les rayures ne suivent plus chaque petit pli)"""
+    a = np.array([(x, y) for f in m.F for x, y in zip(f, f[1:] + f[:1])]); a = np.concatenate([a, a[:, ::-1]]); n = len(m.V); d = np.maximum(1, np.bincount(a[:, 0], minlength=n)); v = np.asarray(v, float)
+    for _ in range(tours): v = v * .5 + np.bincount(a[:, 0], v[a[:, 1]], minlength=n) / d * .5
+    return v
 def lissage(m, poids, tours=10, k=.5):
     """un lissage local : chaque sommet va vers la moyenne de ses voisins, selon son poids"""
     a = np.array([(x, y) for f in m.F for x, y in zip(f, f[1:] + f[:1])]); a = np.concatenate([a, a[:, ::-1]]); n = len(m.V); d = np.maximum(1, np.bincount(a[:, 0], minlength=n)); w = np.clip(poids, 0, 1)[:, None] * k; bd = np.zeros(n, bool)

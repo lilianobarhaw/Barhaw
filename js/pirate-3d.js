@@ -158,7 +158,7 @@ const POIL = /* glsl */`
     if (gCouche == ${BRIN}.0) { float forme = clamp(dot(N, l.direction) * 0.60 + 0.40, 0.0, 1.0); r.directSpecular += l.color * poil(m.diffuseColor, m.roughness, l.direction, V, gTan, 0.55 * gOcc) * mix(0.18, 1.0, forme) * gOcc * 1.25; return; }
     if (gCouche == 9.0 || gCouche == ${VISAGE}.0) { // la peau : le rouge voyage plus loin que le bleu, l'ombre y est douce et chaude ; deux reflets, un large et un fin
       float nl = dot(N, l.direction), ng = dot(gDouce, l.direction); vec3 w = vec3(0.23, 0.11, 0.07), d = clamp((vec3(mix(nl, ng, 0.85), mix(nl, ng, 0.45), mix(nl, ng, 0.20)) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0); r.directDiffuse += l.color * d * BRDF_Lambert(m.diffuseColor);
-      PhysicalMaterial f = m; f.roughness = max(0.20, m.roughness * 0.60); vec3 Nr = normalize(mix(gDouce, N, 0.55)); r.directSpecular += l.color * clamp(dot(Nr, l.direction), 0.0, 1.0) * gOcc * (0.62 * BRDF_GGX(l.direction, V, Nr, m) + 0.11 * BRDF_GGX(l.direction, V, Nr, f)); r.directDiffuse += l.color * m.diffuseColor * vec3(0.70, 0.14, 0.06) * pow(clamp(dot(V, -normalize(l.direction + N * 0.5)), 0.0, 1.0), 4.0) * gMince; return; }
+      PhysicalMaterial f = m; f.roughness = max(0.20, m.roughness * 0.60); vec3 Nr = normalize(mix(gDouce, N, 0.55)); r.directSpecular += l.color * clamp(dot(Nr, l.direction), 0.0, 1.0) * gOcc * (0.62 * BRDF_GGX(l.direction, V, Nr, m) + 0.11 * BRDF_GGX(l.direction, V, Nr, f)); r.directDiffuse += l.color * m.diffuseColor * vec3(0.40, 0.115, 0.06) * pow(clamp(dot(V, -normalize(l.direction + N * 0.5)), 0.0, 1.0), 4.0) * gMince; return; }
     RE_Direct_Physical(l, P, N, V, Nc, m, r);
     if (gCouche < 5.0 && gCouche != 2.0 || gCouche == 11.0) { float nv = clamp(dot(N, V), 0.0, 1.0); r.directDiffuse += l.color * clamp(dot(N, l.direction) * 0.7 + 0.3, 0.0, 1.0) * m.diffuseColor * pow(1.0 - nv, 3.5) * 0.26; } // le duvet du tissu prend la lumière sur les bords
   }
@@ -268,16 +268,16 @@ function pieces(P, B, hd) {
     if (botte !== "pieds") ajoute(`bottes-${botte}-${c}`, botte === "courtes" && P.pantalon !== "court" ? { mince: c, garder: (x, y, z, k) => k !== 1 } : {});
   }
   // la chemise : rentrée dans le pantalon ; sous un manteau, on ne garde que ce qui se voit (moins à dessiner, et rien ne dépasse)
-  const cache = { gilet: 1, court: 2, long: 4 }[manteau] || 0;
-  ajoute(`haut-${P.haut}${coudes ? "-r" : ""}`, { cache, garder: (x, y, z, k) => (k === 0 ? y > 1.005 && !(couvert && Math.abs(x) > 0.2) : k === 1 && P.haut === "chemise" ? !couvert && (!cache || z > 0.075) : !cache || z > 0) });
+  const cache = { gilet: 1, court: 2, long: 4 }[manteau] || 0, capuche = P.chapeau === "capuche", col = (x, y, k) => capuche && (k === 1 || (y > 1.42 && Math.abs(x) < 0.22)); // (sous une capuche fermée, pas de col : rien ne pousse la pèlerine)
+  ajoute(`haut-${P.haut}${coudes ? "-r" : ""}`, { cache, garder: (x, y, z, k) => (col(x, y, k) ? false : k === 0 ? y > 1.005 && !(couvert && Math.abs(x) > 0.2) : k === 1 && P.haut === "chemise" ? !couvert && (!cache || z > 0.075) : !cache || z > 0) });
   ajoute(`pantalon-${P.pantalon}${botte === "hautes" ? "-h" : ""}`, { garder: bois ? (x, y) => x > 0 || y > 0.44 : null });
-  ajoute("ceinture", { cache, serrer: Boolean(cache) }); if (manteau !== "aucun") ajoute(`manteau-${manteau}`);
-  if (P.cape && !P.tissu) ajoute("cape", { large: couvert ? 0.03 : manteau === "gilet" ? 0.012 : 0 }); if (P.bandouliere) ajoute(`bandouliere-${manteau === "aucun" ? 0 : manteau}`);
+  ajoute("ceinture", { cache, serrer: Boolean(cache) }); if (manteau !== "aucun") ajoute(`manteau-${manteau}`, capuche || (P.cape && P.tissu) ? { garder: (x, y, z, k) => !col(x, y, k) && !(P.cape && P.tissu && k && z < 0.01 && y > 1.36 && (y < 1.535 || z < -0.045)) } : {}); // (dans le dos, le bas du col est sous la cape)
+  if (P.cape && !P.tissu) ajoute("cape", { large: couvert ? 0.03 : manteau === "gilet" ? 0.012 : 0.006, col: couvert ? 0.138 : manteau === "gilet" ? 0.105 : 0.088, sousCapuche: P.chapeau === "capuche" }); if (P.bandouliere) ajoute(`bandouliere-${manteau === "aucun" ? 0 : manteau}`);
   if (P.bijoux.includes("collier")) ajoute("collier"); if (P.bijoux.includes("boucle")) ajoute("boucle"); if (P.bijoux.includes("bagues")) { ajoute("bagues-r"); if (!P.crochet) ajoute("bagues-l"); }
   if (P.marques.includes("cicatrice")) ajoute("cicatrice"); if (P.marques.includes("cacheoeil")) ajoute("cacheoeil"); if (P.marques.includes("tatouage") && coudes) ajoute("tatouage");
   if (P.coiffure !== "rase") ajoute(`cheveux-${P.coiffure}`, { coiffe: true, garder: hd && ["queue", "chignon", "tresses"].includes(P.coiffure) ? (x, y, z) => Math.hypot(x, y - 1.717, z - 0.094) > 0.236 : null }); // (près du crâne, les vrais cheveux suffisent)
   if (!["aucune", "3jours"].includes(P.barbe)) ajoute(`barbe-${P.barbe}`, hd && P.barbe === "tressee" ? { garder: (x, y) => y < 1.425 } : {}); // (la tresse seule est pleine)
-  if (P.chapeau !== "sans") { ajoute(`chapeau-${P.chapeau}`, P.chapeau === "capuche" ? { large: couvert ? 0.03 : manteau === "gilet" ? 0.016 : 0.01 } : {}); if (P.plume && ["tricorne", "largebord"].includes(P.chapeau)) ajoute(`plume-${P.chapeau}`); }
+  if (P.chapeau !== "sans") { ajoute(`chapeau-${P.chapeau}`, P.chapeau === "capuche" ? { large: couvert ? 0.03 : manteau === "gilet" ? 0.016 : 0.01, garder: P.cape && P.tissu ? (x, y, z) => z > 0.04 || y > 1.50 : null /* (dans le dos, la cape passe par-dessus la pèlerine) */ } : {}); if (P.plume && ["tricorne", "largebord"].includes(P.chapeau)) ajoute(`plume-${P.chapeau}`); }
   return l;
 }
 // les formes du corps et du visage, et leur part
@@ -524,7 +524,7 @@ function assembler(P, niveau, { brins = 1 } = {}) {
   for (const a of tenues.armes) B.pieces[`arme-${a.nom}`]?.forEach((f) => { const L = f.lod[lod]; lots.push({ p: { nom: `arme-${a.nom}` }, f, L, k: 1, v0: nv, dur: a }); nv += L.nv; ni += L.ni; });
   if (P.crochet) B.pieces.crochet?.forEach((f) => { const L = f.lod[lod]; lots.push({ p: { nom: "crochet" }, f, L, k: 1, v0: nv, dur: tenues.crochet }); nv += L.nv; ni += L.ni; });
   const S = { pos: new Float32Array(nv * 3), nor: new Float32Array(nv * 3), col: new Float32Array(nv * 3), env: new Float32Array(nv * 3), mat: new Float32Array(nv * 4), fil: new Float32Array(nv * 2), si: new Uint8Array(nv * 4), sw: new Uint8Array(nv * 4), idx: new Uint32Array(ni), i0: 0 }, { pos, nor, col, env, mat, fil, si, sw, idx } = S;
-  const BRAS = new Set(B.os.map((o, i) => (/^(upperarm|lowerarm|hand|epaule|bras|coude|avbras)/.test(o) ? i : -1)).filter((i) => i >= 0)), crane = { n: 0, l: [] }; let cale = null; // le haut du crâne avant et après le visage choisi : le chapeau et les cheveux suivent d'un bloc
+  const BRAS = new Set(B.os.map((o, i) => (/^(upperarm|lowerarm|hand|epaule|bras|coude|avbras)/.test(o) ? i : -1)).filter((i) => i >= 0)), crane = { n: 0, l: [] }, champs = {}; let cale = null; // le haut du crâne avant et après le visage choisi : le chapeau et les cheveux suivent d'un bloc
   const head = B.ix.head, chapeau = P.chapeau !== "sans" ? B.pieces[`chapeau-${P.chapeau}`]?.[0]?.coupe : null, cp = V(), HAUT_CRANE = Rp.Y(1.715), teinte = (t) => rgb(t[0] === "#" ? t : coul[t] || "#ff00ff");
   // un point ancré suit la morphologie, le visage, ou d'un bloc la forme du crâne
   const ancrer = (x, y, z, ai, ab, a, b, acc) => {
@@ -542,8 +542,8 @@ function assembler(P, niveau, { brins = 1 } = {}) {
       const M = f.meches, G = B.T, N = M.nv, gp = new Float32Array(N * 3), gh = new Float32Array(N * 3), gw = new Float32Array(N * 2), e = M.ech.map((x) => x / 65535);
       for (let i = 0; i < N; i++) { const a = (M.v + i) * 3, [x, y, z] = ancrer(M.lo[0] + G.gpos[a] * e[0], M.lo[1] + G.gpos[a + 1] * e[1], M.lo[2] + G.gpos[a + 2] * e[2], G.gai, G.gab, a, (M.v + i) * 2, acc); gp[3 * i] = x; gp[3 * i + 1] = y; gp[3 * i + 2] = z; for (let c = 0; c < 3; c++) gh[3 * i + c] = G.gnor[a + c] / 127; gw[2 * i] = (G.guv[(M.v + i) * 2] / 65535) * 0.08; gw[2 * i + 1] = (G.guv[(M.v + i) * 2 + 1] / 65535) * 0.08; }
       const g = { gp, gh, gw, os: head, gi: null, gk: null, cache: null }; if (M.poids !== undefined) { g.gi = G.gij.subarray(M.poids * 4, (M.poids + N) * 4); g.gk = G.giw.subarray(M.poids * 4, (M.poids + N) * 4); }
-      if (p.coiffe) { const l = lots.filter((l) => l.v0 < v0); poserSurEpaules(gp, 0, N, l, false, Rp, S.pos, P.tissu && P.cape ? 0.040 : 0); if (HABILLE.test(p.nom)) { const plus = lot.st?.corde ? 0.007 : 0; sortir(gp, 0, N, l, S.nor, Rp, (P.tissu && P.cape ? 0.032 : 0.016) + plus, { source: S.pos, loin: 0.095 }); nuque(gp, 0, N, l, Rp, (P.tissu && P.cape ? 0.030 : 0.012) + plus, S.pos); } }
-      if (p.coiffe && chapeau) { const l = {}; rentrer(gp, 0, N, chapeau, cale, l, Rp); g.cache = l.jete || l.jete3; if (g.cache) for (let i = 0; i < N; i++) if (g.cache[i]) { gw[2 * i] *= 0.35; gw[2 * i + 1] *= 0.3; } }
+      if (p.coiffe) { const l = lots.filter((l) => l.v0 < v0); poserSurEpaules(gp, 0, N, l, false, Rp, S.pos); if (HABILLE.test(p.nom)) { const plus = lot.st?.corde ? 0.007 : 0; sortir(gp, 0, N, l, S.nor, Rp, 0.016 + plus, { source: S.pos, loin: 0.095 }); nuque(gp, 0, N, l, Rp, 0.012 + plus, S.pos); if (P.tissu && P.cape) g.cache = sousCape(gp, 0, N, Rp); } }
+      if (p.coiffe && chapeau) { const l = {}; rentrer(gp, 0, N, chapeau, cale, l, Rp); const j = l.jete || l.jete3; if (j) for (let i = 0; i < N; i++) if (j[i]) { gw[2 * i] *= 0.35; gw[2 * i + 1] *= 0.3; } if (j && g.cache) for (let i = 0; i < N; i++) g.cache[i] |= j[i]; else g.cache = j || g.cache; }
       const c = p.nom.startsWith("cils") ? [0.012, 0.008, 0.008] : teinte(f.teinte).map((v) => Math.min(1, (p.nom.startsWith("sourcils") ? v * 0.72 : v * 1.02) + 0.003)); lot.i0 = S.i0; if (lot.pousse?.sem.arc) sourciller(S, lot, g, c, graine + v0, lots.find((l) => l.p.nom === "peau-tete").v0, P.genre === "femme"); else if (lot.pousse) planter(S, lot, g, c, graine + v0, lots.find((l) => l.p.nom === "peau-tete").v0); else if (lot.st.corde) corder(S, lot, g, lot.st.corde, c, graine + v0); else pousser(S, lot, g, lot.st, c, graine + v0); lot.ni = S.i0 - lot.i0; continue;
     }
     const m = p.nom === "peau-tete" && hd ? [MATIERES.peau[0], 0, VISAGE, 1] : MATIERES[f.mat] || MATIERES.mat, c = p.nom.startsWith("sourcils") ? teinte("peau").map((v, i) => v * 0.52 + teinte(f.teinte)[i] * 0.48) /* des sourcils pleins, vus de loin : la peau passe entre les poils */ : teinte(f.teinte).map((v) => (f.mat === "cheveux" ? Math.min(1, v * (lot.sous ? 0.42 : 1.2) + 0.002) : v)), ce = f.mat === "rayures" ? rgb(coul.rayure) : f.envers ? teinte(f.envers).map((v) => v * 0.85) : c.map((v) => v * 0.55), e = L.ech.map((x) => x / 65535), lo = L.lo, u = L.uv, oeil = f.mat === "oeil" ? (f.cote === "l" ? 0 : 1) : -1, osOeil = oeil >= 0 ? B.ix[oeil ? "oeil_r" : "oeil_l"] : -1;
@@ -575,14 +575,16 @@ function assembler(P, niveau, { brins = 1 } = {}) {
       const e = (x, y) => x.map((v, k) => (v > 1e-9 ? borne(y[k] / v, 0.85, 1.2) : 1)); cale = { c, d, s: e(u, w), r, f: c.map((v, k) => v + d[k]), sr: e(ur, wr) };
     }
     // la cape passe par-dessus le manteau
+    const depart = p.large && acc === "corps" ? pos.slice(3 * v0, 3 * (v0 + n)) : null;
     if (p.large && acc === "corps") { const y1 = Rp.Y(1.49); for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, x = pos[d], z = pos[d + 2] - 0.02, r = Math.hypot(x, z) || 1, k = p.large * borne((y1 - pos[d + 1]) / 0.09); pos[d] += (x / r) * k; pos[d + 2] += (z / r) * k; } }
-    if (p.large && acc === "corps") { poserSurEpaules(pos, v0, n, lots.filter((l) => l.v0 < v0), true, Rp); if (p.nom === "cape" && f.mat !== "metal") sortir(pos, v0, n, lots.filter((l) => l.v0 < v0), nor, Rp, 0.012, { bas: 1.28, tours: 3, filtre: /^(manteau|haut)/ }); if (p.nom === "cape") autour(pos, v0, n, lots.filter((l) => l.v0 < v0 && /^(manteau|haut|pantalon|ceinture)/.test(l.p.nom)), Rp, S.si, S.sw, BRAS); }
+    if (p.large && acc === "corps") { const avant = lots.filter((l) => l.v0 < v0 && l.p.nom !== p.nom && !(p.nom === "chapeau-capuche" && l.k === 1 && /^(manteau|haut)/.test(l.p.nom))); if (!champs[p.nom]) poserSurEpaules(pos, v0, n, avant, true, Rp); if (!champs[p.nom]) sortir(pos, v0, n, avant, nor, Rp, 0.012, p.nom === "cape" ? { bas: 1.24, tours: 3, loin: 0.085, filtre: /^(manteau|haut)/ } : { bas: 1.20, haut: 1.43, tours: 2, loin: 0.06, filtre: /^(manteau|haut|cape)/ }); champs[p.nom] = entrainer(pos, v0, n, depart, champs[p.nom]); if (p.nom === "cape") autour(pos, v0, n, lots.filter((l) => l.v0 < v0 && /^(manteau|haut|pantalon|ceinture)/.test(l.p.nom)), Rp, S.si, S.sw, BRAS); if (p.nom === "cape" || p.nom === "chapeau-capuche") epouser(pos, v0, n, lots.filter((l) => l.v0 < v0), Rp, S.si, S.sw, p.nom === "cape" ? 9 : Rp.Y(1.50));
+      if (p.nom === "cape") { /* contre le cou, le col la cache ; sous une capuche, tout le haut */ const yc = Rp.Y(1.42), yk = Rp.Y(1.375), j = lot.jete = new Uint8Array(n); for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, y = pos[d + 1], r = Math.hypot(pos[d], pos[d + 2] + 0.015); if (p.sousCapuche ? f.mat === "metal" || y > yk && r < 0.215 : y > yc && r < p.col) j[i] = 1; } } }
     // la chemise reste sous les épaules du gilet
     if (P.manteau === "gilet" && p.nom.startsWith("haut") && lot.k === 0) for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, g = Rp.depuis([pos[d], pos[d + 1], pos[d + 2]]), k = 0.008 * borne((g[1] - 1.30) / 0.05) * borne((0.205 - Math.abs(g[0])) / 0.03) * Math.max(borne((Math.abs(g[0]) - 0.060) / 0.03), borne((0.03 - g[2]) / 0.03)); if (k > 0) for (let e = 0; e < 3; e++) pos[d + e] -= nor[d + e] * k; }
     // les bottes courtes passent dans le pantalon
     if (p.mince) { const f = J[B.ix[`foot_${p.mince}`]]; for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, t = borne((pos[d + 1] - 0.045) / 0.065), k = 1 - 0.17 * t * t * (3 - 2 * t); pos[d] = f[0] + (pos[d] - f[0]) * k; pos[d + 2] = f[2] - 0.010 + (pos[d + 2] - f[2] + 0.010) * k; } }
     // les cheveux longs se posent sur les épaules (au lieu de passer à travers le manteau)
-    if (p.coiffe) { const l = lots.filter((l) => l.v0 < v0); poserSurEpaules(pos, v0, n, l, false, Rp, pos, P.tissu && P.cape ? 0.034 : 0); if (HABILLE.test(p.nom)) sortir(pos, v0, n, l, nor, Rp, (P.tissu && P.cape ? 0.016 : 0) + (lot.sous ? 0.005 : 0.011), { epais: lot.sous ? 0.002 : 0.007, loin: 0.095 }); if (HABILLE.test(p.nom)) nuque(pos, v0, n, l, Rp, (P.tissu && P.cape ? 0.016 : 0) + (lot.sous ? 0.004 : 0.010)); }
+    if (p.coiffe) { const l = lots.filter((l) => l.v0 < v0); poserSurEpaules(pos, v0, n, l, false, Rp, pos); if (HABILLE.test(p.nom)) sortir(pos, v0, n, l, nor, Rp, lot.sous ? 0.005 : 0.011, { epais: lot.sous ? 0.002 : 0.007, loin: 0.095 }); if (HABILLE.test(p.nom)) { nuque(pos, v0, n, l, Rp, lot.sous ? 0.004 : 0.010); if (P.tissu && P.cape) lot.dedans = sousCape(pos, v0, n, Rp); } }
     // l'écharpe et la ceinture, plus serrées sous le manteau (sauf devant, où on les voit)
     if (p.serrer) for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, x = pos[d], z = pos[d + 2] - 0.02, r = Math.hypot(x, z); const k = 0.012 * borne((Math.abs(x) - 0.078) / 0.05 + (z < 0 ? 1 : 0)); if (r < 0.4) { pos[d] -= (x / r) * k; pos[d + 2] -= (z / r) * k; } }
     // les cheveux rentrent sous le chapeau
@@ -594,6 +596,7 @@ function assembler(P, niveau, { brins = 1 } = {}) {
       const a = T.idx[L.i + i], b = T.idx[L.i + i + 1], q = T.idx[L.i + i + 2];
       if (garder) { const cx = (k) => { const s = (L.v + a) * 3 + k, r = (L.v + b) * 3 + k, w = (L.v + q) * 3 + k; return lo[k] + ((T.pos[s] + T.pos[r] + T.pos[w]) / 3) * e[k]; }, g = Rp.depuis([cx(0), cx(1), cx(2)]); if (!garder(g[0], g[1], g[2], lot.k)) continue; }
       if (p.cache && L.cache !== undefined && T.ca[L.cache + i / 3] & p.cache) continue; // caché sous le manteau
+      if (lot.dedans && lot.dedans[a] && lot.dedans[b] && lot.dedans[q]) continue; // sous la cape
       if (lot.jete3 && (lot.jete3[a] && lot.jete3[b] && lot.jete3[q] || lot.jete3[a] + lot.jete3[b] + lot.jete3[q] > 3)) continue; // sous le chapeau
       if (lot.jete && (lot.jete[a] || lot.jete[b] || lot.jete[q])) continue;
       idx[i0++] = v0 + a; idx[i0++] = v0 + b; idx[i0++] = v0 + q;
@@ -602,6 +605,7 @@ function assembler(P, niveau, { brins = 1 } = {}) {
     // le visage a changé de forme : ses normales aussi
     if (acc === "peau" && Object.keys(F).length) renormaler(pos, nor, idx, lot.i0, i0, v0, n);
   }
+  dessous(lots, pos, nor, idx, Rp);
   // ses mesures (la taille, le ventre, la poitrine) : pour poser le poing sur la hanche, croiser les bras, ranger l'arme
   const m = { taille: 0.15, ceinture: Rp.Y(0.98), ventre: 0.12, torse: 0.12, oeil: yeux[1].slice(0, 3) }, ya = Rp.Y(1.12), yb = Rp.Y(1.3), yc = Rp.Y(1.0); let hc = 0, nc = 0;
   for (const lot of lots) {
@@ -616,7 +620,7 @@ function assembler(P, niveau, { brins = 1 } = {}) {
 }
 // Les cheveux longs passent par-dessus les vêtements : on relève la forme des épaules habillées (de dessus, de devant et de
 // derrière, en cases de 2 cm) ; une mèche qui serait dedans ressort par le côté le plus proche.
-function poserSurEpaules(pos, v0, n, lots, tissu, Rp, source = pos, cape = 0) { // cape : la place d'une cape de vrai tissu, entre le dos et les cheveux
+function poserSurEpaules(pos, v0, n, lots, tissu, Rp, source = pos) {
   const y_ = Rp.Y, YB = y_(0.96), YH = y_(1.57), YE = y_(1.2), Y3 = y_(1.53), N = 32, C = 0.02, X0 = -0.32, Z0 = -0.32, Y0 = YB, H = new Float32Array(N * N), F = new Float32Array(N * N).fill(-9), D = new Float32Array(N * N).fill(9), m = (v) => (v < 0 ? 0 : v > N - 1.001 ? N - 1.001 : v);
   for (const lot of lots) {
     if (lot.brins || !(tissu ? /^(haut|manteau)/ : /^(haut|manteau|cape|bandouliere|chapeau-capuche)/).test(lot.p.nom)) continue;
@@ -633,10 +637,32 @@ function poserSurEpaules(pos, v0, n, lots, tissu, Rp, source = pos, cape = 0) { 
     if (y < Y3 && !tissu) { const q = Math.abs(x), e = q > 0.105 ? 0.105 + (q - 0.105) * 0.4 : q, k = borne((Y3 - y) / 0.06); x = Math.sign(x) * (q + (e - q) * k); pos[d] = x; } // les pointes retombent près du cou
     const u = m((x - X0) / C), h = lit(H, 0, u, m((z - Z0) / C)), w = m((y - Y0) / C), av = lit(F, -9, u, w), ar = lit(D, 9, u, w); if (av === null || ar === null) continue;
     const mg = tissu ? 0.012 : 0.012 + 0.024 * borne((Y3 - 0.03 - y) / 0.12); // (plus loin en bas : la tête tourne)
-    const haut = h === null ? 9 : h + 0.012 + cape * 0.7 - y, devant = av + mg - z, derriere = z - ar + mg + cape; if (haut <= 0 || devant <= 0 || derriere <= 0) continue; // déjà dehors
+    const haut = h === null ? 9 : h + 0.012 - y, devant = av + mg - z, derriere = z - ar + mg; if (haut <= 0 || devant <= 0 || derriere <= 0) continue; // déjà dehors
     const mini = Math.min(haut * 1.5, devant, derriere); if (mini > (tissu ? 0.08 : 0.15)) continue;
     const bord = tissu ? borne((0.3 - Math.abs(x)) / 0.08) : 1; if (mini === devant) pos[d + 2] = z + devant * bord; else if (mini === derriere) pos[d + 2] = z - derriere * bord; else pos[d + 1] = y + haut * bord;
   }
+}
+// Les deux faces d'une étoffe, son galon et son agrafe s'écartent du corps ensemble : on lisse l'écart de l'étoffe de proche en
+// proche, puis tout le reste de la pièce le suit (sinon les deux faces se touchent et se déchirent).
+function entrainer(pos, v0, n, depart, champ) {
+  const C = 0.045, NX = 26, NY = 48, NZ = 24, c_ = (v, m) => (v < 0 ? 0 : v >= m ? m - 1 : v | 0), cx = (x) => c_((x + 0.58) / C, NX), cy = (y) => c_(y / C, NY), cz = (z) => c_((z + 0.52) / C, NZ), neuf = !champ;
+  if (neuf) { champ = { p: depart, d: new Float32Array(3 * n), t: new Int32Array(NX * NY * NZ).fill(-1), s: new Int32Array(n), n }; for (let i = 0; i < n; i++) { const o = 3 * i; for (let e = 0; e < 3; e++) champ.d[o + e] = pos[3 * v0 + o + e] - depart[o + e]; const k = (cx(depart[o]) * NY + cy(depart[o + 1])) * NZ + cz(depart[o + 2]); champ.s[i] = champ.t[k]; champ.t[k] = i; } }
+  const lire = (P, o, r) => { const x = P[o], y = P[o + 1], z = P[o + 2], a = cx(x), b = cy(y), c = cz(z); let X = 0, Y = 0, Z = 0, W = 0; for (let p = Math.max(0, a - 1); p <= Math.min(NX - 1, a + 1); p++) for (let q = Math.max(0, b - 1); q <= Math.min(NY - 1, b + 1); q++) for (let e = Math.max(0, c - 1); e <= Math.min(NZ - 1, c + 1); e++) for (let i = champ.t[(p * NY + q) * NZ + e]; i >= 0; i = champ.s[i]) { const j = 3 * i, l = ((champ.p[j] - x) ** 2 + (champ.p[j + 1] - y) ** 2 + (champ.p[j + 2] - z) ** 2) / (C * C); if (l >= 1) continue; const w = (1 - l) ** 2; X += champ.d[j] * w; Y += champ.d[j + 1] * w; Z += champ.d[j + 2] * w; W += w; } r[0] = W ? X / W : 0; r[1] = W ? Y / W : 0; r[2] = W ? Z / W : 0; }, r = [0, 0, 0];
+  if (neuf) for (let t = 0; t < 2; t++) { const D = new Float32Array(3 * n); for (let i = 0; i < n; i++) { lire(champ.p, 3 * i, r); D.set(r, 3 * i); } champ.d = D; }
+  for (let i = 0; i < n; i++) { const o = 3 * i; if (neuf) { r[0] = champ.d[o]; r[1] = champ.d[o + 1]; r[2] = champ.d[o + 2]; } else lire(depart, o, r); for (let e = 0; e < 3; e++) pos[3 * v0 + o + e] = depart[o + e] + r[e]; }
+  return champ;
+}
+// Une cape de vrai tissu se met par-dessus les cheveux longs : dehors, ils s'arrêtent à son col roulé et rentrent dedans ; ce qui est
+// sous la cape n'est pas dessiné. Devant les épaules, les mèches et les tresses restent dehors.
+const COL_CAPE = [[0, 0.116, 1.553], [0.942, 0.136, 1.546], [1.496, 0.158, 1.512], [1.83, 0.203, 1.478]]; // (l'angle depuis la nuque, le rayon, la hauteur)
+function sousCape(pos, v0, n, Rp) {
+  const cache = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const d = (v0 + i) * 3, g = Rp.depuis([pos[d], pos[d + 1], pos[d + 2]]), y = g[1]; if (y > 1.72) continue; const a = Math.abs(Math.atan2(g[0], -g[2])); if (a > 1.80) continue;
+    let c = 0; while (c < 2 && a > COL_CAPE[c + 1][0]) c++; const [a0, r0, y0] = COL_CAPE[c], [a1, r1, y1] = COL_CAPE[c + 1], f = Math.min(1, (a - a0) / (a1 - a0)), Y = y0 + (y1 - y0) * f, t = borne((1.80 - a) / 0.30), w = t * t * (3 - 2 * t), r = Math.hypot(g[0], g[2]) || 1e-4, m = r0 + (r1 - r0) * f - 0.016 + Math.max(0, y - Y - 0.010) * 1.1;
+    if (r > m) { const k = 1 - w * (1 - m / r); pos[d] *= k; pos[d + 2] *= k; } if (y < Y - 0.022 && w > 0.5) cache[i] = 1;
+  }
+  return cache;
 }
 // Rien ne passe à travers l'étoffe : chaque point regarde le morceau d'habit le plus proche ; s'il est du mauvais côté, il ressort.
 function sortir(pos, v0, n, lots, nor, Rp, marge, { source = pos, tours = 2, bas = 0.92, haut = 1.62, loin = 0.05, filtre = /^(manteau|haut|cape|bandouliere)/, pas = 0, epais = 0 } = {}) { // epais : une mèche pleine garde son épaisseur (le dessus sort plus que le dessous)
@@ -663,6 +689,34 @@ function autour(pos, v0, n, lots, Rp, si, sw, BRAS) {
   for (const lot of lots) { if (lot.brins) continue; for (let i = 0; i < lot.L.nv; i++) { const d = (lot.v0 + i) * 3, y = pos[d + 1], q = (lot.v0 + i) * 4; if (y > Y1 || y < 0) continue; let b_ = 0; for (let k = 0; k < 4; k++) if (BRAS.has(si[q + k])) b_ += sw[q + k]; if (b_ > 50) continue; /* (pas les manches : les bras bougent) */ const z = pos[d + 2] - 0.01, r = Math.hypot(pos[d], z), a = Math.round(cle(pos[d], z)) % NA, b = Math.min(NY - 1, Math.floor((y / Y1) * NY)); if (r > R[b * NA + a]) R[b * NA + a] = r; } }
   for (let t = 0; t < 3; t++) { const A = R.slice(); for (let b = 0; b < NY; b++) for (let a = 0; a < NA; a++) { let m = 0, s = 0; for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) { const v = A[Math.max(0, Math.min(NY - 1, b + p)) * NA + ((a + q + NA) % NA)]; m = Math.max(m, v); s += v / 9; } R[b * NA + a] = t ? Math.max(s, A[b * NA + a]) : m; } }
   for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, y = pos[d + 1]; if (y > Y1) continue; const x = pos[d], z = pos[d + 2] - 0.01, r = Math.hypot(x, z) || 1, u = cle(x, z), a = Math.floor(u) % NA, f = u - Math.floor(u), w = Math.max(0, Math.min(NY - 1.001, (y / Y1) * NY - 0.5)), b = Math.floor(w), g = w - b, l = (p, q) => R[Math.min(NY - 1, p) * NA + (q % NA)], v = (l(b, a) * (1 - f) + l(b, a + 1) * f) * (1 - g) + (l(b + 1, a) * (1 - f) + l(b + 1, a + 1) * f) * g, m = v + 0.018 * borne((Y1 - y) / 0.12) + 0.014 * borne((Y1 * 0.7 - y) / 0.3); if (r < m) { pos[d] = (x / r) * m; pos[d + 2] = (z / r) * m + 0.01; } }
+}
+// Ce qui est vraiment caché aux épaules (sous la pèlerine d'une capuche, sous le haut d'une cape) n'est pas dessiné : rien ne peut
+// plus passer au travers. On garde une bande sous les bords : de près, on ne voit pas de trou.
+function dessous(lots, pos, nor, idx, Rp) {
+  const y0 = Rp.Y(1.27), C = 0.05, X0 = -0.45, Z0 = -0.4, NX = 18, NZ = 16, NY = Math.ceil((Rp.Y(1.62) - y0) / C) + 1, c_ = (v, m) => (v < 0 ? 0 : v >= m ? m - 1 : v | 0), cle = (x, y, z) => (c_((x - X0) / C, NX) * NY + c_((y - y0) / C, NY)) * NZ + c_((z - Z0) / C, NZ);
+  const ranger = (l) => { const t = new Int32Array(NX * NY * NZ).fill(-1), s = new Int32Array(l.length); l.forEach((o, i) => { const k = cle(pos[o], pos[o + 1], pos[o + 2]); s[i] = t[k]; t[k] = i; }); return { l, t, s }; };
+  const proche = (g, x, y, z, r) => { const a = c_((x - X0) / C, NX), b = c_((y - y0) / C, NY), c = c_((z - Z0) / C, NZ); let m = r * r, q = -1; for (let p = Math.max(0, a - 1); p <= Math.min(NX - 1, a + 1); p++) for (let e = Math.max(0, b - 1); e <= Math.min(NY - 1, b + 1); e++) for (let f = Math.max(0, c - 1); f <= Math.min(NZ - 1, c + 1); f++) for (let i = g.t[(p * NY + e) * NZ + f]; i >= 0; i = g.s[i]) { const o = g.l[i], d = (pos[o] - x) ** 2 + (pos[o + 1] - y) ** 2 + (pos[o + 2] - z) ** 2; if (d < m) { m = d; q = o; } } return q; };
+  for (const [nom, sous] of [["cape", /^(manteau|haut)/], ["chapeau-capuche", /^(manteau|haut|cape|bandouliere)/]]) {
+    const L = lots.filter((l) => l.p.nom === nom && !l.brins); if (!L.length) continue; const bord = [], etoffe = [];
+    for (const l of L) { const or = MATIERES[l.f.mat] === MATIERES.metal, vu = new Uint8Array(l.L.nv); for (let i = l.i0; i < l.i0 + l.ni; i++) vu[idx[i] - l.v0] = 1; for (let i = 0; i < l.L.nv; i++) { const o = (l.v0 + i) * 3; if (pos[o + 1] < y0 - 0.06) continue; if (or || !vu[i]) bord.push(o); else etoffe.push(o); } }
+    const B = ranger(bord), E = ranger(etoffe.filter((o) => proche(B, pos[o], pos[o + 1], pos[o + 2], 0.030) < 0)); if (!E.l.length) continue;
+    for (const l of lots) { if (l.brins || !l.ni || !sous.test(l.p.nom)) continue; const cache = new Uint8Array(l.L.nv); let n = 0;
+      for (let i = 0; i < l.L.nv; i++) { const o = (l.v0 + i) * 3, x = pos[o], y = pos[o + 1], z = pos[o + 2]; if (y < y0) continue; const q = proche(E, x, y, z, 0.045); if (q < 0 || (x - pos[q]) * nor[q] + (y - pos[q + 1]) * nor[q + 1] + (z - pos[q + 2]) * nor[q + 2] > 0.018) continue; cache[i] = 1; n++; }
+      if (!n) continue; let j = l.i0; for (let i = l.i0; i < l.i0 + l.ni; i += 3) { const a = idx[i], b = idx[i + 1], c = idx[i + 2]; if (cache[a - l.v0] && cache[b - l.v0] && cache[c - l.v0]) continue; idx[j++] = a; idx[j++] = b; idx[j++] = c; } l.ni = j - l.i0; }
+  }
+}
+// En haut, la cape bouge comme l'habit qu'elle recouvre : quand le bras se lève, l'épaule du manteau ne passe plus au travers
+function epouser(pos, v0, n, lots, Rp, si, sw, plafond = 9) {
+  const y0 = Rp.Y(1.14), y1 = Rp.Y(1.26), C = 0.045, X0 = -0.5, Z0 = -0.4, NX = 24, NZ = 20, NY = Math.ceil((Rp.Y(1.62) - y0) / C) + 1, tete = new Int32Array(NX * NY * NZ).fill(-1), suite = [], pt = [], c_ = (v, m) => (v < 0 ? 0 : v >= m ? m - 1 : v | 0);
+  for (const lot of lots) { if (lot.brins || !/^(manteau|haut|cape)/.test(lot.p.nom)) continue; for (let i = 0; i < lot.L.nv; i++) { const d = (lot.v0 + i) * 3, y = pos[d + 1]; if (y < y0 - 0.05) continue; const k = (c_((pos[d] - X0) / C, NX) * NY + c_((y - y0) / C, NY)) * NZ + c_((pos[d + 2] - Z0) / C, NZ); suite.push(tete[k]); pt.push(lot.v0 + i); tete[k] = pt.length - 1; } }
+  if (!pt.length) return; const P = [0, 0, 0, 0, 0, 0, 0, 0], W = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const d = (v0 + i) * 3, x = pos[d], y = pos[d + 1], z = pos[d + 2]; if (y < y0 || y > plafond) continue; const a = c_((x - X0) / C, NX), b = c_((y - y0) / C, NY), c = c_((z - Z0) / C, NZ); let m = 0.0081, q = -1;
+    for (let p = Math.max(0, a - 2); p <= Math.min(NX - 1, a + 2); p++) for (let r = Math.max(0, b - 2); r <= Math.min(NY - 1, b + 2); r++) for (let s = Math.max(0, c - 2); s <= Math.min(NZ - 1, c + 2); s++) for (let e = tete[(p * NY + r) * NZ + s]; e >= 0; e = suite[e]) { const o = pt[e] * 3, l = (pos[o] - x) ** 2 + (pos[o + 1] - y) ** 2 + (pos[o + 2] - z) ** 2; if (l < m) { m = l; q = pt[e]; } }
+    if (q < 0) continue; const t = borne((0.088 - Math.sqrt(m)) / 0.040) * borne((y - y0) / (y1 - y0)); if (t <= 0) continue; const v = (v0 + i) * 4; let k = 0;
+    for (let e = 0; e < 4; e++) { P[k] = si[v + e]; W[k++] = sw[v + e] * (1 - t); } for (let e = 0; e < 4; e++) { const o = si[q * 4 + e], w = sw[q * 4 + e] * t; let f = 0; while (f < k && P[f] !== o) f++; if (f < k) W[f] += w; else { P[k] = o; W[k++] = w; } }
+    let S_ = 0; for (let e = 0; e < 4; e++) { let g = e; for (let f = e + 1; f < k; f++) if (W[f] > W[g]) g = f; [P[e], P[g]] = [P[g], P[e]]; [W[e], W[g]] = [W[g], W[e]]; S_ += W[e]; } let r = 255; for (let e = 3; e > 0; e--) { const w = Math.round(W[e] / S_ * 255); si[v + e] = P[e]; sw[v + e] = w; r -= w; } si[v] = P[0]; sw[v] = r;
+  }
 }
 // le crâne sous un chapeau : personne ne le voit, et il pourrait dépasser par le haut
 function calotter(pos, v0, n, c, cale, lot, Rp) {

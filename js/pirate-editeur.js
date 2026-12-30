@@ -6,6 +6,7 @@
 import * as THREE from "./three-r170.module.min.js";
 import { hauteurDessin, creerFigurine, chargerPirates } from "./pirate-3d.js";
 import { creerDecor, SOLEIL } from "./pirate-decor.js";
+import { creerCapes } from "./ile/tissu.js";
 import { CHOIX, PALETTES, DEFAUT, coder, decoder, pirateAuHasard } from "./pirate-code.js";
 
 const CLE_BROUILLON = "barhaw-pirate-brouillon";
@@ -349,11 +350,15 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
   // son ombre sur le plancher
   const gOmbre = new THREE.CircleGeometry(4.5, 40), mOmbre = new THREE.ShadowMaterial({ color: 0x0c0510, opacity: 0.62 }), ombreSol = new THREE.Mesh(gOmbre, mOmbre); ombreSol.rotation.x = -Math.PI / 2; ombreSol.position.y = 0.003; ombreSol.receiveShadow = true; scene.add(ombreSol);
   const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 90);
+  // sa cape : le même vrai tissu que dans le jeu. Elle pèse, elle prend le vent du large, elle suit ses pas et glisse sur ses bras
+  const calme = { x: 0, y: -99, z: 0, w: 0 }, porteur = { fig: null, u: null, k: 1, x: 0, y: 0, z: 0, visX: 0, visY: 0, visZ: 0, cap: 0, eau: 0, gele: 0, sol: true, ident: { value: 1 } };
+  const capes = creerCapes({ scene, orage: 0, Q: { ombre: leger ? 1024 : 4096 }, carte: { hauteur: () => 0 }, eauEn: () => -99, veg: { U: { uVentD: { value: { x: 0.85, y: 0.22 } }, uSouffles: { value: [calme, calme, calme, calme] } } }, lumiere: { habiller() {} } });
+  const voler = (dt, t = temps) => { porteur.x = porteur.visX = ici.x; porteur.z = porteur.visZ = ici.z; porteur.cap = ici.cap; capes.avancer(dt, t, cam.position); };
 
   let figure = null, angle = angle0, pente = 0, visible = false, glisse = null, sale = true, vivant = true, t0 = performance.now(), voulu = null, ombre = 0, temps = 1, libre = 0, charge = false, occupe = 0, cadre = "pied", allure = 0, az = -angle0, moi = null, retour = false;
   const ici = { x: 0, z: 0, cap: 0, v: 0 }, vise = { x: 0, z: 0 }; // où il est, où l'appareil regarde
   const vue = { y: CADRES.pied.y, d: CADRES.pied.d, haut: CADRES.pied.haut, large: CADRES.pied.large };
-  const but = () => { const c = CADRES[allure ? "action" : cadre], f = figure?.userData, k = figure?.children[0].scale.x || 1; const saut = (f?.squelette.saut || 0) > 0.06 ? f.squelette.saut * 0.75 : 0; return { y: (c.oeil !== undefined ? ((f?.yeux || 1.76) + c.oeil) * k : c.y * (0.5 + 0.5 * k)) + saut, d: c.d + saut * 1.2, haut: c.haut, large: c.large }; };
+  const but = () => { const c = CADRES[allure ? "action" : cadre], f = figure?.userData, k = figure?.children[0].scale.x || 1; const saut = (f?.squelette.saut || 0) > 0.06 ? f.squelette.saut * 0.9 : 0; return { y: (c.oeil !== undefined ? ((f?.yeux || 1.76) + c.oeil) * k : c.y * (0.5 + 0.5 * k)) + saut, d: c.d + saut * 1.5, haut: c.haut, large: c.large }; };
   // un petit mot pendant que les pièces du pirate arrivent (une seule fois)
   const mot = nette ? null : el("p", { class: "pir-charge", role: "status", text: "Ton pirate monte à bord…" });
   if (mot) toile.after(mot);
@@ -428,7 +433,7 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
     const bouge_ = figure && (allure || ici.v > 0); if (bouge_) avancer(dt);
     // le cadre : doucement vers ce qu'on regarde
     let bouge = false; const b = but();
-    for (const k of ["y", "d", "haut", "large"]) { const e = b[k] - vue[k]; if (Math.abs(e) > 1e-3) { vue[k] += reduit ? e : e * (1 - Math.exp(-(k === "y" && figure?.userData.squelette.saut > 0.06 ? 9 : 4.2) * dt)); bouge = true; } }
+    for (const k of ["y", "d", "haut", "large"]) { const e = b[k] - vue[k]; if (Math.abs(e) > 1e-3) { vue[k] += reduit ? e : e * (1 - Math.exp(-(k === "y" && figure?.userData.squelette.saut > 0.06 ? 15 : 4.2) * dt)); bouge = true; } }
     { const f = 1 - Math.exp(-(allure ? 9 : 5) * dt), av = allure ? ici.v * 0.13 : 0, ex = ici.x + Math.sin(ici.cap) * av - vise.x, ez = ici.z + Math.cos(ici.cap) * av - vise.z; if (Math.abs(ex) + Math.abs(ez) > 1e-4) { vise.x += ex * f; vise.z += ez * f; bouge = true; } }
     if (tourne && !glisse && !reduit && temps > libre) {
       if (!allure) { if (retour) { const e = ecart(0.38, angle); angle += e * (1 - Math.exp(-2.6 * dt)); if (Math.abs(e) < 0.05) retour = false; } else if (cadre === "pied") angle += dt * 0.24; else { const e = ecart(0.12 + 0.42 * Math.sin(temps * 0.5), angle); angle += e * (1 - Math.exp(-2.2 * dt)); } if (Math.abs(pente) > 1e-3) pente *= Math.exp(-0.6 * dt); }
@@ -439,20 +444,25 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
     if (figure && moi && !allure) { const a = ecart(az, ici.cap); if (Math.abs(a) < 1.25) figure.userData.regarder((a + moi.x * 0.30) * 57.3, moi.y * 13, 0.3); } else if (figure && !allure && cadre !== "pied") { const a = ecart(az, ici.cap); if (Math.abs(a) < 1.1 && Math.sin(temps * 0.7) > -0.55) figure.userData.regarder(a * 57.3, 1, 0.3); }
     if (Math.abs(ecart(ici.cap - angle, az)) > 1e-4 || bouge || glisse || allure || !reduit) { placer(); sale = true; }
     // il respire, cligne des yeux, bouge (avec « moins d'animations » : seulement quand on lui demande un geste)
-    if (figure && (!reduit || bouge_ || temps < occupe)) { figure.userData.animer(temps); sale = true; }
+    if (figure && (!reduit || bouge_ || temps < occupe)) { figure.userData.animer(temps); voler(dt); sale = true; }
     if (sale) { dessiner(); sale = false; }
     return Boolean(!reduit || bouge_ || temps < occupe || bouge || voulu || glisse);
   }
   function construire(choix, mod, geste) {
     const avant = figure;
     let f;
-    try { f = creerFigurine(choix, { qualite: "haute", brins: leger ? 0.45 : 1, ombrePlusTard: !nette, creature: mod ? (e) => mod.creerCreature(e) : null }); }
+    try { f = creerFigurine(choix, { qualite: "haute", brins: leger ? 0.45 : 1, ombrePlusTard: !nette, tissu: true, creature: mod ? (e) => mod.creerCreature(e) : null }); }
     catch (e) { console.warn("[pirate]", e); return; }
     figure = f; if (nette) Object.assign(vue, but());
     if (avant) { scene.remove(avant); avant.userData.liberer?.(); }
     scene.add(f); f.userData.suivre(true); f.position.set(ici.x, 0, ici.z); f.rotation.y = ici.cap;
     f.userData.allure(ici.v);
     f.userData.animer(temps); placer();
+    { // la cape continue son mouvement quand on change autre chose ; une nouvelle retombe d'abord sur ses épaules
+      const c0 = capes.places[0]; capes.retirer(porteur); Object.assign(porteur, { fig: f, u: f.userData, k: f.children[0].scale.x }); const c = capes.mettre(porteur, choix);
+      if (c) { c.usure = 0.30; if (c0 && !c0.neuf && c0.r) { for (const k of ["x", "a", "ep", "em"]) c[k].set(c0[k]); c.r = c0.r; c.neuf = false; c.graine = c0.graine; } else for (let i = 0; i < 50; i++) voler(1 / 40, temps + i / 40); }
+      voler(0);
+    }
     if (geste && !reduit) jouer(geste);
     sale = true;
     // l'ombre douce des creux, juste après (si on ne clique pas encore entre-temps)
@@ -470,7 +480,7 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
   function sauter() { if (!figure) return; const d = figure.userData.mouvements.sauter(ici.v > 3 ? 0.85 : 0.62); occupe = Math.max(occupe, temps + d + 0.4); boucle(); }
   function cadrer(nom) { cadre = CADRES[nom] ? nom : "pied"; if (nette) { Object.assign(vue, but()); placer(); } sale = true; boucle(); }
   // (pour les essais : une image fixe)
-  function image(t = 1) { az = ici.cap - angle; vise.x = ici.x; vise.z = ici.z; cadreBouge = true; placer(); figure?.userData.animer?.(t); dessiner(); }
+  let tImage = 0; function image(t = 1) { az = ici.cap - angle; vise.x = ici.x; vise.z = ici.z; cadreBouge = true; placer(); if (figure) { figure.userData.animer(t); temps = t; voler(Math.max(0, Math.min(0.05, t - tImage))); tImage = t; } dessiner(); }
   taille();
   return { montrer, image, tic, cadrer, marcher, sauter, jouer, pret, arreter() { vivant = false; clearTimeout(ombre); figure?.userData.liberer?.(); gOmbre.dispose(); mOmbre.dispose(); decor?.liberer(); ren.dispose(); } };
 }

@@ -156,7 +156,7 @@ def main(sortie=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
         JSN["pieces"][n] = []
         for q, bt in enumerate(l):
             m = bt["m"]; acc = bt["accroche"]; tris = sum(len(f) - 2 for f in m.F); uv = m.UV; mat = bt["mat"]
-            if mat == "rayures": d = np.zeros((len(m.V), 2)); ax = [(A.J["upperarm_" + c][0], A.J["lowerarm_" + c][0], A.J["hand_" + c][0]) for c in "lr"]; av = np.array([(lambda a, b, c_: min(((p - a) @ n_(b - a)), np.linalg.norm(b - a)) + max(0, (p - b) @ n_(c_ - b)))(*ax[0 if p[0] > 0 else 1]) for p in m.V]); k = S_((np.abs(m.V[:, 0]) - .20) / .08); d[:, 0] = m.V[:, 1] * (1 - k) + (1.385 - av) * k; uv = d
+            if mat == "rayures": d = np.zeros((len(m.V), 2)); ax = [(A.J["upperarm_" + c][0], A.J["lowerarm_" + c][0], A.J["hand_" + c][0]) for c in "lr"]; av = np.array([(lambda a, b, c_: min(((p - a) @ n_(b - a)), np.linalg.norm(b - a)) + max(0, (p - b) @ n_(c_ - b)))(*ax[0 if p[0] > 0 else 1]) for p in m.V]); k = S_((np.abs(m.V[:, 0]) - .20) / .08); d[:, 0] = o3.adoucir(m, m.V[:, 1] * (1 - k) + (1.385 - av) * k, 70); uv = d
             elif mat == "bois" and acc != "socle": uv = np.c_[np.arctan2(m.V[:, 0], m.V[:, 2]) / (2 * np.pi) * 3, m.V[:, 1]]
             elif mat == "tricot": c = m.V.mean(0); uv = np.c_[np.arctan2(m.V[:, 0] - c[0], m.V[:, 2] - c[2]) / (2 * np.pi), m.V[:, 1]]
             elif not (acc == "socle" and mat == "bois") and mat not in ("cheveux", "plume", "galon", "corde", "oeil", "tatouage") and bt["uv"] != "long": uv = None
