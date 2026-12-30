@@ -21,7 +21,7 @@ const OEUFS = [["pelvis", 0, 0.93, -0.004, 0.185, 0.21, 0.145], ["spine_02", 0, 
 const BOUDINS = [["clavicle_l", "upperarm_l", 0.090], ["clavicle_r", "upperarm_r", 0.090], ["upperarm_l", "lowerarm_l", 0.094], ["upperarm_r", "lowerarm_r", 0.094], ["lowerarm_l", "hand_l", 0.064], ["lowerarm_r", "hand_r", 0.064], ["thigh_l", "calf_l", 0.108], ["thigh_r", "calf_r", 0.108], ["calf_l", "foot_l", 0.082], ["calf_r", "foot_r", 0.082]];
 const NE = OEUFS.length, NB = BOUDINS.length + 1;
 
-const srgb = (h) => new THREE.Color(h);
+const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = (h) => { const n = parseInt(String(h).slice(1), 16); return { r: lin((n >> 16) / 255), g: lin(((n >> 8) & 255) / 255), b: lin((n & 255) / 255) }; }; // (à la main : ailleurs sur le site, three.js ne convertit pas les couleurs)
 class Cape {
   constructor(p, choix, place) {
     Object.assign(this, { p, place, x: new Float64Array(N * 3), a: new Float64Array(N * 3), ep: new Float64Array(NX * 3), em: new Float64Array(NX * 3), oeufs: new Float64Array(NE * 12), boudins: new Float64Array(NB * 7), nb: NB - 1, h: 1 / 120, r: null, eau: 0, graine: Math.random() * 40, neuf: true, saute: 0 });

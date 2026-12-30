@@ -460,7 +460,7 @@ export function creerVue(toile, { reduit = false, tourne = true, angle: angle0 =
     f.userData.animer(temps); placer();
     { // la cape continue son mouvement quand on change autre chose ; une nouvelle retombe d'abord sur ses épaules
       const c0 = capes.places[0]; capes.retirer(porteur); Object.assign(porteur, { fig: f, u: f.userData, k: f.children[0].scale.x }); const c = capes.mettre(porteur, choix);
-      if (c) { c.usure = 0.30; if (c0 && !c0.neuf && c0.r) { for (const k of ["x", "a", "ep", "em"]) c[k].set(c0[k]); c.r = c0.r; c.neuf = false; c.graine = c0.graine; } else for (let i = 0; i < 50; i++) voler(1 / 40, temps + i / 40); }
+      if (c) { c.usure = 0; /* (ici, elle est neuve ; sur l'île, elle a vécu) */ if (c0 && !c0.neuf && c0.r) { for (const k of ["x", "a", "ep", "em"]) c[k].set(c0[k]); c.r = c0.r; c.neuf = false; c.graine = c0.graine; } else for (let i = 0; i < 50; i++) voler(1 / 40, temps + i / 40); }
       voler(0);
     }
     if (geste && !reduit) jouer(geste);
