@@ -9,6 +9,8 @@ export class Chemins {
   constructor(monde) {
     const n = this.n = GRILLE.n, L = this.L = GRILLE.L, c = this.c = L / n, X0 = this.X0 = GRILLE.x - L / 2, Z0 = this.Z0 = GRILLE.z - L / 2, h = this.h = new Float32Array(n * n), k = this.k = new Float32Array(n * n); this.monde = monde;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = monde.carte.hauteur((i + 0.5) * c + X0, (j + 0.5) * c + Z0); k.fill(1); for (const b of monde.blocs) if (!b.fantome && b.y + b.e[1] > monde.carte.hauteur(b.x, b.z) + 0.9 && b.y - b.e[1] < monde.carte.hauteur(b.x, b.z) + 1.6) { const p = this.case(b.x, b.z); if (p >= 0) k[p] = 5; }
+    // les rochers : on les contourne, sauf s'ils sont bas (une marche)
+    if (monde.pierre) { const vu = new Uint8Array(n * n), bas = { x: 0, y: -1, z: 0 }; for (const q of monde.pierre.R) if (!q.geant) for (let j = Math.max(0, Math.floor((q.lo[2] - Z0) / c)); j <= Math.min(n - 1, Math.floor((q.hi[2] - Z0) / c)); j++) for (let i = Math.max(0, Math.floor((q.lo[0] - X0) / c)); i <= Math.min(n - 1, Math.floor((q.hi[0] - X0) / c)); i++) { const p = j * n + i; if (vu[p]) continue; vu[p] = 1; const x = (i + 0.5) * c + X0, z = (j + 0.5) * c + Z0, y = h[p] + 9, t = monde.pierre.rayon({ x, y, z }, bas, 9, { geants: false }), haut = t ? 9 - t.t : 0; if (haut > 1.3) k[p] = Math.max(k[p], 6); else if (haut > 0.6) k[p] = Math.max(k[p], 2); } }
     this.g = new Float32Array(n * n); this.p = new Int32Array(n * n); this.v = new Int32Array(n * n); this.t = 0;
   }
   case(x, z) { const i = Math.floor((x - this.X0) / this.c), j = Math.floor((z - this.Z0) / this.c); return i < 0 || j < 0 || i >= this.n || j >= this.n ? -1 : j * this.n + i; }
