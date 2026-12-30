@@ -1,7 +1,8 @@
 // LES MERVEILLES DE L'ÎLE : ce qu'on voit de loin. Des aiguilles de roche plantées dans la mer, une arche sous laquelle passent les
 // barques, et le grand banian du village : un arbre de quarante mètres, une taverne et des cabanes dans ses branches, un pont de corde
-// jusqu'à la colline. Leurs formes viennent de outils/ile/geants.py ; ici, on les pose, on les habille de plantes, on y bâtit.
-import { GRANDE } from "./etendue.js"; import { hasard, rgb } from "./plantes.js";
+// jusqu'à la colline. Et les orgues de basalte : la couronne du volcan, où finit la bataille, et les chaussées qui descendent dans la mer.
+// Leurs formes viennent de outils/ile/geants.py et orgues.py ; ici, on les pose, on les habille de plantes, on y bâtit.
+import { GRANDE, CRATERE as V } from "./etendue.js"; import { hasard, rgb } from "./plantes.js";
 const PI = Math.PI, TAU = PI * 2, cos = Math.cos, sin = Math.sin, hyp = Math.hypot, borne = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 // ---------- où ils sont : x, z, quelle aiguille (0 : très haute, 1 : ventrue, 2 : fine), son échelle, son angle
@@ -12,13 +13,24 @@ export const AIGUILLES = GRANDE ? [
 export const ARCHE = GRANDE ? { x: 98, z: 114, a: -PI / 4, s: 1 } : null;
 export const ARBRE = GRANDE ? { x: -53, z: 54, a: 0, s: 1 } : null;
 export const RACINES = GRANDE ? { x: -113.4, z: -208.4, a: 2.2, s: 0.50 } : null; // le banian du temple : la moitié de l'autre, mais ses racines tiennent la pyramide
+// les orgues de basalte (outils/ile/orgues.py) : quel ensemble (0 : un mur, 1 : une chaussée qui descend, 2 : une flèche), x, z, son
+// angle, son échelle. La couronne du volcan, pour le dernier combat ; et les vieilles coulées qui ont atteint la mer
+const autour = (n, t, d, s = 1) => [n, V.x + cos(t) * d, V.z + sin(t) * d, PI / 2 - t, s], greve = (x, z, a, L) => L.map(([n, u, w, s = 1, da = 0]) => [n, x + u * cos(a) + w * sin(a), z - u * sin(a) + w * cos(a), a + da, s]);
+export const ORGUES = GRANDE ? [
+  autour(0, 1.81, 25.4, 0.95), autour(0, 3.07, 25.3, 1.06), autour(0, 4.19, 25.0, 1.0), autour(0, 5.28, 25.3, 0.92), autour(0, 5.95, 25.4, 1.08), autour(2, 0.10, 26.8, 0.95), autour(2, 1.45, 27.2, 0.80), autour(2, 3.42, 26.6, 0.86), autour(2, 4.55, 25.6, 0.74),
+  autour(1, 0.99, 39.5, 1.0), autour(1, 2.65, 37.5, 1.05), autour(1, 3.84, 37.5, 1.0), autour(1, 5.20, 38.5, 1.0), autour(1, 0.07, 39.5, 0.95),
+  ...greve(-10, -254, -3.10, [[1, 0, 0, 1.05], [1, -5.7, 1.0, 1, 0.12], [1, 5.6, 0.7, 0.95, -0.10], [2, -10.4, 3.2, 0.66]]), ...greve(130, -246, 2.65, [[1, 0, 0], [1, 5.6, 0.6, 0.95, 0.1], [2, -6.4, 2.0, 0.62]]), ...greve(-110, 54, -1.59, [[1, 0, 0], [2, 5.4, 3.4, 0.56]]), ...greve(174, -70, -2.42, [[1, 0, 0], [1, 5.6, 0.8, 0.9, -0.1]]),
+] : [];
 const NIVEAU = 8.4, R0 = 3.7, R1 = 8.4; // la grande plate-forme de l'arbre : sa hauteur, du tronc au bord
 
 // chaque géant, prêt à être posé : { k (le moule), x, y, z, s, a }
 export function poserGeants(moules, carte) {
   const de = (nom) => moules.map((m, k) => (m.nom === nom ? k : -1)).filter((k) => k >= 0), A = de("aiguille"), G = [];
-  for (const [x, z, n, s, a] of AIGUILLES) G.push({ k: A[n], x, y: 0, z, s, a }); if (ARCHE) G.push({ k: de("arche")[0], ...ARCHE, y: 0 }); if (ARBRE) G.push({ k: de("arbre")[0], ...ARBRE, y: solArbre(carte) }); if (RACINES) G.push({ k: de("arbre")[0], ...RACINES, y: solArbre(carte, RACINES) }); return G;
+  for (const [x, z, n, s, a] of AIGUILLES) G.push({ k: A[n], x, y: 0, z, s, a }); if (ARCHE) G.push({ k: de("arche")[0], ...ARCHE, y: 0 }); if (ARBRE) G.push({ k: de("arbre")[0], ...ARBRE, y: solArbre(carte) }); if (RACINES) G.push({ k: de("arbre")[0], ...RACINES, y: solArbre(carte, RACINES) });
+  const O = de("orgue"); if (O.length) for (const [n, x, z, a, s] of ORGUES) G.push({ k: O[n], x, y: assise(moules[O[n]], n, x, z, a, s, carte), z, s, a, mer: carte.hauteur(x, z) < 1.5 }); return G;
 }
+// à quelle hauteur poser un ensemble : la chaussée sort toujours de terre ; un mur, une flèche se plantent dans la pente
+function assise(m, n, x, z, a, s, carte) { const c = cos(a), q = sin(a), E = m.bloque.filter((b) => b[6] === 0).map(([u, y, w, , h]) => carte.hauteur(x + (u * c + w * q) * s, z + (w * c - u * q) * s) - (n === 1 ? (y + h) * s : 0)).sort((p, r) => p - r); return n === 1 ? E[Math.floor(E.length * 0.86)] + 0.30 : E[Math.floor(E.length * 0.42)]; }
 export const solArbre = (carte, O = ARBRE) => { let y = 99; for (let i = 0; i < 24; i++) y = Math.min(y, carte.hauteur(O.x + cos(i * 2.4) * 7.5 * O.s, O.z + sin(i * 2.4) * 7.5 * O.s)); return y + 0.12 * O.s; };
 const mene = (g, x, y, z) => { const c = cos(g.a), s = sin(g.a); return [g.x + (x * c + z * s) * g.s, g.y + y * g.s, g.z + (-x * s + z * c) * g.s]; };
 
@@ -27,20 +39,23 @@ export function heurter(monde, moules, G) {
   for (const g of G) {
     const m = moules[g.k], C = m.corps || []; C.forEach(([x, y, z, r, h], i) => { const [X, Y, Z] = mene(g, x, y, z), haut = m.nom === "aiguille" && i >= C.length - 2; monde.rond({ x: X, y: Y, z: Z, r: r * g.s * 0.97, h: h * g.s * (haut ? 1 : 1.02), pv: 1e9, pv0: 1e9, roc: true, ...(haut ? { dessus: true } : {}) }); });
     for (const [x, z, r, h] of m.piliers || []) { const [X, Y, Z] = mene(g, x, -0.5, z); monde.rond({ x: X, y: Y, z: Z, r: r * g.s, h: (h + 0.5) * g.s, pv: 1e9, pv0: 1e9, roc: true }); }
+    for (const [x, y, z, a, b, c, t] of m.bloque || []) { const [X, Y, Z] = mene(g, x, y, z), w = (g.a + t) / 2; monde.bloc({ mat: "roche", x: X, y: Y, z: Z, h: [a * g.s, b * g.s, c * g.s], q: [0, sin(w), 0, cos(w)], t: 0.6, g0: 0.5, pv: 1e9, solide: true, ancre: true, cache: true }); }
     for (const [x, y, z, a, b, c] of m.pont || []) { const [X, Y, Z] = mene(g, x, y, z); monde.bloc({ mat: "roche", x: X, y: Y, z: Z, h: [a * g.s, b * g.s, c * g.s], q: [0, sin(g.a / 2), 0, cos(g.a / 2)], t: 1, g0: 0.5, pv: 1e9, solide: true, ancre: true, cache: true }); }
   }
 }
 
 // ce qu'une barque doit contourner : des ronds au ras de l'eau
-export const ecueils = (moules, G) => G.flatMap((g) => { const m = moules[g.k]; return m.nom === "arbre" ? [] : (m.corps || []).filter(([, y]) => y === 0).map(([x, y, z, r]) => { const [X, , Z] = mene(g, x, y, z); return { x: X, z: Z, r: r * g.s + 0.8 }; }); });
+export const ecueils = (moules, G) => G.flatMap((g) => { const m = moules[g.k]; return m.nom === "orgue" ? (g.mer ? [{ x: g.x, z: g.z, r: 5.4 * g.s + 0.8 }] : []) : m.nom === "arbre" ? [] : (m.corps || []).filter(([, y]) => y === 0).map(([x, y, z, r]) => { const [X, , Z] = mene(g, x, y, z); return { x: X, z: Z, r: r * g.s + 0.8 }; }); });
 
 // ---------- ce qui y pousse : une jungle au sommet des aiguilles, des lianes sous l'arche, et tout le feuillage du banian
 export function planterGeants(moules, G, L, ESPECES) {
   const r = hasard(9107), mettre = (e, x, y, z, s, o = {}) => L.push({ e, x, y, z, s, a: r(TAU), px: 0, pz: 0, v: Math.floor(r(ESPECES[e].n)), sy: 1, vie: 1, haut: true, ...o }), P = [0, 0, 0], N = [0, 0, 0];
   // autour de l'arbre, la place est à lui
   for (const O of [ARBRE, RACINES]) if (O) { const gros = new Set(["arbre", "cocotier", "arbuste", "bananier", "geant", "buisson", "buissonFleuri", "rocher", "troncCouche", "flamboyant", "jacaranda", "rosee", "liane"]); let k = 0; for (const e of L) { const d = hyp(e.x - O.x, e.z - O.z) / O.s; if (gros.has(e.e) && (d < 13 || d < 24 && /arbre|geant|cocotier|flamboyant|jacaranda|rosee/.test(e.e))) continue; if (d < 4.6) continue; L[k++] = e; } L.length = k; }
+  // rien ne pousse à travers les colonnes
+  { const C = []; for (const g of G) for (const [x, y, z, a, h, , t] of moules[g.k].bloque || []) if (t === 0) { const q = mene(g, x, y + h, z); C.push([q[0], q[1], q[2], a * g.s]); } if (C.length) { const T = new Map(), c = (x, z) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`; for (const q of C) { const k = c(q[0], q[2]); T.has(k) ? T.get(k).push(q) : T.set(k, [q]); } const gros = /arbre|cocotier|arbuste|bananier|geant|buisson|rocher|tronc|flamboyant|jacaranda|rosee|liane/; let k = 0; for (const e of L) { let dedans = false; const d = gros.test(e.e) ? 0.9 : 0.12; for (let i = -1; i < 2 && !dedans; i++) for (let j = -1; j < 2 && !dedans; j++) for (const q of T.get(c(e.x + i * 4, e.z + j * 4)) || []) if (hyp(q[0] - e.x, q[2] - e.z) < q[3] + d) { dedans = true; break; } if (!dedans) L[k++] = e; } L.length = k; } }
   for (const g of G) {
-    const m = moules[g.k];
+    const m = moules[g.k]; if (m.nom === "orgue") continue;
     if (m.nom === "arbre") {
       for (const [x, y, z, t_, b] of m.bouts) { const q = mene(g, x, y, z), pen = 0.16 + r(0.22), t = t_ * (g.s < 1 ? g.s * 1.25 : 1); if (g.s < 1 && y < 13) continue; mettre("arbre", q[0], q[1] - 1.1 * g.s, q[2], t * r(1.38, 1.62), { a: PI / 2 - b + g.a, px: y > 30 ? 0.05 : pen, sy: r(0.80, 0.95) }); mettre("arbre", ...mene(g, x - cos(b) * 3.4 + r(-1, 1), y - 1.6, z - sin(b) * 3.4 + r(-1, 1)), t * r(0.95, 1.2), { sy: 0.85 }); for (let i = 0; i < 2; i++) if (r() < 0.75) mettre("liane", ...mene(g, x - cos(b) * r(1, 6) + r(-1.6, 1.6), y - r(0.2, 1.6), z - sin(b) * r(1, 6) + r(-1.6, 1.6)), r(1.3, 2.3), { sy: r(0.9, 1.35) }); }
       for (let i = 0; i < (g.s < 1 ? 26 : 46); i++) { const a = r(TAU), d = r(4.8, 13) * g.s, e = r(); const x = g.x + cos(a) * d, z = g.z + sin(a) * d; mettre(e < 0.55 ? "fougere" : e < 0.72 ? "champignons" : e < 0.9 ? "fleurs" : "grandesFleurs", x, null, z, r(0.7, 1.4), { haut: false }); }

@@ -1,4 +1,5 @@
 // LA CARTE DE L'ÎLE : les hauteurs, la nature du sol, les lieux. Aucun dessin ici : ces calculs servent aussi aux adversaires.
+import { aller } from "../aller.js";
 export class Carte {
   constructor(tampon) {
     const v = new DataView(tampon), t = v.getUint32(0, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(tampon, 4, t))), n = info.n, N = n * n; Object.assign(this, info);
@@ -34,4 +35,4 @@ export class Carte {
     return null;
   }
 }
-export async function chargerCarte(adresse = "modeles/ile/ile.binz") { const r = await fetch(adresse); if (!r.ok) throw new Error("carte introuvable"); return new Carte(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
+export async function chargerCarte(adresse = "modeles/ile/ile.binz") { const r = await aller(adresse); return new Carte(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }

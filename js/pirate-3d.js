@@ -7,6 +7,7 @@
 //     regarde vers +z ; .userData.liberer() rend la mémoire ; .userData.animer(t) le fait vivre ; .userData.jouer(nom, options)
 //     lance un mouvement ; .userData.ombrer() cuit l'ombre douce des creux ; .userData.haut : sa hauteur
 //   choix : ce que decoder() de pirate-code.js renvoie (ou un objet partiel : le reste prend les valeurs par défaut)
+import { aller } from "./aller.js";
 import * as THREE from "./three-r170.module.min.js";
 import { DEFAUT } from "./pirate-code.js";
 import { Squelette, armesDe, creerMouvements } from "./pirate-anim.js";
@@ -26,8 +27,7 @@ const melange = (a, b, t) => { const x = canaux(a), y = canaux(b); return hexa(.
 // ================================================================ les paquets (outils/blender/pirates/exporter.py)
 const TYPES = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, uint32: Uint32Array };
 async function telecharger(nom) {
-  const r = await fetch(`${DOSSIER}${nom}.binz?v=${VERSION_PAQUETS}`);
-  if (!r.ok) throw new Error(`${nom} : ${r.status}`);
+  const r = await aller(`${DOSSIER}${nom}.binz?v=${VERSION_PAQUETS}`);
   const z = await r.arrayBuffer();
   if (typeof DecompressionStream === "function") try { return await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); } catch { /* à la main */ }
   return degonfler(new Uint8Array(z)).buffer;
@@ -140,7 +140,7 @@ const ECHELLES = [7, 11, 8.5, 5.5, 6, 3, 3.2, 9, 1, 15, 5, 11], RELIEFS = [0.000
 let cartes = null; const neutre = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
 function cartesVisage() {
   if (cartes) return cartes; cartes = { plis: { value: neutre(128, 128, 128, 128) }, teint: { value: neutre(0, 0, 255, 0) } };
-  for (const k of ["plis", "teint"]) fetch(`${DOSSIER}visage-${k}.webp?v=${VERSION_PAQUETS}`).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then((b) => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none", imageOrientation: "flipY" })).then((i) => { const t = new THREE.Texture(i); Object.assign(t, { flipY: false, premultiplyAlpha: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8, needsUpdate: true }); cartes[k].value = t; for (const f of cartes.pretes || []) f(); }).catch(() => {}); // (sans elles, le visage garde ses pores et sa peinture)
+  for (const k of ["plis", "teint"]) aller(`${DOSSIER}visage-${k}.webp?v=${VERSION_PAQUETS}`).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none", imageOrientation: "flipY" })).then((i) => { const t = new THREE.Texture(i); Object.assign(t, { flipY: false, premultiplyAlpha: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8, needsUpdate: true }); cartes[k].value = t; for (const f of cartes.pretes || []) f(); }).catch(() => {}); // (sans elles, le visage garde ses pores et sa peinture)
   return cartes;
 }
 const POIL = /* glsl */`
@@ -638,7 +638,7 @@ function poserSurEpaules(pos, v0, n, lots, tissu, Rp, source = pos) {
     const u = m((x - X0) / C), h = lit(H, 0, u, m((z - Z0) / C)), w = m((y - Y0) / C), av = lit(F, -9, u, w), ar = lit(D, 9, u, w); if (av === null || ar === null) continue;
     const mg = tissu ? 0.012 : 0.012 + 0.024 * borne((Y3 - 0.03 - y) / 0.12); // (plus loin en bas : la tête tourne)
     const haut = h === null ? 9 : h + 0.012 - y, devant = av + mg - z, derriere = z - ar + mg; if (haut <= 0 || devant <= 0 || derriere <= 0) continue; // déjà dehors
-    const mini = Math.min(haut * 1.5, devant, derriere); if (mini > (tissu ? 0.08 : 0.15)) continue;
+    const mini = Math.min(haut * 1.5, z > -0.02 ? devant : 9, z < 0.04 ? derriere : 9); /* (ce qui est devant ressort devant) */ if (mini > (tissu ? 0.08 : 0.15)) continue;
     const bord = tissu ? borne((0.3 - Math.abs(x)) / 0.08) : 1; if (mini === devant) pos[d + 2] = z + devant * bord; else if (mini === derriere) pos[d + 2] = z - derriere * bord; else pos[d + 1] = y + haut * bord;
   }
 }
