@@ -271,7 +271,7 @@ function pieces(P, B, hd) {
   const cache = { gilet: 1, court: 2, long: 4 }[manteau] || 0, capuche = P.chapeau === "capuche", col = (x, y, k) => capuche && (k === 1 || (y > 1.42 && Math.abs(x) < 0.22)); // (sous une capuche fermée, pas de col : rien ne pousse la pèlerine)
   ajoute(`haut-${P.haut}${coudes ? "-r" : ""}`, { cache, garder: (x, y, z, k) => (col(x, y, k) ? false : k === 0 ? y > 1.005 && !(couvert && Math.abs(x) > 0.2) : k === 1 && P.haut === "chemise" ? !couvert && (!cache || z > 0.075) : !cache || z > 0) });
   ajoute(`pantalon-${P.pantalon}${botte === "hautes" ? "-h" : ""}`, { garder: bois ? (x, y) => x > 0 || y > 0.44 : null });
-  ajoute("ceinture", { cache, serrer: Boolean(cache) }); if (manteau !== "aucun") ajoute(`manteau-${manteau}`, capuche || (P.cape && P.tissu) ? { garder: (x, y, z, k) => !col(x, y, k) && !(P.cape && P.tissu && k && z < 0.01 && y > 1.36 && (y < 1.535 || z < -0.045)) } : {}); // (dans le dos, le bas du col est sous la cape)
+  ajoute("ceinture", { cache, serrer: Boolean(cache) }); if (manteau !== "aucun") ajoute(`manteau-${manteau}`, capuche || (P.cape && P.tissu) || P.coiffure === "longs" ? { garder: (x, y, z, k) => !col(x, y, k) && !(P.cape && P.tissu && k && z < 0.01 && y > 1.36 && (y < 1.535 || z < -0.045)) && !(P.coiffure === "longs" && (k === 1 || k === 4) && y > 1.36 && z < -0.035) } : {}); // (dans le dos, le bas du col est sous la cape ; et derrière, sous les cheveux longs)
   if (P.cape && !P.tissu) ajoute("cape", { large: couvert ? 0.03 : manteau === "gilet" ? 0.012 : 0.006, col: couvert ? 0.138 : manteau === "gilet" ? 0.105 : 0.088, sousCapuche: P.chapeau === "capuche" }); if (P.bandouliere) ajoute(`bandouliere-${manteau === "aucun" ? 0 : manteau}`);
   if (P.bijoux.includes("collier")) ajoute("collier"); if (P.bijoux.includes("boucle")) ajoute("boucle"); if (P.bijoux.includes("bagues")) { ajoute("bagues-r"); if (!P.crochet) ajoute("bagues-l"); }
   if (P.marques.includes("cicatrice")) ajoute("cicatrice"); if (P.marques.includes("cacheoeil")) ajoute("cacheoeil"); if (P.marques.includes("tatouage") && coudes) ajoute("tatouage");
@@ -599,6 +599,7 @@ function assembler(P, niveau, { brins = 1 } = {}) {
       if (lot.dedans && lot.dedans[a] && lot.dedans[b] && lot.dedans[q]) continue; // sous la cape
       if (lot.jete3 && (lot.jete3[a] && lot.jete3[b] && lot.jete3[q] || lot.jete3[a] + lot.jete3[b] + lot.jete3[q] > 3)) continue; // sous le chapeau
       if (lot.jete && (lot.jete[a] || lot.jete[b] || lot.jete[q])) continue;
+      if (lot.tire && hd && dechire(lot.tire, a, b, q)) continue; // un bout de mèche étiré entre le dessous et le dehors du chapeau : les vrais cheveux suffisent
       idx[i0++] = v0 + a; idx[i0++] = v0 + b; idx[i0++] = v0 + q;
     }
     lot.ni = i0 - lot.i0; S.i0 = i0;
@@ -723,15 +724,16 @@ function calotter(pos, v0, n, c, cale, lot, Rp) {
   if (c[0] === "capuche") return; const o = cale ? c[0].map((v, k) => cale.f[k] + (v - cale.r[k]) * cale.sr[k]) : c[0], [, up, seuil] = c, m = lot.jete3 = new Uint8Array(n);
   for (let i = 0; i < n; i++) { const d = (v0 + i) * 3; if ((pos[d] - o[0]) * up[0] + (pos[d + 1] - o[1]) * up[1] + (pos[d + 2] - o[2]) * up[2] > seuil + 0.030 * Rp.tete) m[i] = 1; }
 }
+const dechire = (T, a, b, q) => { for (const [i, j] of [[a, b], [b, q], [q, a]]) if (Math.hypot(T[3 * i] - T[3 * j], T[3 * i + 1] - T[3 * j + 1], T[3 * i + 2] - T[3 * j + 2]) > 0.014) return true; return false; };
 function rentrer(pos, v0, n, c, cale, lot, Rp) {
   const kt = Rp.tete;
   const place = (o) => (cale ? o.map((v, k) => cale.f[k] + (v - cale.r[k]) * cale.sr[k]) : o), large = cale ? (cale.sr[0] + cale.sr[2]) / 2 : 1;
   if (c[0] === "capuche") { const [x0, y0, z0] = place(c[1]); lot.jete = new Uint8Array(n); for (let i = 0; i < n; i++) { const d = (v0 + i) * 3, x = pos[d] - x0, y = pos[d + 1] - y0, r = Math.hypot(x, y); if (pos[d + 2] < z0 - 0.01 * kt || y < -0.13 * kt) lot.jete[i] = 1; else if (r > 0.205 * kt) { pos[d] = x0 + (x * 0.205 * kt) / r; pos[d + 1] = y0 + (y * 0.205 * kt) / r; } } return; }
-  const o = place(c[0]), [, up, seuil] = c, lim = c[3] * large; lot.jete3 = new Uint8Array(n);
+  const o = place(c[0]), [, up, seuil] = c, lim = c[3] * large; lot.jete3 = new Uint8Array(n); const T = lot.tire = new Float32Array(3 * n); // (tire : de combien chaque point a été rentré)
   for (let i = 0; i < n; i++) {
     const d = (v0 + i) * 3, x = pos[d] - o[0], y = pos[d + 1] - o[1], z = pos[d + 2] - o[2]; let h = x * up[0] + y * up[1] + z * up[2]; if (h < seuil) continue; if (h > seuil + 0.02 * kt) lot.jete3[i] = h > seuil + 0.045 * kt ? 2 : 1;
     const rx = x - h * up[0], ry = y - h * up[1], rz = z - h * up[2], r = Math.hypot(rx, ry, rz), m = lim * (1 - 0.45 * borne((h - 0.02 * kt) / (0.12 * kt))), k = r > m ? m / r : 1; h = Math.min(h, 0.075 * kt);
-    pos[d] = o[0] + h * up[0] + rx * k; pos[d + 1] = o[1] + h * up[1] + ry * k; pos[d + 2] = o[2] + h * up[2] + rz * k;
+    const a = pos[d], b = pos[d + 1], e = pos[d + 2], j = 3 * i; pos[d] = o[0] + h * up[0] + rx * k; pos[d + 1] = o[1] + h * up[1] + ry * k; pos[d + 2] = o[2] + h * up[2] + rz * k; T[j] = pos[d] - a; T[j + 1] = pos[d + 1] - b; T[j + 2] = pos[d + 2] - e;
   }
 }
 function renormaler(P, N, I, a, b, v0, n) {
