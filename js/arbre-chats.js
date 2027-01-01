@@ -376,9 +376,9 @@ function placerCoin() {
   if (barre && el.classList.contains("perche")) bas = window.innerHeight - barre.top - 3;
   else if (barre) bas = window.innerHeight - barre.top + 8;
   // ne pas cacher la bulle « en live » ni la fenêtre du live d'un pote, en bas à droite
-  for (const id of ["flottant-live", "pote-live"]) {
-    const x = document.getElementById(id);
-    if (!x || x.hidden || !x.offsetParent) continue;
+  for (const id of ["#flottant-live", "#pote-live", ".musique-zone"]) {
+    const x = document.querySelector(id);
+    if (!x || x.hidden || !x.getClientRects().length) continue;
     const r = x.getBoundingClientRect();
     if (r.height && r.right > window.innerWidth - 260) bas = Math.max(bas, window.innerHeight - r.top + 8);
   }

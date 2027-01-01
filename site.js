@@ -63,11 +63,8 @@
   let donnees = null;
   let moi = null; // { connecte, nom, avatar }
   let chopperMoi = null; // { nourri, joue, pause } ou { pasMembre: true }
-  let cleLecteur = "";
-  let cleYoutube = "";
   let occupe = false;
   let erreurConnexion = false;
-  let chaineProche = false; // le lecteur Twitch ne se charge qu'en arrivant près de « Ma chaîne »
   let chaineVue = false;
   let cleJauges = "";
   let messageActions = null; // { texte, erreur, jusqua } : reste affiché un moment, même après un rafraîchissement
@@ -347,7 +344,7 @@
     const id = decodeURIComponent(location.hash.slice(1));
     const cible = id && (document.getElementById(id) || (/^grandline-[a-z0-9]{2,20}$/.test(id) ? document.getElementById("grandline") : null));
     if (!cible) return;
-    // dans le monde de la VF 1.0, js/lieux.js a déjà ouvert la bonne île : on ne descend que vers un détail de la partie
+    // js/places.js a déjà ouvert la bonne partie : on ne descend que vers un détail de la partie
     if (document.documentElement.classList.contains("monde") && cible.matches("main > section")) return;
     rendreToutesLesParties(2500);
     requestAnimationFrame(() => cible.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -384,7 +381,7 @@
     if (monde3.lieux) { monde3.lieux.maj(); return; }
     if (monde3.attente) return;
     monde3.attente = true;
-    import("/js/places.js").then((m) => { monde3.lieux = m.creerLieux({ reduit, compte: () => moi }); monde3.lieux.ouvrir(); }).catch((e) => console.warn("[lieux]", e));
+    import("/js/places.js").then((m) => { monde3.lieux = m.creerLieux({ reduit, compte: () => moi }); monde3.lieux.ouvrir(); if (donnees) monde3.lieux.maj(); }).catch((e) => console.warn("[lieux]", e));
   }
   // où revenir après la connexion avec Discord : la partie qu'on regarde
   const connexion = () => `/api/auth/login?retour=${(location.pathname.match(/^\/([a-z-]{3,20})$/) || [])[1] || "grandline"}`;
@@ -1048,25 +1045,6 @@
 
   // la bulle de Chopper sur l'accueil : quelques phrases qui tournent
   let tour = 0;
-  function bulleAccueil() {
-    const phrases = [];
-    const b = $("bulle-hero");
-    const live = Boolean(donnees?.chaine?.enLive);
-    b.classList.toggle("crie", live);
-    if (live) phrases.push("IL EST EN LIIIVE !! Fonce !", "Liliano est en live, viens vite !!", "C'EST MAINTENANT ! Le live a commencé !");
-    const prochain = agendaVF(donnees?.evenements || evenementsSecours()).aVenir?.[0];
-    if (prochain) phrases.push(prochain.enCours ? `${prochain.titre} : c'est maintenant !` : `Prochain event : ${prochain.titre}, ${dansCombien(prochain.debut)} !`);
-    const ch = donnees?.chopper;
-    if (ch?.actif && ch.faim < 40) phrases.push("J'ai faim… Viens me nourrir, plus bas !");
-    if (ch?.actif && ch.deprime) phrases.push("Le serveur est tout calme… Venez me voir…");
-    if (!live) phrases.push("Yo ! Moi c'est Chopper, la mascotte de Barhaw.", "Connecte-toi avec Discord pour jouer avec moi !");
-    const texte = phrases[tour++ % phrases.length];
-    if (b.textContent === texte) return;
-    b.textContent = texte;
-    b.classList.remove("change");
-    void b.offsetWidth;
-    b.classList.add("change");
-  }
 
   // ---------- Chopper ----------
   function jauge(cls, nom, valeur, max, texte) {
@@ -8150,7 +8128,7 @@
     rendreEvenements();
     surveillerPotes();
     rendreChopper();
-    rendreTournoi();
+    rendreTournoi(); if (monde3.lieux?.ouvert) monde3.lieux.maj(); // (le tournoi fini, sa page mène au programme)
     rendreClassementJeu();
     if (!tirageEnCours && !CARTES_RETIREES) { rendreAlbum(); rendreCollectionneurs(); if (!$("tirage")?.querySelector(".retourne")) rendreTirage(); }
     rendreJeux();
@@ -9848,18 +9826,6 @@
     chargerMaFlotte();
   }
 
-  // l'atelier des clips (/clips) : le lien n'apparaît que pour les clippeurs certifiés par Liliano (et lui)
-  async function lienAtelier() {
-    const lien = document.getElementById("nav-clips");
-    if (!lien) return;
-    lien.hidden = true;
-    if (!moi?.connecte) return;
-    try {
-      const r = await fetch("/api/clips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quoi: "statut" }) });
-      const d = await r.json();
-      lien.hidden = !d?.certifie;
-    } catch {}
-  }
 
   // Nala et Simba : l'arbre à chats sur les côtés quand il y a la place, sinon dans le coin de l'écran
   // (pas en mode « économie de données »)
@@ -9886,7 +9852,7 @@
       u.searchParams.delete("connexion");
       history.replaceState(null, "", u.pathname + u.search + u.hash);
     }
-    if (!("IntersectionObserver" in window)) { chaineProche = true; tournoiProche = true; }
+    if (!("IntersectionObserver" in window)) { tournoiProche = true; }
     facadesFixes();
         rendreEvenements();
     rendreTournoi();
@@ -9899,6 +9865,7 @@
     suivreChasse();
     suivreGrandLine();
     suivreTrailerShow();
+    arbreChats();
     // la V4 : la classe v4 dès le départ (selon la date), puis à l'heure pile ; les liens directs vers un navire
     document.documentElement.classList.toggle("v4", v4Ouverte());
     rendreMonde();

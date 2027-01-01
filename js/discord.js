@@ -1,5 +1,5 @@
 // LE DISCORD (barhaw.vercel.app/discord) : ce qu'on y fait, qui est là, et les chaînes des potes. Les nombres viennent du bot (jamais le contenu d'un message).
-import { $, el, vider, lienSur, nombre, externe, majuscule, pluriel, suivre, quiSuisJe, barre, site } from "./commun.js";
+import { $, el, vider, lienSur, nombre, externe, suivre, quiSuisJe, barre } from "./commun.js";
 import { memoire } from "./defi.js";
 barre(); const change = memoire();
 function rendre(d) {

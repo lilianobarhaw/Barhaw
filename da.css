@@ -101,3 +101,4 @@ h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; } ul, ol { padding: 0; li
 .tete.basse { min-height: min(50vh, 470px); } .tete.basse h1 { font-size: clamp(46px, 6.4vw, 118px); } .contenu { padding: 0 var(--marge); margin-top: clamp(28px, 3.4vw, 56px); }
 
 .rate { position: fixed; left: 50%; bottom: 20px; z-index: 70; width: max-content; max-width: calc(100vw - 32px); padding: 15px 22px; background: var(--rose); color: #000; font-weight: 700; transform: translateX(-50%); } .rate button { margin-left: 10px; padding: 4px 0; border: 0; background: none; color: #000; font-weight: 800; text-decoration: underline; cursor: pointer; }
+@supports (padding: env(safe-area-inset-top)) { .barre { height: calc(var(--barre) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); } .pied { padding-bottom: calc(30px + env(safe-area-inset-bottom)); } }

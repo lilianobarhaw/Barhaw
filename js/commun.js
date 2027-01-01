@@ -98,3 +98,6 @@ export function barre() {
   document.addEventListener("click", (e) => { const c = document.querySelector(".compte-boite[open]"); if (c && !c.contains(e.target)) c.open = false; });
   addEventListener("pageshow", fermer); matchMedia("(min-width: 900px)").addEventListener?.("change", fermer);
 }
+
+// la page « Pas de connexion » (sw.js) : préparée tranquillement, une fois la page affichée
+if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => setTimeout(() => navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {}), 3000));

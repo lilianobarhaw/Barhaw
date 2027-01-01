@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Barhaw, la commu de Liliano">
 <meta property="og:description" content="On joue ensemble, on se note, on se vanne. Viens sur le Discord.">
-<meta property="og:image" content="/img/og-nuit.jpg">
+<meta property="og:image" content="https://barhaw.vercel.app/img/og/barhaw.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -18,9 +18,21 @@
 <link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <meta name="apple-mobile-web-app-title" content="Barhaw">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/img/appli/demarrage-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" href="/img/appli/demarrage-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1320x2868.png">
 <link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/polices/v1/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/img/cases/discord.webp" as="image" fetchpriority="high">
+<link rel="preload" href="/img/cases/discord.webp" as="image" imagesrcset="/img/cases/discord-m.webp 1280w, /img/cases/discord.webp 1920w" imagesizes="(max-width: 899px) 420px, 60vw" fetchpriority="high">
 <link rel="stylesheet" href="/da.css">
 <link rel="stylesheet" href="/accueil.css">
 <script src="/js/planche.js" type="module"></script>
@@ -34,7 +46,7 @@
 
 <main id="planche">
   <section class="case c-discord" aria-labelledby="barhaw">
-    <div class="vue"><img src="/img/cases/discord.webp" alt="" width="1920" height="1080" fetchpriority="high"></div>
+    <div class="vue"><img src="/img/cases/discord.webp" srcset="/img/cases/discord-m.webp 1280w, /img/cases/discord.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" fetchpriority="high"></div>
     <div class="mots">
       <p class="annonce" id="annonce" hidden></p>
       <h1 id="barhaw">Barhaw</h1>
@@ -44,32 +56,32 @@
   </section>
 
   <a class="case c-faille" href="/faille">
-    <div class="vue"><img src="/img/cases/faille.webp" alt="" width="1920" height="1080"></div>
+    <div class="vue"><img src="/img/cases/faille.webp" srcset="/img/cases/faille-m.webp 1280w, /img/cases/faille.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080"></div>
     <div class="mots"><h2>La Faille des potes</h2><p>Tes games de LoL, notées de S+ à D.</p><span class="vif" id="vif-faille"></span></div>
   </a>
 
   <a class="case c-spike" href="/spike">
-    <div class="vue"><img src="/img/cases/spike.webp" alt="" width="1920" height="1080"></div>
+    <div class="vue"><img src="/img/cases/spike.webp" srcset="/img/cases/spike-m.webp 1280w, /img/cases/spike.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080"></div>
     <div class="mots"><h2>Le Spike des potes</h2><p>Tes games de VALORANT, notées de S+ à D.</p><span class="vif" id="vif-spike"></span></div>
   </a>
 
   <a class="case c-ile" href="/ile">
-    <div class="vue"><img src="/img/cases/ile.webp" alt="" width="1920" height="1080" loading="lazy"></div>
+    <div class="vue"><img src="/img/cases/ile.webp" srcset="/img/cases/ile-m.webp 1280w, /img/cases/ile.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" loading="lazy"></div>
     <div class="mots"><h2>L’Île sans retour</h2><p>Notre battle royale pirate. Il se joue ici, sans rien installer.</p></div>
   </a>
 
   <a class="case c-grandline" href="/grandline">
-    <div class="vue"><img src="/img/cases/grandline.webp" alt="" width="1920" height="1080" loading="lazy"></div>
+    <div class="vue"><img src="/img/cases/grandline.webp" srcset="/img/cases/grandline-m.webp 1280w, /img/cases/grandline.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" loading="lazy"></div>
     <div class="mots"><h2>GRAND LINE</h2><p>L’aventure de la commu : chaque message fait avancer le navire.</p><span class="vif" id="vif-grandline"></span></div>
   </a>
 
   <a class="case c-manga" href="/manga">
-    <div class="vue"><img src="/img/cases/manga.webp" alt="" width="1920" height="1080" loading="lazy"></div>
+    <div class="vue"><img src="/img/cases/manga.webp" srcset="/img/cases/manga-m.webp 1280w, /img/cases/manga.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" loading="lazy"></div>
     <div class="mots"><h2>Le coin manga</h2><p>Les sorties de la semaine, le duel du jour, un perso à deviner.</p><span class="vif" id="vif-manga"></span></div>
   </a>
 
   <a class="case c-live" href="/live">
-    <div class="vue"><img src="/img/cases/live.webp" alt="" width="1920" height="1080" loading="lazy"></div>
+    <div class="vue"><img src="/img/cases/live.webp" srcset="/img/cases/live-m.webp 1280w, /img/cases/live.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" loading="lazy"></div>
     <div class="mots"><h2>Le live</h2><p>La chaîne, le programme et les vidéos.</p><span class="vif" id="vif-live"></span></div>
   </a>
 </main>

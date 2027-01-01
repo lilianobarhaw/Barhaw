@@ -1,6 +1,6 @@
 // LE LIVE (barhaw.vercel.app/live) : la chaîne Twitch de Liliano, la rediff quand il n'est pas là, les vidéos, et les fidèles du stream
 // (le temps passé sur le live, même sans écrire : lib/fideles.js du bot ; chacun relie son Twitch avec un code à taper dans le chat).
-import { $, el, vider, lienSur, nombre, ms, externe, pluriel, suivre, quiSuisJe, agir, barre, site } from "./commun.js";
+import { $, el, vider, lienSur, nombre, ms, externe, suivre, quiSuisJe, agir, barre, site } from "./commun.js";
 import { memoire } from "./defi.js";
 barre(); const change = memoire(), CHAINE = "lilianobarhaw", HOTE = location.hostname;
 const depuis = (t) => { const m = Math.max(1, Math.round((Date.now() - ms(t)) / 60_000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; }, jour = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" });

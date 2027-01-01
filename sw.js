@@ -9,7 +9,7 @@
 //    il ne garde aucune copie du site : chaque visite reçoit la dernière version.
 // Il garde seulement, dans le téléphone, la page « Pas de connexion » et son petit script.
 
-const VERSION = "barhaw-appli-1"; // à changer quand la page « Pas de connexion » change
+const VERSION = "barhaw-appli-2"; // à changer quand la page « Pas de connexion » change
 const HORS_LIGNE = "/hors-ligne";
 const A_GARDER = [HORS_LIGNE, "/appli/hors-ligne.js"];
 

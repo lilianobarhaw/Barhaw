@@ -468,3 +468,6 @@ setInterval(() => { if (!document.hidden) { marquerLesHeures(); if (modele) rend
 // les données changent peu (le bot relit AniList toutes les heures) : la page les redemande toutes les 5 minutes
 setInterval(() => { if (!document.hidden) charger(); }, 5 * 60_000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { marquerLesHeures(); charger(); } });
+
+// Nala et Simba, dans le coin de l'écran (une petite croix les cache)
+if (!navigator.connection?.saveData) setTimeout(() => import("/js/arbre-chats.js").then((m) => m.demarrerArbreChats()).catch(() => {}), 1800);
