@@ -1,4 +1,4 @@
-// TON PIRATE : celui que tu as créé sur le site (/site#pirate). S'il est gardé sur ton compte Discord, on le retrouve sur n'importe quel
+// TON PIRATE : celui que tu as créé sur le site (/pirate). S'il est gardé sur ton compte Discord, on le retrouve sur n'importe quel
 // appareil ; si tu viens de le changer ici sans le garder, c'est celui d'ici qui joue.
 import { decoder } from "../pirate-code.js";
 

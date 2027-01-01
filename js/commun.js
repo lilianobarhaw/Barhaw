@@ -4,9 +4,9 @@ export function el(tag, attrs = {}, ...enfants) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === null || v === undefined || v === false) continue;
-    if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : String(v));
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = francais(v); else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : String(v));
   }
-  for (const c of enfants.flat(2)) if (c !== null && c !== undefined && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  for (const c of enfants.flat(2)) if (c !== null && c !== undefined && c !== false) e.append(c instanceof Node ? c : document.createTextNode(francais(c)));
   return e;
 }
 export const vider = (e, ...enfants) => { e.replaceChildren(...enfants.flat(2).filter(Boolean)); return e; };
@@ -15,6 +15,8 @@ export const nombre = (n) => (Number(n) || 0).toLocaleString("fr-FR");
 export const ms = (x) => (typeof x === "number" ? x : Date.parse(x));
 export const externe = { target: "_blank", rel: "noopener" };
 export const majuscule = (t) => (t ? t[0].toUpperCase() + t.slice(1) : "");
+// les espaces du français : jamais un « ? » ou un « : » tout seul au début d'une ligne
+export const francais = (t) => String(t).replace(/ ([:;!?»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
 export const pluriel = (n, mot) => `${nombre(n)} ${mot}${n > 1 ? "s" : ""}`;
 export const enMinutes = (s) => `${Math.max(1, Math.round((Number(s) || 0) / 60))} min`;
 export function ilYa(t) {
@@ -56,6 +58,7 @@ export function suivre(rendre, { rythme = () => 60_000, adresse = "/api/public",
 // ---------- le compte ----------
 const suites = new Set();
 export async function quiSuisJe(rendre) {
+  connexionRatee();
   if (rendre) suites.add(rendre);
   const avant = garde("barhaw-moi", 900_000); if (avant && !site.moi) { site.moi = avant; barreCompte(); rendre?.(avant); }
   const m = (await lire("/api/moi", { cache: "no-store" })) || site.moi || { connecte: false };
@@ -68,6 +71,11 @@ function barreCompte() {
   z.replaceWith(el("details", { class: "compte-boite", id: "moi", "data-qui": m.nom },
     el("summary", { class: "compte" }, el("img", { src: lienSur(m.avatar) || "/img/favicon-32.png", alt: "", width: 32, height: 32 }), el("span", { class: "compte-nom", text: m.nom }), el("span", { class: "lu", text: "Ton compte" })),
     el("div", { class: "compte-liste" }, el("a", { href: "/pirate", text: "Mon pirate" }), el("a", { href: "/faille#moi-faille", text: "Mon compte LoL" }), el("a", { href: "/spike#moi-spike", text: "Mon compte VALORANT" }), el("a", { href: "/api/auth/logout", text: "Me déconnecter" }))));
+}
+// revenu de Discord sans être connecté : on le dit, une fois
+function connexionRatee() {
+  const u = new URL(location.href); if (u.searchParams.get("connexion") !== "erreur") return; u.searchParams.delete("connexion"); history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+  const m = el("p", { class: "rate", role: "alert" }, "La connexion avec Discord n’a pas marché. Réessaie dans un moment. ", el("button", { type: "button", onclick: () => m.remove(), text: "Fermer" })); document.body.append(m);
 }
 // une demande du membre connecté au bot : toujours une réponse, jamais d'exception
 export async function agir(action, extra = {}) {

@@ -4039,7 +4039,7 @@
   }
   async function partagerAffiche(p) {
     const texte = `Ma prime sur Barhaw : ${berrys(p.prime)} (${p.titre}) 🏴‍☠️`;
-    const lien = `${location.origin}/site#chasse`;
+    const lien = `${location.origin}/chasse`;
     try {
       const img = await fetch(`/api/chopper?image=wanted&cle=${p.cle}`);
       const fichier = new File([await img.blob()], "wanted-barhaw.png", { type: "image/png" });
@@ -4618,7 +4618,7 @@
     );
   }
   async function copierLienFlotte(c, bouton) {
-    const lien = `${location.origin}/site#grandline-${c.id}`;
+    const lien = `${location.origin}/grandline#grandline-${c.id}`;
     let ok = false;
     try { await navigator.clipboard.writeText(lien); ok = true; } catch {}
     bouton.textContent = ok ? "✅ Lien copié !" : `🔗 ${lien.replace(/^https?:\/\//, "")}`;

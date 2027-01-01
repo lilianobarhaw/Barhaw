@@ -1,77 +1,67 @@
 <!doctype html>
-<html lang="fr" class="sans-js">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jeu live · Barhaw</title>
-<!-- 9/12/2026 : la CSP de cette page autorise « eval » pour le lecteur Spotify (vercel.json, voir le README). Quand la CSP
-     change, ce fichier doit changer aussi : sinon les navigateurs qui ont déjà la page en cache gardent l'ancienne CSP. -->
-<meta name="description" content="L'onglet Jeu live de Barhaw : des jeux pour les lives, pour tous les streameurs. Le tournoi de sons, le blind test du chat et L'Île sans retour, le Battle Royale de la commu.">
-<meta name="theme-color" content="#ff4f9a">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Des jeux pour ton live, sur Barhaw</title>
+<meta name="description" content="Des jeux à lancer pendant ton live : ton chat joue avec toi, en direct. Pour tous les streameurs, rien à installer, rien à relier.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Des jeux pour ton live">
+<meta property="og:description" content="Des jeux à lancer pendant ton live : ton chat joue avec toi, en direct. Pour tous les streameurs, rien à installer, rien à relier.">
+<meta property="og:image" content="/img/og-nuit.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
-<!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
-<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Barhaw">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
-<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1320x2868.png">
-<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1290x2796.png">
-<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1260x2736.png">
-<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1206x2622.png">
-<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1179x2556.png">
-<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1284x2778.png">
-<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1170x2532.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1125x2436.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2688.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-828x1792.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2208.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-750x1334.png">
-<script src="/appli/appli-tot.js"></script>
-<link rel="stylesheet" href="/polices/polices.css">
-<link rel="stylesheet" href="/site.css">
-<link rel="stylesheet" href="/appli/appli.css">
-<script src="/site.js" defer></script>
-<script src="/appli/appli.js" defer></script>
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/polices/v1/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/da.css">
+<link rel="stylesheet" href="/pont.css">
 <link rel="stylesheet" href="/sons-ecran.css">
 <link rel="stylesheet" href="/jeux-ecran.css">
 <link rel="stylesheet" href="/jeu-live.css">
-<script type="module" src="/js/jeu-live.js"></script>
-<script type="module" src="/js/blindtest.js"></script>
-<!-- Devine le rang : caché pour l'instant (9/12/2026). Pour le remettre : remettre ici
-     <script type="module" src="/js/rang.js"></script>, et enlever « hidden » sur sa carte et sa partie plus bas. -->
+<script src="/js/barre.js" type="module"></script>
+<script src="/js/jeu-live.js" type="module"></script>
+<script src="/js/blindtest.js" type="module"></script>
+<script src="/js/rang.js" type="module"></script>
 </head>
-<body class="mentions jl-page">
-<canvas id="ciel" aria-hidden="true"></canvas>
-<div class="grain" aria-hidden="true"></div>
-<a class="sauter" href="#jl-sons">Aller au jeu</a>
-
-<header class="entete" id="entete">
-  <a class="logo" href="/" aria-label="Barhaw, retour au site">
-    <img src="/img/chopper-visage.jpg" alt="" width="36" height="36">
-    <span>BARHAW</span>
-  </a>
-  <div class="entete-droite jl-haut-droite">
-    <div class="compte" id="compte"></div>
-    <a class="btn btn-contour btn-petit" href="/">← Le site</a>
-  </div>
+<body class="jl-page">
+<a class="saut" href="#contenu">Aller au contenu</a>
+<!-- barre -->
+<header class="barre">
+  <a class="marque" href="/">Barhaw</a>
+  <nav class="lieux" id="lieux" aria-label="Le site">
+    <a href="/discord"><img src="/img/cases/discord-p.webp" alt="" width="640" height="200" loading="lazy">Discord</a>
+    <a href="/faille"><img src="/img/cases/faille-p.webp" alt="" width="640" height="200" loading="lazy">La Faille</a>
+    <a href="/spike"><img src="/img/cases/spike-p.webp" alt="" width="640" height="200" loading="lazy">Le Spike</a>
+    <a href="/ile"><img src="/img/cases/ile-p.webp" alt="" width="640" height="200" loading="lazy">L’Île</a>
+    <a href="/grandline"><img src="/img/cases/grandline-p.webp" alt="" width="640" height="200" loading="lazy">GRAND LINE</a>
+    <a href="/manga"><img src="/img/cases/manga-p.webp" alt="" width="640" height="200" loading="lazy">Manga</a>
+    <a href="/live" aria-current="true"><img src="/img/cases/live-p.webp" alt="" width="640" height="200" loading="lazy">Live</a>
+  </nav>
+  <a class="compte" id="moi" href="/api/auth/login?retour=jeu-live">Se connecter</a>
+  <button class="menu-bouton" id="menu-bouton" type="button" aria-controls="lieux" aria-expanded="false">Menu</button>
 </header>
+<!-- /barre -->
 
 <main id="contenu">
-  <div class="entete-section">
-    <p class="surtitre revele">Pour les streameurs</p>
-    <h1 class="titre-section revele">Jeu <span class="degrade">live.</span></h1>
-    <p class="sous revele">Des jeux à lancer pendant ton live : ton chat joue avec toi, en direct. Pour tous les streameurs, rien à installer, rien à relier.</p>
-  </div>
+  <header class="tete basse">
+    <div class="tete-vue"><img src="/img/cases/jeu-live.webp" alt="" width="1760" height="990" fetchpriority="high"></div>
+    <h1>Jeux pour streameurs</h1>
+    <p class="phrase">Des jeux à lancer pendant ton live : ton chat joue avec toi, en direct. Pour tous les streameurs, rien à installer, rien à relier.</p>
+    <!-- onglets:live --><nav class="sous-pages" aria-label="Le live"><a href="/live">La chaîne</a><a href="/programme">Le programme</a><a href="/barhaw-show">Barhaw Show</a><a href="/bahriot">Semaine Bahriot</a><a href="/jeu-live" aria-current="page">Jeux pour streameurs</a></nav><!-- /onglets -->
+  </header>
 
-  <div class="jl-jeux revele">
+  <div class="contenu">
+
+<div class="jl-jeux revele">
     <a class="carte survol jl-jeu" href="#jl-sons">
       <span class="jl-jeu-icone" aria-hidden="true">♪</span>
       <div>
         <span class="etiquette live">Nouveau</span>
         <h2>Le tournoi de sons</h2>
-        <p>8 à 64 sons s'affrontent deux par deux : on les écoute, ton chat tape 1 ou 2, et un seul finit champion.</p>
+        <p>8 à 64 sons s'affrontent deux par deux : on les écoute, ton chat tape 1 ou 2, et un seul finit champion.</p>
         <span class="btn btn-plein btn-petit">Jouer</span>
       </div>
     </a>
@@ -80,7 +70,7 @@
       <div>
         <span class="etiquette live">Nouveau</span>
         <h2>Le blind test du chat</h2>
-        <p>Un extrait passe : le premier qui tape le bon titre dans le chat gagne le point. Le classement du live s'affiche en direct.</p>
+        <p>Un extrait passe : le premier qui tape le bon titre dans le chat gagne le point. Le classement du live s'affiche en direct.</p>
         <span class="btn btn-plein btn-petit">Jouer</span>
       </div>
     </a>
@@ -98,7 +88,7 @@
       <div>
         <span class="etiquette live">Nouveau</span>
         <h2>L'Île sans retour</h2>
-        <p>Le Battle Royale de Barhaw, en 3D : douze pirates, des fruits du démon, la mer qui monte. Ouvre un salon et donne le code à ton chat : jusqu'à onze viewers te rejoignent, l'ordinateur complète.</p>
+        <p>Le Battle Royale de Barhaw, en 3D : douze pirates, des fruits du démon, la mer qui monte. Ouvre un salon et donne le code à ton chat : jusqu'à onze viewers te rejoignent, l'ordinateur complète.</p>
         <span class="btn btn-plein btn-petit">Jouer</span>
       </div>
     </a>
@@ -116,43 +106,43 @@
   <section class="jl-partie" id="jl-sons" aria-labelledby="jl-sons-titre-section">
     <div class="entete-section">
       <p class="surtitre revele">Jeu n° 1</p>
-      <h2 class="titre-section revele" id="jl-sons-titre-section">Le tournoi de <span class="degrade">sons.</span></h2>
-      <p class="sous revele">Joue un tournoi tout seul, crée le tien avec les membres du Discord, ou lance-le en live : ton chat vote et l'écran passe dans OBS.</p>
+      <h2 class="titre-section revele" id="jl-sons-titre-section">Le tournoi de sons</h2>
+      <p class="sous revele">Joue un tournoi tout seul, crée le tien avec les membres du Discord, ou lance-le en live : ton chat vote et l'écran passe dans OBS.</p>
     </div>
     <ol class="jl-etapes revele" aria-label="En live, en trois étapes">
-      <li><b>Choisis un tournoi</b> et clique sur « En live ».</li>
-      <li><b>Tape le nom de ta chaîne Twitch</b> : ton chat vote avec 1 ou 2.</li>
-      <li><b>Mets le lien dans OBS</b> (source « Navigateur ») : le duel s'affiche sur ton live.</li>
+      <li><b>Choisis un tournoi</b> et clique sur « En live ».</li>
+      <li><b>Tape le nom de ta chaîne Twitch</b> : ton chat vote avec 1 ou 2.</li>
+      <li><b>Mets le lien dans OBS</b> (source « Navigateur ») : le duel s'affiche sur ton live.</li>
     </ol>
     <div class="jl-app" id="jl-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
-    <p class="jl-note">Les sons se jouent dans le lecteur de Spotify : des extraits de 30 secondes, ou les sons entiers si tu es connecté à Spotify dans ton navigateur. Passer de la musique en live peut faire couper le son de ta rediff (VOD) sur Twitch : c'est le même risque que pour toute musique en live.</p>
+    <p class="jl-note">Les sons se jouent dans le lecteur de Spotify : des extraits de 30 secondes, ou les sons entiers si tu es connecté à Spotify dans ton navigateur. Passer de la musique en live peut faire couper le son de ta rediff (VOD) sur Twitch : c'est le même risque que pour toute musique en live.</p>
   </section>
 
   <section class="jl-partie" id="jl-blindtest" aria-labelledby="jl-bt-titre-section">
     <div class="entete-section">
       <p class="surtitre revele">Jeu n° 2</p>
-      <h2 class="titre-section revele" id="jl-bt-titre-section">Le blind test <span class="degrade">du chat.</span></h2>
-      <p class="sous revele">Un extrait passe dans ton live : le premier qui tape le bon titre dans le chat gagne le point. Des indices arrivent pendant l'extrait, le classement du live s'affiche dans OBS, et il s'efface à la fin.</p>
+      <h2 class="titre-section revele" id="jl-bt-titre-section">Le blind test du chat</h2>
+      <p class="sous revele">Un extrait passe dans ton live : le premier qui tape le bon titre dans le chat gagne le point. Des indices arrivent pendant l'extrait, le classement du live s'affiche dans OBS, et il s'efface à la fin.</p>
     </div>
     <ol class="jl-etapes revele" aria-label="Le blind test, en trois étapes">
       <li><b>Colle le lien d'une playlist Spotify</b> (ou choisis un tournoi du site).</li>
-      <li><b>Tape le nom de ta chaîne Twitch</b> et mets le lien dans OBS : le même que pour les autres jeux.</li>
-      <li><b>Lance</b> : les extraits passent, ton chat tape les titres, les points tombent.</li>
+      <li><b>Tape le nom de ta chaîne Twitch</b> et mets le lien dans OBS : le même que pour les autres jeux.</li>
+      <li><b>Lance</b> : les extraits passent, ton chat tape les titres, les points tombent.</li>
     </ol>
     <div class="jl-app" id="jl-bt-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
-    <p class="jl-note">Le blind test compare les messages du chat au titre, dans ton navigateur : rien n'est gardé. Ton propre message ne compte pas (tu vois la réponse).</p>
+    <p class="jl-note">Le blind test compare les messages du chat au titre, dans ton navigateur : rien n'est gardé. Ton propre message ne compte pas (tu vois la réponse).</p>
   </section>
 
   <section class="jl-partie" id="jl-rang" aria-labelledby="jl-rang-titre-section" hidden>
     <div class="entete-section">
       <p class="surtitre revele">Jeu n° 4 · League of Legends</p>
-      <h2 class="titre-section revele" id="jl-rang-titre-section">Devine <span class="degrade">le rang.</span></h2>
+      <h2 class="titre-section revele" id="jl-rang-titre-section">Devine le rang</h2>
       <p class="sous revele">Un clip de League of Legends passe dans ton live, ton chat tape le rang qu'il croit (fer, bronze, argent, or, plat, émeraude, diam, master, gm ou chall), puis le vrai rang se révèle. 2 points pour le bon rang, 1 à un rang près.</p>
     </div>
     <ol class="jl-etapes revele" aria-label="Devine le rang, en trois étapes">
       <li><b>Ouvre la régie</b>, branche ton chat Twitch et mets le lien dans OBS.</li>
-      <li><b>Tire un clip de la banque</b> (envoyés par les joueurs, avec leur vrai rang) : il passe dans OBS. Ou passe le tien.</li>
-      <li><b>Le chat vote, puis tu révèles</b> : les meilleurs devins montent au classement du live.</li>
+      <li><b>Tire un clip de la banque</b> (envoyés par les joueurs, avec leur vrai rang) : il passe dans OBS. Ou passe le tien.</li>
+      <li><b>Le chat vote, puis tu révèles</b> : les meilleurs devins montent au classement du live.</li>
     </ol>
     <div class="jl-app" id="jl-rang-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
     <div class="jl-rang-clips" id="jl-rang-clips"></div>
@@ -162,20 +152,21 @@
   <section class="jl-partie" id="jl-bataille" hidden aria-labelledby="jl-bat-titre-section">
     <div class="entete-section">
       <p class="surtitre revele">Jeu n° 3 · Les pirates du chat</p>
-      <h2 class="titre-section revele" id="jl-bat-titre-section">L'Île sans <span class="degrade">retour.</span></h2>
-      <p class="sous revele">Ton chat débarque sur l'île en 3D : chacun avec un pirate et un fruit du démon tiré au hasard (et pour les membres Barhaw qui ont relié leur Twitch, leur pirate en 3D et leur vrai fruit). Au départ, chaque pirate fonce sur le plus proche et se bat tout seul ; « !attaque » lance son pouvoir quand sa jauge brille. La marée monte quatre fois, puis la tempête : le dernier debout gagne.</p>
+      <h2 class="titre-section revele" id="jl-bat-titre-section">L'Île sans retour</h2>
+      <p class="sous revele">Ton chat débarque sur l'île en 3D : chacun avec un pirate et un fruit du démon tiré au hasard (et pour les membres Barhaw qui ont relié leur Twitch, leur pirate en 3D et leur vrai fruit). Au départ, chaque pirate fonce sur le plus proche et se bat tout seul ; « !attaque » lance son pouvoir quand sa jauge brille. La marée monte quatre fois, puis la tempête : le dernier debout gagne.</p>
     </div>
     <ol class="jl-etapes revele" aria-label="L'Île sans retour, en trois étapes">
-      <li><b>Ouvre la régie</b>, branche ton chat Twitch et mets le lien dans OBS : le même que pour les autres jeux.</li>
-      <li><b>Ouvre l'embarquement</b> : ton chat tape « !jouer » et débarque sur l'île (50 pirates au plus).</li>
-      <li><b>Regarde-les se battre</b> : « !attaque » quand la jauge brille, « !parie pseudo » pour ceux qui ne jouent pas.</li>
+      <li><b>Ouvre la régie</b>, branche ton chat Twitch et mets le lien dans OBS : le même que pour les autres jeux.</li>
+      <li><b>Ouvre l'embarquement</b> : ton chat tape « !jouer » et débarque sur l'île (50 pirates au plus).</li>
+      <li><b>Regarde-les se battre</b> : « !attaque » quand la jauge brille, « !parie pseudo » pour ceux qui ne jouent pas.</li>
     </ol>
     <div class="jl-app" id="jl-bat-app" aria-live="polite"><p class="jl-attente">Chargement…</p></div>
-    <p class="jl-note">La bataille se joue sur le bot Barhaw : ta régie lui passe seulement les « !jouer », « !attaque » et « !parie » de ton chat, et rien n'est gardé au nom des viewers. Une bataille lancée par Liliano ou par le capitaine d'une commu de la flotte, sur sa chaîne et pendant son live, est « officielle » : elle rapporte des berrys et de la maîtrise aux membres Barhaw reliés (à partir de 4 joueurs du chat).</p>
+    <p class="jl-note">La bataille se joue sur le bot Barhaw : ta régie lui passe seulement les « !jouer », « !attaque » et « !parie » de ton chat, et rien n'est gardé au nom des viewers. Une bataille lancée par Liliano ou par le capitaine d'une commu de la flotte, sur sa chaîne et pendant son live, est « officielle » : elle rapporte des berrys et de la maîtrise aux membres Barhaw reliés (à partir de 4 joueurs du chat).</p>
   </section>
+  </div>
 </main>
-
 <div class="jl-toast" id="jl-toast" role="status" hidden></div>
 <noscript><p class="jl-vide">Cette page a besoin de JavaScript.</p></noscript>
+<footer class="pied"><a href="/mentions">Mentions légales</a></footer>
 </body>
 </html>

@@ -1,68 +1,61 @@
 <!doctype html>
-<html lang="fr" class="sans-js">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ta musique dans OBS · Barhaw</title>
-<meta name="description" content="Ta musique Spotify dans OBS : ce que tu écoutes s'affiche dans ton live, dans le style Barhaw.">
-<meta name="theme-color" content="#ff4f9a">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ta musique dans OBS, sur Barhaw</title>
+<meta name="description" content="Ce que tu écoutes sur Spotify s’affiche dans ton live : le titre, l’artiste, la pochette et le temps du son.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ta musique dans OBS">
+<meta property="og:description" content="Ce que tu écoutes sur Spotify s’affiche dans ton live : le titre, l’artiste, la pochette et le temps du son.">
+<meta property="og:image" content="/img/og-nuit.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
-<!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
-<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Barhaw">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
-<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1320x2868.png">
-<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1290x2796.png">
-<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1260x2736.png">
-<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1206x2622.png">
-<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1179x2556.png">
-<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1284x2778.png">
-<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1170x2532.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1125x2436.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2688.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-828x1792.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2208.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-750x1334.png">
-<script src="/appli/appli-tot.js"></script>
-<link rel="stylesheet" href="/polices/polices.css">
-<link rel="stylesheet" href="/site.css">
-<link rel="stylesheet" href="/appli/appli.css">
-<script src="/site.js" defer></script>
-<script src="/appli/appli.js" defer></script>
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/polices/v1/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/da.css">
+<link rel="stylesheet" href="/pont.css">
 <link rel="stylesheet" href="/jeu-live.css">
 <link rel="stylesheet" href="/musique-ecran.css">
 <link rel="stylesheet" href="/spotify.css">
-<script type="module" src="/js/spotify.js"></script>
+<script src="/js/barre.js" type="module"></script>
+<script src="/js/spotify.js" type="module"></script>
 </head>
-<body class="mentions jl-page mu-page">
-<canvas id="ciel" aria-hidden="true"></canvas>
-<div class="grain" aria-hidden="true"></div>
-<a class="sauter" href="#mu-app">Aller à la page</a>
-
-<header class="entete" id="entete">
-  <a class="logo" href="/" aria-label="Barhaw, retour au site">
-    <img src="/img/chopper-visage.jpg" alt="" width="36" height="36">
-    <span>BARHAW</span>
-  </a>
-  <div class="entete-droite jl-haut-droite">
-    <a class="btn btn-contour btn-petit" href="/jeu-live">Jeu live</a>
-    <a class="btn btn-contour btn-petit" href="/">← Le site</a>
-  </div>
+<body class="jl-page mu-page">
+<a class="saut" href="#contenu">Aller au contenu</a>
+<!-- barre -->
+<header class="barre">
+  <a class="marque" href="/">Barhaw</a>
+  <nav class="lieux" id="lieux" aria-label="Le site">
+    <a href="/discord"><img src="/img/cases/discord-p.webp" alt="" width="640" height="200" loading="lazy">Discord</a>
+    <a href="/faille"><img src="/img/cases/faille-p.webp" alt="" width="640" height="200" loading="lazy">La Faille</a>
+    <a href="/spike"><img src="/img/cases/spike-p.webp" alt="" width="640" height="200" loading="lazy">Le Spike</a>
+    <a href="/ile"><img src="/img/cases/ile-p.webp" alt="" width="640" height="200" loading="lazy">L’Île</a>
+    <a href="/grandline"><img src="/img/cases/grandline-p.webp" alt="" width="640" height="200" loading="lazy">GRAND LINE</a>
+    <a href="/manga"><img src="/img/cases/manga-p.webp" alt="" width="640" height="200" loading="lazy">Manga</a>
+    <a href="/live" aria-current="true"><img src="/img/cases/live-p.webp" alt="" width="640" height="200" loading="lazy">Live</a>
+  </nav>
+  <a class="compte" id="moi" href="/api/auth/login?retour=jeu-live">Se connecter</a>
+  <button class="menu-bouton" id="menu-bouton" type="button" aria-controls="lieux" aria-expanded="false">Menu</button>
 </header>
+<!-- /barre -->
 
 <main id="contenu">
-  <div class="entete-section">
-    <p class="surtitre revele">Pour les streameurs</p>
-    <h1 class="titre-section revele">Ta musique <span class="degrade">dans OBS.</span></h1>
-    <p class="sous revele">Ce que tu écoutes sur Spotify s'affiche dans ton live : le titre, l'artiste, la pochette et le temps du son, dans une carte au style Barhaw. Elle apparaît quand un son joue, et s'en va en pause.</p>
-  </div>
-  <ol class="jl-etapes revele" aria-label="En trois étapes">
-    <li><b>Demande à Liliano de t'ajouter</b> : Spotify n'ouvre l'appli qu'à 5 comptes, ajoutés à la main. Donne-lui l'e-mail de ton compte Spotify.</li>
-    <li><b>Connecte ton Spotify</b> ici, une seule fois. Le site ne demande que « voir ce que tu écoutes ».</li>
-    <li><b>Mets ton lien dans OBS</b> : une source « Navigateur » de 600 × 180, au-dessus de ta scène.</li>
+  <header class="tete basse">
+    <div class="tete-vue"><img src="/img/cases/jeu-live.webp" alt="" width="1760" height="990" fetchpriority="high"></div>
+    <h1>Ta musique dans OBS</h1>
+    <p class="phrase">Ce que tu écoutes sur Spotify s’affiche dans ton live : le titre, l’artiste, la pochette et le temps du son. La carte apparaît quand un son joue, et s’en va en pause.</p>
+  </header>
+
+  <div class="contenu">
+
+<ol class="jl-etapes revele" aria-label="En trois étapes">
+    <li><b>Demande à Liliano de t'ajouter</b> : Spotify n'ouvre l'appli qu'à 5 comptes, ajoutés à la main. Donne-lui l'e-mail de ton compte Spotify.</li>
+    <li><b>Connecte ton Spotify</b> ici, une seule fois. Le site ne demande que « voir ce que tu écoutes ».</li>
+    <li><b>Mets ton lien dans OBS</b> : une source « Navigateur » de 600 × 180, au-dessus de ta scène.</li>
   </ol>
   <div class="mu-grille">
     <section class="carte mu-app" id="mu-app" aria-live="polite"><p class="jl-attente">Chargement…</p></section>
@@ -71,10 +64,11 @@
       <div class="mu-apercu" id="mu-apercu"></div>
     </section>
   </div>
-  <p class="jl-note">Le bot garde la connexion à ton Spotify (pas ton mot de passe : Spotify ne le donne jamais) et demande ce qui joue seulement quand ta page OBS est ouverte. Rien n'est gardé de ce que tu écoutes. « Déconnecter » efface tout ; tu peux aussi retirer l'accès dans ton compte Spotify (Applications).</p>
+  <p class="jl-note">Le bot garde la connexion à ton Spotify (pas ton mot de passe : Spotify ne le donne jamais) et demande ce qui joue seulement quand ta page OBS est ouverte. Rien n'est gardé de ce que tu écoutes. « Déconnecter » efface tout ; tu peux aussi retirer l'accès dans ton compte Spotify (Applications).</p>
+  </div>
 </main>
-
 <div class="jl-toast" id="jl-toast" role="status" hidden></div>
 <noscript><p class="jl-vide">Cette page a besoin de JavaScript.</p></noscript>
+<footer class="pied"><a href="/mentions">Mentions légales</a></footer>
 </body>
 </html>

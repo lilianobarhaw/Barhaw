@@ -230,7 +230,7 @@ function message(titre, phrase, { discord = true } = {}) {
   vue = null;
   vider($("devine-app"), el("div", { class: "carte dv-vide" },
     el("b", { text: titre }), el("p", { text: phrase }),
-    discord ? el("a", { class: "btn btn-plein", href: invite || "/site#discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }) : null));
+    discord ? el("a", { class: "btn btn-plein", href: invite || "/discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }) : null));
 }
 
 // La case mystère : la trame et le « ? » ; à la fin, le portrait du perso et le tampon.
@@ -467,7 +467,7 @@ function majFin() {
   vider(vue.fin,
     el("b", { class: "dv-fin-titre", text: titre }),
     ...lignes.map((l) => el("p", { class: "dv-fin-ligne", text: l })),
-    el("div", { class: "dv-fin-actions" }, copier, el("a", { class: "btn btn-contour btn-petit", href: invite || "/site#discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Le Discord" })),
+    el("div", { class: "dv-fin-actions" }, copier, el("a", { class: "btn btn-contour btn-petit", href: invite || "/discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Le Discord" })),
     prochain);
   vue.fin.hidden = false;
   vue.fin.classList.toggle("trouve", f.trouve);
@@ -509,7 +509,7 @@ function majCompte() {
   }
   if (partie?.pasMembre) {
     vider(z, el("p", { class: "dv-compte-texte", text: "Ton compte Discord n'est pas sur le serveur Barhaw : ta partie ne compte pas pour le classement." }),
-      el("a", { class: "btn btn-contour btn-petit", href: invite || "/site#discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }));
+      el("a", { class: "btn btn-contour btn-petit", href: invite || "/discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }));
     z.className = "dv-compte invite";
     return;
   }

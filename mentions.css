@@ -1,0 +1,2 @@
+/* LES MENTIONS : du texte long, facile à lire */
+.texte-long { max-width: 46em; padding: 0; background: none; font-size: 18px; line-height: 1.6; } .texte-long h3 { margin: 52px 0 12px; padding-top: 14px; border-top: 4px solid var(--rose); font-size: 27px; font-weight: 800; font-stretch: 88%; line-height: 1.15; } .texte-long p, .texte-long li { margin-bottom: 14px; color: #e6dcf8; text-wrap: pretty; } .texte-long strong { color: #fff; font-weight: 750; } .texte-long a { color: var(--rose-clair); } .texte-long code { color: var(--rose-clair); }

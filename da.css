@@ -98,3 +98,5 @@ h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; } ul, ol { padding: 0; li
 @media (max-width: 899.98px) { .sous-pages { flex-wrap: nowrap; margin: 22px calc(-1 * var(--marge)) 0; padding: 0 var(--marge); overflow-x: auto; scrollbar-width: none; } .sous-pages::-webkit-scrollbar { display: none; } .sous-pages a { flex: none; padding: 6px 17px 6px 16px; font-size: 16px; } }
 
 .tete.basse { min-height: min(50vh, 470px); } .tete.basse h1 { font-size: clamp(46px, 6.4vw, 118px); } .contenu { padding: 0 var(--marge); margin-top: clamp(28px, 3.4vw, 56px); }
+
+.rate { position: fixed; left: 50%; bottom: 20px; z-index: 70; width: max-content; max-width: calc(100vw - 32px); padding: 15px 22px; background: var(--rose); color: #000; font-weight: 700; transform: translateX(-50%); } .rate button { margin-left: 10px; padding: 4px 0; border: 0; background: none; color: #000; font-weight: 800; text-decoration: underline; cursor: pointer; }
