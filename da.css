@@ -1,0 +1,28 @@
+/* LA DA DE BARHAW (janvier 2027). Une planche de manga en couleurs : des cases, des gouttières coupées en biais, et dans chaque case un vrai lieu.
+   Ce fichier donne les couleurs, les lettres et les pièces communes à toutes les pages. */
+@font-face { font-family: "Sancreek"; src: url("/polices/v1/sancreek-400-latin.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Archivo"; src: url("/polices/v1/archivo-var-latin.woff2") format("woff2"); font-weight: 400 850; font-stretch: 70% 112%; font-display: swap; }
+:root {
+  --fond: #fff; --plume: #000; --surface: #f1f0ec; --surface2: #e2e0da; --pale: #56555e; --filet: rgb(0 0 0 / .16);
+  --os: #fff4de; --rose: #ff2f86; --rose-texte: #c9105f; --violet: #5b2bea; --ambre: #ffb648;
+  --gouttiere: 12px; --bord: 12px; --barre: 52px;
+  --titres: "Sancreek", "Rockwell", serif; --texte: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --ressort: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  --sortie: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: light dark;
+}
+/* la nuit, les gouttières passent au noir : comme les pages de nuit d'un manga */
+@media (prefers-color-scheme: dark) { :root:not([data-jour]) { --fond: #000; --plume: #fff; --surface: #18171e; --surface2: #2a2833; --pale: #aaa8b5; --filet: rgb(255 255 255 / .2); --rose-texte: #ff6ba8; } }
+:root[data-nuit] { --fond: #000; --plume: #fff; --surface: #18171e; --surface2: #2a2833; --pale: #aaa8b5; --filet: rgb(255 255 255 / .2); --rose-texte: #ff6ba8; }
+@view-transition { navigation: auto; }
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--fond); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--fond); color: var(--plume); font: 500 17px/1.5 var(--texte); -webkit-font-smoothing: antialiased; }
+img { display: block; max-width: 100%; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--ambre); outline-offset: 3px; }
+.saut { position: absolute; left: -999px; z-index: 50; padding: 12px 18px; background: var(--plume); color: var(--fond); }
+.saut:focus { left: 12px; top: 12px; }
+/* le bouton : une petite case, coupée en biais comme les gouttières */
+.bouton { --b: 14px; display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 calc(24px + var(--b)) 0 24px; border: 0; background: var(--rose); color: #fff; font: 750 18px/1.1 var(--texte); text-decoration: none; cursor: pointer; clip-path: polygon(0 0, 100% 0, calc(100% - var(--b)) 100%, 0 100%); transition: background .2s, color .2s, clip-path .35s var(--sortie); }
+.bouton:hover { background: #fff; color: #000; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }

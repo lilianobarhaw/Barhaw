@@ -1,0 +1,74 @@
+/* L'ACCUEIL : sept cases, tout le site d'un coup d'œil. La case qu'on regarde s'agrandit, les autres lui font de la place. */
+@property --x1h { syntax: "<number>"; inherits: true; initial-value: 48; } @property --x1b { syntax: "<number>"; inherits: true; initial-value: 44; }
+@property --x2h { syntax: "<number>"; inherits: true; initial-value: 75.5; } @property --x2b { syntax: "<number>"; inherits: true; initial-value: 72; }
+@property --x3h { syntax: "<number>"; inherits: true; initial-value: 27.5; } @property --x3b { syntax: "<number>"; inherits: true; initial-value: 25; }
+@property --x4h { syntax: "<number>"; inherits: true; initial-value: 54; } @property --x4b { syntax: "<number>"; inherits: true; initial-value: 51.5; }
+@property --x5h { syntax: "<number>"; inherits: true; initial-value: 79.5; } @property --x5b { syntax: "<number>"; inherits: true; initial-value: 77; }
+@property --yg { syntax: "<number>"; inherits: true; initial-value: 62; } @property --yd { syntax: "<number>"; inherits: true; initial-value: 55; }
+.accueil .barre { display: flex; align-items: center; justify-content: flex-end; gap: 24px; height: var(--barre); padding: 0 calc(var(--bord) + 6px); font-size: 16px; font-weight: 600; }
+.annonce { margin: 0 auto 0 0; } .annonce a { color: var(--rose-texte); font-weight: 700; }
+.compte { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; } .compte:hover { text-decoration: underline; text-underline-offset: 4px; } .compte img { width: 28px; height: 28px; }
+.case { color: #fff; text-decoration: none; overflow: hidden; }
+.vue { position: absolute; inset: 0; } .vue img { width: 100%; height: 100%; object-fit: cover; }
+.mots h1, .mots h2 { margin: 0; font-family: var(--titres); font-weight: 400; line-height: .94; color: var(--os); text-wrap: balance; }
+.mots p { margin: 8px 0 0; text-wrap: pretty; } .vif { display: block; margin-top: 8px; font-size: 15px; font-weight: 700; color: var(--ambre); font-variant-numeric: tabular-nums; } .vif:empty { display: none; }
+.pied-accueil { position: absolute; left: -999px; }
+
+@media (min-width: 900px) and (min-height: 560px) {
+  .accueil { height: 100dvh; overflow: hidden; }
+  #planche {
+    position: relative; height: calc(100dvh - var(--barre) - var(--bord)); margin: 0 var(--bord); --g: calc(var(--gouttiere) / 2);
+    --y1: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x1b) / 100); --y2: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x2b) / 100);
+    --y3: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x3h) / 100); --y4: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x4h) / 100); --y5: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x5h) / 100);
+    transition-property: --x1h, --x1b, --x2h, --x2b, --x3h, --x3b, --x4h, --x4b, --x5h, --x5b, --yg, --yd; transition-duration: .9s; transition-timing-function: var(--ressort);
+  }
+  .case { position: absolute; inset: 0; pointer-events: none; } .case > * { pointer-events: auto; }
+  .case { pointer-events: auto; }
+  .vue { inset: auto; transition: transform 1.1s var(--sortie), filter .5s; }
+  .vue::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .78), rgb(0 0 0 / .34) 32%, transparent 58%); }
+  .mots { position: absolute; }
+  .mots h2 { font-size: clamp(30px, 2.75vw, 52px); }
+  .mots p { font-size: clamp(15px, 1.18vw, 20px); }
+  .c-discord { clip-path: polygon(0 0, calc(var(--x1h) * 1% - var(--g)) 0, calc(var(--x1b) * 1% - var(--g)) calc(var(--y1) * 1% - var(--g)), 0 calc(var(--yg) * 1% - var(--g))); }
+  .c-faille { clip-path: polygon(calc(var(--x1h) * 1% + var(--g)) 0, calc(var(--x2h) * 1% - var(--g)) 0, calc(var(--x2b) * 1% - var(--g)) calc(var(--y2) * 1% - var(--g)), calc(var(--x1b) * 1% + var(--g)) calc(var(--y1) * 1% - var(--g))); }
+  .c-spike { clip-path: polygon(calc(var(--x2h) * 1% + var(--g)) 0, 100% 0, 100% calc(var(--yd) * 1% - var(--g)), calc(var(--x2b) * 1% + var(--g)) calc(var(--y2) * 1% - var(--g))); }
+  .c-ile { clip-path: polygon(0 calc(var(--yg) * 1% + var(--g)), calc(var(--x3h) * 1% - var(--g)) calc(var(--y3) * 1% + var(--g)), calc(var(--x3b) * 1% - var(--g)) 100%, 0 100%); }
+  .c-grandline { clip-path: polygon(calc(var(--x3h) * 1% + var(--g)) calc(var(--y3) * 1% + var(--g)), calc(var(--x4h) * 1% - var(--g)) calc(var(--y4) * 1% + var(--g)), calc(var(--x4b) * 1% - var(--g)) 100%, calc(var(--x3b) * 1% + var(--g)) 100%); }
+  .c-manga { clip-path: polygon(calc(var(--x4h) * 1% + var(--g)) calc(var(--y4) * 1% + var(--g)), calc(var(--x5h) * 1% - var(--g)) calc(var(--y5) * 1% + var(--g)), calc(var(--x5b) * 1% - var(--g)) 100%, calc(var(--x4b) * 1% + var(--g)) 100%); }
+  .c-live { clip-path: polygon(calc(var(--x5h) * 1% + var(--g)) calc(var(--y5) * 1% + var(--g)), 100% calc(var(--yd) * 1% + var(--g)), 100% 100%, calc(var(--x5b) * 1% + var(--g)) 100%); }
+  /* chaque vue est plus grande que sa case : elle ne change pas de taille quand la case bouge */
+  .c-discord .vue { left: 0; top: 0; width: 58%; height: 72%; } .c-faille .vue { left: 38%; top: 0; width: 46%; height: 70%; } .c-spike .vue { left: 64%; top: 0; width: 36%; height: 68%; }
+  .c-ile .vue { left: 0; top: 50%; width: 40%; height: 50%; } .c-grandline .vue { left: 19%; top: 48%; width: 42%; height: 52%; } .c-manga .vue { left: 44%; top: 46%; width: 42%; height: 54%; } .c-live .vue { left: 68%; top: 44%; width: 32%; height: 56%; }
+  .c-discord .mots { left: clamp(22px, 2.4vw, 44px); bottom: calc(100% - var(--yg) * 1% + 30px); width: calc(var(--x1b) * 1% - 90px); max-width: 620px; }
+  .c-discord h1 { font-size: clamp(76px, 9vw, 176px); line-height: .82; margin-left: -.02em; } .c-discord .pitch { font-size: clamp(18px, 1.5vw, 26px); line-height: 1.35; max-width: 27em; margin-top: 18px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 22px !important; } .actions .vif { margin: 0; font-size: 16px; }
+  .c-faille .mots { left: calc(var(--x1b) * 1% + 30px); bottom: calc(100% - var(--y1) * 1% + 30px); width: calc((var(--x2b) - var(--x1b)) * 1% - 52px); }
+  .c-spike .mots { left: calc(var(--x2b) * 1% + 30px); bottom: calc(100% - var(--y2) * 1% + 30px); width: calc((100 - var(--x2b)) * 1% - 50px); }
+  .c-ile .mots { left: clamp(22px, 2.4vw, 44px); bottom: 22px; width: calc(var(--x3b) * 1% - 64px); } .c-grandline .mots { left: calc(var(--x3b) * 1% + 30px); bottom: 22px; width: calc((var(--x4b) - var(--x3b)) * 1% - 50px); }
+  .c-manga .mots { left: calc(var(--x4b) * 1% + 30px); bottom: 22px; width: calc((var(--x5b) - var(--x4b)) * 1% - 50px); } .c-live .mots { left: calc(var(--x5b) * 1% + 30px); bottom: 22px; width: calc((100 - var(--x5b)) * 1% - 48px); }
+  /* la case qu'on regarde */
+  #planche:has(.c-faille:is(:hover, :focus-visible)) { --x1h: 42; --x1b: 37.5; --x2h: 78.5; --x2b: 75.5; --yg: 65; --yd: 60; }
+  #planche:has(.c-spike:is(:hover, :focus-visible)) { --x1h: 43.5; --x1b: 39.5; --x2h: 69; --x2b: 65; --yg: 64; --yd: 61; }
+  #planche:has(.c-ile:is(:hover, :focus-visible)) { --yg: 54; --yd: 52; --x3h: 36; --x3b: 33.5; --x4h: 58.5; --x4b: 56; --x5h: 81; --x5b: 79; }
+  #planche:has(.c-grandline:is(:hover, :focus-visible)) { --yg: 56; --yd: 51; --x3h: 23.5; --x3b: 20.5; --x4h: 59; --x4b: 57; --x5h: 81.5; --x5b: 79.5; }
+  #planche:has(.c-manga:is(:hover, :focus-visible)) { --yg: 58; --yd: 49; --x3h: 24.5; --x3b: 22; --x4h: 48.5; --x4b: 45.5; --x5h: 83; --x5b: 81; }
+  #planche:has(.c-live:is(:hover, :focus-visible)) { --yg: 59; --yd: 47; --x3h: 25; --x3b: 22.5; --x4h: 49; --x4b: 46.5; --x5h: 73; --x5b: 70; }
+  a.case:is(:hover, :focus-visible) .vue, .c-discord:hover .vue { transform: scale(1.05); } #planche:has(a.case:is(:hover, :focus-visible)) a.case:not(:hover, :focus-visible) .vue { filter: brightness(.62) saturate(.8); }
+}
+
+/* le téléphone : les mêmes cases, l'une sous l'autre, comme un webtoon */
+@media not ((min-width: 900px) and (min-height: 560px)) {
+  :root { --gouttiere: 9px; --bord: 9px; --barre: 48px; }
+  #planche { --s: 22px; --v: 18px; --g: var(--gouttiere); display: grid; grid-template-columns: 1fr 1fr; margin: 0 var(--bord) var(--bord); }
+  .case { position: relative; display: flex; align-items: flex-end; overflow: visible; margin-top: calc(var(--g) - var(--s)); }
+  .vue::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .84), rgb(0 0 0 / .46) 42%, transparent 72%); }
+  .mots { position: relative; width: 100%; padding: 0 16px 34px; } .mots h2 { font-size: clamp(25px, 7.4vw, 40px); } .mots p { font-size: 15.5px; line-height: 1.36; } .vif { font-size: 14px; line-height: 1.3; }
+  .c-discord, .c-ile, .c-live { grid-column: 1 / -1; }
+  .c-discord { height: min(80svh, 660px); margin-top: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--s)), 0 100%); }
+  .c-discord h1 { font-size: clamp(64px, 22.6vw, 170px); line-height: .84; } .c-discord .pitch { font-size: 19px; line-height: 1.36; margin-top: 14px; } .c-discord .mots { padding: 0 18px 46px; } .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 18px !important; } .actions .vif { margin: 0; font-size: 15.5px; }
+  .c-faille, .c-spike, .c-grandline, .c-manga { min-height: 300px; }
+  .c-faille, .c-grandline { clip-path: polygon(0 var(--s), calc(100% + var(--v) / 2 - var(--g) / 2) calc(var(--s) / 2), calc(100% - var(--v) / 2 - var(--g) / 2) calc(100% - var(--s) / 2), 0 calc(100% - var(--s))); } .c-faille .vue, .c-grandline .vue { inset: 0 -12px 0 0; } .c-faille .mots, .c-grandline .mots { padding-right: 20px; padding-bottom: 42px; }
+  .c-spike, .c-manga { clip-path: polygon(calc(var(--v) / 2 + var(--g) / 2) calc(var(--s) / 2), 100% 0, 100% 100%, calc(var(--g) / 2 - var(--v) / 2) calc(100% - var(--s) / 2)); } .c-spike .vue, .c-manga .vue { inset: 0 0 0 -12px; } .c-spike .mots, .c-manga .mots { padding-left: 17px; }
+  .c-ile { min-height: 262px; clip-path: polygon(0 0, 100% var(--s), 100% calc(100% - var(--s)), 0 100%); } .c-live { min-height: 220px; clip-path: polygon(0 0, 100% var(--s), 100% 100%, 0 100%); } .c-live .mots { padding-bottom: 22px; }
+  .pied-accueil { position: static; padding: 14px 18px 26px; font-size: 15px; }
+}
