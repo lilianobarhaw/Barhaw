@@ -1,4 +1,5 @@
 // CE QUE TOUTES LES PAGES ONT EN COMMUN : fabriquer un morceau de page, lire les données du site, savoir qui est connecté, tenir la barre du haut.
+if (!Array.prototype.at) Object.defineProperty(Array.prototype, "at", { value: function (n) { n = Math.trunc(n) || 0; return this[n < 0 ? this.length + n : n]; }, writable: true, configurable: true }); // les vieux iPhone
 export const $ = (id) => document.getElementById(id);
 export function el(tag, attrs = {}, ...enfants) {
   const e = document.createElement(tag);

@@ -17,9 +17,9 @@
 .pied-accueil { position: absolute; left: -999px; }
 
 @media (min-width: 900px) and (min-height: 560px) {
-  .accueil { height: 100dvh; overflow: hidden; }
+  .accueil { height: 100vh; height: 100dvh; overflow: hidden; }
   #planche {
-    position: relative; height: 100dvh; background: var(--rose); --g: calc(var(--gouttiere) / 2);
+    position: relative; height: 100vh; height: 100dvh; background: var(--rose); --g: calc(var(--gouttiere) / 2);
     --y1: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x1b) / 100); --y2: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x2b) / 100);
     --y3: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x3h) / 100); --y4: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x4h) / 100); --y5: calc(var(--yg) + (var(--yd) - var(--yg)) * var(--x5h) / 100);
     transition-property: --x1h, --x1b, --x2h, --x2b, --x3h, --x3b, --x4h, --x4b, --x5h, --x5b, --yg, --yd; transition-duration: .9s; transition-timing-function: var(--ressort);
@@ -67,7 +67,7 @@
   .vue::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .88), rgb(0 0 0 / .5) 42%, transparent 74%); }
   .mots { position: relative; width: 100%; padding: 0 18px 36px; } .mots h2 { font-size: clamp(25px, 7.4vw, 40px); } .mots p { font-size: 15.5px; line-height: 1.36; } .vif { font-size: 14px; line-height: 1.3; }
   .c-discord, .c-ile, .c-live { grid-column: 1 / -1; }
-  .c-discord { height: min(86svh, 720px); margin-top: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--s)), 0 100%); } .c-discord .vue img { object-position: 64% 50%; }
+  .c-discord { height: min(86vh, 720px); height: min(86svh, 720px); margin-top: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--s)), 0 100%); } .c-discord .vue img { object-position: 64% 50%; }
   .c-discord h1 { font-size: clamp(66px, 23.4vw, 180px); line-height: .84; margin-left: -.02em; } .c-discord .pitch { font-size: 19px; line-height: 1.36; margin-top: 14px; } .c-discord .mots { padding: 0 20px 48px; } .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 18px !important; } .actions .vif { margin: 0; font-size: 15.5px; }
   .c-faille, .c-spike, .c-grandline, .c-manga { min-height: 306px; }
   .c-faille, .c-grandline { clip-path: polygon(0 var(--s), calc(100% + var(--v) / 2 - var(--g) / 2) calc(var(--s) / 2), calc(100% - var(--v) / 2 - var(--g) / 2) calc(100% - var(--s) / 2), 0 calc(100% - var(--s))); } .c-faille .vue, .c-grandline .vue { inset: 0 -12px 0 0; } .c-faille .mots, .c-grandline .mots { padding-right: 20px; padding-bottom: 44px; }
@@ -87,3 +87,4 @@
   html:not(.deja) .c-discord .vue { animation: vue-haute .85s .4s var(--ressort) backwards, vue-large 1s .7s var(--ressort) backwards; } html:not(.deja) .c-faille .vue { animation: vue-faille 1s .7s var(--ressort) backwards; }
   @keyframes coupe-large { from { --yg: 101; --yd: 101; } } @keyframes coupe-haut { from { --x1h: 101; --x1b: 101; --x2h: 104; --x2b: 104; } } @keyframes vue-haute { from { height: 102%; } } @keyframes vue-large { from { width: 102%; } } @keyframes vue-faille { from { width: 66%; } }
 }
+a.case:focus-visible { outline: 0; } a.case:focus-visible h2 { text-decoration: underline; text-decoration-color: var(--rose); text-decoration-thickness: 4px; text-underline-offset: 6px; }

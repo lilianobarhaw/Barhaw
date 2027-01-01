@@ -5010,7 +5010,7 @@
     if (sous) {
       sousGL ||= sous.textContent;
       const noms = classementFlotte().map((c) => c.nom);
-      const texte = noms.length ? `Chaque commu a son navire sur la même mer : ${noms.length > 1 ? `${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}` : noms[0]}. Tout ce que vous faites sur votre Discord, sur le live de votre streamer et sur le site fait avancer votre navire, d'île en île. Le premier au trésor gagne la place d'honneur.` : sousGL;
+      const texte = noms.length ? `Chaque commu a son navire sur la même mer\u00a0: ${noms.length > 1 ? `${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}` : noms[0]}. Tout ce que vous faites sur votre Discord, sur le live de votre streamer et sur le site fait avancer votre navire, d'île en île. Le premier au trésor gagne la place d'honneur.` : sousGL;
       if (sous.textContent !== texte) sous.textContent = texte;
     }
     const ouvert = glOuvert();

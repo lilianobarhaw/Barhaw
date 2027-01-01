@@ -13,3 +13,5 @@
   }
   h.classList.add("v4", "monde", "monde-dedans", "places"); h.setAttribute("data-partie", p || "grandline");
 })();
+// les vieux iPhone ne connaissent pas encore .at()
+if (!Array.prototype.at) Object.defineProperty(Array.prototype, "at", { value: function (n) { n = Math.trunc(n) || 0; return this[n < 0 ? this.length + n : n]; }, writable: true, configurable: true });

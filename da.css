@@ -102,3 +102,5 @@ h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; } ul, ol { padding: 0; li
 
 .rate { position: fixed; left: 50%; bottom: 20px; z-index: 70; width: max-content; max-width: calc(100vw - 32px); padding: 15px 22px; background: var(--rose); color: #000; font-weight: 700; transform: translateX(-50%); } .rate button { margin-left: 10px; padding: 4px 0; border: 0; background: none; color: #000; font-weight: 800; text-decoration: underline; cursor: pointer; }
 @supports (padding: env(safe-area-inset-top)) { .barre { height: calc(var(--barre) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); } .pied { padding-bottom: calc(30px + env(safe-area-inset-bottom)); } }
+/* les vieux iPhone ne connaissent pas aspect-ratio : des hauteurs écrites à la main */
+@supports not (aspect-ratio: 1) { .ecran, .video-une, .potes-live a { height: 54vw; max-height: 620px; } .videos .image, .manga-video-cadre { height: 27vw; } .shorts .image { height: 54vw; } .manga-visuel { height: 62vw; } .manga-duel-camp { height: 56vw; } }

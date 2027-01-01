@@ -3,6 +3,7 @@ import { $, el, vider, lienSur, nombre, externe, suivre, quiSuisJe, barre } from
 import { memoire } from "./defi.js";
 barre(); const change = memoire();
 function rendre(d) {
+  if (d.horsLigne && change("pause", 1)) $("potes-note").textContent = "Le bot fait une petite pause, les chaînes reviennent avec lui.";
   const s = d.discord; if (s && change("serveur", s)) { const l = lienSur(s.lien); for (const a of document.querySelectorAll("[data-rejoindre]")) if (l) { a.href = l; a.target = "_blank"; a.rel = "noopener"; } $("vif").textContent = `${nombre(s.membres)} membres, ${nombre(s.enLigne)} en ligne`; }
   const amis = d.amis; if (amis && change("potes", amis)) {
     const live = amis.filter((a) => a.enLive), autres = amis.filter((a) => !a.enLive), chaine = (a) => `https://www.twitch.tv/${encodeURIComponent(a.login)}`, pp = (a, t) => el("img", { src: lienSur(a.avatar) || "/img/favicon-32.png", alt: "", width: t, height: t, loading: "lazy", decoding: "async" });

@@ -4,14 +4,14 @@ import { $, el, vider, nombre, ms, externe, pluriel, enMinutes, ilYa, dureeCourt
 import { une, classement, fil, echelle, note, portrait, quand, memoire, remettreALHeure } from "./defi.js";
 barre();
 const ROLES = { TOP: "top", JUNGLE: "jungle", MIDDLE: "mid", BOTTOM: "ADC", UTILITY: "support" }, role = (g) => ROLES[g.role] || g.role, change = memoire();
-const infos = () => site.d?.faille || null, pareille = (g) => ({ nom: g.nom, qui: g.champion, role: role(g), image: g.image, note: g.note, k: g.k, d: g.d, a: g.a, raisons: g.raisons, duo: g.duo, points: g.points, fin: g.fin, gagnee: g.win, issue: g.win ? "victoire" : "défaite", duree: enMinutes(g.duree) });
+const infos = () => site.d?.faille || null, enPause = () => Boolean(site.d?.horsLigne), pareille = (g) => ({ nom: g.nom, qui: g.champion, role: role(g), image: g.image, note: g.note, k: g.k, d: g.d, a: g.a, raisons: g.raisons, duo: g.duo, points: g.points, fin: g.fin, gagnee: g.win, issue: g.win ? "victoire" : "défaite", duree: enMinutes(g.duree) });
 const berrys = (n) => `${nombre(Math.round(Number(n) || 0))} ฿`;
 
 // ---------- le défi ----------
 function rendre() {
   const f = infos(), g = f?.gameDeLaSemaine, c = f?.classement || [], ferme = f && !f.actif;
   if (change("une", g, f?.actif)) une($("une"), g ? { ...pareille(g), faits: [`${role(g)[0].toUpperCase()}${role(g).slice(1)}`, `${g.win ? "victoire" : "défaite"} en ${enMinutes(g.duree)}`, String(g.file || "").toLowerCase()].filter(Boolean) } : null,
-    { titre: ferme ? "La Faille ouvre très bientôt." : "Personne n’a encore joué.", texte: "Relie ton compte et lance une game : la meilleure de la semaine s’affiche ici, en grand, avec sa note.", bouton: ferme ? null : el("a", { class: "bouton", href: "#moi-faille", text: "Relier mon compte LoL" }) });
+    { titre: enPause() ? "La meilleure game revient avec le bot." : ferme ? "La Faille ouvre très bientôt." : "Personne n’a encore joué.", texte: "Relie ton compte et lance une game : la meilleure de la semaine s’affiche ici, en grand, avec sa note.", bouton: ferme ? null : el("a", { class: "bouton", href: "#moi-faille", text: "Relier mon compte LoL" }) });
   if (change("rang", c, f?.titres, f?.precedente, Math.floor(Date.now() / 3_600_000))) classement($("rang"), { l: c.map((x) => ({ nom: x.nom, points: x.points, games: x.games, meilleure: x.meilleure ? { note: x.meilleure.note, qui: x.meilleure.champion, image: x.meilleure.image } : null })), titres: f?.titres || [], precedente: f?.precedente, attente: "Le classement se remplit avec les games de la semaine. Il repart de zéro chaque lundi." });
   if (change("fil", f?.dernieres, f?.membres)) fil($("fil"), { l: (f?.dernieres || []).map(pareille), membres: f?.membres, attente: "Les games notées arrivent ici une dizaine de minutes après leur fin, avec leur note et ce qui l’explique." });
   if (f?.notes && change("notes", f.notes)) echelle($("echelle"), f.notes);
@@ -83,10 +83,11 @@ function maSemaine(m) {
 function moiRendre() {
   const z = $("moi-faille"), qui = site.moi, m = mien, ouverte = Boolean(infos()?.actif);
   const cta = $("relier"); if (cta) cta.textContent = relie() ? "Voir ma semaine" : "Relier mon compte LoL";
-  if (!change("moi", qui?.connecte, pasMembre, m, message, occupe, confirmer, fete, ouverte, Boolean(site.d))) return;
+  if (!change("moi", qui?.connecte, pasMembre, m, message, occupe, confirmer, fete, ouverte, enPause(), Boolean(site.d))) return;
   const tape = $("riot-id")?.value || "", focus = document.activeElement?.id === "riot-id", simple = (texte, plus) => [tete("Ton compte LoL"), el("p", { text: texte }), mot(), plus];
   let contenu;
   if (!qui || !site.d) contenu = simple("Chargement…");
+  else if (enPause() && !m) contenu = simple("Le bot fait une petite pause : ton compte et tes games reviennent avec lui.");
   else if (!ouverte && !m?.lie && !m?.actif) contenu = simple("La Faille ouvre très bientôt : tu pourras relier ton compte League of Legends ici, et tes games seront notées toutes seules.");
   else if (!qui.connecte) contenu = simple("Connecte-toi avec Discord, puis relie ton compte League of Legends : tes games sont notées toutes seules, et tu entres dans le classement de la semaine.", el("a", { class: "bouton", href: "/api/auth/login?retour=faille", text: "Se connecter avec Discord" }));
   else if (pasMembre) contenu = simple("Rejoins le Discord Barhaw pour entrer dans La Faille des potes.", el("a", { class: "bouton", href: "/discord", text: "Rejoindre le Discord" }));

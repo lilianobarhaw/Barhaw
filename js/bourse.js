@@ -752,7 +752,7 @@ async function charger({ premier = false } = {}) {
   toutDessiner();
 }
 
-await charger({ premier: true });
+charger({ premier: true });
 // la mèche se consume (le texte toutes les 15 s) ; quand l'heure est passée, les deux persos se gèlent sur la page
 let etaitOuvert = etat.pub?.duel ? Date.now() <= etat.pub.duel.jusque : false;
 setInterval(() => {

@@ -19,7 +19,7 @@ function rendreChaine(d) {
 }
 // ---------- les vidéos ----------
 function rendreVideos(d) {
-  const y = d.youtube; if (!y || !change("videos", (y.videos || []).map((v) => v.id), (y.shorts || []).map((v) => v.id))) return;
+  const y = d.youtube; if (d.horsLigne && change("videos", "pause")) vider($("videos-liste"), el("p", { class: "vide", text: "Le bot fait une petite pause, les vidéos reviennent avec lui." })); if (!y || !change("videos", (y.videos || []).map((v) => v.id), (y.shorts || []).map((v) => v.id))) return;
   const l = lienSur(y.lien); if (l) $("abonner").href = `${l}?sub_confirmation=1`;
   const [une, ...autres] = y.videos || [], carte = (v, court) => el("li", {}, el("a", { href: lienSur(v.lien) || "#", ...externe, class: court ? "court" : null }, el("span", { class: "image" }, el("img", { src: lienSur(v.vignette), alt: "", loading: "lazy", decoding: "async" })), el("strong", { text: v.titre }), v.publie ? el("small", { text: jour.format(new Date(v.publie)) }) : null));
   const cadre = el("div", { class: "video-une" });
