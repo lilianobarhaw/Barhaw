@@ -35,7 +35,7 @@ export function creerHud({ lire, touche, R, tonNom, bilan }) {
   const visibles = (m) => J().pirates.filter((p) => p.vivant && p !== m && (hyp(p.x - m.x, p.z - m.z) < 34 || p.attaqueT > J().t - 1.6));
   function dessinerMini() {
     const j = J(); if (!C_.pret || !j.pirates.length) return; inonder(); const zoom0 = dernierLieu !== ""; const { n, L, toile } = C_, T = 420, x = $("mini").getContext("2d"), m = j.moi?.vivant ? j.moi : j.cam.spectre || j.pirates[0], e = 2.58 * (zoom += ((m.barque ? 0.40 : 1) - zoom) * (zoom0 ? 0.12 : 1)), u = (X) => ((X - C_.x) / L + 0.5) * n, w = (Z) => ((Z - C_.z) / L + 0.5) * n, cx = u(m.x), cz = w(m.z), ici = (X, Z) => [T / 2 + (u(X) - cx) * e, T / 2 + (w(Z) - cz) * e];
-    x.fillStyle = "#3a1290"; x.fillRect(0, 0, T, T); x.save(); x.translate(T / 2, T / 2); x.scale(e, e); x.translate(-cx, -cz); x.drawImage(toile, 0, 0); x.restore();
+    x.fillStyle = "#12627c"; x.fillRect(0, 0, T, T); x.save(); x.translate(T / 2, T / 2); x.scale(e, e); x.translate(-cx, -cz); x.drawImage(toile, 0, 0); x.restore();
     for (const b of j.barques.libres?.() || []) { const [X, Y] = ici(b.x, b.z); if (hyp(X - T / 2, Y - T / 2) > T / 2) continue; x.save(); x.translate(X, Y); x.rotate(-b.a); x.beginPath(); x.ellipse(0, 0, 9, 4, 0, 0, 7); x.fillStyle = "#ffe4f0"; x.strokeStyle = "#0b0218"; x.lineWidth = 3; x.stroke(); x.fill(); x.restore(); }
     for (const q of j.fruits) { const [X, Y] = ici(q.x, q.z); if (X > 0 && Y > 0 && X < T && Y < T) rond(x, X, Y, 6.5, j.pouvoirs.F[q.k].c, 2.6); } for (const p of visibles(m)) { const [X, Y] = ici(p.x, p.z); rond(x, X, Y, 8.5, "#ff2f86", 3); } fleche(x, T / 2, T / 2, -j.cam.lacet + Math.PI, 1.55, "#ffffff");
     // où l'on est
