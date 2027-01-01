@@ -141,7 +141,7 @@
 .rg-reponse {
   position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 3; display: grid; justify-items: center; gap: 0.8em;
   padding: 2em 4.4em 2.4em; border-radius: 0; background: rgba(6, 2, 14, 0.94); border: 0.5em solid var(--c, var(--se-or));
-  box-shadow: 0 0 5em var(--c;
+  box-shadow: 0 0 5em var(--c, var(--se-or));
 }
 .rg-reponse-sur { padding: 0.3em 1.2em 0.4em; border-radius: 0; rotate: none; background: var(--se-or); color: var(--se-encre); border: 0.12em solid var(--se-encre); font-family: var(--se-titre); font-weight: 400; font-size: 2.4em; letter-spacing: 0; }
 .rg-reponse-nom { font-family: var(--se-titre); font-weight: 400; font-size: 5.2em; line-height: 1; color: var(--c, var(--se-or)); text-shadow: none; }/* le clip de la banque : la vidéo YouTube à la place des barres */

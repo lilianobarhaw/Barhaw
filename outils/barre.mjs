@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 const LIEUX = [["discord", "Discord"], ["faille", "La Faille"], ["spike", "Le Spike"], ["ile", "L’Île"], ["grandline", "GRAND LINE"], ["manga", "Manga"], ["live", "Live"]];
 // page : [le lieu où elle se range, où revenir après la connexion]
-const PAGES = { faille: ["faille", "faille"], spike: ["spike", "spike"], manga: ["manga", "manga"], duel: ["manga", "duel"], devine: ["manga", "devine"], opening: ["manga", "opening"], bourse: ["manga", "bourse"] };
+const PAGES = { faille: ["faille", "faille"], spike: ["spike", "spike"], manga: ["manga", "manga"], duel: ["manga", "duel"], devine: ["manga", "devine"], opening: ["manga", "opening"], bourse: ["manga", "bourse"], site: ["", "grandline"] };
 // les pages d'un même lieu, en onglets dans son en-tête (entre <!-- onglets:lieu --> et <!-- /onglets -->)
 const ONGLETS = { manga: ["Le coin manga", [["manga", "Actus"], ["duel", "Duel du jour"], ["devine", "Devine le perso"], ["opening", "Duel d’opening"], ["bourse", "La Bourse"]]] };
 for (const [page, [lieu, retour]] of Object.entries(PAGES)) {
@@ -18,7 +18,7 @@ for (const [page, [lieu, retour]] of Object.entries(PAGES)) {
   <button class="menu-bouton" id="menu-bouton" type="button" aria-controls="lieux" aria-expanded="false">Menu</button>
 </header>
 <!-- /barre -->`;
-  const avecOnglets = h.replace(/<!-- onglets:(\w+) -->[\s\S]*?<!-- \/onglets -->/, (_, l) => `<!-- onglets:${l} --><nav class="onglets" aria-label="${ONGLETS[l][0]}">${ONGLETS[l][1].map(([id, nom]) => `<a href="/${id}"${id === page ? ' aria-current="page"' : ""}>${nom}</a>`).join("")}</nav><!-- /onglets -->`);
+  const avecOnglets = h.replace(/<!-- onglets:(\w+) -->[\s\S]*?<!-- \/onglets -->/, (_, l) => `<!-- onglets:${l} --><nav class="sous-pages" aria-label="${ONGLETS[l][0]}">${ONGLETS[l][1].map(([id, nom]) => `<a href="/${id}"${id === page ? ' aria-current="page"' : ""}>${nom}</a>`).join("")}</nav><!-- /onglets -->`);
   const n = avecOnglets.replace(/<!-- barre -->[\s\S]*?<!-- \/barre -->/, barre); if (!/<!-- barre -->/.test(h)) throw new Error(`${page}.html : pas de place pour la barre`);
   if (n !== h) { writeFileSync(f, n); console.log(page, "à jour"); }
 }

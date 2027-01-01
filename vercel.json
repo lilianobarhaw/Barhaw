@@ -33,6 +33,60 @@
       "permanent": false
     }
   ],
+  "rewrites": [
+    {
+      "source": "/grandline",
+      "destination": "/site"
+    },
+    {
+      "source": "/guerre",
+      "destination": "/site"
+    },
+    {
+      "source": "/creatures",
+      "destination": "/site"
+    },
+    {
+      "source": "/fruits",
+      "destination": "/site"
+    },
+    {
+      "source": "/boss",
+      "destination": "/site"
+    },
+    {
+      "source": "/chasse",
+      "destination": "/site"
+    },
+    {
+      "source": "/pirate",
+      "destination": "/site"
+    },
+    {
+      "source": "/chopper",
+      "destination": "/site"
+    },
+    {
+      "source": "/jeux",
+      "destination": "/site"
+    },
+    {
+      "source": "/programme",
+      "destination": "/site"
+    },
+    {
+      "source": "/barhaw-show",
+      "destination": "/site"
+    },
+    {
+      "source": "/bahriot",
+      "destination": "/site"
+    },
+    {
+      "source": "/tournoi",
+      "destination": "/site"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

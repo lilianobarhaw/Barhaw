@@ -3,7 +3,7 @@
 import { el, vider, lienSur, nombre, pluriel, ilYa, avantLundi } from "./commun.js";
 export const NOTES = { "S+": "splus", S: "s", "A+": "aplus", A: "a", "B+": "bplus", B: "b", C: "c", D: "d" };
 export const cle = (n) => `n-${NOTES[n] || "d"}`;
-export const note = (n, classe = "") => el("span", { class: `note ${cle(n)} ${classe}`.trim(), text: n || "?" });
+export const note = (n, classe = "") => el("span", { class: `grade ${cle(n)} ${classe}`.trim(), text: n || "?" });
 export const quand = (fin) => el("time", { datetime: new Date(Number(fin)).toISOString(), "data-fin": String(fin), text: ilYa(fin) });
 export const remettreALHeure = (z) => { for (const t of z.querySelectorAll("time[data-fin]")) t.textContent = ilYa(Number(t.dataset.fin)); };
 // l'icône du champion ou de l'agent ; sans elle (pas de réseau), ses initiales

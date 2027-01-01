@@ -61,6 +61,7 @@ export async function quiSuisJe(rendre) {
   const m = (await lire("/api/moi", { cache: "no-store" })) || site.moi || { connecte: false };
   site.moi = m; garder("barhaw-moi", m); barreCompte(); for (const f of suites) f(m); return m;
 }
+export function poserCompte(m) { site.moi = m; barreCompte(); }
 function barreCompte() {
   const z = $("moi"), m = site.moi; if (!z || z.dataset.qui === (m?.connecte ? m.nom : "")) return;
   if (!m?.connecte) return;

@@ -65,7 +65,7 @@ h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; } ul, ol { padding: 0; li
 /* ---------- les notes, de S+ à D : du rose au noir, en passant par le violet ---------- */
 .n-splus { --n: #ff2f86; --nt: #ff2f86; --nl: #000; } .n-s { --n: #ee2fa6; --nt: #ff62b4; --nl: #000; } .n-aplus { --n: #cb35d6; --nt: #e07cf0; --nl: #000; } .n-a { --n: #a036ee; --nt: #c58bff; --nl: #fff; }
 .n-bplus { --n: #7d3cff; --nt: #ab8dff; --nl: #fff; } .n-b { --n: #5b21e6; --nt: #9f80ff; --nl: #fff; } .n-c { --n: #37128f; --nt: #8f7fcc; --nl: #fff; } .n-d { --n: #1d0a42; --nt: #7b6ca3; --nl: #c9adff; }
-.note { color: var(--nt); font-weight: 850; font-stretch: 74%; letter-spacing: -.03em; line-height: 1; }
+.grade { color: var(--nt); font-weight: 850; font-stretch: 74%; letter-spacing: -.03em; line-height: 1; }
 
 /* ---------- remplir, répondre ---------- */
 .champ { display: block; width: 100%; min-height: 54px; padding: 10px 16px; border: 2px solid var(--violet-vif); border-radius: 0; background: var(--noir); font-size: 18px; font-weight: 600; } .champ::placeholder { color: #8272a8; opacity: 1; } .champ:focus { outline: 0; border-color: var(--rose); }
@@ -94,7 +94,7 @@ h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; } ul, ol { padding: 0; li
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } @view-transition { navigation: none; } }
 
 /* ---------- les onglets d'un lieu : ses pages, dans son en-tête ---------- */
-.onglets { display: flex; flex-wrap: wrap; gap: 6px 4px; margin: 26px 0 0 -2px; } .onglets a { --b: 9px; display: inline-flex; align-items: center; min-height: 46px; padding: 6px 22px 6px 20px; background: rgb(14 4 31 / .86); color: var(--lilas); font-size: 17px; font-weight: 700; line-height: 1.15; text-decoration: none; clip-path: polygon(var(--b) 0, 100% 0, calc(100% - var(--b)) 100%, 0 100%); transition: background-color .15s, color .15s; } .onglets a:hover { background: var(--violet); color: #fff; } .onglets a[aria-current] { background: var(--rose); color: #000; font-weight: 800; } .onglets a:focus-visible { outline-offset: -4px; }
-@media (max-width: 899.98px) { .onglets { flex-wrap: nowrap; margin: 22px calc(-1 * var(--marge)) 0; padding: 0 var(--marge); overflow-x: auto; scrollbar-width: none; } .onglets::-webkit-scrollbar { display: none; } .onglets a { flex: none; padding: 6px 17px 6px 16px; font-size: 16px; } }
+.sous-pages { display: flex; flex-wrap: wrap; gap: 6px 4px; margin: 26px 0 0 -2px; } .sous-pages a { --b: 9px; display: inline-flex; align-items: center; min-height: 46px; padding: 6px 22px 6px 20px; background: rgb(14 4 31 / .86); color: var(--lilas); font-size: 17px; font-weight: 700; line-height: 1.15; text-decoration: none; clip-path: polygon(var(--b) 0, 100% 0, calc(100% - var(--b)) 100%, 0 100%); transition: background-color .15s, color .15s; } .sous-pages a:hover { background: var(--violet); color: #fff; } .sous-pages a[aria-current] { background: var(--rose); color: #000; font-weight: 800; } .sous-pages a:focus-visible { outline-offset: -4px; }
+@media (max-width: 899.98px) { .sous-pages { flex-wrap: nowrap; margin: 22px calc(-1 * var(--marge)) 0; padding: 0 var(--marge); overflow-x: auto; scrollbar-width: none; } .sous-pages::-webkit-scrollbar { display: none; } .sous-pages a { flex: none; padding: 6px 17px 6px 16px; font-size: 16px; } }
 
 .tete.basse { min-height: min(50vh, 470px); } .tete.basse h1 { font-size: clamp(46px, 6.4vw, 118px); } .contenu { padding: 0 var(--marge); margin-top: clamp(28px, 3.4vw, 56px); }

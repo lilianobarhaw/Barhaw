@@ -24,6 +24,13 @@ def couleur(m):
         return "#%02x%02x%02x" % teindre(*(int(x[i:i + 2], 16) for i in (0, 2, 4))) + a
     q = re.match(r"rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)\s*(.*)\)$", t)
     return t if not q else t[:t.index("(")] + "(" + (", " if "," in t else " ").join(map(str, teindre(*map(int, q.groups()[:3])))) + q.group(4) + ")"
+def decouper(v):                                             # couper aux virgules qui ne sont pas dans des parenthèses
+    o = [""]; d = 0
+    for c in v:
+        d += (c == "(") - (c == ")")
+        if c == "," and d == 0: o.append("")
+        else: o[-1] += c
+    return o
 COUL = re.compile(r"#[0-9a-fA-F]{3,8}\b(?![\w-])|rgba?\([^()]*\)")
 JETONS = {"--rayon": "0px", "--ombre": "transparent", "--titre": '"Archivo Gros", "Archivo", system-ui, sans-serif', "--fort": 'var(--lettres)', "--texte": 'var(--lettres)', "--mono": "var(--lettres)", "--sfx": '"Archivo Gros", "Archivo", sans-serif', "--degrade": "linear-gradient(#ff2f86, #ff2f86)", "--degrade-doux": "linear-gradient(#1d0a42, #1d0a42)",
     "--vide": "#000", "--abysse": "#0e041f", "--nuit": "#1d0a42", "--panneau": "linear-gradient(#1d0a42, #1d0a42)", "--verre": "#1d0a42", "--verre-fort": "#2a1259", "--violet": "#8b4dff", "--violet-clair": "#c9adff", "--rose": "#ff2f86", "--rose-fonce": "#c4155f", "--blanc": "#fff", "--brume": "#e6dcf8", "--terne": "#b3a1d4", "--ligne": "#3f1a80", "--ligne-douce": "#341468", "--papier": "#ff2f86", "--encre": "#000", "--rebond": "cubic-bezier(.16, 1, .3, 1)", "--entete": "60px"}
@@ -34,7 +41,7 @@ def declaration(p, v, cles, sel):
     if b in JETONS and ":root" in sel: return p, " " + JETONS[b]
     if b.startswith("border") and b.endswith("radius"): return p, v if re.fullmatch(r"\s*(50%|inherit)\s*(!important)?\s*", v) else " 0"
     if b == "box-shadow" and not cles:                       # l'ombre franche (sans flou) et le flou gris disparaissent ; un vrai halo ou un filet restent
-        bouts = [x for x in re.split(r",(?![^()]*\))", v) if re.search(r"inset|(^|\s)0 0 (?!0)", x)]
+        bouts = [x for x in decouper(v) if re.search(r"inset|(^|\s)0 0 (?!0)", x)]
         w = ",".join(bouts) if bouts else " none"
     if b == "text-shadow" and not cles and not re.search(r"(^|[\s,])0 0 \d", v): return p, " none"
     if b == "text-transform" and "uppercase" in v: return p, " none"
