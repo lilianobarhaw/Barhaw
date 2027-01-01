@@ -13,7 +13,7 @@
 // tourne, la carte tout de suite. Les signes gravés et les reliques sont inventés (les noms des techniques sont ceux du manga).
 
 const TAU = Math.PI * 2;
-const JADE = "#2fd39a", JADE_CLAIR = "#c2f7e1";
+const JADE = "#a06bff", JADE_CLAIR = "#e6d6ff";
 const borne = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const freine = (u, p = 3) => 1 - (1 - borne(u)) ** p; // (vite au début, doucement à la fin)
 const elastique = (u) => { const x = borne(u) - 1; return 1 + 2.70158 * x * x * x + 1.70158 * x * x; }; // (dépasse un peu, puis revient)
@@ -175,7 +175,7 @@ export function creerRoue(canvas, { ids, teintes = {}, image = (id) => `/img/tec
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (i + 0.5) * S, px = Math.cos(a) * 0.9625, py = Math.sin(a) * 0.9625;
       gr = x.createRadialGradient(px - 0.005, py - 0.005, 0.001, px, py, 0.019);
-      if (vif) { gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.45, "#a9f1d6"); gr.addColorStop(1, "#176a50"); x.shadowColor = rgba(JADE, 0.95); x.shadowBlur = R * 0.03; } else { gr.addColorStop(0, "#77707e"); gr.addColorStop(1, "#231d29"); }
+      if (vif) { gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.45, "#d3b8ff"); gr.addColorStop(1, "#4519b0"); x.shadowColor = rgba(JADE, 0.95); x.shadowBlur = R * 0.03; } else { gr.addColorStop(0, "#77707e"); gr.addColorStop(1, "#231d29"); }
       x.fillStyle = gr;
       x.beginPath(); x.arc(px, py, 0.019, 0, TAU); x.fill();
       x.shadowBlur = 0;
@@ -344,7 +344,7 @@ export function creerRoue(canvas, { ids, teintes = {}, image = (id) => `/img/tec
     g.rotate(r.aiguille);
     g.beginPath(); g.moveTo(0, L); g.lineTo(l, L * 0.16); g.lineTo(l * 0.62, -L * 0.22); g.lineTo(-l * 0.62, -L * 0.22); g.lineTo(-l, L * 0.16); g.closePath();
     const ga = g.createLinearGradient(-l, 0, l, 0);
-    ga.addColorStop(0, "#14805d"); ga.addColorStop(0.42, JADE_CLAIR); ga.addColorStop(1, "#1c9870");
+    ga.addColorStop(0, "#4a1bb8"); ga.addColorStop(0.42, JADE_CLAIR); ga.addColorStop(1, "#7a3dff");
     g.fillStyle = ga; g.shadowColor = rgba(JADE, 0.95); g.shadowBlur = R * 0.07;
     g.fill();
     g.shadowBlur = 0;

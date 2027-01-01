@@ -404,7 +404,7 @@ function majPartie(avant = null) {
     }
     return el("li", { class: "dv-indice ferme" },
       el("span", { class: "dv-indice-num", "aria-hidden": "true", text: String(k + 1) }),
-      el("span", { class: "dv-indice-texte", text: `Au ${ordinal(k)} essai raté` }));
+      el("span", { class: "dv-indice-texte", text: k ? `Au ${ordinal(k)} essai raté` : "Dès le départ" }));
   }));
   // la liste des essais
   vider(vue.essais, partie.essais.map((e) => el("li", { class: `dv-essai-ligne ${etatEssai(e)}` },

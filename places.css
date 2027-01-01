@@ -30,3 +30,6 @@ main h3 { font-family: var(--lettres); font-weight: 800; font-stretch: 88%; lett
 @media (max-width: 899.98px) { #grandline > .gl-scene { aspect-ratio: auto; } #grandline > .gl-scene:not(.en-3d) .gl-carte { position: relative; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; } #grandline > .gl-scene:not(.en-3d) .gl-svg { position: static; display: block; width: 860px; max-width: none; height: 480px; } }
 html .musique-zone { top: auto !important; bottom: 14px !important; right: 14px !important; flex-direction: row !important; z-index: 20 !important; } .gl-badge b, .gl-badge span { color: inherit; } .fl-course-bas { align-items: start; }
 .sfx { background: none; color: var(--rose); -webkit-text-fill-color: currentColor; -webkit-text-stroke: 0; font-family: var(--titres); filter: none; } .sfx.violet { background: none; color: var(--violet-vif); filter: none; } .sfx.revele { filter: none; }
+.cr { grid-template-columns: minmax(0, 1fr); } .cr > * { min-width: 0; } html.v4 body { padding-bottom: 0; }
+@media (max-width: 899.98px) { html.v4 { --barre: 54px; } }
+.lieu-ici > .entete-section { view-transition-name: lieu; }

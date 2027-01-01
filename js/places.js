@@ -1,7 +1,7 @@
 // LA GRANDE PAGE (site.html) : GRAND LINE, la guerre, le bestiaire, les fruits, le boss, les primes, ton pirate, Chopper, les mini-jeux, le programme…
 // Une seule page, plusieurs adresses : on passe d'une partie à l'autre sans rien recharger. site.js remplit les parties ; ici, on choisit celle qu'on voit,
 // on tient les onglets du lieu, l'adresse, le titre, et l'on envoie vers les pages à part (La Faille, le Discord, le live…).
-import { barre, poserCompte } from "./commun.js";
+import { barre, poserCompte, montrerOnglet } from "./commun.js";
 export const PARTIES = {
   grandline: ["/grandline", "grandline", "La carte", "GRAND LINE"], guerre: ["/guerre", "grandline", "La guerre", "La guerre des commus"], creatures: ["/creatures", "grandline", "Le bestiaire", "Les créatures de GRAND LINE"], fruits: ["/fruits", "grandline", "Les fruits", "Les fruits du démon"],
   "boss-live": ["/boss", "grandline", "Le boss", "Le boss du live"], chasse: ["/chasse", "grandline", "Les primes", "Les avis de recherche"], pirate: ["/pirate", "grandline", "Mon pirate", "Crée ton pirate"],
@@ -29,7 +29,7 @@ export function creerLieux({ reduit, compte }) {
     html.dataset.partie = id; html.dataset.place = lieu; document.title = `${titre}, Barhaw`;
     for (const s of main.children) if (s.matches("section")) s.classList.toggle("lieu-ici", s.id === id);
     for (const a of document.querySelectorAll("#lieux a")) if (a.getAttribute("href") === `/${lieu}`) a.setAttribute("aria-current", a.getAttribute("href") === PARTIES[id][0] ? "page" : "true"); else a.removeAttribute("aria-current");
-    rendreOnglets(); ($(id).querySelector(".entete-section") || $(id)).append(onglets);
+    rendreOnglets(); ($(id).querySelector(".entete-section") || $(id)).append(onglets); montrerOnglet(onglets);
     requestAnimationFrame(() => setTimeout(() => dispatchEvent(new Event("resize")))); // les scènes 3D de la partie prennent leur taille
   }
   // aller à une partie, sans recharger la page
@@ -53,5 +53,5 @@ export function creerLieux({ reduit, compte }) {
     addEventListener("popstate", () => { const p = deChemin(location.pathname) || deHash(location.hash); if (p) entrer(p, { ajouter: false, ancre: location.hash.slice(1) }); });
     { let prevu = 0; new MutationObserver(() => { prevu ||= requestAnimationFrame(() => { prevu = 0; rendreOnglets(); }); }).observe($("nav"), { subtree: true, attributes: true, attributeFilter: ["hidden"] }); }
   }
-  return { ouvrir, fermer() {}, maj() { rendreOnglets(); if (compte()) poserCompte(compte()); }, get ouvert() { return ouvert; }, enMer: false, sons: [], monde: null, entrer, voguer() {} };
+  return { ouvrir, fermer() {}, maj() { rendreOnglets(); if (compte()) poserCompte(compte()); if (ici === "tournoi" && $(ici).hidden) { entrer("evenements", { ajouter: false }); history.replaceState(null, "", "/programme"); } }, get ouvert() { return ouvert; }, enMer: false, sons: [], monde: null, entrer, voguer() {} };
 }

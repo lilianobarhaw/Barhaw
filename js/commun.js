@@ -88,7 +88,10 @@ export async function agir(action, extra = {}) {
 }
 
 // ---------- la barre du haut ----------
+// sur téléphone, les onglets défilent : l'onglet ouvert, visible tout de suite
+export function montrerOnglet(nav) { const a = nav?.querySelector('[aria-current="page"]'); if (a && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 18; }
 export function barre() {
+  montrerOnglet(document.querySelector(".sous-pages"));
   const b = $("menu-bouton"), html = document.documentElement, fermer = () => { html.classList.remove("menu-ouvert"); b?.setAttribute("aria-expanded", "false"); if (b) b.textContent = "Menu"; };
   b?.addEventListener("click", () => { const o = html.classList.toggle("menu-ouvert"); b.setAttribute("aria-expanded", String(o)); b.textContent = o ? "Fermer" : "Menu"; });
   addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (html.classList.contains("menu-ouvert")) { fermer(); b.focus(); } const c = document.querySelector(".compte-boite[open]"); if (c) { c.open = false; c.querySelector("summary").focus(); } });

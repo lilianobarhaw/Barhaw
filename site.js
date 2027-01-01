@@ -1968,7 +1968,7 @@
         if (e.sfx) {
           ctx.translate(e.x, e.y);
           ctx.rotate(-0.12);
-          ctx.font = `${e.taille}px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif`;
+          ctx.font = `${e.taille}px "Archivo Gros", "Dela Gothic One", "Archivo", "M PLUS Rounded 1c", sans-serif`;
           ctx.lineWidth = 5;
           ctx.strokeStyle = "#0b0712";
           ctx.strokeText(e.texte, 3, 3);
@@ -1978,7 +1978,7 @@
           ctx.fillStyle = e.couleur;
           ctx.fillText(e.texte, 0, 0);
         } else {
-          ctx.font = `800 ${e.taille}px "M PLUS Rounded 1c", sans-serif`;
+          ctx.font = `800 ${e.taille}px "Archivo", "M PLUS Rounded 1c", sans-serif`;
           ctx.fillStyle = e.couleur;
           ctx.fillText(e.texte, e.x, e.y);
         }
@@ -3465,7 +3465,7 @@
   // un boulet arrive : un « ! » au bord pour prévenir
   function alerteBoulet(ctx, cy) {
     ctx.fillStyle = "#ff2d55"; ctx.beginPath(); ctx.arc(CO.L - 18, cy, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font = "800 15px 'M PLUS Rounded 1c', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", CO.L - 18, cy + 1);
+    ctx.fillStyle = "#fff"; ctx.font = "800 15px 'Archivo', 'M PLUS Rounded 1c', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", CO.L - 18, cy + 1);
   }
   // les compteurs : la distance, le meilleur, la vitesse
   function compteursCourse(ctx, m) {
@@ -3473,11 +3473,11 @@
       ctx.textAlign = "right"; ctx.textBaseline = "top";
       const gros = Math.max(26, 18 / echelleEcran);
       const petit = Math.max(12, 11 / echelleEcran);
-      ctx.font = `400 ${gros}px 'Dela Gothic One', sans-serif`;
+      ctx.font = `400 ${gros}px 'Archivo Gros', 'Dela Gothic One', sans-serif`;
       ctx.lineWidth = 5; ctx.strokeStyle = "#12050d"; ctx.fillStyle = "#fff0f7";
       const txt = `${nombre(Math.floor(m.dist / CO.M))} m`;
       ctx.strokeText(txt, CO.L - 16, 12); ctx.fillText(txt, CO.L - 16, 12);
-      ctx.font = `800 ${petit}px 'M PLUS Rounded 1c', sans-serif`;
+      ctx.font = `800 ${petit}px 'Archivo', 'M PLUS Rounded 1c', sans-serif`;
       ctx.fillStyle = "rgba(255, 240, 247, 0.85)";
       const meilleur = Math.max(mesJeux?.course?.meilleur || 0, co.record);
       if (meilleur) ctx.fillText(`Meilleur : ${nombre(meilleur)} m`, CO.L - 16, 18 + gros);
@@ -6227,7 +6227,7 @@
       if (mo < 0.98) {
         ctx.fillStyle = "#ffffff";
         for (let k = 0; k < 7; k++) { const u = t * 3 + k; ctx.beginPath(); ctx.arc(a + Math.cos(u) * s * 1.3, b - Math.abs(Math.sin(u * 2)) * s * 0.4, s * 0.25, 0, Math.PI * 2); ctx.fill(); }
-        if (o.etat === "attente" && Math.floor(t * 6) % 2 === 0) { ctx.fillStyle = "#ff2d55"; ctx.beginPath(); ctx.arc(a, b - s * 3.2, s * 0.8, 0, Math.PI * 2); ctx.fill(); trait(ctx, s); ctx.fillStyle = "#fff"; ctx.font = `900 ${Math.round(s * 1.2)}px 'Dela Gothic One', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", a, b - s * 3.1); }
+        if (o.etat === "attente" && Math.floor(t * 6) % 2 === 0) { ctx.fillStyle = "#ff2d55"; ctx.beginPath(); ctx.arc(a, b - s * 3.2, s * 0.8, 0, Math.PI * 2); ctx.fill(); trait(ctx, s); ctx.fillStyle = "#fff"; ctx.font = `900 ${Math.round(s * 1.2)}px 'Archivo Gros', 'Dela Gothic One', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", a, b - s * 3.1); }
       }
       if (mo > 0.02) {
         const hp = 5 * e * s * mo;

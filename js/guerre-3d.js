@@ -32,7 +32,7 @@ function toileDrapeau(c, image = null) {
       x.beginPath();
       for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5; const r = k % 2 ? 26 : 60; x.lineTo(l / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); }
       x.closePath(); x.fillStyle = "#ffd36b"; x.fill(); x.lineWidth = 5; x.strokeStyle = "#12050d"; x.stroke();
-      x.font = `900 ${embleme.length > 1 ? 28 : 40}px 'Dela Gothic One', Arial Black, sans-serif`;
+      x.font = `900 ${embleme.length > 1 ? 28 : 40}px 'Archivo Gros', 'Dela Gothic One', Arial Black, sans-serif`;
       x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#12050d"; x.fillText(embleme, l / 2, h / 2 + 5);
     }
     // l'usure : un peu de grain et des bords plus sombres

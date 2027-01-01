@@ -83,7 +83,7 @@ function toileVoile(c1, c2, embleme) {
   const t = toile(128, 128, (x, l, h) => {
     x.fillStyle = c2; x.fillRect(0, 0, l, h);
     x.fillStyle = c1; x.fillRect(0, h * 0.72, l, h * 0.12);
-    x.font = `900 ${embleme.length > 1 ? 34 : 48}px 'Dela Gothic One', 'Arial Black', sans-serif`;
+    x.font = `900 ${embleme.length > 1 ? 34 : 48}px 'Archivo Gros', 'Dela Gothic One', 'Arial Black', sans-serif`;
     x.textAlign = "center"; x.textBaseline = "middle";
     x.lineWidth = 6; x.strokeStyle = "#12050d"; x.strokeText(embleme, l * 0.62, h * 0.42);
     x.fillStyle = "#fff"; x.fillText(embleme, l * 0.62, h * 0.42);
@@ -97,7 +97,7 @@ function sprite(texte, fondCouleur) {
     x.beginPath(); x.arc(l / 2, h / 2, l * 0.42, 0, Math.PI * 2);
     x.fillStyle = fondCouleur; x.fill();
     x.lineWidth = 9; x.strokeStyle = "#12050d"; x.stroke();
-    x.fillStyle = "#12050d"; x.font = "900 70px 'Dela Gothic One', 'Arial Black', sans-serif";
+    x.fillStyle = "#12050d"; x.font = "900 70px 'Archivo Gros', 'Dela Gothic One', 'Arial Black', sans-serif";
     x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(texte, l / 2, h / 2 + 4);
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false }));
@@ -173,7 +173,7 @@ export function creerMer3D(canvas, { etiquettes = null, commus = {}, leger = fal
       map: toile(1024, 88, (c, l, h) => {
         c.fillStyle = "#12050d"; c.fillRect(0, 0, l, h);
         for (let k = 0; k < 32; k++) { c.fillStyle = k % 2 ? "#fff" : "#ff4f9a"; c.fillRect((k * l) / 32, 0, l / 32, 10); c.fillRect((k * l) / 32, h - 10, l / 32, 10); }
-        c.fillStyle = "#ffd36b"; c.font = "900 46px 'Dela Gothic One', 'Arial Black', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillStyle = "#ffd36b"; c.font = "900 46px 'Archivo Gros', 'Dela Gothic One', 'Arial Black', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
         c.fillText("DÉPART  ·  LA MER EN DIRECT  ·  ARRIVÉE", l / 2, h / 2 + 3);
       }),
     }));
