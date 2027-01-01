@@ -1,0 +1,105 @@
+{
+ "prerender": [
+  {
+   "where": {
+    "and": [
+     {
+      "href_matches": "/*"
+     },
+     {
+      "or": [
+       {
+        "href_matches": "/discord"
+       },
+       {
+        "href_matches": "/faille"
+       },
+       {
+        "href_matches": "/spike"
+       },
+       {
+        "href_matches": "/manga"
+       },
+       {
+        "href_matches": "/duel"
+       },
+       {
+        "href_matches": "/devine"
+       },
+       {
+        "href_matches": "/bourse"
+       }
+      ]
+     }
+    ]
+   },
+   "eagerness": "moderate"
+  }
+ ],
+ "prefetch": [
+  {
+   "where": {
+    "or": [
+     {
+      "href_matches": "/"
+     },
+     {
+      "href_matches": "/live"
+     },
+     {
+      "href_matches": "/opening"
+     },
+     {
+      "href_matches": "/grandline"
+     },
+     {
+      "href_matches": "/guerre"
+     },
+     {
+      "href_matches": "/creatures"
+     },
+     {
+      "href_matches": "/fruits"
+     },
+     {
+      "href_matches": "/boss"
+     },
+     {
+      "href_matches": "/chasse"
+     },
+     {
+      "href_matches": "/pirate"
+     },
+     {
+      "href_matches": "/chopper"
+     },
+     {
+      "href_matches": "/jeux"
+     },
+     {
+      "href_matches": "/programme"
+     },
+     {
+      "href_matches": "/barhaw-show"
+     },
+     {
+      "href_matches": "/bahriot"
+     },
+     {
+      "href_matches": "/tournoi"
+     },
+     {
+      "href_matches": "/ile"
+     },
+     {
+      "href_matches": "/clips"
+     },
+     {
+      "href_matches": "/jeu-live"
+     }
+    ]
+   },
+   "eagerness": "moderate"
+  }
+ ]
+}

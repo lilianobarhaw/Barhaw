@@ -26,16 +26,16 @@
 
   // ce que Chopper dit selon son humeur, et son onomatopée (comme dans un manga)
   const HUMEURS = {
-    "aux anges": { bulle: "Je suis trop content, vous êtes les meilleurs !", sfx: "キラキラ" },
-    content: { bulle: "Hihi, tout va super bien aujourd'hui !", sfx: "ワクワク" },
-    tranquille: { bulle: "Tranquille… Tu veux jouer avec moi ?", sfx: "ドキドキ" },
-    "un peu triste": { bulle: "C'est un peu calme ici, non ?", sfx: "シーン" },
-    triste: { bulle: "Personne ne vient me voir…", sfx: "シーン" },
-    "affamé": { bulle: "J'ai faaaim… Tu m'apportes un truc ?", sfx: "グゥ〜" },
-    "déprimé": { bulle: "…", sfx: "ズーン" },
+    "aux anges": { bulle: "Je suis trop content, vous êtes les meilleurs !", sfx: "" },
+    content: { bulle: "Hihi, tout va super bien aujourd'hui !", sfx: "" },
+    tranquille: { bulle: "Tranquille… Tu veux jouer avec moi ?", sfx: "" },
+    "un peu triste": { bulle: "C'est un peu calme ici, non ?", sfx: "" },
+    triste: { bulle: "Personne ne vient me voir…", sfx: "" },
+    "affamé": { bulle: "J'ai faaaim… Tu m'apportes un truc ?", sfx: "GRRR" },
+    "déprimé": { bulle: "…", sfx: "" },
   };
   // l'onomatopée en coin du prochain event, selon son type
-  const SFX_TYPES = { osiris: ["ゴゴゴ", "violet tremble"], tournoi: ["ドドド", "tremble"], show: ["ジャーン", "tremble"], bahriot: ["バーン", "tremble"], guerre: ["ドーン", "tremble"], live: ["ワクワク", ""], video: ["キラッ", ""], autre: ["キラッ", ""] };
+  const SFX_TYPES = { osiris: ["GRRR", "violet tremble"], tournoi: ["BRRR", "tremble"], show: ["TADAM", "tremble"], bahriot: ["VLAN", "tremble"], guerre: ["BOUM", "tremble"], live: ["", ""], video: ["BRILLANT", ""], autre: ["BRILLANT", ""] };
   // la musique du site : « The World's Number One Oden Store » (bande originale de One Piece), un fichier du site
   const MUSIQUE = "/musique/oden.mp3";
   // les vidéos des events (dossier videos/) : le teaser s'affiche avec l'event qui a cet identifiant (/evenement)
@@ -391,7 +391,7 @@
 
   // ---------- l'aperçu de la VF 1.0 : pour Liliano seul, avant le 22 décembre à 21 h 30 ----------
   // Le bot dit « apercuVF » seulement au propriétaire du serveur Barhaw connecté avec Discord, et seulement avant l'ouverture.
-  // Un bouton 見 dans l'en-tête bascule entre le site d'aujourd'hui et la VF 1.0 ; le choix est retenu sur cet appareil.
+  // Un bouton VF dans l'en-tête bascule entre le site d'aujourd'hui et la VF 1.0 ; le choix est retenu sur cet appareil.
   // Rien ne change pour les autres visiteurs. La Traversée se joue, mais ses parties ne comptent qu'à l'ouverture.
   const CLE_APERCU_VF = "barhaw-apercu-vf";
   const apercuVF = { permis: false, actif: false };
@@ -430,7 +430,7 @@
       document.querySelector(".entete-droite")?.prepend(b);
     }
     vider(b,
-      el("span", { class: "apercu-vf-oeil", "aria-hidden": "true", text: "見" }),
+      el("span", { class: "apercu-vf-oeil", "aria-hidden": "true", text: "VF" }),
       el("span", { class: "apercu-vf-texte", text: apercuVF.actif ? "Quitter l'aperçu" : "Aperçu VF 1.0" }),
     );
     b.classList.toggle("actif", apercuVF.actif);
@@ -805,7 +805,7 @@
           el("a", { class: "btn btn-contour btn-petit", href: `https://www.twitch.tv/${MA_CHAINE}`, ...externe, text: "Ouvrir sur Twitch" }),
         ),
       ),
-      el("span", { class: "sfx sfx-case-live tremble", "aria-hidden": "true", text: "ドドド" }),
+      el("span", { class: "sfx sfx-case-live tremble", "aria-hidden": "true", text: "BRRR" }),
       el("button", { class: "case-live-fermer", type: "button", "aria-label": "Fermer", onclick: fermer, text: "✕" }),
     );
     // le gros choc (tout l'écran) : dès qu'on arrive sur le site pendant ton live (depuis 2 min ou 3 h), ou quand le live
@@ -817,13 +817,13 @@
     if (choc) { ecrireSession(cleChoc, "vu"); if (!document.documentElement.classList.contains("monde")) chocLive(); } // en mer, c'est le phare qui s'allume
   }
 
-  // tout l'écran en case de manga pendant 2 s : lignes de vitesse, flash, « ドドドドド », et le tampon « EN LIVE ! » qui claque puis file vers la case
+  // tout l'écran en case de manga pendant 2 s : lignes de vitesse, flash, « EN LIVE », et le tampon « EN LIVE ! » qui claque puis file vers la case
   function chocLive() {
     if (reduit.matches || document.querySelector(".choc-live")) return;
     if (document.hidden) { document.addEventListener("visibilitychange", () => chocLive(), { once: true }); return; } // l'onglet est caché : au retour
     const o = el("div", { class: "choc-live", "aria-hidden": "true" },
       el("span", { class: "choc-lignes" }),
-      el("span", { class: "sfx tremble choc-sfx", text: "ドドドドド" }),
+      el("span", { class: "sfx tremble choc-sfx", text: "EN LIVE" }),
       el("span", { class: "choc-tampon", text: "EN LIVE !" }),
     );
     document.body.append(o);
@@ -894,7 +894,7 @@
             el("a", { class: "btn btn-contour btn-petit", href: "#potes", onclick: fermer, text: "Tous les potes" }),
           ),
         ),
-        el("span", { class: "pl-don", "aria-hidden": "true", text: "ドン!" }),
+        el("span", { class: "pl-don", "aria-hidden": "true", text: "BAM !" }),
         el("button", { class: "pl-fermer", type: "button", "aria-label": `Fermer l'annonce du live de ${nom}`, onclick: fermer, text: "✕" }),
         temps,
       ),
@@ -1087,7 +1087,7 @@
       scene.classList.add("deprime");
       scene.classList.remove("legendaire");
       $("bulle-chopper").textContent = donnees?.horsLigne ? "Zzz… Je reviens dans un instant." : "Zzz… Je dors pour l'instant.";
-      onomatopee($("sfx-chopper"), "シーン");
+      onomatopee($("sfx-chopper"), "");
       cleJauges = "";
       vider($("jauges"), el("p", { class: "note", text: "Ses jauges s'afficheront dès qu'il sera réveillé." }));
       rendreActions();
@@ -1244,7 +1244,7 @@
       void scene.offsetWidth;
       scene.classList.add("joie", "impact");
       scene.dataset.geste = "1";
-      onomatopee($("sfx-chopper"), action === "nourrir" ? "モグモグ" : "ピョン", true);
+      onomatopee($("sfx-chopper"), action === "nourrir" ? "MIAM MIAM" : "HOP !", true);
       setTimeout(() => scene.classList.remove("joie", "impact"), 1800);
       setTimeout(() => { delete scene.dataset.geste; rendreChopper(); }, 8000);
       if (d.butin) recevoirButin(d.butin);
@@ -1313,7 +1313,7 @@
       clearInterval(minuteurs.finale);
       const f = finale;
       vider(z,
-        el("span", { class: "sfx sfx-champion eclat", "aria-hidden": "true", text: "優勝" }),
+        el("span", { class: "sfx sfx-champion eclat", "aria-hidden": "true", text: "CHAMPION" }),
         el("p", { class: "surtitre", text: `Champions du ${t.nom}` }),
         el("p", { class: "champion-nom degrade", text: t.champion.nom }),
         el("p", { class: "champion-joueurs", text: t.champion.joueurs.join(" · ") }),
@@ -1339,7 +1339,7 @@
           el("a", { class: "btn btn-plein btn-petit", href: `https://www.twitch.tv/${MA_CHAINE}`, ...externe, text: "Ouvrir sur Twitch" }),
         ),
         lecteur,
-        el("span", { class: "sfx sfx-coin violet tremble eclat", "aria-hidden": "true", text: "ゴゴゴ" }),
+        el("span", { class: "sfx sfx-coin violet tremble eclat", "aria-hidden": "true", text: "GRRR" }),
       );
       chargerLecteurTournoi();
       return;
@@ -1354,7 +1354,7 @@
         prochain ? el("p", { class: "une-prochain" }, el("span", { text: "Prochain match" }), `${nomEquipe(prochain.a)} contre ${nomEquipe(prochain.b)} · ${quandMatch(prochain)}`) : null,
       ),
       finale?.date ? rebours(finale.date, finale.heure) : null,
-      el("span", { class: "sfx sfx-coin tremble eclat", "aria-hidden": "true", text: "ドドド" }),
+      el("span", { class: "sfx sfx-coin tremble eclat", "aria-hidden": "true", text: "BRRR" }),
     );
   }
 
@@ -1503,7 +1503,7 @@
           class: n % 2 ? "devant" : "", style: `--n:${n};--z:${10 - Math.abs(n - 3)}`,
         })),
       ),
-      el("span", { class: `sfx sfx-revelation${etat === "revelees" ? " eclat" : " tremble"}`, "aria-hidden": "true", text: etat === "revelees" ? "ドン！" : "？？？" }),
+      el("span", { class: `sfx sfx-revelation${etat === "revelees" ? " eclat" : " tremble"}`, "aria-hidden": "true", text: etat === "revelees" ? "BAM !" : "???" }),
     );
     if (etat !== "compte") clearInterval(minuteurs.revelation);
   }
@@ -1520,7 +1520,7 @@
           el("p", { class: "scelle-texte", text: t.revelation ? `Scellée · révélée le ${dateCourte(t.revelation)}` : "Scellée · révélée bientôt" }),
         ),
         buste(e.id),
-        el("span", { class: "sceau", "aria-hidden": "true", text: "封" }),
+        el("span", { class: "sceau", "aria-hidden": "true", text: "" }),
         e.poule ? el("span", { class: "poule-badge", text: `Poule ${e.poule}` }) : null,
       )
       : el("article", { class: `carte equipe-carte${t.champion?.id === e.id ? " championne" : ""}` },
@@ -1800,16 +1800,16 @@
             s.combo = 0;
             s.secousse = reduit.matches ? 0 : 1;
             s.flash = 1;
-            effet("ドカーン", o.x, yChopper - R * 1.6, { sfx: true, couleur: "#ff9a6b", taille: 34 });
+            effet("BOUM", o.x, yChopper - R * 1.6, { sfx: true, couleur: "#ff9a6b", taille: 34 });
             effet("−5", o.x + 30, yChopper - R, { couleur: "#ff8fb4" });
           } else {
             s.combo++;
             s.score += g.points;
             s.mord = 1;
             effet(`+${g.points}`, o.x, yChopper - R, { couleur: o.type === "barbe" ? "#ffb3d9" : "#fff" });
-            if (o.type === "barbe") effet("キラッ", s.x, yChopper - R * 2, { sfx: true, couleur: "#ffb3d9", taille: 28 });
-            else if (s.combo % 10 === 0) { s.score += 5; effet("スゴイ！", s.x, yChopper - R * 2.1, { sfx: true, couleur: "#ffd166", taille: 32 }); effet("+5", s.x + 40, yChopper - R * 1.4, { couleur: "#ffd166" }); }
-            else if (Math.random() < 0.18) effet("パクッ", s.x, yChopper - R * 1.8, { sfx: true, couleur: "#ff7ab0", taille: 24 });
+            if (o.type === "barbe") effet("BRILLANT", s.x, yChopper - R * 2, { sfx: true, couleur: "#ffb3d9", taille: 28 });
+            else if (s.combo % 10 === 0) { s.score += 5; effet("ÉNORME !", s.x, yChopper - R * 2.1, { sfx: true, couleur: "#ffd166", taille: 32 }); effet("+5", s.x + 40, yChopper - R * 1.4, { couleur: "#ffd166" }); }
+            else if (Math.random() < 0.18) effet("MIAM", s.x, yChopper - R * 1.8, { sfx: true, couleur: "#ff7ab0", taille: 24 });
           }
           majHud();
         }
@@ -2117,12 +2117,12 @@
         el("strong", { class: "cc-nom", text: t.nom }),
         el("span", { class: "cc-rarete", text: "Trophée" }),
       ),
-      el("span", { class: "cc-sceau", "aria-hidden": "true", text: "討伐" }),
+      el("span", { class: "cc-sceau", "aria-hidden": "true", text: "VAINCU" }),
     );
   }
   // le dos d'une carte
   const dosCarte = (numero = null) => el("div", { class: "cc-dos", "aria-hidden": "true" },
-    el("span", { class: "cc-dos-kanji", text: "札" }),
+    el("span", { class: "cc-dos-kanji", text: "B" }),
     el("span", { class: "cc-dos-nom", text: numero ? `n° ${String(numero).padStart(2, "0")}` : "BARHAW" }),
   );
   // les deux tranches d'une carte qui tourne (elle n'en montre qu'une, et seulement de profil)
@@ -2293,7 +2293,7 @@
         c ? el("div", { class: "tirage-face" }, faceCarte(c, { exemplaires })) : null,
         tranche("d"),
       ),
-      revele && c ? el("span", { class: `sfx sfx-tirage eclat${c.rarete === "legendaire" ? " violet" : ""}`, "aria-hidden": "true", text: c.rarete === "legendaire" ? "キラッ！" : c.rarete === "epique" ? "ドン！" : derniereTiree.nouvelle ? "ジャーン" : "ポン" }) : null,
+      revele && c ? el("span", { class: `sfx sfx-tirage eclat${c.rarete === "legendaire" ? " violet" : ""}`, "aria-hidden": "true", text: c.rarete === "legendaire" ? "BRILLANT !" : c.rarete === "epique" ? "BAM !" : derniereTiree.nouvelle ? "TADAM" : "POP" }) : null,
     );
     let infos;
     if (!moi?.connecte) {
@@ -2425,7 +2425,7 @@
   // Le bot ouvre chaque partie, vérifie la Rumble Ball et corrige le quiz lui-même (la page ne reçoit jamais les réponses).
   let mesJeux = null; // { rumble, docteur, memory: { meilleur, detail, eclatRecu }, quiz: { facile, moyen, difficile }, eclatsDuJour, eclatsParJour }
   const POINTS_RUMBLE = ["Heavy Point", "Brain Point", "Walk Point", "Jumping Point", "Arm Point", "Guard Point", "Horn Point"];
-  const SFX_RUMBLE = ["ドン！", "ボン！", "ゴゴゴ", "バーン！", "ドドド", "ズン！", "ガッ！"];
+  const SFX_RUMBLE = ["BAM !", "BOUM !", "GRRR", "VLAN !", "BRRR", "VLAN !", "TOC !"];
   const infosJeux = () => donnees?.jeux || null;
 
   async function demanderJeux(action, extra = {}) {
@@ -2630,7 +2630,7 @@
     const ch = $("rb-chopper");
     ch.className = `rb-chopper forme-${rb.manche}`;
     const sfx = $("rb-sfx");
-    sfx.textContent = precision > 0.8 ? "パーフェクト！" : SFX_RUMBLE[rb.manche % SFX_RUMBLE.length];
+    sfx.textContent = precision > 0.8 ? "PARFAIT !" : SFX_RUMBLE[rb.manche % SFX_RUMBLE.length];
     sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat");
     const scene = $("rumble").querySelector(".rb-scene");
     scene.classList.remove("choc"); void scene.offsetWidth; scene.classList.add("choc");
@@ -2656,7 +2656,7 @@
     if (message) jouerSon("quiz-faux");
     jouerSon("cloche", { retard: message ? 0.5 : 0.9 });
     finMusiqueJeu(1.2);
-    if (message) { const sfx = $("rb-sfx"); sfx.textContent = "ガーン"; sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat"); }
+    if (message) { const sfx = $("rb-sfx"); sfx.textContent = "AÏE !"; sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat"); }
     let fin = { transformations, score, message };
     const attente = new Promise((ok) => setTimeout(ok, delai));
     if (rb.partie) {
@@ -2771,7 +2771,7 @@
         el("span", { class: "concentration", "aria-hidden": "true" }),
         el("span", { class: "qz-banniere-num", text: `Palier ${q.palier}` }),
         el("b", { text: PALIERS[q.palier - 1] || "" }),
-        el("span", { class: "sfx eclat qz-banniere-sfx", "aria-hidden": "true", text: q.palier === 3 ? "ゴゴゴ" : q.palier === 2 ? "ドン！" : "スタート！" }),
+        el("span", { class: "sfx eclat qz-banniere-sfx", "aria-hidden": "true", text: q.palier === 3 ? "GRRR" : q.palier === 2 ? "BAM !" : "C’EST PARTI !" }),
       ));
       setTimeout(() => { if (qz.etat === "palier") poserQuestion(q); }, reduit.matches ? 300 : 1100);
       return;
@@ -2829,7 +2829,7 @@
     if (plateau) {
       plateau.classList.add(d.juste ? "juste" : "faux");
       const sfx = plateau.querySelector(".qz-sfx");
-      if (sfx) { sfx.textContent = d.juste ? "正解！" : "ブブー"; sfx.classList.add("eclat"); }
+      if (sfx) { sfx.textContent = d.juste ? "OUI !" : "NON !"; sfx.classList.add("eclat"); }
     }
     setTimeout(() => {
       if (qz.etat === "accueil") return; // le jeu a été refermé entre-temps
@@ -2956,14 +2956,14 @@
       dc.score += 10 + Math.min(dc.combo, 10);
       dc.soignes++;
       dc.combo++;
-      sfx.textContent = dc.combo >= 10 ? "神ドクター！" : ["治った！", "ピカーン", "スッキリ"][dc.soignes % 3];
+      sfx.textContent = dc.combo >= 10 ? "DOCTEUR EN OR !" : ["GUÉRI !", "NICKEL !", "TOUT PROPRE !"][dc.soignes % 3];
       jouerSon(dc.combo === 10 ? "victoire" : "soin", { duree: dc.combo === 10 ? 0 : 0.8 });
       scene.classList.remove("rate");
       nouveauPatient();
     } else {
       dc.combo = 0;
       dc.bloque = performance.now() + 1200;
-      sfx.textContent = "ガーン";
+      sfx.textContent = "AÏE !";
       jouerSon("quiz-faux");
       scene.classList.remove("rate"); void scene.offsetWidth; scene.classList.add("rate");
       $("docteur").querySelector(`[data-remede="${id}"]`)?.classList.add("faux");
@@ -3618,7 +3618,7 @@
       jouerSon("pop");
       const sfx = $("co-sfx");
       const metres = m.palier * 100;
-      sfx.textContent = metres % 500 === 0 ? "ゴゴゴ" : `${metres} m!`;
+      sfx.textContent = metres % 500 === 0 ? "GRRR" : `${metres} m!`;
       sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat");
     }
     dessinerCourse(m);
@@ -3630,7 +3630,7 @@
     const m = co.moteur.m;
     const distance = Math.floor(m.dist / CO.M);
     const sfx = $("co-sfx");
-    sfx.textContent = m.choc.type === "boulet" ? "ドカーン！" : m.choc.type === "mouette" ? "グワッ！" : "ゴン！";
+    sfx.textContent = m.choc.type === "boulet" ? "BOUM !" : m.choc.type === "mouette" ? "COUAC !" : "BONG !";
     jouerSon(m.choc.type === "boulet" ? "impact" : "tonneau");
     finMusiqueJeu(1.2);
     sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat");
@@ -3903,7 +3903,7 @@
         n.textContent = `−${nombre(d.degats)}`;
         p.classList.add("touche");
         if (d.critique) p.classList.add("critique");
-        onomatopee($("boss-sfx"), d.critique ? "ズガーン！" : ["ドン！", "バキッ！", "ドカッ！", "ボコッ！"][Math.floor(Math.random() * 4)], true);
+        onomatopee($("boss-sfx"), d.critique ? "CRITIQUE !" : ["BAM !", "CRAC !", "PAF !", "TAC !"][Math.floor(Math.random() * 4)], true);
         setTimeout(() => p.classList.remove("touche", "critique"), 1500);
       }
       if (d.vaincu) setTimeout(charger, 1200);
@@ -5305,7 +5305,7 @@
     const video = videosPermises() && ILES_V4.includes(e.id) ? videoVF(`/videos/iles/${e.id}${niveau5() ? "-v5" : ""}`, "choc-video") : null;
     const o = el("div", { class: `choc-live choc-terre${video ? " avec-video" : ""}`, "aria-hidden": "true" },
       el("span", { class: "choc-lignes" }),
-      el("span", { class: "sfx tremble choc-sfx", text: "ドドン" }),
+      el("span", { class: "sfx tremble choc-sfx", text: "BAM !" }),
       imageIle(e.id) ? el("img", { class: "choc-ile-image", src: imageIle(e.id), alt: "", width: 360, height: 300, decoding: "async" }) : null,
       video ? el("div", { class: "choc-ile-video" }, video) : null,
       el("span", { class: "choc-tampon", text: e.tresor ? "TRÉSOR !!" : "TERRE EN VUE !" }),
@@ -5416,7 +5416,7 @@
     const g = infosGL();
     const o = el("div", { class: "gl-salle", role: "dialog", "aria-modal": "true", "aria-label": "GRAND LINE en 3D" },
       el("div", { class: "gl-salle-haut" },
-        el("p", { class: "gl-salle-titre" }, el("span", { class: "gl-salle-kanji", "aria-hidden": "true", text: "大航海" }), "GRAND LINE",
+        el("p", { class: "gl-salle-titre" }, el("span", { class: "gl-salle-kanji", "aria-hidden": "true", text: "" }), "GRAND LINE",
           el("small", { id: "gl-salle-sous", text: flotteActive() ? commuRegardee()?.nom || "" : g?.cible ? `Cap sur ${g.cible.nom}` : "" })),
         fermer));
     if (barre && !barre.hidden) o.firstChild.insertBefore(barre, fermer);
@@ -5695,7 +5695,7 @@
     };
     vider(z,
       el("div", { class: "tv-affiche", "aria-hidden": "true" },
-        el("span", { class: "tv-kanji", text: "航路" }),
+        el("span", { class: "tv-kanji", text: "" }),
         el("span", { class: "tv-soleil" }),
         el("span", { class: "tv-houle" }),
         el("span", { class: "tv-bateau", style: c ? styleCommu(c) : "" }, el("i", { class: "tv-voile" }), el("i", { class: "tv-coque" })),
@@ -5729,7 +5729,7 @@
     const toile = el("canvas", { class: "tv-toile", id: "tv-toile", role: "img", "aria-label": "La Traversée : le navire file sur la mer, évite les obstacles et ramasse les tonneaux" });
     const o = el("div", { class: "tv-salle", role: "dialog", "aria-modal": "true", "aria-label": "La Traversée", style: c ? styleCommu(c) : "" },
       el("div", { class: "gl-salle-haut tv-haut" },
-        el("p", { class: "gl-salle-titre" }, el("span", { class: "gl-salle-kanji", "aria-hidden": "true", text: "航路" }), "LA TRAVERSÉE",
+        el("p", { class: "gl-salle-titre" }, el("span", { class: "gl-salle-kanji", "aria-hidden": "true", text: "" }), "LA TRAVERSÉE",
           el("small", { text: c ? `Le navire de ${c.nom}` : "" })),
         pause, fermer),
       el("div", { class: "tv-scene", id: "tv-scene" },
@@ -5956,7 +5956,7 @@
     if (tv.moteur.m.fini) { finTraversee(); return; }
     tv.boucle = requestAnimationFrame(imageTV);
   }
-  const SFX_TV = { choc: ["ドカン！", "ガン！", "バキッ！"], tonneau: ["ゲット！"], vent: ["ビュー！"], brise: ["バリン！"], coeur: ["キラッ！"], naufrage: ["ザブーン！"] };
+  const SFX_TV = { choc: ["BOUM !", "CLAC !", "CRAC !"], tonneau: ["HOP !"], vent: ["FSSH !"], brise: ["CRAC !"], coeur: ["BRILLANT !"], naufrage: ["SPLASH !"] };
   function evenementTV(ev) {
     tv.rendu?.evenement?.(ev);
     tv.effets2D?.push({ ...ev, age: 0 });
@@ -5973,7 +5973,7 @@
       s?.classList.remove("tv-touche-coque"); void s?.offsetWidth; s?.classList.add("tv-touche-coque");
       navigator.vibrate?.(reduit.matches ? 0 : 60);
     }
-    if (ev.type === "tonneau" && m.tonneaux % 10 === 0) sfxTV("ゲット！");
+    if (ev.type === "tonneau" && m.tonneaux % 10 === 0) sfxTV("HOP !");
   }
   function sfxTV(texte) {
     const s = $("tv-sfx");
@@ -6376,9 +6376,9 @@
     function vie2D(svg, g) {
       const defs = s("defs", {},
         s("pattern", { id: "gl2-vagues", width: 12, height: 7, patternUnits: "userSpaceOnUse" }, s("path", { d: "M0 4 q1.5 -2 3 0 t3 0", class: "gl2-vague" }), s("path", { d: "M6 1.2 q1.5 -2 3 0 t3 0", class: "gl2-vague" })),
-        s("radialGradient", { id: "gl2-fond", cx: "50%", cy: "50%", r: "62%" }, s("stop", { offset: "0%", "stop-color": "#8ec3dd" }), s("stop", { offset: "100%", "stop-color": "#b9dceb" })),
-        s("radialGradient", { id: "gl2-lueur" }, s("stop", { offset: "0%", "stop-color": "#ffe9a8", "stop-opacity": 0.95 }), s("stop", { offset: "55%", "stop-color": "#ffb85c", "stop-opacity": 0.35 }), s("stop", { offset: "100%", "stop-color": "#ffb85c", "stop-opacity": 0 })),
-        s("clipPath", { id: "gl2-mer" }, s("rect", { x: 14, y: 15, width: 208, height: 116, rx: 10 })));
+        s("radialGradient", { id: "gl2-fond", cx: "50%", cy: "50%", r: "62%" }, s("stop", { offset: "0%", "stop-color": "#3a1390" }), s("stop", { offset: "62%", "stop-color": "#220b58" }), s("stop", { offset: "100%", "stop-color": "#12052f" })),
+        s("radialGradient", { id: "gl2-lueur" }, s("stop", { offset: "0%", "stop-color": "#ff93c1", "stop-opacity": 0.55 }), s("stop", { offset: "55%", "stop-color": "#8b4dff", "stop-opacity": 0.28 }), s("stop", { offset: "100%", "stop-color": "#8b4dff", "stop-opacity": 0 })),
+        s("clipPath", { id: "gl2-mer" }, s("rect", { x: 14, y: 15, width: 208, height: 116 })));
       svg.append(defs);
       const mer = s("g", { "clip-path": "url(#gl2-mer)", class: "gl2-vie", "aria-hidden": "true" });
       mer.append(s("rect", { x: 14, y: 15, width: 208, height: 116, fill: "url(#gl2-fond)" }));
@@ -6430,7 +6430,7 @@
       }
       serpent.append(s("path", { d: "M7.6 0 c0 -2.4 1.6 -3.4 2.8 -2.6 c0.8 0.6 0.4 1.4 -0.4 1.4", class: "gl2-bosse" }, anime("animate", { attributeName: "opacity", values: "0;1;1;0;0", keyTimes: "0;0.1;0.4;0.5;1", dur: "11s", begin: "1.6s" })));
       mer.append(serpent);
-      svg.append(mer, s("rect", { x: 14, y: 15, width: 208, height: 116, rx: 10, class: "gl2-bord" }));
+      svg.append(mer, s("rect", { x: 14, y: 15, width: 208, height: 116, class: "gl2-bord" }));
       // au-dessus de la mer : la rose des vents, les mouettes, les nuages et leur ombre, le sceau
       const haut = s("g", { class: "gl2-vie", "aria-hidden": "true" });
       const r = s("g", { transform: `translate(${rose[0]} ${rose[1]})` }, anime("animateTransform", { attributeName: "transform", type: "rotate", values: "-4;4;-4", doux: true, dur: "24s", additive: "sum" }),
@@ -6452,7 +6452,6 @@
           anime("animateTransform", { attributeName: "transform", type: "translate", values: `-30 ${y};260 ${y}`, dur: `${70 + k * 30}s`, begin: `${-k * 40}s` }));
         haut.append(nuage);
       }
-      haut.append(s("g", { class: "gl2-sceau", transform: "translate(208 27) rotate(-8)" }, s("rect", { x: -5, y: -5, width: 10, height: 10, rx: 1.4 }), s("text", { y: 2.8 }, "海")));
       svg.append(haut);
     }
     let signature = "";
@@ -6488,8 +6487,8 @@
         // (et la couronne de la commu qui règne : la Guerre des commus)
         const marque = (id, y) => (!id ? null : g.defi?.phase === "combat" && g.defi.commus?.includes(id) ? s("text", { y, class: "gl-svg-marque" }, "⚔️") : g.defi?.gagnant === id || g.regne === id ? s("text", { y, class: "gl-svg-marque" }, "👑") : null);
         vivants.length = 0;
-        const svg = s("svg", { viewBox: "0 0 236 146", class: "gl-svg", role: "img", "aria-label": `La carte de GRAND LINE : ${g.vote ? "le navire attend au carrefour" : g.cible ? `cap sur ${g.cible.nom}` : "en mer"}, ${pourcentGL(g)} % de l'étape` });
-        svg.append(s("rect", { x: 14, y: 15, width: 208, height: 116, rx: 10, class: "gl-svg-mer" }));
+        const svg = s("svg", { viewBox: "14 15 208 116", class: "gl-svg", role: "img", "aria-label": `La carte de GRAND LINE : ${g.vote ? "le navire attend au carrefour" : g.cible ? `cap sur ${g.cible.nom}` : "en mer"}, ${pourcentGL(g)} % de l'étape` });
+        svg.append(s("rect", { x: 14, y: 15, width: 208, height: 116, class: "gl-svg-mer" }));
         if (v4Ouverte()) { vie2D(svg, g); svg.classList.add("gl2-battue"); }
         const traits = s("g", { class: "gl-svg-route" });
         let navire = null;
@@ -6518,7 +6517,7 @@
           svg.append(s("g", { class: `gl-svg-ile ${e.etat}${vue ? " en-image" : ""}`, transform: `translate(${X(x)} ${Y(z)})` },
             !inconnue && v4Ouverte() ? s("circle", { r: 15, class: "gl2-lueur" }, anime("animate", { attributeName: "fill-opacity", values: "0.78;1;0.78", dur: "6.8s" })) : null,
             vue ? s("ellipse", { rx: 10.5, ry: 6.2, cy: 1.4, class: "gl-svg-halo" }, v4Ouverte() && e.etat === "cible" ? [anime("animateTransform", { attributeName: "transform", type: "scale", values: "1;1.18;1", dur: "1.6s" }), anime("animate", { attributeName: "opacity", values: "1;0.6;1", dur: "1.6s" })] : null) : s("circle", { r: 6.5 }),
-            vue ? s("image", { href: imageIle(e.id), x: -10, y: -9, width: 20, height: 16.7 }) : s("text", { y: 2.2, class: "gl-svg-emoji" }, inconnue ? "☁️" : e.emoji),
+            vue ? s("image", { href: imageIle(e.id), x: -10, y: -9, width: 20, height: 16.7 }) : s("text", { y: 2.2, class: "gl-svg-emoji" }, inconnue ? "?" : e.emoji),
             inconnue ? null : s("text", { y: 11.5, class: "gl-svg-nom" }, e.nom.replace(/^(L'|Le |La |Les )/, "")),
           ));
         }
@@ -6785,7 +6784,7 @@
         el("span", { class: "bl-vs-equipe", style: styleCommu(a) }, drapeauCommu(a, "bl-vs-drapeau"), el("b", { text: a.nom })),
         el("span", { class: "bl-vs-x", "aria-hidden": "true", text: "VS" }),
         el("span", { class: "bl-vs-equipe", style: styleCommu(z) }, drapeauCommu(z, "bl-vs-drapeau"), el("b", { text: z.nom })),
-        el("span", { class: "kanji bl-vs-kanji", "aria-hidden": "true", text: "対決" }));
+        el("span", { class: "kanji bl-vs-kanji", "aria-hidden": "true", text: "VS" }));
       scene.append(bandeau);
     }
     if (!c.fini) { $("bl-vs-fin")?.remove(); return; }
@@ -6807,7 +6806,7 @@
         const egalite = res.length > 1 && Math.round(res[0].part * 100) === Math.round(res[1].part * 100);
         vider(fin,
           el("p", { class: "bl-vs-question", text: egalite ? "ÉGALITÉ PARFAITE !" : "QUI A FRAPPÉ LE PLUS FORT ?" }),
-          el("span", { class: "sfx bl-vs-sfx", "aria-hidden": "true", text: "ドン！" }),
+          el("span", { class: "sfx bl-vs-sfx", "aria-hidden": "true", text: "BAM !" }),
           ...res.map((e, k) => el("div", { class: `bl-jauge${!egalite && e.part === max ? " bl-jauge-gagne" : ""}`, style: `${styleCommu(e)};--p:${Math.round(e.part * 1000) / 10}%;--retard:${k * 0.45}s` },
             el("p", { class: "bl-jauge-nom" }, drapeauCommu(e, "bl-vs-drapeau"), el("b", { text: e.nom }), !egalite && e.part === max ? el("span", { class: "bl-jauge-couronne", "aria-hidden": "true", text: "👑" }) : null),
             el("div", { class: "bl-jauge-barre" }, el("i")),

@@ -12,6 +12,7 @@
   color-scheme: dark;
 }
 @view-transition { navigation: auto; }
+::view-transition-group(lieu) { animation-duration: .5s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); } ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .26s; } ::view-transition-old(lieu), ::view-transition-new(lieu) { height: 100%; object-fit: cover; }
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--noir); -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--barre) + 20px); }
 body { margin: 0; background: var(--noir); color: #fff; font: 500 17px/1.5 var(--texte); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
@@ -51,7 +52,7 @@ h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; } ul, ol { padding: 0; li
 .tete { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: min(66vh, 620px); padding: 90px var(--marge) calc(var(--biais) + 34px); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--biais)), 0 100%); }
 .tete-vue { position: absolute; inset: 0; z-index: -1; background: var(--fonce); view-transition-name: lieu; } .tete-vue img { width: 100%; height: 100%; object-fit: cover; }
 .tete-vue::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .82), rgb(0 0 0 / .34) 48%, rgb(0 0 0 / .1) 76%), linear-gradient(to right, rgb(6 0 20 / .5), transparent 62%); }
-.tete h1 { font: 400 clamp(50px, 8.2vw, 150px)/.86 var(--titres); color: var(--rose); text-wrap: balance; margin-left: -.02em; }
+.tete h1 { font: 400 clamp(50px, 8.2vw, 150px)/.86 var(--titres); color: var(--rose); text-wrap: balance; margin-left: -.02em; text-shadow: 0 0 34px rgb(6 0 20 / .75), 0 2px 10px rgb(6 0 20 / .5); }
 .tete .phrase { max-width: 36em; margin-top: 18px; font-size: clamp(17px, 1.45vw, 22px); line-height: 1.42; text-wrap: pretty; }
 .tete .faire { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 24px; } .vif { font-size: 16px; font-weight: 700; color: var(--rose-clair); font-variant-numeric: tabular-nums; } .vif:empty { display: none; }
 
