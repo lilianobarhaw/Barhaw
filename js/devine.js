@@ -9,6 +9,8 @@
 //     (un essai → la partie : ses essais, ses indices, la fin). La page ne connaît le perso caché qu'à la fin de la partie.
 //   · Les images sont celles d'AniList, chargées depuis ses serveurs : le site n'en garde aucune. Tout ce qui vient du bot
 //     est mis dans la page comme du texte.
+import { barre as barreDuHaut, quiSuisJe as compteDeLaBarre } from "./commun.js";
+barreDuHaut(); compteDeLaBarre();
 
 // ---------- petits outils ----------
 const $ = (id) => document.getElementById(id);

@@ -10,6 +10,8 @@
 // de vidéos YouTube et des nombres, aucun pseudo. Les affiches sont celles d'AniList, chargées depuis ses serveurs ; les
 // vidéos se lisent dans le lecteur de YouTube (youtube-nocookie.com). Rien n'est gardé dans le navigateur.
 // « Réduire les animations » : pas d'entrée, et aucune vidéo ne part toute seule (une vignette et un bouton « Écouter »).
+import { barre as barreDuHaut, quiSuisJe as compteDeLaBarre } from "./commun.js";
+barreDuHaut(); compteDeLaBarre();
 
 // ---------- petits outils ----------
 const $ = (id) => document.getElementById(id);

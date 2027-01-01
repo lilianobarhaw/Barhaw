@@ -5,63 +5,63 @@
 .jl-page main { padding-bottom: 80px; }
 .jl-page .entete-section { margin-bottom: 26px; }
 .jl-haut-droite { display: flex; align-items: center; gap: 14px; }
-.jl-haut-droite .btn { white-space: nowrap; }
+.jl-haut-droite .btn { white-space: nowrap; }/* ---------- les jeux de l'onglet ---------- */
 
-/* ---------- les jeux de l'onglet ---------- */
+
 .jl-jeux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .jl-jeu { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 22px 24px; overflow: hidden; }
 .jl-jeu::before {
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
-  background: repeating-conic-gradient(from 0deg at 12% 50%, rgba(209, 166, 255, 0.08) 0deg 1.5deg, transparent 1.5deg 8deg);
+  background: repeating-conic-gradient(from 0deg at 12% 50%, rgba(209, 184, 255, 0.08) 0deg 1.5deg, transparent 1.5deg 8deg);
 }
 .jl-jeu > * { position: relative; }
 .jl-jeu-icone {
-  display: grid; place-items: center; width: 86px; height: 86px; rotate: -6deg; border-radius: 22px; border: 3px solid var(--encre);
-  background: var(--degrade); box-shadow: 4px 4px 0 var(--encre); font-family: var(--sfx); font-size: 40px; color: #fff; -webkit-text-stroke: 1px var(--encre);
+  display: grid; place-items: center; width: 86px; height: 86px; rotate: none; border-radius: 0; border: 3px solid var(--encre);
+  background: var(--degrade); box-shadow: none; font-family: var(--sfx); font-size: 40px; color: #ffffff; -webkit-text-stroke: 1px var(--encre);
 }
 .jl-jeu h2 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(22px, 2.6vw, 30px); line-height: 1.15; }
 .jl-jeu p { margin: 6px 0 12px; color: var(--brume); font-size: 15px; }
 .jl-jeu .etiquette { margin-right: 8px; }
-.jl-jeu.bientot { opacity: 0.8; border-style: dashed; }
-.jl-jeu[hidden], .jl-partie[hidden] { display: none; } /* (un jeu caché pour l'instant : Devine le rang) */
-.jl-jeu.bientot .jl-jeu-icone { background: #2a1230; color: var(--terne); box-shadow: 4px 4px 0 rgba(155, 77, 255, 0.5); }
+.jl-jeu.bientot { opacity: 0.8; border-style: solid; }
+.jl-jeu[hidden], .jl-partie[hidden] { display: none; }/* (un jeu caché pour l'instant : Devine le rang) */ 
+.jl-jeu.bientot .jl-jeu-icone { background: #120629; color: var(--terne); box-shadow: none; }/* ---------- la partie du tournoi de sons ---------- */
 
-/* ---------- la partie du tournoi de sons ---------- */
+
 .jl-partie { padding-top: clamp(50px, 6vw, 80px); }
 .jl-partie > .entete-section { margin-bottom: 18px; }
 .jl-etapes { list-style: none; margin: 0 0 26px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: etape; }
-.jl-etapes li { position: relative; padding: 16px 16px 14px 58px; border-radius: 16px; background: var(--verre); border: 1.5px solid var(--ligne-douce); color: var(--brume); font-size: 14px; counter-increment: etape; }
+.jl-etapes li { position: relative; padding: 16px 16px 14px 58px; border-radius: 0; background: var(--verre); border: 1.5px solid var(--ligne-douce); color: var(--brume); font-size: 15px; counter-increment: etape; }
 .jl-etapes li::before {
-  content: counter(etape); position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 32px; height: 32px; rotate: -6deg;
-  border-radius: 10px; border: 2.5px solid var(--encre); background: var(--degrade); box-shadow: 2px 2px 0 var(--encre); font-family: var(--sfx); font-size: 17px; color: #fff;
+  content: counter(etape); position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 32px; height: 32px; rotate: none;
+  border-radius: 0; border: 2.5px solid var(--encre); background: var(--degrade); box-shadow: none; font-family: var(--sfx); font-size: 17px; color: #ffffff;
 }
 .jl-etapes b { color: var(--blanc); }
 .jl-app { min-height: 320px; }
 #jl-bt-app, #jl-rang-app { min-height: 0; }
 .jl-attente, .jl-vide { margin: 30px 0; color: var(--terne); text-align: center; }
 .jl-sous { margin: 4px 0 0; color: var(--brume); font-size: 15px; }
-.jl-meta { margin: 6px 0 0; color: var(--terne); font-size: 13px; }
-.jl-note { margin: 12px 0 0; color: var(--terne); font-size: 13px; }
+.jl-meta { margin: 6px 0 0; color: var(--terne); font-size: 15px; }
+.jl-note { margin: 12px 0 0; color: var(--terne); font-size: 15px; }
 .jl-titre-vue { margin: 6px 0 20px; }
 .jl-titre-vue h2, .jl-fiche h2, .jl-invite h2 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(24px, 3vw, 34px); line-height: 1.15; }
 .jl-h3, .jl-classement h3, .jl-liste-sons h3, .jl-rg-bloc h3 { margin: 26px 0 10px; font-family: var(--titre); font-weight: 400; font-size: 20px; }
 .jl-classement h3, .jl-liste-sons h3, .jl-rg-bloc h3 { margin-top: 0; }
-.jl-retour { display: inline-block; margin: 0 0 14px; font-family: var(--fort); font-weight: 800; font-size: 14px; color: var(--terne); }
+.jl-retour { display: inline-block; margin: 0 0 14px; font-family: var(--fort); font-weight: 750; font-size: 15px; color: var(--terne); }
 .jl-retour:hover { color: var(--blanc); }
-.jl-lien { padding: 4px 2px; border: 0; background: none; color: var(--violet-clair); font-family: var(--fort); font-weight: 800; font-size: 13.5px; cursor: pointer; }
+.jl-lien { padding: 4px 2px; border: 0; background: none; color: var(--violet-clair); font-family: var(--fort); font-weight: 750; font-size: 15px; cursor: pointer; }
 .jl-lien:hover { color: var(--blanc); }
 .jl-lien:disabled { opacity: 0.4; cursor: default; }
-.jl-champ { width: 100%; padding: 11px 14px; border-radius: 12px; border: 2px solid var(--ligne); background: rgba(255, 255, 255, 0.06); color: var(--blanc); font: inherit; font-weight: 600; font-size: 15px; }
+.jl-champ { width: 100%; padding: 11px 14px; border-radius: 0; border: 2px solid var(--ligne); background: rgba(255, 255, 255, 0.06); color: var(--blanc); font: inherit; font-weight: 600; font-size: 15px; }
 .jl-champ::placeholder { color: var(--terne); }
 .jl-champ:focus-visible { outline: 3px solid var(--violet-clair); outline-offset: 2px; border-color: var(--rose); }
-.jl-select { padding: 6px 8px; border-radius: 10px; border: 2px solid var(--ligne); background: #2a1230; color: var(--blanc); font: inherit; font-weight: 700; font-size: 13.5px; }
+.jl-select { padding: 6px 8px; border-radius: 0; border: 2px solid var(--ligne); background: #120629; color: var(--blanc); font: inherit; font-weight: 700; font-size: 15px; }
 .jl-ligne-champ { display: flex; align-items: center; gap: 8px; }
-.jl-etiquette { display: block; margin: 14px 0 6px; font-family: var(--fort); font-weight: 800; font-size: 12.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brume); }
+.jl-etiquette { display: block; margin: 14px 0 6px; font-family: var(--fort); font-weight: 750; font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--brume); }
 .jl-etiquette:first-child { margin-top: 0; }
 .jl-onglets { flex-wrap: wrap; }
-kbd { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 6px; border: 1.5px solid rgba(18, 5, 13, 0.6); background: rgba(255, 255, 255, 0.25); font-family: var(--fort); font-size: 11px; font-weight: 800; line-height: 1.4; }
+kbd { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 0; border: 1.5px solid rgba(6, 2, 14, 0.6); background: rgba(255, 255, 255, 0.25); font-family: var(--fort); font-size: 13.5px; font-weight: 750; line-height: 1.4; }/* ---------- la liste des tournois ---------- */
 
-/* ---------- la liste des tournois ---------- */
+
 .jl-barre { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 26px 0 18px; flex-wrap: wrap; }
 .jl-barre-gauche { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 0; }
 .jl-barre-gauche .jl-champ { max-width: 320px; }
@@ -73,124 +73,124 @@ kbd { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 
 .jl-carte-corps { display: grid; align-content: start; gap: 2px; padding: 12px 16px 12px; }
 .jl-carte h3 { margin: 4px 0 0; font-family: var(--titre); font-weight: 400; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
 .jl-carte-haut { display: flex; gap: 8px; align-items: center; }
-.jl-taille { display: inline-block; width: fit-content; margin: 0; padding: 1px 9px; border-radius: 7px; background: var(--rose); color: #fff; border: 2px solid var(--encre); font-family: var(--fort); font-weight: 800; font-size: 11.5px; letter-spacing: 0.04em; }
-.jl-vedette { color: var(--or, #ffcf5c); font-weight: 800; font-size: 12px; }
-.jl-carte.vedette { border-color: rgba(255, 207, 92, 0.55); box-shadow: 0 0 22px rgba(255, 207, 92, 0.18); }
+.jl-taille { display: inline-block; width: fit-content; margin: 0; padding: 1px 9px; border-radius: 0; background: var(--rose); color: #ffffff; border: 2px solid var(--encre); font-family: var(--fort); font-weight: 750; font-size: 13.5px; letter-spacing: 0; }
+.jl-vedette { color: var(--or, #ff569e); font-weight: 750; font-size: 13.5px; }
+.jl-carte.vedette { border-color: rgba(255, 86, 158, 0.55); box-shadow: 0 0 22px rgba(255, 86, 158, 0.18); }
 .jl-carte.cachee { opacity: 0.65; }
-.jl-artistes { margin: 2px 0 0; color: var(--brume); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jl-mosaique { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; background: #2a1230; border-bottom: 2px solid var(--encre); overflow: hidden; }
+.jl-artistes { margin: 2px 0 0; color: var(--brume); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jl-mosaique { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; background: #120629; border-bottom: 2px solid var(--encre); overflow: hidden; }
 .jl-mosaique img, .jl-mosaique span { width: 100%; height: 100%; object-fit: cover; }
-.jl-mosaique span { display: grid; place-items: center; background: linear-gradient(135deg, rgba(255, 79, 154, 0.35), rgba(155, 77, 255, 0.35)); color: rgba(255, 255, 255, 0.7); font-size: 22px; }
-.jl-mosaique.grand { grid-template-columns: 1fr 1fr; aspect-ratio: 1; width: 220px; flex: none; border: 3px solid var(--encre); border-radius: 18px; overflow: hidden; box-shadow: 6px 6px 0 var(--ombre); }
+.jl-mosaique span { display: grid; place-items: center; background: linear-gradient(135deg, rgba(255, 74, 150, 0.35), rgba(143, 84, 255, 0.35)); color: rgba(255, 255, 255, 0.7); font-size: 22px; }
+.jl-mosaique.grand { grid-template-columns: 1fr 1fr; aspect-ratio: 1; width: 220px; flex: none; border: 3px solid var(--encre); border-radius: 0; overflow: hidden; box-shadow: none; }
 .jl-caches { margin-top: 30px; }
-.jl-caches summary { cursor: pointer; color: var(--terne); font-weight: 800; margin-bottom: 14px; }
+.jl-caches summary { cursor: pointer; color: var(--terne); font-weight: 750; margin-bottom: 14px; }/* ---------- le VS du jour (Discord) ---------- */
 
-/* ---------- le VS du jour (Discord) ---------- */
+
 .jl-vs { display: grid; gap: 14px; padding: 18px 22px 18px; margin-bottom: 8px; transition: box-shadow 0.6s, border-color 0.6s; }
-.jl-vs.eclaire { border-color: var(--rose); box-shadow: 0 0 34px rgba(255, 79, 154, 0.45); }
+.jl-vs.eclaire { border-color: var(--rose); box-shadow: 0 0 34px rgba(255, 74, 150, 0.45); }
 .jl-vs .surtitre { margin: 0; }
 .jl-vs-tete { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.jl-vs-info { margin: 0; font-weight: 800; color: var(--brume); }
+.jl-vs-info { margin: 0; font-weight: 750; color: var(--brume); }
 .jl-vs-duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; }
 .jl-vs-son { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; min-width: 0; }
 .jl-vs-son.b { grid-template-columns: minmax(0, 1fr) auto; text-align: right; }
 .jl-vs-son.b .jl-vs-image { order: 2; }
 .jl-vs-image { position: relative; width: 96px; height: 96px; flex: none; }
-.jl-vs-image .jl-pochette { width: 100%; height: 100%; border-radius: 14px; border: 3px solid var(--encre); box-shadow: 4px 4px 0 var(--ombre); object-fit: cover; }
+.jl-vs-image .jl-pochette { width: 100%; height: 100%; border-radius: 0; border: 3px solid var(--encre); box-shadow: none; object-fit: cover; }
 .jl-vs-image .jl-ecoute { position: absolute; right: -10px; bottom: -10px; }
 .jl-vs-textes { display: grid; min-width: 0; }
 .jl-vs-textes b { font-family: var(--titre); font-weight: 400; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
-.jl-vs-textes span { color: var(--brume); font-size: 14px; }
+.jl-vs-textes span { color: var(--brume); font-size: 15px; }
 .jl-vs-rond { font-size: 16px; }
-.jl-vs-vs { font-family: var(--sfx); font-size: 40px; color: var(--or, #ffcf5c); -webkit-text-stroke: 2px var(--encre); paint-order: stroke fill; rotate: -8deg; text-shadow: 3px 3px 0 var(--rose); }
+.jl-vs-vs { font-family: var(--sfx); font-size: 40px; color: var(--or, #ff569e); -webkit-text-stroke: 2px var(--encre); paint-order: stroke fill; rotate: none; text-shadow: none; }
 .jl-vs-pied { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.jl-vs-pied p { margin: 0; color: var(--brume); font-size: 14.5px; }
-.jl-vs-hier { margin: 0; color: var(--terne); font-size: 13px; }
+.jl-vs-pied p { margin: 0; color: var(--brume); font-size: 15px; }
+.jl-vs-hier { margin: 0; color: var(--terne); font-size: 15px; }
 .jl-vs-champion { display: flex; align-items: center; gap: 16px; }
-.jl-vs-champion .jl-pochette { width: 96px; height: 96px; border-radius: 14px; border: 3px solid var(--or, #ffcf5c); object-fit: cover; }
-.jl-vs-champion p { margin: 4px 0 0; color: var(--brume); }
+.jl-vs-champion .jl-pochette { width: 96px; height: 96px; border-radius: 0; border: 3px solid var(--or, #ff569e); object-fit: cover; }
+.jl-vs-champion p { margin: 4px 0 0; color: var(--brume); }/* ---------- les boutons d'écoute (▶, avec l'anneau du temps) ---------- */
 
-/* ---------- les boutons d'écoute (▶, avec l'anneau du temps) ---------- */
+
 .jl-ecoute {
   --p: 0; position: relative; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 50%; cursor: pointer;
-  border: 3px solid var(--encre); background: var(--blanc); color: var(--encre); box-shadow: 3px 3px 0 var(--ombre); transition: transform 0.15s var(--doux);
+  border: 3px solid var(--encre); background: var(--blanc); color: var(--encre); box-shadow: none; transition: transform 0.15s var(--doux);
 }
 .jl-ecoute:hover { transform: scale(1.08); }
-.jl-ecoute.petit { width: 36px; height: 36px; border-width: 2px; box-shadow: 2px 2px 0 var(--ombre); }
-.jl-anneau { position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(var(--rose) calc(var(--p) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%); mask: radial-gradient(circle, transparent 58%, #000 60%); pointer-events: none; }
+.jl-ecoute.petit { width: 36px; height: 36px; border-width: 2px; box-shadow: none; }
+.jl-anneau { position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(var(--rose) calc(var(--p) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 58%, #000000 60%); mask: radial-gradient(circle, transparent 58%, #000000 60%); pointer-events: none; }
 .jl-ecoute-icone { width: 0; height: 0; margin-left: 4px; border-style: solid; border-width: 9px 0 9px 15px; border-color: transparent transparent transparent currentColor; }
 .jl-ecoute.petit .jl-ecoute-icone { border-width: 6px 0 6px 10px; margin-left: 3px; }
-.jl-ecoute.joue { background: var(--rose); color: #fff; }
+.jl-ecoute.joue { background: var(--rose); color: #ffffff; }
 .jl-ecoute.joue .jl-ecoute-icone { width: 14px; height: 14px; margin: 0; border: 0; background: linear-gradient(90deg, currentColor 0 35%, transparent 35% 65%, currentColor 65%); }
-.jl-ecoute.petit.joue .jl-ecoute-icone { width: 10px; height: 10px; }
+.jl-ecoute.petit.joue .jl-ecoute-icone { width: 10px; height: 10px; }/* ---------- le lecteur Spotify (en bas à gauche, le temps d'écouter) ---------- */
 
-/* ---------- le lecteur Spotify (en bas à gauche, le temps d'écouter) ---------- */
+
 .jl-lecteur {
   position: fixed; left: clamp(10px, 2vw, 24px); bottom: clamp(10px, 2vw, 22px); z-index: 50; width: min(330px, calc(100vw - 20px));
-  padding: 6px; border-radius: 18px; background: var(--nuit); border: 2px solid var(--violet); box-shadow: 4px 4px 0 var(--ombre);
+  padding: 6px; border-radius: 0; background: var(--nuit); border: 2px solid var(--violet); box-shadow: none;
   animation: monter 0.5s var(--doux);
 }
 .jl-lecteur[hidden] { display: none; }
-.jl-lecteur-cadre { height: 80px; border-radius: 12px; overflow: hidden; background: #282828; }
-.jl-lecteur-cadre iframe { display: block; width: 100%; height: 80px; border: 0; border-radius: 12px; }
+.jl-lecteur-cadre { height: 80px; border-radius: 0; overflow: hidden; background: #170733; }
+.jl-lecteur-cadre iframe { display: block; width: 100%; height: 80px; border: 0; border-radius: 0; }
 .jl-lecteur-fermer {
   position: absolute; top: -13px; right: -13px; width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
-  border: 2px solid var(--encre); background: var(--papier); color: var(--encre); font-weight: 800; font-size: 13px; box-shadow: 2px 2px 0 var(--violet);
+  border: 2px solid var(--encre); background: var(--papier); color: var(--encre); font-weight: 750; font-size: 15px; box-shadow: none;
 }
-.jl-lecteur-aide { margin: 7px 6px 2px; color: #ffcf5c; font-weight: 800; font-size: 13.5px; }
+.jl-lecteur-aide { margin: 7px 6px 2px; color: #ff569e; font-weight: 750; font-size: 15px; }
 .jl-lecteur-aide[hidden] { display: none; }
-body.jl-avec-lecteur { padding-bottom: 120px; }
+body.jl-avec-lecteur { padding-bottom: 120px; }/* ---------- la fiche d'un tournoi ---------- */
 
-/* ---------- la fiche d'un tournoi ---------- */
+
 .jl-fiche { display: flex; gap: 26px; align-items: center; padding: 22px; }
 .jl-fiche-texte { min-width: 0; }
 .jl-fiche h2 { margin-top: 8px; overflow-wrap: anywhere; }
 .jl-fiche-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
-.jl-outils { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1.5px dashed var(--ligne); }
-.jl-danger { border-color: rgba(255, 110, 140, 0.7) !important; color: #ffb3c4 !important; }
+.jl-outils { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1.5px solid var(--ligne); }
+.jl-danger { border-color: rgba(255, 103, 169, 0.7) !important; color: #ffa9ce !important; }
 .jl-deux { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; align-items: start; }
 .jl-classement, .jl-liste-sons { padding: 20px 20px 16px; }
 .jl-podium, .jl-liste-sons ol, .jl-choisis { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
-.jl-podium li, .jl-liste-sons li, .jl-choisis li, .jl-resultat { display: grid; grid-template-columns: 28px 46px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: var(--verre); }
+.jl-podium li, .jl-liste-sons li, .jl-choisis li, .jl-resultat { display: grid; grid-template-columns: 28px 46px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 0; background: var(--verre); }
 .jl-liste-sons li, .jl-choisis li { grid-template-columns: 28px 46px minmax(0, 1fr) auto auto; }
 .jl-liste-sons li { grid-template-columns: 28px 46px minmax(0, 1fr) auto; }
 .jl-choisis li.jl-vide { display: block; text-align: left; margin: 0; background: none; color: var(--terne); }
 .jl-resultat { grid-template-columns: 46px minmax(0, 1fr) auto auto; }
 .jl-rang { font-family: var(--titre); font-weight: 400; font-size: 15px; text-align: center; color: var(--terne); }
-.jl-podium .place-1 { background: linear-gradient(100deg, rgba(255, 207, 92, 0.22), var(--verre)); }
-.jl-podium .place-1 .jl-rang { color: #ffcf5c; } .jl-podium .place-2 .jl-rang { color: #e4e8f2; } .jl-podium .place-3 .jl-rang { color: #e8a36a; }
-.jl-mini { width: 46px; height: 46px; border-radius: 9px; border: 2px solid var(--encre); object-fit: cover; }
-span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl-champion-pochette { display: grid; place-items: center; background: linear-gradient(135deg, var(--rose), var(--violet)); color: #fff; }
+.jl-podium .place-1 { background: linear-gradient(100deg, rgba(255, 86, 158, 0.22), var(--verre)); }
+.jl-podium .place-1 .jl-rang { color: #ff569e; } .jl-podium .place-2 .jl-rang { color: #ede3ff; } .jl-podium .place-3 .jl-rang { color: #ff4e99; }
+.jl-mini { width: 46px; height: 46px; border-radius: 0; border: 2px solid var(--encre); object-fit: cover; }
+span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl-champion-pochette { display: grid; place-items: center; background: linear-gradient(135deg, var(--rose), var(--violet)); color: #ffffff; }
 .jl-ligne-texte { display: grid; min-width: 0; line-height: 1.3; }
-.jl-ligne-texte b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jl-ligne-texte span { color: var(--terne); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jl-ligne-texte b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jl-ligne-texte span { color: var(--terne); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jl-stats { display: flex; align-items: center; gap: 10px; }
-.jl-couronnes { color: #ffcf5c; font-weight: 800; font-size: 13.5px; white-space: nowrap; }
-.jl-taux { position: relative; display: block; width: 74px; height: 18px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.jl-couronnes { color: #ff569e; font-weight: 750; font-size: 15px; white-space: nowrap; }
+.jl-taux { position: relative; display: block; width: 74px; height: 18px; border-radius: 0; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .jl-taux i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--degrade); }
-.jl-taux small { position: relative; display: block; text-align: center; font-size: 11.5px; font-weight: 800; line-height: 18px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
-.jl-discord-champ { margin: 14px 0 0; color: var(--brume); font-size: 14px; }
-.jl-liste-sons ol { max-height: 560px; overflow: auto; padding-right: 4px; }
+.jl-taux small { position: relative; display: block; text-align: center; font-size: 13.5px; font-weight: 750; line-height: 18px; text-shadow: none; }
+.jl-discord-champ { margin: 14px 0 0; color: var(--brume); font-size: 15px; }
+.jl-liste-sons ol { max-height: 560px; overflow: auto; padding-right: 4px; }/* ---------- une partie : le duel ---------- */
 
-/* ---------- une partie : le duel ---------- */
+
 .jl-partie-haut { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .jl-partie-haut .jl-retour { margin: 0; }
 .jl-partie-info { display: grid; text-align: center; }
 .jl-partie-info b { font-family: var(--titre); font-weight: 400; font-size: 18px; }
-.jl-partie-info span { color: #ffcf5c; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; font-size: 13px; }
+.jl-partie-info span { color: #ff569e; font-weight: 750; letter-spacing: 0; text-transform: none; font-size: 15px; }
 .jl-partie-cale { width: 140px; }
-.jl-progres { position: relative; height: 8px; margin: 14px 0 22px; border-radius: 99px; background: rgba(255, 170, 220, 0.12); overflow: hidden; }
-.jl-progres i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--degrade); transition: width 0.4s var(--doux); }
+.jl-progres { position: relative; height: 8px; margin: 14px 0 22px; border-radius: 0; background: rgba(255, 160, 202, 0.12); overflow: hidden; }
+.jl-progres i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0; background: var(--degrade); transition: width 0.4s var(--doux); }
 .jl-duel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: clamp(12px, 3vw, 36px); }
 .jl-duel::before {
   content: ""; position: absolute; inset: -20px -10px; z-index: -1; pointer-events: none; opacity: 0.6;
-  background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(209, 166, 255, 0.1) 0deg 1.4deg, transparent 1.4deg 7deg);
-  -webkit-mask: radial-gradient(circle at 50% 45%, transparent 60px, #000 60%); mask: radial-gradient(circle at 50% 45%, transparent 60px, #000 60%);
+  background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(209, 184, 255, 0.1) 0deg 1.4deg, transparent 1.4deg 7deg);
+  -webkit-mask: radial-gradient(circle at 50% 45%, transparent 60px, #000000 60%); mask: radial-gradient(circle at 50% 45%, transparent 60px, #000000 60%);
 }
 .jl-duel-cote { display: grid; justify-items: center; gap: 14px; min-width: 0; transition: transform 0.4s var(--doux), opacity 0.4s; }
 .jl-duel-image { position: relative; width: min(100%, 340px); aspect-ratio: 1; }
-.jl-duel-pochette { width: 100%; height: 100%; border-radius: 22px; border: 4px solid var(--encre); box-shadow: 8px 8px 0 var(--ombre); object-fit: cover; font-size: 80px; }
-.jl-duel-cote.b .jl-duel-pochette { box-shadow: -8px 8px 0 var(--ombre); }
+.jl-duel-pochette { width: 100%; height: 100%; border-radius: 0; border: 4px solid var(--encre); box-shadow: none; object-fit: cover; font-size: 80px; }
+.jl-duel-cote.b .jl-duel-pochette { box-shadow: none; }
 .jl-duel-image .jl-ecoute { position: absolute; right: 14px; bottom: 14px; width: 64px; height: 64px; }
 .jl-duel-image .jl-ecoute .jl-ecoute-icone { border-width: 11px 0 11px 18px; }
 .jl-duel-textes { display: grid; justify-items: center; text-align: center; max-width: 100%; }
@@ -198,159 +198,159 @@ span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl
 .jl-duel-textes span { color: var(--brume); }
 .jl-garder { width: min(100%, 340px); }
 .jl-duel-vs { justify-self: center; z-index: 2; pointer-events: none; }
-.jl-duel-vs span { display: block; font-family: var(--sfx); font-size: clamp(40px, 6vw, 84px); line-height: 1; color: #ffcf5c; -webkit-text-stroke: 3px var(--encre); paint-order: stroke fill; rotate: -8deg; text-shadow: 5px 5px 0 var(--rose); }
-.jl-duel.finale .jl-duel-vs span { color: #fff; text-shadow: 5px 5px 0 #ffcf5c; }
+.jl-duel-vs span { display: block; font-family: var(--sfx); font-size: clamp(40px, 6vw, 84px); line-height: 1; color: #ff569e; -webkit-text-stroke: 3px var(--encre); paint-order: stroke fill; rotate: none; text-shadow: none; }
+.jl-duel.finale .jl-duel-vs span { color: #ffffff; text-shadow: none; }
 .jl-duel.garde-a .jl-duel-cote.a, .jl-duel.garde-b .jl-duel-cote.b { transform: scale(1.06); }
 .jl-duel.garde-a .jl-duel-cote.b, .jl-duel.garde-b .jl-duel-cote.a { opacity: 0.2; transform: scale(0.92); }
 .jl-partie-bas { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
-.jl-astuce { margin: 0; color: var(--terne); font-size: 13px; }
+.jl-astuce { margin: 0; color: var(--terne); font-size: 15px; }/* ---------- le champion et le tableau ---------- */
 
-/* ---------- le champion et le tableau ---------- */
+
 .jl-champion { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 34px; align-items: center; padding: 30px; overflow: hidden; }
 .jl-champion-image { position: relative; width: 260px; height: 260px; }
-.jl-champion-pochette { position: relative; width: 100%; height: 100%; border-radius: 22px; border: 5px solid #ffcf5c; box-shadow: 9px 9px 0 var(--rose-fonce), 0 0 40px rgba(255, 207, 92, 0.5); object-fit: cover; font-size: 80px; }
-.jl-rayons { position: absolute; inset: -110px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 207, 92, 0.2) 0deg 8deg, transparent 8deg 20deg); -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: jl-tourne 24s linear infinite; }
+.jl-champion-pochette { position: relative; width: 100%; height: 100%; border-radius: 0; border: 5px solid #ff569e; box-shadow: 0 0 40px rgba(255, 86, 158, 0.5); object-fit: cover; font-size: 80px; }
+.jl-rayons { position: absolute; inset: -110px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 86, 158, 0.2) 0deg 8deg, transparent 8deg 20deg); -webkit-mask: radial-gradient(circle, #000000 30%, transparent 70%); mask: radial-gradient(circle, #000000 30%, transparent 70%); animation: jl-tourne 24s linear infinite; }
 @keyframes jl-tourne { to { transform: rotate(360deg); } }
-.jl-couronne { position: absolute; left: 50%; top: -46px; translate: -50% 0; rotate: -8deg; font-size: 62px; line-height: 1; color: #ffcf5c; text-shadow: 3px 3px 0 var(--encre); }
+.jl-couronne { position: absolute; left: 50%; top: -46px; translate: -50% 0; rotate: none; font-size: 62px; line-height: 1; color: #ff569e; text-shadow: none; }
 .jl-champion-image .jl-ecoute { position: absolute; right: -12px; bottom: -12px; }
 .jl-champion-texte h2 { margin: 10px 0 0; font-family: var(--titre); font-weight: 400; font-size: clamp(26px, 3.6vw, 44px); line-height: 1.1; overflow-wrap: anywhere; }
-.jl-note-partie { margin: 12px 0 0; color: #ffcf5c; font-weight: 800; }
+.jl-note-partie { margin: 12px 0 0; color: #ff569e; font-weight: 750; }
 .jl-note-partie:empty { display: none; }
 .jl-note-partie a { text-decoration: underline; }
 .jl-tableau { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 14px; max-height: 76vh; overflow-y: auto; }
 .jl-tb-colonne { flex: none; width: 190px; display: grid; grid-template-rows: auto 1fr; gap: 8px; }
-.jl-tb-colonne h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 4px 0; background: var(--vide); font-family: var(--fort); font-weight: 800; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brume); }
+.jl-tb-colonne h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 4px 0; background: var(--vide); font-family: var(--fort); font-weight: 750; font-size: 13.5px; letter-spacing: 0; text-transform: none; color: var(--brume); }
 .jl-tb-duels { display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
-.jl-tb-duel { display: grid; gap: 3px; padding: 5px; border-radius: 10px; background: var(--verre); border: 1.5px solid var(--ligne-douce); }
-.jl-tb-son { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 7px; padding: 3px 5px; border-radius: 7px; color: var(--terne); font-size: 12.5px; opacity: 0.6; }
+.jl-tb-duel { display: grid; gap: 3px; padding: 5px; border-radius: 0; background: var(--verre); border: 1.5px solid var(--ligne-douce); }
+.jl-tb-son { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 7px; padding: 3px 5px; border-radius: 0; color: var(--terne); font-size: 15px; opacity: 0.6; }
 .jl-tb-son span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jl-tb-son.gagne { opacity: 1; color: var(--blanc); font-weight: 800; background: rgba(255, 79, 154, 0.16); }
-.jl-tb-image { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; font-size: 12px; }
-.jl-tb-colonne.champion .jl-tb-son { grid-template-columns: 48px minmax(0, 1fr); padding: 8px; background: rgba(255, 207, 92, 0.16); border: 2px solid #ffcf5c; font-size: 14px; }
+.jl-tb-son.gagne { opacity: 1; color: var(--blanc); font-weight: 750; background: rgba(255, 74, 150, 0.16); }
+.jl-tb-image { width: 26px; height: 26px; border-radius: 0; object-fit: cover; font-size: 13.5px; }
+.jl-tb-colonne.champion .jl-tb-son { grid-template-columns: 48px minmax(0, 1fr); padding: 8px; background: rgba(255, 86, 158, 0.16); border: 2px solid #ff569e; font-size: 15px; }
 .jl-tb-colonne.champion .jl-tb-image { width: 48px; height: 48px; }
 .jl-tb-colonne.champion .jl-tb-son span { white-space: normal; overflow-wrap: anywhere; }
 .jl-confettis { position: fixed; inset: 0; z-index: 80; overflow: hidden; pointer-events: none; }
-.jl-confettis i { position: absolute; top: -20px; width: 11px; height: 7px; border-radius: 2px; }
-.jl-confettis i.rond { width: 9px; height: 9px; border-radius: 50%; }
+.jl-confettis i { position: absolute; top: -20px; width: 11px; height: 7px; border-radius: 0; }
+.jl-confettis i.rond { width: 9px; height: 9px; border-radius: 50%; }/* ---------- créer ---------- */
 
-/* ---------- créer ---------- */
+
 .jl-invite { padding: 26px; display: grid; gap: 12px; justify-items: start; max-width: 640px; }
 .jl-creer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .jl-creer-gauche, .jl-creer-droite { padding: 20px; }
 .jl-creer-liste-tete { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .jl-compteur { margin: 0 auto 0 0; font-family: var(--titre); font-weight: 400; font-size: 18px; }
-.jl-compteur.plein { color: #7ff0b0; }
+.jl-compteur.plein { color: #aa7dff; }
 .jl-choisis { max-height: 520px; overflow: auto; margin-bottom: 16px; padding-right: 4px; }
-.jl-retirer { width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--ligne); background: none; color: var(--terne); cursor: pointer; font-weight: 800; }
-.jl-retirer:hover { color: #fff; border-color: var(--rose); }
+.jl-retirer { width: 30px; height: 30px; border-radius: 0; border: 2px solid var(--ligne); background: none; color: var(--terne); cursor: pointer; font-weight: 750; }
+.jl-retirer:hover { color: #ffffff; border-color: var(--rose); }
 .jl-resultats { display: grid; gap: 6px; margin-top: 10px; max-height: 420px; overflow: auto; padding-right: 4px; }
 .jl-resultats .jl-attente, .jl-resultats .jl-vide { margin: 10px 0; text-align: left; }
-.jl-resultats-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 8px 10px 8px 14px; border-radius: 12px; border: 1.5px dashed var(--ligne); }
+.jl-resultats-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 8px 10px 8px 14px; border-radius: 0; border: 1.5px solid var(--ligne); }
 .jl-resultats-tete[hidden] { display: none; }
 .jl-resultats-tete p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .jl-resultats-tete span { color: var(--brume); }
 .jl-creer-droite .jl-ligne-champ { margin-top: 0; }
-.jl-creer .btn[disabled] { opacity: 0.45; cursor: not-allowed; transform: none; }
+.jl-creer .btn[disabled] { opacity: 0.45; cursor: not-allowed; transform: none; }/* ---------- la régie du live ---------- */
 
-/* ---------- la régie du live ---------- */
+
 .jl-regie { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 18px; align-items: start; }
 .jl-regie-ecran { position: sticky; top: calc(var(--entete) + 12px); }
-.jl-ecran-cadre { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #1b1d26 repeating-conic-gradient(#20222c 0 25%, #1b1d26 0 50%) 0 0 / 24px 24px; border: 2px solid var(--ligne-douce); }
+.jl-ecran-cadre { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 0; overflow: hidden; background: #120629 repeating-conic-gradient(#150730 0 25%, #120629 0 50%) 0 0 / 24px 24px; border: 2px solid var(--ligne-douce); }
 .jl-ecran-cadre .se { position: absolute; left: 0; top: 0; }
 .jl-regie-cote { display: grid; gap: 14px; }
 .jl-rg-bloc { padding: 16px 18px; }
-.jl-rg-bloc .jl-sous { font-size: 13.5px; margin-bottom: 10px; }
+.jl-rg-bloc .jl-sous { font-size: 15px; margin-bottom: 10px; }
 .jl-diese { font-family: var(--titre); font-size: 20px; color: var(--terne); }
-.jl-statut { display: block; margin-top: 10px; color: var(--terne); font-size: 13.5px; font-weight: 700; }
+.jl-statut { display: block; margin-top: 10px; color: var(--terne); font-size: 15px; font-weight: 700; }
 .jl-statut::before { content: "●"; margin-right: 6px; color: var(--terne); }
-.jl-statut.ok { color: #9ff3c3; } .jl-statut.ok::before { color: #3ee08a; }
-.jl-statut.attente::before { color: #ffcf5c; }
-.jl-lien-obs { font-size: 12.5px; font-family: ui-monospace, Menlo, Consolas, monospace; }
-.jl-rg-tour { margin: 0 0 8px; color: #ffcf5c; font-weight: 800; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
-.jl-rg-son { display: grid; grid-template-columns: auto 46px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px; margin-bottom: 8px; border-radius: 12px; background: var(--verre); border: 2px solid transparent; }
+.jl-statut.ok { color: #c4a6ff; } .jl-statut.ok::before { color: #7337f3; }
+.jl-statut.attente::before { color: #ff569e; }
+.jl-lien-obs { font-size: 15px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.jl-rg-tour { margin: 0 0 8px; color: #ff569e; font-weight: 750; font-size: 15px; letter-spacing: 0; text-transform: none; }
+.jl-rg-son { display: grid; grid-template-columns: auto 46px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px; margin-bottom: 8px; border-radius: 0; background: var(--verre); border: 2px solid transparent; }
 .jl-rg-son .jl-ecoute { width: 40px; height: 40px; border-width: 2px; }
 .jl-rg-son .jl-ecoute .jl-ecoute-icone { border-width: 7px 0 7px 11px; }
-.jl-rg-son.joue { border-color: var(--rose-clair, #ff8fcb); }
-.jl-rg-son.gagne { border-color: #ffcf5c; background: rgba(255, 207, 92, 0.14); }
+.jl-rg-son.joue { border-color: var(--rose-clair, #ff87bb); }
+.jl-rg-son.gagne { border-color: #ff569e; background: rgba(255, 86, 158, 0.14); }
 .jl-rg-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
 .jl-regie-votes { margin-top: 14px; display: grid; gap: 6px; }
-.jl-rg-etat { margin: 0; color: var(--brume); font-size: 14px; font-weight: 700; }
-.jl-rg-etat.vote { color: #ffcf5c; }
-.jl-rg-vote { display: grid; grid-template-columns: 26px minmax(0, 1fr) 92px; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; }
-.jl-rg-vote b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--blanc); color: var(--encre); font-family: var(--titre); font-weight: 400; }
-.jl-rg-barre { position: relative; height: 14px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.jl-rg-barre i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(100deg, #ff8fcb, var(--rose)); transition: width 0.4s var(--doux); }
+.jl-rg-etat { margin: 0; color: var(--brume); font-size: 15px; font-weight: 700; }
+.jl-rg-etat.vote { color: #ff569e; }
+.jl-rg-vote { display: grid; grid-template-columns: 26px minmax(0, 1fr) 92px; align-items: center; gap: 8px; font-size: 15px; font-weight: 750; }
+.jl-rg-vote b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 0; background: var(--blanc); color: var(--encre); font-family: var(--titre); font-weight: 400; }
+.jl-rg-barre { position: relative; height: 14px; border-radius: 0; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.jl-rg-barre i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(100deg, #ff87bb, var(--rose)); transition: width 0.4s var(--doux); }
 .jl-rg-vote.b .jl-rg-barre i { background: linear-gradient(100deg, var(--violet-clair), var(--violet)); }
-.jl-rg-reglages { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1.5px dashed var(--ligne); font-size: 13.5px; color: var(--brume); }
+.jl-rg-reglages { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1.5px solid var(--ligne); font-size: 15px; color: var(--brume); }
 .jl-rg-bas { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
-.jl-rg-bas .btn.actif { background: var(--degrade); color: #fff; }
+.jl-rg-bas .btn.actif { background: var(--degrade); color: #ffffff; }
 .jl-rg-liens, .jl-partie-liens { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .jl-rg-fini { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; }
 .jl-rg-fini > div { display: grid; }
-.jl-rg-fini span { color: var(--terne); font-size: 13px; }
-/* sous l'écran de fin : « dans OBS, il s'efface dans 12 s » */
-.jl-fin-obs { margin: 8px 0 0; color: var(--terne); font-size: 13px; line-height: 1.5; }
-.jl-fin-obs:empty, .jl-fin-obs:has(> span:empty) { display: none; }
-.jl-fin-obs .jl-lien { font-size: 13px; }
-.jl-rg-fini .btn { grid-column: 1 / -1; justify-self: start; }
+.jl-rg-fini span { color: var(--terne); font-size: 15px; }/* sous l'écran de fin : « dans OBS, il s'efface dans 12 s » */
 
-/* ---------- le blind test du chat (js/blindtest.js) ---------- */
+.jl-fin-obs { margin: 8px 0 0; color: var(--terne); font-size: 15px; line-height: 1.5; }
+.jl-fin-obs:empty, .jl-fin-obs:has(> span:empty) { display: none; }
+.jl-fin-obs .jl-lien { font-size: 15px; }
+.jl-rg-fini .btn { grid-column: 1 / -1; justify-self: start; }/* ---------- le blind test du chat (js/blindtest.js) ---------- */
+
+
 .jl-bt-depart { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .jl-bt-depart [hidden] { display: none !important; }
 .jl-bt-depart .btn-plein { margin-top: 14px; }
 .jl-bt-depart .btn[disabled] { opacity: 0.45; cursor: not-allowed; transform: none; }
 .jl-bt-tournois { display: block; width: 100%; margin-top: 10px; padding: 9px 10px; }
-.jl-bt-etat { margin: 10px 0 0; color: var(--brume); font-size: 14px; font-weight: 700; }
+.jl-bt-etat { margin: 10px 0 0; color: var(--brume); font-size: 15px; font-weight: 700; }
 .jl-bt-etat:empty { display: none; }
-.jl-bt-etat.ok { color: #9ff3c3; }
+.jl-bt-etat.ok { color: #c4a6ff; }
 .jl-bt-etat.ok::before { content: "✓ "; }
-.jl-bt-reglages { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 10px; font-size: 14px; font-weight: 700; color: var(--brume); }
-.jl-case { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--brume); }
+.jl-bt-reglages { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 10px; font-size: 15px; font-weight: 700; color: var(--brume); }
+.jl-case { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 15px; font-weight: 700; color: var(--brume); }
 .jl-case input { width: 17px; height: 17px; accent-color: var(--rose); }
-.jl-bt-reponse { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px; margin-bottom: 10px; border-radius: 12px; background: var(--verre); border: 1.5px dashed var(--ligne); }
-.jl-bt-reponse small { color: var(--terne); font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.jl-bt-reponse { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px; margin-bottom: 10px; border-radius: 0; background: var(--verre); border: 1.5px solid var(--ligne); }
+.jl-bt-reponse small { color: var(--terne); font-size: 13.5px; font-weight: 750; text-transform: none; letter-spacing: 0; }
 .jl-bt-auto { margin-top: 12px; }
-.jl-bt-h4 { margin: 16px 0 8px; font-family: var(--fort); font-weight: 800; font-size: 12.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brume); }
+.jl-bt-h4 { margin: 16px 0 8px; font-family: var(--fort); font-weight: 750; font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--brume); }
 .jl-bt-classement { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
-.jl-bt-classement li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; background: var(--verre); font-size: 14px; }
+.jl-bt-classement li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 0; background: var(--verre); font-size: 15px; }
 .jl-bt-classement li.jl-vide { display: block; padding: 8px 10px; color: var(--terne); text-align: left; }
-.jl-bt-classement .jl-rang { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; font-size: 13px; }
-.jl-bt-classement .place-1 .jl-rang { background: #ffcf5c; color: var(--encre); }
-.jl-bt-classement .place-2 .jl-rang { background: #d9dfee; color: var(--encre); }
-.jl-bt-classement .place-3 .jl-rang { background: #e3a06c; color: var(--encre); }
+.jl-bt-classement .jl-rang { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 0; font-size: 15px; }
+.jl-bt-classement .place-1 .jl-rang { background: #ff569e; color: var(--encre); }
+.jl-bt-classement .place-2 .jl-rang { background: #e5d6ff; color: var(--encre); }
+.jl-bt-classement .place-3 .jl-rang { background: #ff4b97; color: var(--encre); }
 .jl-bt-pseudo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.jl-bt-attention { color: #ffcf5c; }
+.jl-bt-attention { color: #ff569e; }/* ---------- Devine le rang (js/rang.js) ---------- */
 
-/* ---------- Devine le rang (js/rang.js) ---------- */
+
 .jl-rang-depart { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px; padding: 22px 24px; }
 .jl-rang-depart h3 { margin: 0 0 6px; font-family: var(--titre); font-weight: 400; font-size: 22px; }
 .jl-rang-badges { display: grid; grid-template-columns: repeat(5, auto); gap: 4px 6px; }
-.rg-badge.mini { --se-encre: #12050d; --se-titre: var(--titre); font-size: 5px; }
+.rg-badge.mini { --se-encre: #06020e; --se-titre: var(--titre); font-size: 5px; }
 .jl-rang-badges .rg-badge.mini { font-size: 4.4px; }
 .jl-rang-choix { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .jl-rang-bouton {
-  display: grid; justify-items: center; gap: 4px; padding: 8px 4px 7px; border-radius: 12px; cursor: pointer;
-  border: 2px solid var(--ligne); background: rgba(255, 255, 255, 0.04); color: var(--blanc); font: inherit; font-weight: 800; font-size: 11.5px; line-height: 1.1;
+  display: grid; justify-items: center; gap: 4px; padding: 8px 4px 7px; border-radius: 0; cursor: pointer;
+  border: 2px solid var(--ligne); background: rgba(255, 255, 255, 0.04); color: var(--blanc); font: inherit; font-weight: 750; font-size: 13.5px; line-height: 1.1;
   transition: border-color 0.15s, transform 0.15s, background 0.15s;
 }
 .jl-rang-bouton:hover, .jl-rang-bouton:focus-visible { border-color: var(--c, var(--rose)); background: rgba(255, 255, 255, 0.09); transform: translateY(-2px); }
 .jl-rang-bouton .rg-badge.mini { font-size: 4.2px; }
 .jl-rang-votes { display: grid; gap: 4px; margin-top: 14px; }
-.jl-rang-ligne { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr) 72px; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; color: var(--brume); }
-.jl-rang-ligne b { text-align: right; color: var(--blanc); font-size: 12px; }
-.jl-rang-ligne.vrai { color: #ffcf5c; }
+.jl-rang-ligne { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr) 72px; align-items: center; gap: 8px; font-size: 15px; font-weight: 750; color: var(--brume); }
+.jl-rang-ligne b { text-align: right; color: var(--blanc); font-size: 13.5px; }
+.jl-rang-ligne.vrai { color: #ff569e; }
 .jl-rang-ligne .jl-rg-barre { height: 10px; }
 .jl-rang-ligne .jl-rg-barre i { transition: width 0.4s var(--doux); }
-.jl-rang-pastille { width: 12px; height: 12px; border-radius: 4px; background: var(--c); border: 1.5px solid var(--encre); }
+.jl-rang-pastille { width: 12px; height: 12px; border-radius: 0; background: var(--c); border: 1.5px solid var(--encre); }
 .jl-rang-clip .jl-champ { margin: 2px 0 10px; }
-.jl-rang-clip label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; color: var(--brume); }
+.jl-rang-clip label { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: var(--brume); }
 .jl-rang-clip .jl-rg-actions .jl-sous { margin: 0; }
 .jl-rang-duree { margin-top: 12px; }
-.jl-rang-tire { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px; border-radius: 12px; background: var(--verre); border: 1.5px dashed var(--ligne); }
-.jl-rang-tire img { width: 128px; height: 72px; object-fit: cover; border-radius: 8px; border: 2px solid var(--encre); }
-.jl-rang-tire a { color: var(--violet-clair); font-size: 13px; font-weight: 800; }
+.jl-rang-tire { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px; border-radius: 0; background: var(--verre); border: 1.5px solid var(--ligne); }
+.jl-rang-tire img { width: 128px; height: 72px; object-fit: cover; border-radius: 0; border: 2px solid var(--encre); }
+.jl-rang-tire a { color: var(--violet-clair); font-size: 15px; font-weight: 750; }/* ---------- la banque de clips (Devine le rang) ---------- */
 
-/* ---------- la banque de clips (Devine le rang) ---------- */
+
 .jl-rang-clips { margin-top: 18px; }
 .jl-banque { padding: 20px 22px; }
 .jl-banque-tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -362,55 +362,55 @@ span.jl-mini, span.jl-pochette, span.jl-duel-pochette, span.jl-tb-image, span.jl
 .jl-banque-ligne { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .jl-banque-rang { padding: 10px; }
 .jl-banque-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.jl-banque-clip { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; background: var(--verre); }
-.jl-banque-mini img { display: block; width: 112px; height: 63px; object-fit: cover; border-radius: 8px; border: 2px solid var(--encre); }
-button.jl-banque-mini { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
-.jl-banque-play { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); border-radius: 8px; background: rgba(0, 0, 0, 0.25); transition: background 0.15s ease; }
+.jl-banque-clip { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px; border-radius: 0; background: var(--verre); }
+.jl-banque-mini img { display: block; width: 112px; height: 63px; object-fit: cover; border-radius: 0; border: 2px solid var(--encre); }
+button.jl-banque-mini { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 0; }
+.jl-banque-play { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; color: #ffffff; text-shadow: none; border-radius: 0; background: rgba(0, 0, 0, 0.25); transition: background 0.15s ease; }
 button.jl-banque-mini:hover .jl-banque-play, button.jl-banque-mini:focus-visible .jl-banque-play { background: rgba(0, 0, 0, 0.05); }
 .jl-banque-lecteur { grid-column: 1 / -1; display: grid; gap: 6px; justify-items: start; }
-.jl-banque-lecteur iframe { width: min(100%, 560px); aspect-ratio: 16 / 9; height: auto; border: 2px solid var(--encre); border-radius: 10px; background: #000; }
+.jl-banque-lecteur iframe { width: min(100%, 560px); aspect-ratio: 16 / 9; height: auto; border: 2px solid var(--encre); border-radius: 0; background: #000000; }
 .jl-banque-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.jl-banque-attente { margin: 14px 0 6px; padding: 12px 14px; border-radius: 14px; border: 2px solid rgba(255, 207, 92, 0.55); background: rgba(255, 207, 92, 0.06); }
-.jl-banque-attente .jl-etiquette { margin-top: 0; color: #ffcf5c; }
+.jl-banque-attente { margin: 14px 0 6px; padding: 12px 14px; border-radius: 0; border: 2px solid rgba(255, 86, 158, 0.55); background: rgba(255, 86, 158, 0.06); }
+.jl-banque-attente .jl-etiquette { margin-top: 0; color: #ff569e; }/* ---------- L'Île sans retour (js/bataille.js) ---------- */
 
-/* ---------- L'Île sans retour (js/bataille.js) ---------- */
+
 #jl-bat-app { min-height: 0; }
-.jl-jeu-ile .jl-jeu-icone { background: linear-gradient(140deg, #3fd0ff, #6f22c9 70%); }
+.jl-jeu-ile .jl-jeu-icone { background: linear-gradient(140deg, #8648fc, #561fda 70%); }
 .jl-bat-depart { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px; padding: 22px 24px; }
 .jl-bat-depart h3 { margin: 0 0 6px; font-family: var(--titre); font-weight: 400; font-size: 22px; }
 .jl-bat-symbole {
-  display: grid; place-items: center; width: 74px; height: 74px; rotate: -6deg; border-radius: 20px; border: 3px solid var(--encre);
-  background: linear-gradient(140deg, #3fd0ff, #6f22c9 70%); box-shadow: 4px 4px 0 var(--encre); font-size: 36px; color: #fff;
+  display: grid; place-items: center; width: 74px; height: 74px; rotate: none; border-radius: 0; border: 3px solid var(--encre);
+  background: linear-gradient(140deg, #8648fc, #561fda 70%); box-shadow: none; font-size: 36px; color: #ffffff;
 }
-.jl-bat-cadre { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1; margin: 0 auto; border-radius: 20px; overflow: hidden; border: 3px solid var(--encre); box-shadow: 6px 6px 0 var(--ombre, #6f22c9); background: #223e70; }
+.jl-bat-cadre { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1; margin: 0 auto; border-radius: 0; overflow: hidden; border: 3px solid var(--encre); box-shadow: none; background: #2f0f72; }
 .jl-bat-carte { display: block; width: 100%; height: 100%; }
-.jl-bat-reglages { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13.5px; color: var(--brume); }
+.jl-bat-reglages { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 15px; color: var(--brume); }
 .jl-bat-reglages[hidden] { display: none; }
 .jl-bat-reglages label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
-.jl-bat-badge { margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; background: var(--verre); border: 1.5px dashed var(--ligne); color: var(--brume); font-size: 13.5px; }
+.jl-bat-badge { margin: 0 0 12px; padding: 9px 12px; border-radius: 0; background: var(--verre); border: 1.5px solid var(--ligne); color: var(--brume); font-size: 15px; }
 .jl-bat-badge:empty { display: none; }
-.jl-bat-badge.ok { border: 2px solid rgba(255, 207, 92, 0.7); background: rgba(255, 207, 92, 0.08); color: var(--blanc); }
-.jl-bat-badge.ok b { color: #ffcf5c; }
-.jl-bat-badge a { color: var(--violet-clair); font-weight: 800; text-decoration: underline; }
+.jl-bat-badge.ok { border: 2px solid rgba(255, 86, 158, 0.7); background: rgba(255, 86, 158, 0.08); color: var(--blanc); }
+.jl-bat-badge.ok b { color: #ff569e; }
+.jl-bat-badge a { color: var(--violet-clair); font-weight: 750; text-decoration: underline; }
 .jl-rg-bloc .jl-rg-etat { margin-top: 12px; }
 .jl-bat-paris:empty { display: none; }
 .jl-bat-liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; max-height: 360px; overflow: auto; }
-.jl-bat-liste li { display: grid; gap: 1px; min-width: 0; padding: 6px 9px; border-radius: 10px; background: var(--verre); font-size: 13px; }
-.jl-bat-liste li b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
-.jl-bat-liste li span { color: var(--terne); font-size: 12px; }
+.jl-bat-liste li { display: grid; gap: 1px; min-width: 0; padding: 6px 9px; border-radius: 0; background: var(--verre); font-size: 15px; }
+.jl-bat-liste li b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 750; }
+.jl-bat-liste li span { color: var(--terne); font-size: 13.5px; }
 .jl-bat-liste li.ko { opacity: 0.45; }
 .jl-bat-liste li.ko b { text-decoration: line-through; }
 .jl-bat-liste li.jl-vide { grid-column: 1 / -1; margin: 0; padding: 8px 10px; text-align: left; }
 .jl-bat-fin { margin-top: 14px; }
 .jl-bat-fin:empty { display: none; }
-.jl-bat-gagnant { margin: 0 0 4px; font-family: var(--titre); font-weight: 400; font-size: 22px; }
+.jl-bat-gagnant { margin: 0 0 4px; font-family: var(--titre); font-weight: 400; font-size: 22px; }/* ---------- les messages ---------- */
 
-/* ---------- les messages ---------- */
+
 .jl-toast { position: fixed; left: 50%; bottom: 22px; z-index: 90; translate: -50% 0; max-width: min(560px, calc(100vw - 30px)); }
-.jl-toast p { margin: 0; padding: 12px 18px; border-radius: 14px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre); box-shadow: 4px 4px 0 var(--violet); font-weight: 800; font-size: 14.5px; }
-.jl-toast p.erreur { box-shadow: 4px 4px 0 var(--rose); }
+.jl-toast p { margin: 0; padding: 12px 18px; border-radius: 0; border: 2px solid var(--encre); background: var(--papier); color: var(--encre); box-shadow: none; font-weight: 750; font-size: 15px; }
+.jl-toast p.erreur { box-shadow: none; }/* ---------- petits écrans ---------- */
 
-/* ---------- petits écrans ---------- */
+
 @media (max-width: 1080px) {
   .jl-regie { grid-template-columns: minmax(0, 1fr); }
   .jl-bt-depart { grid-template-columns: minmax(0, 1fr); }
@@ -425,14 +425,14 @@ button.jl-banque-mini:hover .jl-banque-play, button.jl-banque-mini:focus-visible
   .jl-champion-image { width: 210px; height: 210px; margin-top: 40px; }
   .jl-duel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
   .jl-duel-vs { position: absolute; left: 50%; top: 22vw; translate: -50% -50%; }
-  .jl-duel-vs span { font-size: 40px; -webkit-text-stroke-width: 2px; text-shadow: 3px 3px 0 var(--rose); }
+  .jl-duel-vs span { font-size: 40px; -webkit-text-stroke-width: 2px; text-shadow: none; }
   .jl-duel-image { width: 100%; }
-  .jl-duel-pochette { border-width: 3px; border-radius: 16px; box-shadow: 5px 5px 0 var(--ombre); }
-  .jl-duel-cote.b .jl-duel-pochette { box-shadow: -5px 5px 0 var(--ombre); }
+  .jl-duel-pochette { border-width: 3px; border-radius: 0; box-shadow: none; }
+  .jl-duel-cote.b .jl-duel-pochette { box-shadow: none; }
   .jl-duel-image .jl-ecoute { right: 8px; bottom: 8px; width: 50px; height: 50px; }
   .jl-duel-textes b { font-size: 16px; }
-  .jl-duel-textes span { font-size: 13px; }
-  .jl-garder { padding: 11px 10px; font-size: 14.5px; }
+  .jl-duel-textes span { font-size: 15px; }
+  .jl-garder { padding: 11px 10px; font-size: 15px; }
   .jl-garder .jl-long, .jl-garder kbd { display: none; }
   .jl-barre, .jl-barre-gauche { flex-direction: column; align-items: stretch; }
   .jl-onglets { display: flex; width: fit-content; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; }
@@ -446,7 +446,7 @@ button.jl-banque-mini:hover .jl-banque-play, button.jl-banque-mini:focus-visible
   .jl-partie-cale { display: none; }
   .jl-rang-depart, .jl-bat-depart { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .jl-rang-choix { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .jl-rang-bouton span { font-size: 10px; }
+  .jl-rang-bouton span { font-size: 13.5px; }
   .jl-banque-ligne { grid-template-columns: minmax(0, 1fr); }
   .jl-banque-clip { grid-template-columns: 88px minmax(0, 1fr); }
   .jl-banque-mini img { width: 88px; height: 50px; }

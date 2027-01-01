@@ -1,0 +1,10 @@
+/* LE PONT : les pages écrites avant janvier 2027 gardent leurs noms (--encre, .btn, .carte…) ; ici, ces noms parlent la nouvelle DA. */
+@font-face { font-family: "Archivo Gros"; src: url("/polices/v1/archivo-gros-latin.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+:root {
+  --lettres: "Archivo", "Helvetica Neue", Arial, sans-serif; --titre: "Archivo Gros", "Archivo", system-ui, sans-serif; --fort: var(--lettres); --mono: var(--lettres); --sfx: var(--titre);
+  --vide: #000; --abysse: #0e041f; --panneau: #1d0a42; --verre: #1d0a42; --verre-fort: #2a1259; --violet-clair: #c9adff; --rose-fonce: #c4155f; --blanc: #fff; --brume: #e6dcf8; --terne: #b3a1d4; --ligne: #3f1a80; --ligne-douce: #341468; --ombre: transparent; --degrade: linear-gradient(#ff2f86, #ff2f86); --degrade-doux: linear-gradient(#1d0a42, #1d0a42); --papier: #ff2f86; --encre: #000; --rayon: 0px; --rebond: cubic-bezier(.16, 1, .3, 1); --doux: cubic-bezier(.2, .7, .2, 1); --entete: 60px;
+}
+.btn { --b: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 7px calc(22px + var(--b)) 7px 22px; border: 0; border-radius: 0; background: var(--rose); color: #000; font: 800 17px/1.15 var(--lettres); text-align: center; text-decoration: none; text-shadow: none; box-shadow: none; cursor: pointer; clip-path: polygon(0 0, 100% 0, calc(100% - var(--b)) 100%, 0 100%); transition: background-color .2s, color .2s; }
+.btn:hover { background: var(--violet-vif); color: #fff; transform: none; } .btn:focus-visible { outline-offset: -5px; outline-color: #000; } .btn[disabled] { background: var(--filet); color: var(--pale); cursor: default; }
+.btn-contour { background: var(--violet); color: #fff; } .btn-contour:hover { background: var(--rose); color: #000; } .btn-petit { --b: 10px; min-height: 44px; padding: 6px calc(17px + var(--b)) 6px 17px; font-size: 16px; }
+.carte { background: var(--fonce); } .degrade { background: none; color: inherit; -webkit-text-fill-color: currentColor; } .note { color: var(--terne); } .etiquette { color: var(--rose-clair); font-weight: 700; }

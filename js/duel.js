@@ -10,6 +10,8 @@
 // animations » : ni entrée, ni canevas, une lueur fixe. Rien n'est gardé dans le navigateur.
 // La victoire (bot 1.50.0) : après un verdict, une animation pour le gagnant, puis un court extrait vidéo de lui, joué par
 // le lecteur de YouTube dans un grand panneau par-dessus la page (voir « la victoire », plus bas).
+import { barre as barreDuHaut, quiSuisJe as compteDeLaBarre } from "./commun.js";
+barreDuHaut(); compteDeLaBarre();
 
 // ---------- petits outils ----------
 const $ = (id) => document.getElementById(id);

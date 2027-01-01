@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 const LIEUX = [["discord", "Discord"], ["faille", "La Faille"], ["spike", "Le Spike"], ["ile", "L’Île"], ["grandline", "GRAND LINE"], ["manga", "Manga"], ["live", "Live"]];
 // page : [le lieu où elle se range, où revenir après la connexion]
-const PAGES = { faille: ["faille", "faille"], spike: ["spike", "spike"], manga: ["manga", "manga"] };
+const PAGES = { faille: ["faille", "faille"], spike: ["spike", "spike"], manga: ["manga", "manga"], duel: ["manga", "duel"], devine: ["manga", "devine"], opening: ["manga", "opening"], bourse: ["manga", "bourse"] };
 // les pages d'un même lieu, en onglets dans son en-tête (entre <!-- onglets:lieu --> et <!-- /onglets -->)
 const ONGLETS = { manga: ["Le coin manga", [["manga", "Actus"], ["duel", "Duel du jour"], ["devine", "Devine le perso"], ["opening", "Duel d’opening"], ["bourse", "La Bourse"]]] };
 for (const [page, [lieu, retour]] of Object.entries(PAGES)) {
