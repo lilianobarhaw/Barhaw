@@ -5,7 +5,7 @@
 @property --x4h { syntax: "<number>"; inherits: true; initial-value: 54; } @property --x4b { syntax: "<number>"; inherits: true; initial-value: 51.5; }
 @property --x5h { syntax: "<number>"; inherits: true; initial-value: 79.5; } @property --x5b { syntax: "<number>"; inherits: true; initial-value: 77; }
 @property --yg { syntax: "<number>"; inherits: true; initial-value: 62; } @property --yd { syntax: "<number>"; inherits: true; initial-value: 55; }
-.accueil { --gouttiere: 6px; }
+.accueil { --ressort: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1); }
 .accueil .barre { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; height: 64px; padding: 0 clamp(18px, 2vw, 34px); font-size: 16px; font-weight: 700; pointer-events: none; }
 .accueil .barre > * { pointer-events: auto; }
 .compte { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; text-shadow: 0 1px 10px rgb(0 0 0 / .7); } .compte:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; } .compte img { width: 30px; height: 30px; }
@@ -60,7 +60,7 @@
 }
 
 /* le téléphone : les mêmes cases, l'une sous l'autre, comme un webtoon */
-@media not ((min-width: 900px) and (min-height: 560px)) {
+@media (max-width: 899.98px), (max-height: 559.98px) {
   .accueil { --gouttiere: 5px; }
   #planche { --s: 24px; --v: 20px; --g: var(--gouttiere); display: grid; grid-template-columns: 1fr 1fr; background: var(--rose); }
   .case { position: relative; display: flex; align-items: flex-end; overflow: visible; margin-top: calc(var(--g) - var(--s)); }
