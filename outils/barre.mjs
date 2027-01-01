@@ -2,7 +2,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 const LIEUX = [["discord", "Discord"], ["faille", "La Faille"], ["spike", "Le Spike"], ["ile", "L’Île"], ["grandline", "GRAND LINE"], ["manga", "Manga"], ["live", "Live"]];
 // page : [le lieu où elle se range, où revenir après la connexion]
-const PAGES = { faille: ["faille", "faille"] };
+const PAGES = { faille: ["faille", "faille"], spike: ["spike", "spike"], manga: ["manga", "manga"] };
+// les pages d'un même lieu, en onglets dans son en-tête (entre <!-- onglets:lieu --> et <!-- /onglets -->)
+const ONGLETS = { manga: ["Le coin manga", [["manga", "Actus"], ["duel", "Duel du jour"], ["devine", "Devine le perso"], ["opening", "Duel d’opening"], ["bourse", "La Bourse"]]] };
 for (const [page, [lieu, retour]] of Object.entries(PAGES)) {
   const f = new URL(`../${page}.html`, import.meta.url), h = readFileSync(f, "utf8");
   const liens = LIEUX.map(([id, nom]) => `<a href="/${id}"${id === lieu ? ` aria-current="${page === id ? "page" : "true"}"` : ""}><img src="/img/cases/${id}-p.webp" alt="" width="640" height="200" loading="lazy">${nom}</a>`).join("\n    ");
@@ -16,6 +18,7 @@ for (const [page, [lieu, retour]] of Object.entries(PAGES)) {
   <button class="menu-bouton" id="menu-bouton" type="button" aria-controls="lieux" aria-expanded="false">Menu</button>
 </header>
 <!-- /barre -->`;
-  const n = h.replace(/<!-- barre -->[\s\S]*?<!-- \/barre -->/, barre); if (!/<!-- barre -->/.test(h)) throw new Error(`${page}.html : pas de place pour la barre`);
+  const avecOnglets = h.replace(/<!-- onglets:(\w+) -->[\s\S]*?<!-- \/onglets -->/, (_, l) => `<!-- onglets:${l} --><nav class="onglets" aria-label="${ONGLETS[l][0]}">${ONGLETS[l][1].map(([id, nom]) => `<a href="/${id}"${id === page ? ' aria-current="page"' : ""}>${nom}</a>`).join("")}</nav><!-- /onglets -->`);
+  const n = avecOnglets.replace(/<!-- barre -->[\s\S]*?<!-- \/barre -->/, barre); if (!/<!-- barre -->/.test(h)) throw new Error(`${page}.html : pas de place pour la barre`);
   if (n !== h) { writeFileSync(f, n); console.log(page, "à jour"); }
 }

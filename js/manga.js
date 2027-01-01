@@ -8,6 +8,9 @@
 // des persos de fiction, des heures et des adresses officielles, aucun pseudo. Les images sont celles d'AniList et de
 // YouTube, chargées depuis leurs serveurs : le site n'en garde aucune. Rien n'est gardé dans le navigateur.
 
+import { barre, quiSuisJe } from "./commun.js";
+barre(); quiSuisJe();
+
 // ---------- petits outils ----------
 const $ = (id) => document.getElementById(id);
 function el(tag, attrs = {}, ...enfants) {
@@ -163,7 +166,7 @@ function comprendre(d) {
 
 // ---------- les morceaux de la page ----------
 const titreBloc = (mot, suite, note) => el("header", { class: "manga-tete" },
-  el("h2", { class: "manga-h2" }, mot, suite ? [" ", el("span", { class: "degrade", text: suite })] : null),
+  el("h2", { class: "manga-h2", text: `${mot}${suite ? ` ${suite}` : ""}` }),
   note ? el("p", { class: "manga-note", text: note }) : null);
 
 // une image qui ne charge pas laisse la place à des initiales : la page ne montre jamais une image cassée
@@ -192,7 +195,7 @@ function affiche(e, i) {
     el("span", { class: "manga-visuel" }, image(e.image, e.titre, "manga-couverture"), el("span", { class: "manga-heure", text: heureDe(e.t) }), marque),
     el("span", { class: "manga-titre", text: e.titre }),
     el("span", { class: "manga-ep" }, `Épisode ${e.ep}`, e.premier ? el("b", { class: "manga-neuf", text: "Nouveau" }) : null, e.dernier && !e.premier ? el("b", { class: "manga-fin", text: "Dernier" }) : null),
-    e.plateformes.length ? el("span", { class: "manga-ou", text: e.plateformes.join(" · ") }) : null,
+    e.plateformes.length ? el("span", { class: "manga-ou", text: e.plateformes.join(", ") }) : null,
     e.commu ? el("span", { class: "manga-commu", text: "Série de la commu" }) : null,
   ];
   const attrs = { class: `manga-affiche${e.commu ? " mg-commu" : ""}`, style: `--i:${i}${e.couleur ? `;--teinte:${e.couleur}` : ""}`, "aria-label": quoi };
@@ -242,7 +245,7 @@ function grille(m, racine) {
       if (actif) panneau.setAttribute("aria-labelledby", o.id);
     }
     const n = j?.episodes?.length || 0;
-    titreJour.textContent = `${jourLong(cle).replace(/^./, (c) => c.toUpperCase())}${n ? ` · ${pluriel(n, "épisode")}` : ""}`;
+    titreJour.textContent = `${jourLong(cle).replace(/^./, (c) => c.toUpperCase())}${n ? `, ${pluriel(n, "épisode")}` : ""}`;
     vider(panneau, journee(j));
     marquerLesHeures();
     panneau.classList.remove("mg-change", "mg-entree");
@@ -270,7 +273,7 @@ function grille(m, racine) {
     onglets[but].focus();
   });
   vider(racine,
-    titreBloc("La grille de", "la semaine.", "Heures de sortie au Japon, en heure de Paris. Sur les plateformes françaises, c'est souvent un peu plus tard."),
+    titreBloc("La grille de", "la semaine", "Heures de sortie au Japon, en heure de Paris. Sur les plateformes françaises, c'est souvent un peu plus tard."),
     liste, titreJour, panneau);
   vue.montrer = (cle) => { if (m.semaine.some((j) => j.jour === cle)) montrer(cle, "mg-change"); };
   montrer(vue.choisi, vue.premiereFois ? "mg-entree" : null);
@@ -311,7 +314,7 @@ function rendezVous(m) {
   return el("section", { class: "manga-rdv", "aria-label": "Les séries de la commu cette semaine" },
     el("span", { class: "manga-cote-titre", text: "La commu cette semaine" }),
     el("ul", {}, liste.slice(0, 5).map((e) => el("li", {}, el("button", { type: "button", style: e.couleur ? `--teinte:${e.couleur}` : null, "aria-label": `${e.titre}, épisode ${e.ep}, ${quand(e)}. Voir ce jour dans la grille.`, onclick: () => { vue.montrer?.(e.jour); $("grille")?.scrollIntoView({ behavior: reduit ? "auto" : "smooth", block: "start" }); } },
-      el("small", { text: quand(e) }), el("b", { text: e.titre }), el("span", { text: `Épisode ${e.ep}${e.plateformes.length ? ` · ${e.plateformes.join(" · ")}` : ""}` }))))));
+      el("small", { text: quand(e) }), el("b", { text: e.titre }), el("span", { text: `Épisode ${e.ep}${e.plateformes.length ? ` · ${e.plateformes.join(", ")}` : ""}` }))))));
 }
 function anniversaires(liste) {
   if (!liste.length) return null;
@@ -327,13 +330,13 @@ function chapitres(m) {
   const recents = m.chapitres.filter((c) => c.le && t - c.le < RECENT).slice(0, 4);
   if (!recents.length) return null;
   return el("section", { class: "manga-bloc", id: "chapitres" },
-    titreBloc("Les derniers", "chapitres.", "Gratuits et officiels sur MANGA Plus, le site de l'éditeur."),
+    titreBloc("Les derniers", "chapitres", "Gratuits et officiels sur MANGA Plus, le site de l'éditeur."),
     el("div", { class: "manga-chapitres" }, recents.map((c) => el("article", { class: "manga-chapitre", style: c.couleur ? `--teinte:${c.couleur}` : null },
       image(c.image, c.nom, "manga-chapitre-image", { large: 92, haut: 130 }),
       el("div", { class: "manga-chapitre-texte" },
         el("h3", { text: c.nom }),
         el("p", { class: "manga-numero" }, el("small", { text: "Chapitre" }), String(c.num).replace(".", ",")),
-        el("p", { class: "manga-quand", text: `Sorti ${ilYa(c.le, t)} · ${c.langue === "fr" ? "en français" : "en anglais"}` }),
+        el("p", { class: "manga-quand", text: `Sorti ${ilYa(c.le, t)}, ${c.langue === "fr" ? "en français" : "en anglais"}` }),
         el("a", { class: "btn btn-plein btn-petit", href: c.lien, target: "_blank", rel: "noopener noreferrer", "aria-label": `Lire le chapitre ${c.num} de ${c.nom} sur MANGA Plus` }, "Lire sur MANGA Plus"))))));
 }
 
@@ -368,12 +371,12 @@ function video(v) {
     cadre,
     el("p", { class: "manga-video-genre" }, el("b", { text: sorte }), el("span", { text: v.vo ? "VO sous-titrée anglais" : "VOSTFR" }), v.commu ? el("span", { class: "manga-commu", text: "Série de la commu" }) : null),
     el("h3", { text: titre }),
-    el("p", { class: "manga-quand" }, v.chaine ? `${v.chaine} · ` : "", v.le ? ilYa(v.le) : "", " · ", el("a", { href: `https://www.youtube.com/watch?v=${v.id}`, target: "_blank", rel: "noopener noreferrer", text: "sur YouTube" })));
+    el("p", { class: "manga-quand" }, v.chaine ? `${v.chaine}, ` : "", v.le ? `${ilYa(v.le)}, ` : "", el("a", { href: `https://www.youtube.com/watch?v=${v.id}`, target: "_blank", rel: "noopener noreferrer", text: "sur YouTube" })));
 }
 function videos(m) {
   if (!m.videos.length) return null;
   return el("section", { class: "manga-bloc", id: "videos" },
-    titreBloc("Trailers et", "extraits.", "Les vidéos officielles de Crunchyroll et d'ADN, à regarder ici."),
+    titreBloc("Trailers et", "extraits", "Les vidéos officielles de Crunchyroll et d'ADN, à regarder ici."),
     el("div", { class: "manga-videos" }, m.videos.map(video)));
 }
 
@@ -389,8 +392,8 @@ function fiche(s) {
   let animeTexte = "Pas d'anime en cours.";
   if (a) {
     const quoi = a.film ? "Film" : a.ep ? `Épisode ${a.ep}` : "";
-    if (a.t > t) animeTexte = `${a.titre}${quoi ? ` · ${quoi}` : ""}, ${jourEtHeure(a.t)}.`;
-    else if (a.t) animeTexte = `${a.titre}${quoi ? ` · ${quoi}` : ""}, sorti ${ilYa(a.t, t)}.`;
+    if (a.t > t) animeTexte = `${a.titre}${quoi ? `, ${quoi.toLowerCase()}` : ""}, ${jourEtHeure(a.t)}.`;
+    else if (a.t) animeTexte = `${a.titre}${quoi ? `, ${quoi.toLowerCase()}` : ""}, sorti ${ilYa(a.t, t)}.`;
     else animeTexte = `${a.titre} : annoncé, pas encore de date.`;
   }
   return el("article", { class: "manga-fiche", style: s.couleur ? `--teinte:${s.couleur}` : null },
@@ -399,13 +402,13 @@ function fiche(s) {
       el("h3", { text: s.nom }),
       s.statut ? el("p", { class: "manga-statut", text: STATUTS[s.statut] }) : null,
       ligneManga,
-      el("p", { class: "manga-ligne" }, el("b", { text: "Anime" }), animeTexte, a?.plateformes.length ? el("small", { text: ` ${a.plateformes.join(" · ")}` }) : null),
+      el("p", { class: "manga-ligne" }, el("b", { text: "Anime" }), animeTexte, a?.plateformes.length ? el("small", { text: ` ${a.plateformes.join(", ")}` }) : null),
       s.lien ? el("a", { class: "manga-fiche-lien", href: s.lien, target: "_blank", rel: "noopener noreferrer", text: "La fiche sur AniList" }) : null));
 }
 function series(m) {
   if (!m.series.length) return null;
   return el("section", { class: "manga-bloc", id: "series" },
-    titreBloc("Les séries de", "la commu.", "Celles que le salon manga suit : où en est le manga, quand revient l'anime."),
+    titreBloc("Les séries de", "la commu", "Celles que le salon manga suit : où en est le manga, quand revient l'anime."),
     el("div", { class: "manga-series" }, m.series.map(fiche)));
 }
 
