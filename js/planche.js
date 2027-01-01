@@ -7,7 +7,7 @@ let direct = "";
 suivre((d) => {
   const lien = lienSur(d.discord?.lien); if (lien) { const a = $("rejoindre"); a.href = lien; a.target = "_blank"; a.rel = "noopener"; dire("vif-discord", `${nombre(d.discord.membres)} membres, ${nombre(d.discord.enLigne)} en ligne`); }
   dire("vif-faille", d.faille?.enGame?.length ? `${d.faille.enGame.length} en game maintenant` : premier(d.faille?.classement)); dire("vif-spike", premier(d.valorant?.classement));
-  const g = d.grandline, ici = g?.actif ? g.route?.[g.etape] : null; if (ici?.nom) dire("vif-grandline", `Cap sur ${ici.nom}, ${nombre(g.milles)} milles sur ${nombre(g.longueur)}`);
+  const g = d.grandline, cap = g?.cible?.nom || g?.route?.[g.etape + 1]?.find?.((x) => x.etat === "cible")?.nom; dire("vif-grandline", !g?.actif ? "" : g.vote ? "La commu vote pour la prochaine île" : cap ? `Cap sur ${cap}` : "");
   if (d.duel?.duel) dire("vif-manga", `Aujourd’hui : ${d.duel.duel.a.nom} contre ${d.duel.duel.b.nom}`);
   const enLive = d.chaine?.enLive ? d.chaine.titre || "Liliano est en live" : ""; dire("vif-live", enLive ? "En direct maintenant" : "");
   if (enLive !== direct) { direct = enLive; $("annonce").hidden = !enLive; $("annonce").replaceChildren(...(enLive ? ["En direct : ", el("a", { href: "/live", text: enLive })] : [])); }
