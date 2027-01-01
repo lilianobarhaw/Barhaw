@@ -9,6 +9,8 @@
 //     Discord et membre du serveur : c'est le même portefeuille que /bourse sur Discord.
 //   · Les images sont celles d'AniList, chargées depuis ses serveurs : le site n'en garde aucune. Tout ce qui vient du bot
 //     est mis dans la page comme du texte.
+import { barre as barreDuHaut, quiSuisJe as compteDeLaBarre } from "./commun.js";
+barreDuHaut(); compteDeLaBarre();
 
 // ---------- petits outils ----------
 const $ = (id) => document.getElementById(id);
@@ -750,7 +752,7 @@ async function charger({ premier = false } = {}) {
   toutDessiner();
 }
 
-await charger({ premier: true });
+charger({ premier: true });
 // la mèche se consume (le texte toutes les 15 s) ; quand l'heure est passée, les deux persos se gèlent sur la page
 let etaitOuvert = etat.pub?.duel ? Date.now() <= etat.pub.duel.jusque : false;
 setInterval(() => {

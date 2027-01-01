@@ -156,7 +156,7 @@ export function creerMer2D(canvas, { commus = {}, suivre = true, transparent = f
       ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = ENCRE; ctx.stroke();
       ctx.fillStyle = ENCRE;
-      ctx.font = `900 ${Math.round(R * 1.15)}px 'Dela Gothic One', 'Arial Black', sans-serif`;
+      ctx.font = `900 ${Math.round(R * 1.15)}px 'Archivo Gros', 'Dela Gothic One', 'Arial Black', sans-serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(String(k + 1), x, y + R * 0.06);
     });
@@ -233,7 +233,7 @@ export function creerMer2D(canvas, { commus = {}, suivre = true, transparent = f
   }
   // un pseudo au-dessus de sa barque ; pas s'il en cache un autre déjà posé (sauf le sien, toujours là)
   function etiquette(x, y, L, texte, moi, poses) {
-    ctx.font = `800 ${Math.max(10, Math.min(14, L * 0.7))}px 'M PLUS Rounded 1c', Arial, sans-serif`;
+    ctx.font = `800 ${Math.max(10, Math.min(14, L * 0.7))}px 'Archivo', 'M PLUS Rounded 1c', Arial, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "bottom";
     const l = ctx.measureText(texte).width + 10;
     const h = Math.max(14, Math.min(19, L * 0.95));

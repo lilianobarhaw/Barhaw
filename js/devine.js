@@ -9,6 +9,8 @@
 //     (un essai → la partie : ses essais, ses indices, la fin). La page ne connaît le perso caché qu'à la fin de la partie.
 //   · Les images sont celles d'AniList, chargées depuis ses serveurs : le site n'en garde aucune. Tout ce qui vient du bot
 //     est mis dans la page comme du texte.
+import { barre as barreDuHaut, quiSuisJe as compteDeLaBarre } from "./commun.js";
+barreDuHaut(); compteDeLaBarre();
 
 // ---------- petits outils ----------
 const $ = (id) => document.getElementById(id);
@@ -228,7 +230,7 @@ function message(titre, phrase, { discord = true } = {}) {
   vue = null;
   vider($("devine-app"), el("div", { class: "carte dv-vide" },
     el("b", { text: titre }), el("p", { text: phrase }),
-    discord ? el("a", { class: "btn btn-plein", href: invite || "/site#discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }) : null));
+    discord ? el("a", { class: "btn btn-plein", href: invite || "/discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }) : null));
 }
 
 // La case mystère : la trame et le « ? » ; à la fin, le portrait du perso et le tampon.
@@ -402,7 +404,7 @@ function majPartie(avant = null) {
     }
     return el("li", { class: "dv-indice ferme" },
       el("span", { class: "dv-indice-num", "aria-hidden": "true", text: String(k + 1) }),
-      el("span", { class: "dv-indice-texte", text: `Au ${ordinal(k)} essai raté` }));
+      el("span", { class: "dv-indice-texte", text: k ? `Au ${ordinal(k)} essai raté` : "Dès le départ" }));
   }));
   // la liste des essais
   vider(vue.essais, partie.essais.map((e) => el("li", { class: `dv-essai-ligne ${etatEssai(e)}` },
@@ -465,7 +467,7 @@ function majFin() {
   vider(vue.fin,
     el("b", { class: "dv-fin-titre", text: titre }),
     ...lignes.map((l) => el("p", { class: "dv-fin-ligne", text: l })),
-    el("div", { class: "dv-fin-actions" }, copier, el("a", { class: "btn btn-contour btn-petit", href: invite || "/site#discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Le Discord" })),
+    el("div", { class: "dv-fin-actions" }, copier, el("a", { class: "btn btn-contour btn-petit", href: invite || "/discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Le Discord" })),
     prochain);
   vue.fin.hidden = false;
   vue.fin.classList.toggle("trouve", f.trouve);
@@ -507,7 +509,7 @@ function majCompte() {
   }
   if (partie?.pasMembre) {
     vider(z, el("p", { class: "dv-compte-texte", text: "Ton compte Discord n'est pas sur le serveur Barhaw : ta partie ne compte pas pour le classement." }),
-      el("a", { class: "btn btn-contour btn-petit", href: invite || "/site#discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }));
+      el("a", { class: "btn btn-contour btn-petit", href: invite || "/discord", ...(invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }));
     z.className = "dv-compte invite";
     return;
   }

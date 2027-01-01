@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Faille des potes, le défi LoL de Barhaw</title>
+<meta name="description" content="Relie ton compte League of Legends : chaque game est notée de S+ à D selon ton rôle, et le podium de la semaine tombe le lundi, entre potes du Discord Barhaw.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="La Faille des potes">
+<meta property="og:description" content="Tes games de LoL, notées de S+ à D. Le podium tombe le lundi.">
+<meta property="og:image" content="https://barhaw.vercel.app/img/og/faille.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/polices/v1/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/da.css">
+<link rel="stylesheet" href="/defi.css">
+<script src="/js/faille.js" type="module"></script>
+</head>
+<body>
+<a class="saut" href="#contenu">Aller au contenu</a>
+<!-- barre -->
+<header class="barre">
+  <a class="marque" href="/">Barhaw</a>
+  <nav class="lieux" id="lieux" aria-label="Le site">
+    <a href="/discord"><img src="/img/cases/discord-p.webp" alt="" width="640" height="200" loading="lazy">Discord</a>
+    <a href="/faille" aria-current="page"><img src="/img/cases/faille-p.webp" alt="" width="640" height="200" loading="lazy">La Faille</a>
+    <a href="/spike"><img src="/img/cases/spike-p.webp" alt="" width="640" height="200" loading="lazy">Le Spike</a>
+    <a href="/ile"><img src="/img/cases/ile-p.webp" alt="" width="640" height="200" loading="lazy">L’Île</a>
+    <a href="/grandline"><img src="/img/cases/grandline-p.webp" alt="" width="640" height="200" loading="lazy">GRAND LINE</a>
+    <a href="/manga"><img src="/img/cases/manga-p.webp" alt="" width="640" height="200" loading="lazy">Manga</a>
+    <a href="/live"><img src="/img/cases/live-p.webp" alt="" width="640" height="200" loading="lazy">Live</a>
+  </nav>
+  <a class="compte" id="moi" href="/api/auth/login?retour=faille">Se connecter</a>
+  <button class="menu-bouton" id="menu-bouton" type="button" aria-controls="lieux" aria-expanded="false">Menu</button>
+</header>
+<!-- /barre -->
+
+<main id="contenu">
+  <header class="tete">
+    <div class="tete-vue"><img src="/img/cases/faille.webp" alt="" width="1920" height="1080" fetchpriority="high"></div>
+    <h1>La Faille des potes</h1>
+    <p class="phrase">Relie ton compte LoL : chacune de tes games est notée de S+ à D, selon ton rôle. Tes dix meilleures de la semaine comptent, et le podium tombe le lundi.</p>
+    <p class="faire"><a class="bouton" id="relier" href="#moi-faille">Relier mon compte LoL</a> <span class="vif" id="direct"></span></p>
+  </header>
+
+  <section class="une" id="une" aria-label="La game de la semaine"></section>
+
+  <section class="bloc" id="en-game-bloc" hidden>
+    <div class="bloc-titre"><h2 id="en-game-titre">En game maintenant</h2><p class="a-cote">la note tombe dès la fin</p></div>
+    <ul class="en-game" id="en-game" aria-live="polite"></ul>
+  </section>
+
+  <div class="bloc deux">
+    <section id="rang"></section>
+    <section class="moi" id="moi-faille"></section>
+  </div>
+
+  <section class="bloc" id="fil"></section>
+
+  <section class="bloc" id="notes">
+    <h2>Comment c’est noté</h2>
+    <ol class="echelle" id="echelle">
+      <li class="n-splus"><b class="gros">S+</b><span>10 points</span></li><li class="n-s"><b class="gros">S</b><span>7 points</span></li><li class="n-a"><b class="gros">A</b><span>5 points</span></li><li class="n-b"><b class="gros">B</b><span>3 points</span></li><li class="n-c"><b class="gros">C</b><span>1 point</span></li><li class="n-d"><b class="gros">D</b><span>0 point</span></li>
+    </ol>
+    <div class="regles">
+      <div><h3>Selon ton rôle</h3><p>Ta game est comparée à une bonne game de ton rôle : KDA, part des kills et des dégâts de ta team, CS et vision par minute, coups encaissés. Un support est jugé sur sa vision et ses assists, pas sur ses CS. La victoire donne un bonus.</p></div>
+      <div><h3>La qualité avant tout</h3><p>Tes <span id="combien">10</span> meilleures games de la semaine comptent, avec <span id="bonus">1 point</span> de plus quand tu joues avec un autre membre relié dans ta team.</p></div>
+      <div><h3>Les games qui comptent</h3><p>Classées solo/duo et flex, normales et parties rapides, jouées après avoir relié ton compte. Pas l’ARAM, pas l’Arena, pas les parties perso, pas les remakes.</p></div>
+      <div><h3>Et ça frappe le boss</h3><p><span id="butin">S+ : 15 PV en moins pour le boss et 40 000 ฿ ; S : 10 PV en moins pour le boss et 20 000 ฿ ; A : 5 PV en moins pour le boss et 8 000 ฿.</span> Les berrys vont sur ton avis de recherche, jusqu’à 6 games par jour.</p></div>
+    </div>
+  </section>
+
+  <a class="suite" href="/spike"><img src="/img/cases/spike.webp" alt="" width="1920" height="1080" loading="lazy"><span><strong>Le Spike des potes</strong><span>Le même défi, avec tes games de VALORANT.</span></span></a>
+</main>
+
+<footer class="pied"><p>Un défi entre potes, pas un classement officiel : pas de MMR, pas de rang. La Faille des potes n’est ni soutenue ni parrainée par Riot Games.</p><a href="/mentions">Mentions légales</a></footer>
+</body>
+</html>

@@ -10,6 +10,8 @@
 // animations » : ni entrée, ni canevas, une lueur fixe. Rien n'est gardé dans le navigateur.
 // La victoire (bot 1.50.0) : après un verdict, une animation pour le gagnant, puis un court extrait vidéo de lui, joué par
 // le lecteur de YouTube dans un grand panneau par-dessus la page (voir « la victoire », plus bas).
+import { barre as barreDuHaut, quiSuisJe as compteDeLaBarre } from "./commun.js";
+barreDuHaut(); compteDeLaBarre();
 
 // ---------- petits outils ----------
 const $ = (id) => document.getElementById(id);
@@ -158,7 +160,7 @@ function portrait(p, classe = "") {
 }
 const boutonDiscord = (s, lien) => (lien
   ? el("a", { class: "btn btn-plein", href: lien, target: "_blank", rel: "noopener", text: "Voter sur Discord" })
-  : el("a", { class: "btn btn-plein", href: s.invite || "/site#discord", ...(s.invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }));
+  : el("a", { class: "btn btn-plein", href: s.invite || "/discord", ...(s.invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }));
 
 // L'arène : la grande case. « duel » : les deux persos face à face ; « verdict » : le gagnant et le perdant du dernier duel.
 function arene(s) {
@@ -607,7 +609,7 @@ function rendre(d) {
     vue?.aura?.arreter();
     vue = null;
     document.title = "Duel du jour · Barhaw";
-    vider(z, el("div", { class: "carte duel-vide" }, el("b", { text: titre }), el("p", { text: phrase }), lien ? el("a", { class: "btn btn-plein", href: s?.invite || "/site#discord", ...(s?.invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }) : null));
+    vider(z, el("div", { class: "carte duel-vide" }, el("b", { text: titre }), el("p", { text: phrase }), lien ? el("a", { class: "btn btn-plein", href: s?.invite || "/discord", ...(s?.invite ? { target: "_blank", rel: "noopener" } : {}), text: "Rejoindre le Discord" }) : null));
   };
   if (d?.horsLigne) return message("Le bot fait une pause", "Il ne répond pas pour l'instant : le duel revient dans un moment.", false);
   if (!s || (!s.cours && !s.hier)) {

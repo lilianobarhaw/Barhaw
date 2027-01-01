@@ -1,97 +1,97 @@
 /* LE DUEL DU JOUR (la page /duel) : le duel du jour du Discord, comme une double page de manga.
    Une grande case coupée en deux par une gouttière blanche : le camp rose à gauche (🔴 sur le Discord), le camp violet à
    droite (🔵), le « VS » posé sur la coupe. Les mêmes couleurs, polices, contours d'encre et ombres franches que le reste
-   du site (site.css). L'entrée ne se joue qu'une fois par duel ; ensuite, seule l'aura bouge (js/duel.js). */
+   du site (site.css). L'entrée ne se joue qu'une fois par duel ; ensuite, seule l'aura bouge (js/duel.js). *//* (la grande case doit se voir dès l'arrivée, même sur un petit écran d'ordinateur : le haut de la page est serré) */
 
-/* (la grande case doit se voir dès l'arrivée, même sur un petit écran d'ordinateur : le haut de la page est serré) */
+
 .duel-page main { padding-top: calc(var(--entete) + 26px); padding-bottom: 80px; }
 .duel-page .entete-section { margin-bottom: 22px; }
 .duel-page .entete-section .surtitre { margin-bottom: 12px; }
 .duel-page .entete-section .sous { max-width: 84ch; margin-top: 10px; }
-.duel-app { --a: var(--rose); --b: var(--violet); --or: #ffcf5c; display: grid; gap: 20px; }
-.duel-attente { margin: 0; padding: 60px 0; text-align: center; color: var(--terne); font-weight: 800; }
+.duel-app { --a: var(--rose); --b: var(--violet); --or: #ff569e; display: grid; gap: 20px; }
+.duel-attente { margin: 0; padding: 60px 0; text-align: center; color: var(--terne); font-weight: 750; }
 .duel-vide { display: grid; justify-items: start; gap: 10px; padding: clamp(22px, 4vw, 34px); }
 .duel-vide b { font-family: var(--titre); font-weight: 400; font-size: clamp(20px, 3vw, 28px); line-height: 1.15; }
 .duel-vide p { margin: 0 0 8px; max-width: 56ch; color: var(--brume); }
-.duel-essai { margin: 0; padding: 8px 14px; width: fit-content; border-radius: 10px; border: 2px dashed var(--or); color: var(--or); font-weight: 800; font-size: 13.5px; }
-.duel-credit { margin: 34px 0 0; max-width: 78ch; color: var(--terne); font-size: 13.5px; }
-.duel-credit a { color: var(--brume); text-decoration: underline; text-underline-offset: 3px; }
+.duel-essai { margin: 0; padding: 8px 14px; width: fit-content; border-radius: 0; border: 2px solid var(--or); color: var(--or); font-weight: 750; font-size: 15px; }
+.duel-credit { margin: 34px 0 0; max-width: 78ch; color: var(--terne); font-size: 15px; }
+.duel-credit a { color: var(--brume); text-decoration: underline; text-underline-offset: 3px; }/* ---------- l'arène : la grande case, coupée en deux ---------- */
 
-/* ---------- l'arène : la grande case, coupée en deux ---------- */
+
 .duel-arene {
-  position: relative; isolation: isolate; overflow: hidden;
-  /* la taille des portraits suit la largeur de l'écran, et sa hauteur (un petit écran d'ordinateur garde la case entière) ;
+  position: relative; isolation: isolate; overflow: hidden;/* la taille des portraits suit la largeur de l'écran, et sa hauteur (un petit écran d'ordinateur garde la case entière) ;
      « --haut » : la place au-dessus des portraits, pour les flammes */
+  
   --portrait: clamp(112px, min(23vw, 26vh), 230px); --haut: clamp(30px, min(5.4vw, 7vh), 62px);
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start;
   column-gap: clamp(40px, 10vw, 140px);
   padding: var(--haut) clamp(12px, 4vw, 54px) clamp(18px, 3vw, 30px);
-  border: 3px solid var(--encre); border-radius: 22px;
+  border: 3px solid var(--encre); border-radius: 0;
   background: var(--abysse);
-  box-shadow: 8px 8px 0 var(--ombre);
-}
-/* les deux fonds : la coupe part de 57 % en haut et arrive à 43 % en bas */
+  box-shadow: none;
+}/* les deux fonds : la coupe part de 57 % en haut et arrive à 43 % en bas */
+
 .duel-fond { position: absolute; inset: 0; z-index: -4; }
-.duel-fond.a { clip-path: polygon(0 0, 57% 0, 43% 100%, 0 100%); background: radial-gradient(120% 90% at 16% 72%, rgba(255, 79, 154, 0.5), transparent 62%), linear-gradient(165deg, #47112f, #1d0a18 72%); }
-.duel-fond.b { clip-path: polygon(57% 0, 100% 0, 100% 100%, 43% 100%); background: radial-gradient(120% 90% at 84% 72%, rgba(155, 77, 255, 0.52), transparent 62%), linear-gradient(195deg, #2b1260, #130a22 72%); }
-/* la trame, dans les coins du haut */
-.duel-fond::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 200, 230, 0.6) 1.2px, transparent 1.7px); background-size: 9px 9px; opacity: 0.45; }
-.duel-fond.a::after { -webkit-mask: radial-gradient(circle at 0 0, #000, transparent 52%); mask: radial-gradient(circle at 0 0, #000, transparent 52%); }
-.duel-fond.b::after { -webkit-mask: radial-gradient(circle at 100% 0, #000, transparent 52%); mask: radial-gradient(circle at 100% 0, #000, transparent 52%); }
-/* les traits de vitesse, qui partent du centre */
+.duel-fond.a { clip-path: polygon(0 0, 57% 0, 43% 100%, 0 100%); background: radial-gradient(120% 90% at 16% 72%, rgba(255, 74, 150, 0.5), transparent 62%), linear-gradient(165deg, #380725, #0b0318 72%); }
+.duel-fond.b { clip-path: polygon(57% 0, 100% 0, 100% 100%, 43% 100%); background: radial-gradient(120% 90% at 84% 72%, rgba(143, 84, 255, 0.52), transparent 62%), linear-gradient(195deg, #220b4f, #0c031b 72%); }/* la trame, dans les coins du haut */
+
+.duel-fond::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(transparent, transparent); background-size: 9px 9px; opacity: 0.45; }
+.duel-fond.a::after { -webkit-mask: radial-gradient(circle at 0 0, #000000, transparent 52%); mask: radial-gradient(circle at 0 0, #000000, transparent 52%); }
+.duel-fond.b::after { -webkit-mask: radial-gradient(circle at 100% 0, #000000, transparent 52%); mask: radial-gradient(circle at 100% 0, #000000, transparent 52%); }/* les traits de vitesse, qui partent du centre */
+
 .duel-traits {
   position: absolute; inset: -25%; z-index: -3; opacity: 0.55;
-  background: repeating-conic-gradient(from 3deg at 50% 50%, transparent 0deg 3.1deg, rgba(255, 240, 247, 0.12) 3.1deg 3.8deg, transparent 3.8deg 7.4deg, rgba(255, 240, 247, 0.06) 7.4deg 7.8deg, transparent 7.8deg 11deg);
-  -webkit-mask: radial-gradient(closest-side, transparent 30%, #000 80%); mask: radial-gradient(closest-side, transparent 30%, #000 80%);
+  background: repeating-conic-gradient(from 3deg at 50% 50%, transparent 0deg 3.1deg, rgba(255, 255, 255, 0.12) 3.1deg 3.8deg, transparent 3.8deg 7.4deg, rgba(255, 255, 255, 0.06) 7.4deg 7.8deg, transparent 7.8deg 11deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 30%, #000000 80%); mask: radial-gradient(closest-side, transparent 30%, #000000 80%);
 }
-.duel-aura { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; pointer-events: none; }
-/* la gouttière : un trait blanc bordé d'encre, comme entre deux cases */
+.duel-aura { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; pointer-events: none; }/* la gouttière : un trait blanc bordé d'encre, comme entre deux cases */
+
 .duel-gouttiere { position: absolute; inset: 0; z-index: -1; background: var(--encre); clip-path: polygon(calc(57% - 8px) 0, calc(57% + 8px) 0, calc(43% + 8px) 100%, calc(43% - 8px) 100%); }
-.duel-gouttiere::after { content: ""; position: absolute; inset: 0; background: var(--papier); clip-path: polygon(calc(57% - 4px) 0, calc(57% + 4px) 0, calc(43% + 4px) 100%, calc(43% - 4px) 100%); }
+.duel-gouttiere::after { content: ""; position: absolute; inset: 0; background: var(--papier); clip-path: polygon(calc(57% - 4px) 0, calc(57% + 4px) 0, calc(43% + 4px) 100%, calc(43% - 4px) 100%); }/* ---------- un camp : le portrait, puis le nom ---------- */
 
-/* ---------- un camp : le portrait, puis le nom ---------- */
+
 .duel-camp { position: relative; display: grid; justify-items: center; align-content: start; gap: clamp(12px, 2vw, 20px); min-width: 0; }
-.duel-portrait { position: relative; flex: none; margin: 0; width: var(--portrait, 74px); aspect-ratio: 2 / 3; border: 3px solid var(--encre); border-radius: 16px; overflow: hidden; background: #2a1230; }
+.duel-portrait { position: relative; flex: none; margin: 0; width: var(--portrait, 74px); aspect-ratio: 2 / 3; border: 3px solid var(--encre); border-radius: 0; overflow: hidden; background: #120629; }
 .duel-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; -webkit-user-drag: none; user-select: none; }
-.duel-camp.a .duel-portrait { rotate: -2.5deg; box-shadow: 7px 7px 0 var(--a); }
-.duel-camp.b .duel-portrait { rotate: 2.5deg; box-shadow: -7px 7px 0 var(--b); }
-/* sans image (coupées sur le bot, ou qui ne charge pas) : les initiales sur une trame */
-.duel-portrait.sans-image { display: grid; place-items: center; background: radial-gradient(rgba(255, 200, 230, 0.35) 1.2px, transparent 1.7px) 0 0 / 9px 9px, linear-gradient(160deg, #3a1740, #1f0c1e); }
-.duel-initiales { font-family: var(--titre); font-size: clamp(34px, 8vw, 84px); line-height: 1; color: var(--blanc); text-shadow: 4px 4px 0 var(--encre); }
-.duel-plaque { display: grid; justify-items: center; gap: 5px; max-width: 100%; text-align: center; }
-.duel-nom { font-family: var(--titre); font-weight: 400; font-size: clamp(15px, 3.1vw, 32px); line-height: 1.1; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; color: var(--blanc); text-shadow: 3px 3px 0 var(--encre); }
-.duel-serie { font-family: var(--fort); font-weight: 800; font-size: clamp(11.5px, 1.5vw, 15px); line-height: 1.3; }
-.duel-camp.a .duel-serie { color: #ffb0d3; }
-.duel-camp.b .duel-serie { color: var(--violet-clair); }
-.duel-suite { font-family: var(--fort); font-weight: 800; font-size: clamp(11.5px, 1.5vw, 15px); line-height: 1.3; color: var(--or); }
-.duel-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 3px; border-radius: 7px; rotate: -2deg; background: var(--or); color: var(--encre); border: 2px solid var(--encre); box-shadow: 3px 3px 0 var(--encre); font-family: var(--fort); font-weight: 800; font-size: clamp(10.5px, 1.35vw, 13px); line-height: 1.45; white-space: nowrap; }
-.duel-couronne { flex: none; width: 1.25em; height: 0.95em; fill: currentColor; }
-/* le perso sur le trône, et le gagnant d'un verdict : un filet d'or autour du portrait */
-.duel-camp.roi .duel-portrait, .duel-camp.gagne .duel-portrait { outline: 3px solid var(--or); outline-offset: 3px; }
-.duel-camp.gagne .duel-portrait { box-shadow: 7px 7px 0 var(--or); }
-.duel-camp.perdu .duel-portrait { rotate: 7deg; translate: 0 8px; filter: grayscale(1) brightness(0.55); box-shadow: -7px 7px 0 rgba(155, 77, 255, 0.3); }
-.duel-camp.perdu .duel-plaque { opacity: 0.62; }
+.duel-camp.a .duel-portrait { rotate: none; box-shadow: none; }
+.duel-camp.b .duel-portrait { rotate: none; box-shadow: none; }/* sans image (coupées sur le bot, ou qui ne charge pas) : les initiales sur une trame */
 
-/* ---------- le « VS » : une onomatopée sur un éclat de papier ---------- */
-.duel-vs { position: absolute; left: 50%; top: calc(var(--haut) + var(--portrait) * 0.93); z-index: 2; translate: -50% -50%; rotate: -8deg; display: grid; place-items: center; width: clamp(74px, 13.5vw, 156px); aspect-ratio: 1; }
+.duel-portrait.sans-image { display: grid; place-items: center; background: linear-gradient(transparent, transparent) 0 0 / 9px 9px, linear-gradient(160deg, #190838, #0c031a); }
+.duel-initiales { font-family: var(--titre); font-size: clamp(34px, 8vw, 84px); line-height: 1; color: var(--blanc); text-shadow: none; }
+.duel-plaque { display: grid; justify-items: center; gap: 5px; max-width: 100%; text-align: center; }
+.duel-nom { font-family: var(--titre); font-weight: 400; font-size: clamp(15px, 3.1vw, 32px); line-height: 1.1; text-transform: none; text-wrap: balance; overflow-wrap: anywhere; color: var(--blanc); text-shadow: none; }
+.duel-serie { font-family: var(--fort); font-weight: 750; font-size: clamp(11.5px, 1.5vw, 15px); line-height: 1.3; }
+.duel-camp.a .duel-serie { color: #ffa6cd; }
+.duel-camp.b .duel-serie { color: var(--violet-clair); }
+.duel-suite { font-family: var(--fort); font-weight: 750; font-size: clamp(11.5px, 1.5vw, 15px); line-height: 1.3; color: var(--or); }
+.duel-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 3px; border-radius: 0; rotate: none; background: var(--or); color: var(--encre); border: 2px solid var(--encre); box-shadow: none; font-family: var(--fort); font-weight: 750; font-size: clamp(10.5px, 1.35vw, 13px); line-height: 1.45; white-space: nowrap; }
+.duel-couronne { flex: none; width: 1.25em; height: 0.95em; fill: currentColor; }/* le perso sur le trône, et le gagnant d'un verdict : un filet d'or autour du portrait */
+
+.duel-camp.roi .duel-portrait, .duel-camp.gagne .duel-portrait { outline: 3px solid var(--or); outline-offset: 3px; }
+.duel-camp.gagne .duel-portrait { box-shadow: none; }
+.duel-camp.perdu .duel-portrait { rotate: none; translate: 0 8px; filter: grayscale(1) brightness(0.55); box-shadow: none; }
+.duel-camp.perdu .duel-plaque { opacity: 0.62; }/* ---------- le « VS » : une onomatopée sur un éclat de papier ---------- */
+
+
+.duel-vs { position: absolute; left: 50%; top: calc(var(--haut) + var(--portrait) * 0.93); z-index: 2; translate: -50% -50%; rotate: none; display: grid; place-items: center; width: clamp(74px, 13.5vw, 156px); aspect-ratio: 1; }
 .duel-vs::before, .duel-vs::after {
   content: ""; position: absolute;
   clip-path: polygon(50% 1.2%, 57.3% 18%, 71.7% 5%, 70.3% 24.6%, 89.1% 18.8%, 80.2% 35.4%, 95.7% 39.6%, 84% 50%, 95.6% 60.4%, 80.4% 64.7%, 86.7% 79.3%, 70.3% 75.5%, 71.5% 94.6%, 57.8% 84.2%, 50% 97.4%, 42.6% 82.2%, 28.3% 95%, 27.9% 77.8%, 10.9% 81.2%, 19.7% 64.6%, 1.3% 61.1%, 17.5% 50%, 1.3% 38.9%, 20% 35.6%, 12.9% 20.4%, 29.6% 24.4%, 28.9% 6.2%, 42.2% 15.8%);
 }
 .duel-vs::before { inset: -7%; background: var(--encre); }
 .duel-vs::after { inset: 0; background: var(--papier); }
-.duel-vs span { position: relative; z-index: 1; font-family: var(--sfx); font-size: clamp(25px, 5.2vw, 60px); line-height: 1; letter-spacing: -0.03em; color: var(--encre); text-shadow: 3px 3px 0 var(--a); }
-.duel-arene.verdict .duel-vs span { font-size: clamp(19px, 3.9vw, 44px); text-shadow: 3px 3px 0 var(--or); }
-.duel-eclair { position: absolute; inset: 0; z-index: 5; background: #fff; opacity: 0; pointer-events: none; }
+.duel-vs span { position: relative; z-index: 1; font-family: var(--sfx); font-size: clamp(25px, 5.2vw, 60px); line-height: 1; letter-spacing: -0.03em; color: var(--encre); text-shadow: none; }
+.duel-arene.verdict .duel-vs span { font-size: clamp(19px, 3.9vw, 44px); text-shadow: none; }
+.duel-eclair { position: absolute; inset: 0; z-index: 5; background: #0e041f; opacity: 0; pointer-events: none; }/* « réduire les animations » : pas de canevas, une lueur fixe derrière chaque portrait */
 
-/* « réduire les animations » : pas de canevas, une lueur fixe derrière chaque portrait */
+
 .duel-arene.calme .duel-aura { display: none; }
-.duel-arene.calme .duel-camp.a .duel-portrait { box-shadow: 7px 7px 0 var(--a), 0 0 70px 12px rgba(255, 79, 154, 0.45); }
-.duel-arene.calme .duel-camp.b .duel-portrait { box-shadow: -7px 7px 0 var(--b), 0 0 70px 12px rgba(155, 77, 255, 0.5); }
-.duel-arene.calme .duel-camp.gagne .duel-portrait { box-shadow: 7px 7px 0 var(--or), 0 0 70px 12px rgba(255, 207, 92, 0.4); }
-.duel-arene.calme .duel-camp.perdu .duel-portrait { box-shadow: -7px 7px 0 rgba(155, 77, 255, 0.3); }
+.duel-arene.calme .duel-camp.a .duel-portrait { box-shadow: 0 0 70px 12px rgba(255, 74, 150, 0.45); }
+.duel-arene.calme .duel-camp.b .duel-portrait { box-shadow: 0 0 70px 12px rgba(143, 84, 255, 0.5); }
+.duel-arene.calme .duel-camp.gagne .duel-portrait { box-shadow: 0 0 70px 12px rgba(255, 86, 158, 0.4); }
+.duel-arene.calme .duel-camp.perdu .duel-portrait { box-shadow: none; }/* ---------- l'entrée : les deux persos arrivent, le « VS » claque (une fois par duel) ---------- */
 
-/* ---------- l'entrée : les deux persos arrivent, le « VS » claque (une fois par duel) ---------- */
+
 @media (prefers-reduced-motion: no-preference) {
   .duel-arene.entree { animation: duel-secousse 0.34s linear 0.78s; }
   .duel-arene.entree .duel-gouttiere { animation: duel-coupe 0.42s var(--doux) both; }
@@ -111,122 +111,122 @@
 @keyframes duel-eclair { from { opacity: 0; } 14% { opacity: 0.9; } to { opacity: 0; } }
 @keyframes duel-traits { from { opacity: 0.55; scale: 1; } 12% { opacity: 1; scale: 1.06; } to { opacity: 0.55; scale: 1; } }
 @keyframes duel-monte { from { translate: 0 18px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
-@keyframes duel-secousse { 0%, 100% { translate: 0 0; } 15% { translate: -6px 3px; } 30% { translate: 5px -4px; } 45% { translate: -4px -2px; } 60% { translate: 3px 3px; } 80% { translate: -2px 1px; } }
+@keyframes duel-secousse { 0%, 100% { translate: 0 0; } 15% { translate: -6px 3px; } 30% { translate: 5px -4px; } 45% { translate: -4px -2px; } 60% { translate: 3px 3px; } 80% { translate: -2px 1px; } }/* ---------- sous l'arène : le score, le temps, les boutons ---------- */
 
-/* ---------- sous l'arène : le score, le temps, les boutons ---------- */
+
 .duel-bandeau { display: grid; gap: 14px; padding: 18px clamp(16px, 3vw, 26px); }
 .duel-score { display: grid; gap: 8px; }
 .duel-score-ligne { display: flex; align-items: center; gap: clamp(10px, 2vw, 18px); }
 .duel-pct { min-width: 3.4ch; font-family: var(--titre); font-weight: 400; font-size: clamp(18px, 3vw, 30px); line-height: 1; }
 .duel-pct:empty { display: none; }
 .duel-pct.a { color: var(--a); }
-.duel-pct.b { color: var(--violet-clair); text-align: right; }
-/* une seule barre : le rose avance depuis la gauche, le violet tient le reste ; la frontière est penchée, comme la coupe */
-.duel-barre { position: relative; flex: 1; min-width: 0; height: 22px; border: 2px solid var(--encre); border-radius: 8px; overflow: hidden; background: var(--b); box-shadow: 3px 3px 0 var(--ombre); }
-.duel-barre i { position: absolute; top: 0; bottom: 0; left: -12px; width: calc(var(--part, 50%) + 12px); background: var(--a); border-right: 4px solid var(--papier); transform: skewX(-16deg); transition: width 1s var(--doux); }
-.duel-barre.aucun { background: #3a2147; }
-.duel-barre.aucun i { background: #5a2748; }
-.duel-score-texte { margin: 0; color: var(--brume); font-size: 14.5px; }
-.duel-pied { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; }
-.duel-temps { margin: 0; font-family: var(--fort); font-weight: 800; font-size: clamp(16px, 2.2vw, 19px); }
-.duel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.duel-pct.b { color: var(--violet-clair); text-align: right; }/* une seule barre : le rose avance depuis la gauche, le violet tient le reste ; la frontière est penchée, comme la coupe */
 
-/* ---------- le trône, le dernier duel, les plus titrés, le Panthéon ---------- */
+.duel-barre { position: relative; flex: 1; min-width: 0; height: 22px; border: 2px solid var(--encre); border-radius: 0; overflow: hidden; background: var(--b); box-shadow: none; }
+.duel-barre i { position: absolute; top: 0; bottom: 0; left: -12px; width: calc(var(--part, 50%) + 12px); background: var(--a); border-right: 4px solid var(--papier); transform: none; transition: width 1s var(--doux); }
+.duel-barre.aucun { background: #1e0a44; }
+.duel-barre.aucun i { background: #5f0b3a; }
+.duel-score-texte { margin: 0; color: var(--brume); font-size: 15px; }
+.duel-pied { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; }
+.duel-temps { margin: 0; font-family: var(--fort); font-weight: 750; font-size: clamp(16px, 2.2vw, 19px); }
+.duel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }/* ---------- le trône, le dernier duel, les plus titrés, le Panthéon ---------- */
+
+
 .duel-bas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .duel-case { display: grid; gap: 14px; padding: 20px clamp(16px, 2.6vw, 24px) 22px; }
 .duel-case-titre { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(19px, 2.4vw, 24px); line-height: 1.15; }
 .duel-ligne { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
-.duel-ligne-nom { display: block; font-family: var(--fort); font-weight: 800; font-size: 16.5px; line-height: 1.3; overflow-wrap: anywhere; }
-.duel-ligne-serie { display: block; color: var(--terne); font-size: 13.5px; line-height: 1.45; }
+.duel-ligne-nom { display: block; font-family: var(--fort); font-weight: 750; font-size: 16.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.duel-ligne-serie { display: block; color: var(--terne); font-size: 15px; line-height: 1.45; }
 .duel-note { margin: 0; color: var(--brume); font-size: 15px; }
-.duel-case .duel-portrait { rotate: none; box-shadow: 3px 3px 0 var(--ombre); border-width: 2px; }
-.duel-portrait.petit { --portrait: 74px; border-radius: 12px; }
-.duel-portrait.mini { --portrait: 44px; border-radius: 9px; }
-.duel-portrait.or { box-shadow: 3px 3px 0 var(--or); }
-.duel-portrait.petit .duel-initiales { font-size: 24px; text-shadow: 2px 2px 0 var(--encre); }
-.duel-portrait.mini .duel-initiales { font-size: 15px; text-shadow: 1px 1px 0 var(--encre); }
-/* les victoires de suite du perso sur le trône : un pion par victoire qu'il faut pour le Panthéon */
+.duel-case .duel-portrait { rotate: none; box-shadow: none; border-width: 2px; }
+.duel-portrait.petit { --portrait: 74px; border-radius: 0; }
+.duel-portrait.mini { --portrait: 44px; border-radius: 0; }
+.duel-portrait.or { box-shadow: none; }
+.duel-portrait.petit .duel-initiales { font-size: 24px; text-shadow: none; }
+.duel-portrait.mini .duel-initiales { font-size: 15px; text-shadow: none; }/* les victoires de suite du perso sur le trône : un pion par victoire qu'il faut pour le Panthéon */
+
 .duel-pions { display: flex; gap: 6px; margin: 8px 0 6px; }
-.duel-pions i { width: 22px; height: 12px; border: 2px solid var(--encre); border-radius: 4px; background: #3a2147; transform: skewX(-16deg); }
-.duel-pions i.plein { background: var(--or); box-shadow: 2px 2px 0 var(--ombre); }
+.duel-pions i { width: 22px; height: 12px; border: 2px solid var(--encre); border-radius: 0; background: #1e0a44; transform: none; }
+.duel-pions i.plein { background: var(--or); box-shadow: none; }
 .duel-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .duel-liste li { display: grid; grid-template-columns: 2.2ch auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .duel-rang { font-family: var(--titre); font-size: 17px; color: var(--terne); text-align: center; }
 .duel-liste li:first-child .duel-rang { color: var(--or); }
 .duel-legendes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 12px; }
 .duel-legendes li { display: grid; justify-items: start; gap: 6px; min-width: 0; }
-.duel-pantheon { border-color: rgba(255, 207, 92, 0.35); }
-.duel-pantheon .duel-case-titre { color: var(--or); }
+.duel-pantheon { border-color: rgba(255, 86, 158, 0.35); }
+.duel-pantheon .duel-case-titre { color: var(--or); }/* ---------- la victoire : une animation pour le gagnant, puis sa scène (js/duel.js, « la victoire ») ---------- *//* la vignette, sous le dernier duel : elle ouvre le panneau */
 
-/* ---------- la victoire : une animation pour le gagnant, puis sa scène (js/duel.js, « la victoire ») ---------- */
-/* la vignette, sous le dernier duel : elle ouvre le panneau */
+
+
 .duel-scene-bouton {
   display: grid; grid-template-columns: clamp(118px, 40%, 190px) minmax(0, 1fr); align-items: center; gap: 14px;
-  width: 100%; margin: 0; padding: 8px 12px 8px 8px; border: 2px solid var(--encre); border-radius: 14px;
-  background: #1c0b1a; color: var(--blanc); font: inherit; text-align: left; cursor: pointer;
-  box-shadow: 4px 4px 0 var(--or); transition: transform 0.18s var(--rebond), box-shadow 0.18s;
+  width: 100%; margin: 0; padding: 8px 12px 8px 8px; border: 2px solid var(--encre); border-radius: 0;
+  background: #0b0318; color: var(--blanc); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: none; transition: transform 0.18s var(--rebond), box-shadow 0.18s;
 }
-.duel-scene-bouton:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--or); }
+.duel-scene-bouton:hover { transform: translate(-2px, -2px); box-shadow: none; }
 .duel-scene-bouton:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; }
-.duel-scene-image { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border: 2px solid var(--encre); border-radius: 10px; background: linear-gradient(160deg, #3a1740, #12070f); }
+.duel-scene-image { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border: 2px solid var(--encre); border-radius: 0; background: linear-gradient(160deg, #190838, #07020f); }
 .duel-scene-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.duel-scene-lire { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 40px; height: 40px; border: 3px solid var(--encre); border-radius: 50%; background: var(--rose); box-shadow: 3px 3px 0 var(--encre); transition: scale 0.18s var(--rebond); }
-.duel-scene-lire::after { content: ""; position: absolute; left: 55%; top: 50%; transform: translate(-50%, -50%); border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #fff; }
+.duel-scene-lire { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 40px; height: 40px; border: 3px solid var(--encre); border-radius: 50%; background: var(--rose); box-shadow: none; transition: scale 0.18s var(--rebond); }
+.duel-scene-lire::after { content: ""; position: absolute; left: 55%; top: 50%; transform: translate(-50%, -50%); border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #ffffff; }
 .duel-scene-bouton:hover .duel-scene-lire { scale: 1.12; }
 .duel-scene-texte { display: grid; gap: 4px; min-width: 0; }
-.duel-scene-texte b { font-family: var(--fort); font-weight: 800; font-size: 15.5px; line-height: 1.3; color: var(--or); overflow-wrap: anywhere; }
-.duel-scene-texte small { color: var(--terne); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.duel-scene-texte b { font-family: var(--fort); font-weight: 750; font-size: 15.5px; line-height: 1.3; color: var(--or); overflow-wrap: anywhere; }
+.duel-scene-texte small { color: var(--terne); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }/* le grand panneau, par-dessus la page : une case de manga en pleine page */
 
-/* le grand panneau, par-dessus la page : une case de manga en pleine page */
+
 html.dv-ouvert { overflow: hidden; }
 .duel-victoire {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0;
   padding: clamp(12px, 3vw, 30px); border: 0; overflow: hidden auto; color: var(--blanc);
-  background: radial-gradient(70% 60% at 50% 45%, rgba(255, 207, 92, 0.13), transparent 70%), rgba(14, 5, 12, 0.96);
+  background: radial-gradient(70% 60% at 50% 45%, rgba(255, 86, 158, 0.13), transparent 70%), rgba(5, 1, 12, 0.96);
 }
 .duel-victoire[open] { display: grid; place-items: center; }
 .duel-victoire::backdrop { background: transparent; }
 .dv-flash, .dv-rayons, .dv-heros { position: fixed; pointer-events: none; }
-.dv-flash { inset: 0; z-index: 3; background: #fff; opacity: 0; }
-/* les rayons : les traits de vitesse de l'arène, en or et en rose, qui partent du centre */
+.dv-flash { inset: 0; z-index: 3; background: #0e041f; opacity: 0; }/* les rayons : les traits de vitesse de l'arène, en or et en rose, qui partent du centre */
+
 .dv-rayons {
   inset: -60%; opacity: 0.28;
-  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 207, 92, 0.24) 0deg 2.6deg, transparent 2.6deg 8deg, rgba(255, 79, 154, 0.17) 8deg 9.4deg, transparent 9.4deg 15deg);
-  -webkit-mask: radial-gradient(closest-side, transparent 10%, #000 60%); mask: radial-gradient(closest-side, transparent 10%, #000 60%);
-}
-/* le héros : le portrait qui tombe, le tampon qui claque, le nom (seulement pendant l'animation) */
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 86, 158, 0.24) 0deg 2.6deg, transparent 2.6deg 8deg, rgba(255, 74, 150, 0.17) 8deg 9.4deg, transparent 9.4deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 10%, #000000 60%); mask: radial-gradient(closest-side, transparent 10%, #000000 60%);
+}/* le héros : le portrait qui tombe, le tampon qui claque, le nom (seulement pendant l'animation) */
+
 .dv-heros { inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: clamp(14px, 3vh, 26px); opacity: 0; }
-.dv-heros .duel-portrait.dv-grand { --portrait: min(40vh, 52vw, 280px); border-width: 4px; border-radius: 22px; rotate: -3deg; outline: 4px solid var(--or); outline-offset: 5px; box-shadow: 10px 10px 0 var(--or), 0 0 90px 24px rgba(255, 207, 92, 0.32); }
+.dv-heros .duel-portrait.dv-grand { --portrait: min(40vh, 52vw, 280px); border-width: 4px; border-radius: 0; rotate: none; outline: 4px solid var(--or); outline-offset: 5px; box-shadow: 0 0 90px 24px rgba(255, 86, 158, 0.32); }
 .dv-tampon {
   position: absolute; left: 50%; top: 46%; z-index: 1; translate: -50% -50%; rotate: -10deg;
   font-family: var(--sfx); font-weight: 400; font-size: clamp(40px, 10.5vw, 128px); line-height: 1; letter-spacing: -0.03em; white-space: nowrap;
-  color: var(--or); background: linear-gradient(175deg, #fff8d6 0%, #ffcf5c 46%, #ff9d2e 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 3px var(--encre); filter: drop-shadow(6px 6px 0 var(--encre)) drop-shadow(0 0 28px rgba(255, 207, 92, 0.45));
+  color: var(--or); background: linear-gradient(175deg, #ffd0e5 0%, #ff569e 46%, #fc2d84 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 3px var(--encre); filter: drop-shadow(6px 6px 0 var(--encre)) drop-shadow(0 0 28px rgba(255, 86, 158, 0.45));
 }
-.dv-heros-nom { padding: 0 16px; font-family: var(--titre); font-size: clamp(22px, 4vw, 42px); line-height: 1.1; text-align: center; text-shadow: 3px 3px 0 var(--encre); }
-/* la scène : le titre, le cadre du lecteur, la légende, les boutons */
-/* (le cadre est en 16/9 : sa largeur suit aussi la hauteur de l'écran, pour que le titre, la vidéo et les boutons tiennent
+.dv-heros-nom { padding: 0 16px; font-family: var(--titre); font-size: clamp(22px, 4vw, 42px); line-height: 1.1; text-align: center; text-shadow: none; }/* la scène : le titre, le cadre du lecteur, la légende, les boutons *//* (le cadre est en 16/9 : sa largeur suit aussi la hauteur de l'écran, pour que le titre, la vidéo et les boutons tiennent
    ensemble sur un petit écran d'ordinateur ; sur un téléphone couché, le panneau défile) */
+
+
 .dv-scene { position: relative; z-index: 1; display: grid; gap: 14px; width: min(1000px, 100%, max(420px, calc((100vh - 270px) * 16 / 9))); width: min(1000px, 100%, max(420px, calc((100dvh - 270px) * 16 / 9))); }
 .dv-tete { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
-.dv-tete .duel-portrait.petit { --portrait: clamp(48px, 7vw, 66px); rotate: -3deg; }
-.dv-tete-texte h2 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(20px, 3.3vw, 32px); line-height: 1.12; color: var(--or); text-shadow: 3px 3px 0 var(--encre); overflow-wrap: anywhere; }
+.dv-tete .duel-portrait.petit { --portrait: clamp(48px, 7vw, 66px); rotate: none; }
+.dv-tete-texte h2 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: clamp(20px, 3.3vw, 32px); line-height: 1.12; color: var(--or); text-shadow: none; overflow-wrap: anywhere; }
 .dv-tete-texte p { margin: 6px 0 0; color: var(--brume); font-size: clamp(14px, 1.8vw, 16px); line-height: 1.45; }
-.dv-fermer { position: relative; align-self: start; width: 44px; height: 44px; padding: 0; border: 2px solid var(--encre); border-radius: 12px; background: var(--panneau); box-shadow: 3px 3px 0 var(--ombre); cursor: pointer; }
-.dv-fermer::before, .dv-fermer::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 3px; border-radius: 2px; background: var(--blanc); }
+.dv-fermer { position: relative; align-self: start; width: 44px; height: 44px; padding: 0; border: 2px solid var(--encre); border-radius: 0; background: var(--panneau); box-shadow: none; cursor: pointer; }
+.dv-fermer::before, .dv-fermer::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 3px; border-radius: 0; background: var(--blanc); }
 .dv-fermer::before { transform: translate(-50%, -50%) rotate(45deg); }
 .dv-fermer::after { transform: translate(-50%, -50%) rotate(-45deg); }
-.dv-fermer:hover { background: #3a1740; }
+.dv-fermer:hover { background: #190838; }
 .dv-fermer:focus-visible, .dv-legende a:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; }
-.dv-cadre { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 4px solid var(--encre); border-radius: 18px; background: #050205; box-shadow: 9px 9px 0 var(--or); }
+.dv-cadre { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 4px solid var(--encre); border-radius: 0; background: #000000; box-shadow: none; }
 .dv-cadre iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.dv-legende { margin: 0; color: var(--terne); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
-.dv-legende b { color: var(--blanc); font-weight: 800; }
+.dv-legende { margin: 0; color: var(--terne); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.dv-legende b { color: var(--blanc); font-weight: 750; }
 .dv-legende a { color: var(--brume); text-decoration: underline; text-underline-offset: 3px; }
-.dv-son { margin: -6px 0 0; color: var(--or); font-weight: 800; font-size: 13.5px; }
-.dv-boutons { display: flex; flex-wrap: wrap; gap: 12px; }
-/* l'animation (2,6 s) : l'éclair, les rayons qui jaillissent, le portrait qui tombe et fait trembler la case, le tampon qui
+.dv-son { margin: -6px 0 0; color: var(--or); font-weight: 750; font-size: 15px; }
+.dv-boutons { display: flex; flex-wrap: wrap; gap: 12px; }/* l'animation (2,6 s) : l'éclair, les rayons qui jaillissent, le portrait qui tombe et fait trembler la case, le tampon qui
    claque, le nom ; puis le héros s'efface et le cadre de la scène s'ouvre en biais, comme une page qu'on tourne */
+
 @media (prefers-reduced-motion: no-preference) {
   .duel-victoire.dv-joue .dv-flash { animation: dv-flash 0.5s ease-out 0.05s both; }
   .duel-victoire.dv-joue .dv-rayons { animation: dv-rayons 2.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -243,16 +243,16 @@ html.dv-ouvert { overflow: hidden; }
 @keyframes dv-tombe { from { scale: 2.6; rotate: 14deg; opacity: 0; } 40% { opacity: 1; } to { scale: 1; rotate: -3deg; opacity: 1; } }
 @keyframes dv-tampon { from { scale: 3.6; rotate: -40deg; opacity: 0; } 45% { opacity: 1; } to { scale: 1; rotate: -10deg; opacity: 1; } }
 @keyframes dv-scene { from { opacity: 0; translate: 0 26px; } to { opacity: 1; translate: 0 0; } }
-@keyframes dv-ouvre { from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); } to { clip-path: polygon(0 0, 130% 0, 100% 100%, -30% 100%); } }
+@keyframes dv-ouvre { from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); } to { clip-path: polygon(0 0, 130% 0, 100% 100%, -30% 100%); } }/* ---------- téléphone ---------- */
 
-/* ---------- téléphone ---------- */
+
 @media (max-width: 760px) {
   .duel-bas { grid-template-columns: minmax(0, 1fr); }
-  .duel-arene { border-radius: 18px; box-shadow: 6px 6px 0 var(--ombre); }
-  .duel-camp.a .duel-portrait { box-shadow: 5px 5px 0 var(--a); }
-  .duel-camp.b .duel-portrait { box-shadow: -5px 5px 0 var(--b); }
-  .duel-pied { justify-content: flex-start; }
-  /* la coupe penche : en bas de la case, le camp de gauche est plus étroit. Son nom ne passe pas sur la gouttière. */
+  .duel-arene { border-radius: 0; box-shadow: none; }
+  .duel-camp.a .duel-portrait { box-shadow: none; }
+  .duel-camp.b .duel-portrait { box-shadow: none; }
+  .duel-pied { justify-content: flex-start; }/* la coupe penche : en bas de la case, le camp de gauche est plus étroit. Son nom ne passe pas sur la gouttière. */
+  
   .duel-camp.a .duel-plaque { padding-right: 14px; }
   .duel-camp.b .duel-plaque { padding-left: 6px; }
 }
@@ -262,3 +262,12 @@ html.dv-ouvert { overflow: hidden; }
   .dv-tete { grid-template-columns: minmax(0, 1fr) auto; }
   .dv-tete .duel-portrait { display: none; }
 }
+
+/* ---------- janvier 2027 : deux camps, rose contre violet, coupés par une gouttière noire ---------- */
+.duel-arene { border: 0; margin: 0 calc(-1 * var(--marge)); } .duel-app { max-width: none; }
+.duel-fond.a { background: linear-gradient(to top, rgba(0, 0, 0, .78), transparent 46%), linear-gradient(115deg, #ff2f86 20%, #a3125a); } .duel-fond.b { background: linear-gradient(to top, rgba(0, 0, 0, .78), transparent 46%), linear-gradient(245deg, #5b21e6 20%, #2f0e8a); } .duel-fond::after, .duel-traits, .duel-gouttiere::after { display: none; } .duel-gouttiere { background: #000; clip-path: polygon(calc(57% - 4px) 0, calc(57% + 4px) 0, calc(43% + 4px) 100%, calc(43% - 4px) 100%); }
+.duel-portrait { border: 0; background: #1d0a42; clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); } .duel-portrait.sans-image { background: #0e041f; } .duel-camp.roi .duel-portrait, .duel-camp.gagne .duel-portrait { outline: 0; } .duel-portrait.petit, .duel-portrait.mini { clip-path: none; } .duel-portrait.petit.sans-image, .duel-portrait.mini.sans-image { background: #3a1290; }
+.duel-vs { aspect-ratio: auto; } .duel-vs::before, .duel-vs::after { display: none; } .duel-vs span { color: #fff; font-size: clamp(46px, 8vw, 128px); letter-spacing: -.04em; text-shadow: 0 0 34px rgba(0, 0, 0, .55); } .duel-arene.verdict .duel-vs span { font-size: clamp(34px, 6vw, 92px); }
+.duel-nom { font-size: clamp(24px, 3.1vw, 50px); } .duel-serie, .duel-suite { color: #fff; } .duel-badge { border: 0; background: #000; color: var(--rose-clair); }
+.duel-bandeau { border: 0; margin: 0 calc(-1 * var(--marge)); padding: 26px var(--marge) 30px; background: #0e041f; } .duel-pct { font-family: var(--lettres); font-size: clamp(38px, 4.6vw, 74px); font-weight: 850; font-stretch: 74%; line-height: .95; } .duel-pct.a { color: var(--rose); } .duel-pct.b { color: #8b4dff; } .duel-barre { border: 0; height: 18px; } .duel-temps { font-size: 20px; }
+.duel-case { border: 0; padding: clamp(22px, 2.4vw, 36px); } .duel-case-titre { font-family: var(--lettres); font-size: clamp(23px, 2vw, 32px); font-weight: 800; font-stretch: 88%; } .duel-credit { max-width: 62em; margin-top: 46px; color: var(--terne); font-size: 15px; }

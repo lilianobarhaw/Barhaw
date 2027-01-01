@@ -1,120 +1,115 @@
 <!doctype html>
-<html lang="fr" class="sans-js">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mentions et crédits · Barhaw</title>
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#ff4f9a">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mentions et crédits du site Barhaw</title>
+<meta name="description" content="Qui fait le site Barhaw, ce qu’il garde sur toi, et à qui sont les images, les polices et la musique.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mentions et crédits">
+<meta property="og:description" content="Qui fait le site Barhaw, ce qu’il garde sur toi, et à qui sont les images, les polices et la musique.">
+<meta property="og:image" content="https://barhaw.vercel.app/img/og/barhaw.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
-<!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
-<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Barhaw">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
-<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1320x2868.png">
-<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1290x2796.png">
-<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1260x2736.png">
-<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1206x2622.png">
-<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1179x2556.png">
-<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1284x2778.png">
-<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1170x2532.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1125x2436.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2688.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-828x1792.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2208.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-750x1334.png">
-<script src="/appli/appli-tot.js"></script>
-<link rel="stylesheet" href="/polices/polices.css">
-<link rel="stylesheet" href="/site.css">
-<link rel="stylesheet" href="/appli/appli.css">
-<script src="/site.js" defer></script>
-<script src="/appli/appli.js" defer></script>
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/polices/v1/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/da.css">
+<link rel="stylesheet" href="/pont.css">
+<link rel="stylesheet" href="/mentions.css">
+<script src="/js/barre.js" type="module"></script>
 </head>
-<body class="mentions">
-<canvas id="ciel" aria-hidden="true"></canvas>
-<div class="grain" aria-hidden="true"></div>
-
-<header class="entete" id="entete">
-  <a class="logo" href="/" aria-label="Barhaw, retour au site">
-    <img src="/img/chopper-visage.jpg" alt="" width="36" height="36">
-    <span>BARHAW</span>
-  </a>
-  <div class="entete-droite">
-    <a class="btn btn-contour btn-petit" href="/">← Retour au site</a>
-  </div>
+<body class="page-mentions">
+<a class="saut" href="#contenu">Aller au contenu</a>
+<!-- barre -->
+<header class="barre">
+  <a class="marque" href="/">Barhaw</a>
+  <nav class="lieux" id="lieux" aria-label="Le site">
+    <a href="/discord"><img src="/img/cases/discord-p.webp" alt="" width="640" height="200" loading="lazy">Discord</a>
+    <a href="/faille"><img src="/img/cases/faille-p.webp" alt="" width="640" height="200" loading="lazy">La Faille</a>
+    <a href="/spike"><img src="/img/cases/spike-p.webp" alt="" width="640" height="200" loading="lazy">Le Spike</a>
+    <a href="/ile"><img src="/img/cases/ile-p.webp" alt="" width="640" height="200" loading="lazy">L’Île</a>
+    <a href="/grandline"><img src="/img/cases/grandline-p.webp" alt="" width="640" height="200" loading="lazy">GRAND LINE</a>
+    <a href="/manga"><img src="/img/cases/manga-p.webp" alt="" width="640" height="200" loading="lazy">Manga</a>
+    <a href="/live"><img src="/img/cases/live-p.webp" alt="" width="640" height="200" loading="lazy">Live</a>
+  </nav>
+  <a class="compte" id="moi" href="/api/auth/login?retour=accueil">Se connecter</a>
+  <button class="menu-bouton" id="menu-bouton" type="button" aria-controls="lieux" aria-expanded="false">Menu</button>
 </header>
+<!-- /barre -->
 
 <main id="contenu">
-  <div class="entete-section">
-    <p class="surtitre revele">Les petites lignes</p>
-    <h1 class="titre-section revele">Mentions et <span class="degrade">crédits.</span></h1>
-  </div>
-  <div class="carte texte-long revele">
-    <p class="note">Mis à jour le 10 décembre 2026.</p>
+  <header class="tete basse">
+    <div class="tete-vue"><img src="/img/cases/clips.webp" alt="" width="1760" height="990" fetchpriority="high"></div>
+    <h1>Mentions et crédits</h1>
+    <p class="phrase">Qui fait ce site, ce qu’il garde sur toi, et à qui appartient ce que tu y vois.</p>
+  </header>
+
+  <div class="contenu">
+
+<div class="carte texte-long revele">
+    <p class="note">Mis à jour le 1er janvier 2027.</p>
 
     <h3>Qui fait ce site</h3>
     <p>Site non professionnel de la communauté du streamer LilianoBarhaw. Pour toute question, passe par le Discord Barhaw.</p>
-    <p>Hébergement : Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis (vercel.com).</p>
+    <p>Hébergement : Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis (vercel.com).</p>
 
     <h3>Tes données</h3>
     <ul>
-      <li><strong>Sans te connecter</strong>, le site ne garde rien sur toi : pas de publicité, pas de statistiques de visite, pas de pistage.</li>
-      <li><strong>En mer</strong> (l'accueil), ton navigateur se relie au serveur du bot le temps de ta visite, pour que les visiteurs se voient. Il dit seulement devant quelle île tu es, une place au hasard, la couleur de ta lanterne et les fusées que tu tires : ni pseudo, ni compte, même si tu es connecté. Rien n'est gardé : quand tu pars, ta barque disparaît. Ton adresse IP sert seulement, le temps de la connexion, à limiter les abus.</li>
-      <li><strong>Si tu te connectes avec Discord</strong> (pour jouer avec Chopper), Discord nous donne seulement ton identifiant, ton pseudo et ton image de profil. Ils sont gardés dans un cookie, sur ton navigateur, pendant 30 jours au plus. « Sortir » l'efface tout de suite.</li>
-      <li><strong>Quand tu joues avec Chopper</strong>, le bot du Discord Barhaw note ton pseudo et tes points de la semaine pour le classement des meilleurs potes, comme quand tu joues sur le serveur. Le classement repart de zéro chaque lundi. Ce que tu écris à Chopper est envoyé à l'IA qui le fait parler (Claude, d'Anthropic) pour te répondre : ce n'est affiché à personne d'autre, et le bot ne le garde pas.</li>
+      <li><strong>Sans te connecter</strong>, le site ne garde rien sur toi : pas de publicité, pas de statistiques de visite, pas de pistage.</li>
+      <li><strong>Le temps de ta visite</strong>, ton navigateur garde une copie des données publiques du site et, si tu es connecté, ton pseudo et ton image de profil : les pages s’ouvrent ainsi tout de suite. C’est effacé quand tu fermes l’onglet (stockage de session, pas un cookie).</li>
+      <li><strong>Si tu te connectes avec Discord</strong> (pour jouer avec Chopper), Discord nous donne seulement ton identifiant, ton pseudo et ton image de profil. Ils sont gardés dans un cookie, sur ton navigateur, pendant 30 jours au plus. « Sortir » l'efface tout de suite.</li>
+      <li><strong>Quand tu joues avec Chopper</strong>, le bot du Discord Barhaw note ton pseudo et tes points de la semaine pour le classement des meilleurs potes, comme quand tu joues sur le serveur. Le classement repart de zéro chaque lundi. Ce que tu écris à Chopper est envoyé à l'IA qui le fait parler (Claude, d'Anthropic) pour te répondre : ce n'est affiché à personne d'autre, et le bot ne le garde pas.</li>
       <li><strong>Au goûter de Chopper</strong> (le mini-jeu), si tu es connecté, le bot garde ton pseudo et ton meilleur score de la semaine pour le classement, et ton pseudo avec le score s'il bat le record. Ton record perso est aussi gardé dans ton navigateur, sur cet appareil seulement (stockage local, pas un cookie).</li>
       <li><strong>Aux jeux</strong> (la Rumble Ball, le quiz One Piece et ses trois niveaux, Docteur Chopper, le Memory des mèmes et la course de Chopper), si tu es connecté, le bot garde ton pseudo et ton meilleur score de la semaine pour le classement (remis à zéro chaque lundi), ton pseudo avec le score s'il bat le record, et les éclats gagnés dans la journée (2 au plus).</li>
-      <li><strong>À la chasse</strong> (le boss de la semaine), si tu es connecté et que tu le frappes, le bot garde ton pseudo et tes dégâts de la semaine pour le classement des chasseurs et la récompense ; c'est remis à zéro à chaque nouveau boss.</li>
-      <li><strong>Ton avis de recherche WANTED</strong> n'existe que si tu le crées toi-même. Le bot garde alors ton pseudo, ton image de profil Discord, ta prime et ce qui l'a fait monter. Il compte combien de messages tu écris sur le serveur et ta présence aux lives (message ou vocal pendant un live), mais il ne lit jamais tes messages. Ton affiche (pseudo, image, prime) est visible sur le site et sur le Discord. « Retirer mon avis de recherche » efface tout tout de suite.</li>
-      <li><strong>Aux cartes à collectionner</strong>, si tu es connecté, le bot garde ton pseudo et les cartes que tu as tirées (ton album). Les 5 plus gros albums apparaissent dans le classement des collectionneurs, avec leur pseudo. Ce qui reste dans ton navigateur (fermer la case « en live », par exemple) est gardé le temps de ta visite seulement.</li>
-      <li><strong>À La Faille des potes</strong> (le défi League of Legends), rien n'existe tant que tu ne relies pas ton compte toi-même. Le bot garde alors ton pseudo Discord, ton Riot ID et l'identifiant de ton compte chez Riot, et, pour chacune de tes games de la Faille de l'invocateur des deux dernières semaines : le champion, le rôle, le résultat, la durée, ton KDA et les quelques stats qui donnent la note (part des dégâts et des kills de l'équipe, CS et vision par minute, coups encaissés). Les games sont lues avec l'API officielle de Riot Games, seulement après que tu as relié ton compte ; aucun mot de passe ne t'est demandé. Pour « En game maintenant », le bot regarde aussi, toutes les 2 minutes, si tu es en partie (le champion, le mode et l'heure de début) : il ne le garde pas, et il ne montre jamais les autres joueurs de la partie (seulement les membres reliés), ni les parties personnalisées. Si un admin a ajouté ta chaîne Twitch, un lien vers ton live s'affiche pendant que tu joues. Sur le site et sur le Discord, tu apparais avec ton pseudo Discord ; ton Riot ID n'est montré qu'à toi. « Retirer mon compte » efface tout tout de suite.</li>
-      <li><strong>Au Spike des potes</strong> (le défi VALORANT), rien n'existe non plus tant que tu ne demandes pas toi-même à relier ton compte, et qu'un admin du Discord ne l'a pas accepté (une demande sans réponse disparaît au bout de 7 jours). Le bot garde alors ton pseudo Discord, ton Riot ID, la région et l'identifiant de ton compte chez Riot, et, pour chacune de tes games des deux dernières semaines : l'agent, la map, le mode, le résultat, la durée, ton K/D/A et les quelques stats qui donnent la note (ACS, headshots, first bloods, rounds utiles, plants et désamorçages, survie). Les games sont lues avec l'API non officielle de HenrikDev, seulement après que ton compte est relié ; aucun mot de passe ne t'est demandé. Le site ne montre jamais les autres joueurs de la partie (seulement les membres reliés), ni les parties personnalisées, ni rien en direct. Sur le site et sur le Discord, tu apparais avec ton pseudo Discord ; ton Riot ID n'est montré qu'à toi, et à l'admin qui valide ta demande. « Retirer mon compte » efface tout tout de suite.</li>
+      <li><strong>À la chasse</strong> (le boss de la semaine), si tu es connecté et que tu le frappes, le bot garde ton pseudo et tes dégâts de la semaine pour le classement des chasseurs et la récompense ; c'est remis à zéro à chaque nouveau boss.</li>
+      <li><strong>Ton avis de recherche WANTED</strong> n'existe que si tu le crées toi-même. Le bot garde alors ton pseudo, ton image de profil Discord, ta prime et ce qui l'a fait monter. Il compte combien de messages tu écris sur le serveur et ta présence aux lives (message ou vocal pendant un live), mais il ne lit jamais tes messages. Ton affiche (pseudo, image, prime) est visible sur le site et sur le Discord. « Retirer mon avis de recherche » efface tout tout de suite.</li>
+      <li><strong>Aux cartes à collectionner</strong>, si tu es connecté, le bot garde ton pseudo et les cartes que tu as tirées (ton album). Les 5 plus gros albums apparaissent dans le classement des collectionneurs, avec leur pseudo. Ce qui reste dans ton navigateur (fermer la case « en live », par exemple) est gardé le temps de ta visite seulement.</li>
+      <li><strong>À La Faille des potes</strong> (le défi League of Legends), rien n'existe tant que tu ne relies pas ton compte toi-même. Le bot garde alors ton pseudo Discord, ton Riot ID et l'identifiant de ton compte chez Riot, et, pour chacune de tes games de la Faille de l'invocateur des deux dernières semaines : le champion, le rôle, le résultat, la durée, ton KDA et les quelques stats qui donnent la note (part des dégâts et des kills de l'équipe, CS et vision par minute, coups encaissés). Les games sont lues avec l'API officielle de Riot Games, seulement après que tu as relié ton compte ; aucun mot de passe ne t'est demandé. Pour « En game maintenant », le bot regarde aussi, toutes les 2 minutes, si tu es en partie (le champion, le mode et l'heure de début) : il ne le garde pas, et il ne montre jamais les autres joueurs de la partie (seulement les membres reliés), ni les parties personnalisées. Si un admin a ajouté ta chaîne Twitch, un lien vers ton live s'affiche pendant que tu joues. Sur le site et sur le Discord, tu apparais avec ton pseudo Discord ; ton Riot ID n'est montré qu'à toi. « Retirer mon compte » efface tout tout de suite.</li>
+      <li><strong>Au Spike des potes</strong> (le défi VALORANT), rien n'existe non plus tant que tu ne demandes pas toi-même à relier ton compte, et qu'un admin du Discord ne l'a pas accepté (une demande sans réponse disparaît au bout de 7 jours). Le bot garde alors ton pseudo Discord, ton Riot ID, la région et l'identifiant de ton compte chez Riot, et, pour chacune de tes games des deux dernières semaines : l'agent, la map, le mode, le résultat, la durée, ton K/D/A et les quelques stats qui donnent la note (ACS, headshots, first bloods, rounds utiles, plants et désamorçages, survie). Les games sont lues avec l'API non officielle de HenrikDev, seulement après que ton compte est relié ; aucun mot de passe ne t'est demandé. Le site ne montre jamais les autres joueurs de la partie (seulement les membres reliés), ni les parties personnalisées, ni rien en direct. Sur le site et sur le Discord, tu apparais avec ton pseudo Discord ; ton Riot ID n'est montré qu'à toi, et à l'admin qui valide ta demande. « Retirer mon compte » efface tout tout de suite.</li>
       <li>Tu peux demander à tout moment ce que le bot a gardé sur toi, ou l'effacer, en écrivant sur le Discord Barhaw.</li>
     </ul>
 
     <h3>Les cookies</h3>
-    <p>Deux cookies, seulement s'ils servent : <code>barhaw_state</code> (10 minutes, pendant la connexion avec Discord, pour la sécuriser) et <code>barhaw_session</code> (ta connexion, 30 jours au plus). Ils sont indispensables à la connexion, il n'y en a pas d'autres.</p>
+    <p>Deux cookies, seulement s'ils servent : <code>barhaw_state</code> (10 minutes, pendant la connexion avec Discord, pour la sécuriser et te ramener à la bonne page) et <code>barhaw_session</code> (ta connexion, 30 jours au plus). Ils sont indispensables à la connexion, il n'y en a pas d'autres.</p>
 
     <h3>L'appli</h3>
-    <p>Si tu installes Barhaw sur ton écran d'accueil, ton appareil garde seulement la page « Pas de connexion » (et son petit script) pour l'afficher quand le réseau manque : rien sur toi. Ton navigateur retient aussi, sur cet appareil seulement (stockage local, pas un cookie), si tu as déjà vu ou fermé l'invitation à installer l'appli et si elle est installée, pour ne pas te la reproposer. Pour tout effacer : supprime l'appli de ton écran d'accueil, ou efface les données du site dans ton navigateur.</p>
+    <p>Si tu installes Barhaw sur ton écran d'accueil, ton appareil garde seulement la page « Pas de connexion » (et son petit script) pour l'afficher quand le réseau manque : rien sur toi. Ton navigateur retient aussi, sur cet appareil seulement (stockage local, pas un cookie), si tu as déjà vu ou fermé l'invitation à installer l'appli et si elle est installée, pour ne pas te la reproposer. Pour tout effacer : supprime l'appli de ton écran d'accueil, ou efface les données du site dans ton navigateur.</p>
 
     <h3>Les polices</h3>
-    <p>Les polices du site (Dela Gothic One, M PLUS Rounded 1c et Sancreek, l'écriture de l'enseigne, sous licence SIL Open Font License) sont rangées sur ce site : aucun autre service ne les envoie, et elles ne posent aucun cookie.</p>
+    <p>Les polices du site (Sancreek et Archivo, sous licence SIL Open Font License) sont rangées sur ce site : aucun autre service ne les envoie, et elles ne posent aucun cookie.</p>
 
     <h3>La musique</h3>
-    <p>Le bouton « Musique » lance « The World's Number One Oden Store », de la bande originale de l'animé <em>One Piece</em> (© Toei Animation), un fichier hébergé sur ce site ; un second clic la coupe. Le morceau reste à ses auteurs. Le volume choisi est gardé dans ton navigateur, sur cet appareil seulement.</p>
+    <p>Le bouton « Musique » lance « The World's Number One Oden Store », de la bande originale de l'animé <em>One Piece</em> (© Toei Animation), un fichier hébergé sur ce site ; un second clic la coupe. Le morceau reste à ses auteurs. Le volume choisi est gardé dans ton navigateur, sur cet appareil seulement.</p>
 
     <h3>Twitch et YouTube</h3>
-    <p>Le lecteur Twitch (partie « Ma chaîne ») se charge seulement quand tu arrives près de cette partie de la page, sans le son. Une vidéo YouTube se charge seulement quand tu cliques dessus, avec le mode « confidentialité renforcée » de YouTube. Une fois chargés, ces lecteurs suivent les règles de Twitch et de YouTube.</p>
+    <p>Le lecteur Twitch (page « Le live ») se charge tout seul quand Liliano est en live, sans le son ; la rediff, seulement quand tu cliques. Une vidéo YouTube se charge seulement quand tu cliques dessus, avec le mode « confidentialité renforcée » de YouTube. Une fois chargés, ces lecteurs suivent les règles de Twitch et de YouTube.</p>
 
     <h3>Crédits</h3>
     <ul>
       <li>Chopper est un personnage de <em>One Piece</em> (© Eiichiro Oda, Shueisha, Toei Animation). Il est utilisé ici par un fan, comme mascotte de la commu, sans aucun lien officiel avec ses auteurs.</li>
       <li>La photo de profil de Liliano (celle de sa chaîne Twitch et YouTube, avec Chopper sur l'épaule) est un dessin de <strong>Maelle Henry</strong>.</li>
       <li>Les cartes à collectionner sont faites avec les mèmes de la commu, la photo de Chopper et la pp de Liliano dessinée par Maelle Henry.</li>
-      <li>La course de Chopper en 3D utilise <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (licence MIT, © les auteurs de three.js), rangé sur ce site : la 3D ne se charge qu'à l'approche des jeux, et seulement si ton appareil a une carte graphique.</li>
-      <li>Le décor (trames, traits de vitesse, onomatopées) et les animations de Chopper sont faits pour ce site. Les mèmes sont ceux de la commu, publiés avec l'accord des personnes qu'on y voit ; certains reprennent des images de séries, de films ou d'animés, qui restent à leurs auteurs.</li>
-      <li>Les icônes des agents du Spike des potes (le défi VALORANT) viennent de <em>Valorant</em>. Le Spike des potes a été créé dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games. Riot Games ne soutient ni ne parraine ce projet. Valorant et Riot Games sont des marques de Riot Games, Inc.</li>
-      <li>La Faille des potes a été créée dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games. Riot Games ne soutient ni ne parraine ce projet. Les images des champions et des icônes de profil viennent de Data Dragon (Riot Games) et sont chargées depuis ses serveurs. C'est un défi entre amis, pas un classement officiel : il n'utilise ni le MMR ni le rang. League of Legends et Riot Games sont des marques de Riot Games, Inc.</li>
-      <li>Le duel du jour (la page <a href="/duel">/duel</a>) montre des persos d'animés : leurs noms, leurs séries et leurs images viennent d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Les images sont chargées depuis les serveurs d'AniList (qui reçoit ton adresse IP, comme tout site dont une image s'affiche) : ce site n'en garde aucune copie. Les persos et leurs images restent à leurs auteurs et à leurs éditeurs ; ils sont montrés ici par des fans, sans aucun lien officiel. Cette page ne garde rien sur toi : le vote se passe sur le Discord, et le site n'affiche que le nombre de votes. Après un verdict, la page montre aussi un court extrait vidéo du vainqueur (une scène publiée par une chaîne officielle, ou le trailer de son anime) : il est joué par le lecteur de YouTube (youtube-nocookie.com), la vidéo n'est ni copiée ni gardée ici. Ce lecteur, et la vignette de la vidéo, se chargent depuis les serveurs de YouTube (qui reçoit ton adresse IP) : quand tu ouvres la victoire, tout seul pendant l'heure du verdict, ou quand tu arrives par le bouton « Voir la victoire sur le site » du Discord.</li>
-      <li>Devine le perso du jour (la page <a href="/devine">/devine</a>) montre des persos d'animés et leurs infos (genre, date de naissance, nom japonais, série…) venues d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, avec leurs images chargées depuis ses serveurs, comme pour le duel du jour. Sans compte, tes essais du jour restent dans ton navigateur (le stockage local du site, remplacés le lendemain) : le site les envoie au bot pour savoir s'ils sont bons, et le bot ne les garde pas. Connecté avec Discord, ta partie compte : le bot garde ton identifiant Discord, ton pseudo, ta partie du jour, tes points du mois et ta série (c'est la même partie que la commande /devine du Discord). Ton pseudo Discord apparaît dans le classement du mois, sur cette page et sur le Discord, si tu as des points. Pour être effacé du jeu, demande-le à un admin du serveur.</li>
-      <li>Le duel d'opening (la page <a href="/opening">/opening</a>) montre des anime et leurs affiches venues d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, chargées depuis ses serveurs, et joue des extraits d'openings avec le lecteur de YouTube (youtube-nocookie.com), depuis les chaînes officielles des éditeurs. Le lecteur ne se charge que sur cette page, quand un extrait joue : YouTube reçoit alors ton adresse IP, comme tout site qui montre une vidéo ; les vignettes des vidéos viennent aussi de YouTube. Les openings et les affiches restent à leurs auteurs et à leurs éditeurs ; ils sont montrés ici par des fans, sans aucun lien officiel. Cette page ne garde rien sur toi : le vote se passe sur le Discord.</li>
-      <li>La Bourse des persos (la page <a href="/bourse">/bourse</a>) montre les persos du duel du jour et leurs images venues d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, chargées depuis ses serveurs, comme pour le duel du jour. On y joue avec des berrys de jeu : aucun vrai argent, rien à acheter. Connecté avec Discord (et membre du serveur), ton portefeuille est gardé par le bot du Discord : ton identifiant Discord, ton pseudo, ton argent de jeu, tes actions, ta fortune du 1er du mois, tes dividendes et ta dernière relance (c'est le même portefeuille que la commande /bourse du Discord). Ton pseudo Discord apparaît dans le classement du mois, sur cette page et sur le Discord, dès que tu as joué ; le podium du mois est annoncé dans le salon de la Bourse. Le site, lui, ne garde rien : il passe tes ordres au bot. Pour être effacé du jeu, demande-le à un admin du serveur.</li>
-      <li>L'atelier des clips (la page <a href="/clips">/clips</a>) est réservé aux clippeurs que Liliano certifie. Le bot garde ton identifiant Discord, ton pseudo et la date de ta certification, et tes clips (le morceau de live, ses sous-titres, son titre) pendant 3 jours. Pour trouver les meilleurs moments d'un live, il mesure le volume du son et compte les messages du chat Twitch par minute, sans les lire ni garder aucun pseudo (14 jours). Les sous-titres d'un clip sont écrits par le serveur du bot lui-même. Si l'IA est branchée, le serveur du bot transcrit aussi les meilleurs moments du live et l'IA en reçoit le texte, avec quelques petites images de ces moments du live (jamais le son), pour les noter et choisir où couper chaque clip ; elle reçoit aussi le texte d'un clip pour proposer un titre, une image du live quand Liliano lui demande de trouver la cam, et le texte d'un clip avec les noms des sons de la bibliothèque pour choisir la musique et les bruitages. Le son du live n'est gardé que le temps de l'analyse. Quand Liliano est en live avec un autre streamer, le bot note le nom de sa chaîne et l'heure du début et de la fin (60 jours) ; si cette chaîne est dans l'atelier, avec l'accord du streamer, et si Liliano le demande, le bot prend aussi ce passage de son live pour montrer les deux écrans dans un clip. Pour être retiré, demande-le à Liliano.</li>
-      <li>Le coin manga (la page <a href="/manga">/manga</a>) montre les épisodes de la semaine, les séries et les anniversaires de persos avec les données et les images d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, chargées depuis ses serveurs comme pour le duel du jour. Les chapitres sont ceux de <a href="https://mangaplus.shueisha.co.jp" target="_blank" rel="noopener">MANGA Plus</a> (Shueisha), repérés avec <a href="https://mangadex.org" target="_blank" rel="noopener">MangaDex</a> : le site n'en montre que le numéro, et un lien vers MANGA Plus, où ils se lisent. Les vidéos sont celles des chaînes YouTube officielles de Crunchyroll et d'ADN : seule leur vignette s'affiche (chargée depuis YouTube, qui reçoit ton adresse IP) ; le lecteur de YouTube ne se charge que si tu cliques sur une vidéo. Les œuvres, leurs images et leurs vidéos restent à leurs auteurs et à leurs éditeurs ; elles sont montrées ici par des fans, sans aucun lien officiel. Cette page ne garde rien sur toi.</li>
-      <li>Osiris RP est un autre projet de LilianoBarhaw, avec son propre site : <a href="https://osiriswl.vercel.app" target="_blank" rel="noopener">osiriswl.vercel.app</a>.</li>
-      <li>Les pirates en 3D (« Ton pirate » et L'Île sans retour) utilisent three.js. Leur corps part d'une base libre de <a href="http://www.makehumancommunity.org" target="_blank" rel="noopener">MakeHuman</a> (domaine public, CC0) ; leurs proportions, leurs tenues, leurs cheveux, leurs chapeaux et leurs armes sont faits pour ce site.</li>
-      <li>Le goûter de Chopper en 3D utilise three.js (licence MIT, © les auteurs de three.js), rangé sur ce site : il ne se charge qu'à l'approche de la partie Chopper, et seulement si ton appareil a une carte graphique.</li>
+      <li>La course de Chopper en 3D utilise <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (licence MIT, © les auteurs de three.js), rangé sur ce site : la 3D ne se charge qu'à l'approche des jeux, et seulement si ton appareil a une carte graphique.</li>
+      <li>Les scènes du site (l’île, le fort, la cabine de lecture, la mer…) et les animations de Chopper sont faites pour ce site. Nala et Simba sont les chats de Liliano. Les mèmes sont ceux de la commu, publiés avec l'accord des personnes qu'on y voit ; certains reprennent des images de séries, de films ou d'animés, qui restent à leurs auteurs.</li>
+      <li>Les icônes des agents du Spike des potes (le défi VALORANT) viennent de <em>Valorant</em>. Le Spike des potes a été créé dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games. Riot Games ne soutient ni ne parraine ce projet. Valorant et Riot Games sont des marques de Riot Games, Inc.</li>
+      <li>La Faille des potes a été créée dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games. Riot Games ne soutient ni ne parraine ce projet. Les images des champions et des icônes de profil viennent de Data Dragon (Riot Games) et sont chargées depuis ses serveurs. C'est un défi entre amis, pas un classement officiel : il n'utilise ni le MMR ni le rang. League of Legends et Riot Games sont des marques de Riot Games, Inc.</li>
+      <li>Le duel du jour (la page <a href="/duel">/duel</a>) montre des persos d'animés : leurs noms, leurs séries et leurs images viennent d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Les images sont chargées depuis les serveurs d'AniList (qui reçoit ton adresse IP, comme tout site dont une image s'affiche) : ce site n'en garde aucune copie. Les persos et leurs images restent à leurs auteurs et à leurs éditeurs ; ils sont montrés ici par des fans, sans aucun lien officiel. Cette page ne garde rien sur toi : le vote se passe sur le Discord, et le site n'affiche que le nombre de votes. Après un verdict, la page montre aussi un court extrait vidéo du vainqueur (une scène publiée par une chaîne officielle, ou le trailer de son anime) : il est joué par le lecteur de YouTube (youtube-nocookie.com), la vidéo n'est ni copiée ni gardée ici. Ce lecteur, et la vignette de la vidéo, se chargent depuis les serveurs de YouTube (qui reçoit ton adresse IP) : quand tu ouvres la victoire, tout seul pendant l'heure du verdict, ou quand tu arrives par le bouton « Voir la victoire sur le site » du Discord.</li>
+      <li>Devine le perso du jour (la page <a href="/devine">/devine</a>) montre des persos d'animés et leurs infos (genre, date de naissance, nom japonais, série…) venues d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, avec leurs images chargées depuis ses serveurs, comme pour le duel du jour. Sans compte, tes essais du jour restent dans ton navigateur (le stockage local du site, remplacés le lendemain) : le site les envoie au bot pour savoir s'ils sont bons, et le bot ne les garde pas. Connecté avec Discord, ta partie compte : le bot garde ton identifiant Discord, ton pseudo, ta partie du jour, tes points du mois et ta série (c'est la même partie que la commande /devine du Discord). Ton pseudo Discord apparaît dans le classement du mois, sur cette page et sur le Discord, si tu as des points. Pour être effacé du jeu, demande-le à un admin du serveur.</li>
+      <li>Le duel d'opening (la page <a href="/opening">/opening</a>) montre des anime et leurs affiches venues d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, chargées depuis ses serveurs, et joue des extraits d'openings avec le lecteur de YouTube (youtube-nocookie.com), depuis les chaînes officielles des éditeurs. Le lecteur ne se charge que sur cette page, quand un extrait joue : YouTube reçoit alors ton adresse IP, comme tout site qui montre une vidéo ; les vignettes des vidéos viennent aussi de YouTube. Les openings et les affiches restent à leurs auteurs et à leurs éditeurs ; ils sont montrés ici par des fans, sans aucun lien officiel. Cette page ne garde rien sur toi : le vote se passe sur le Discord.</li>
+      <li>La Bourse des persos (la page <a href="/bourse">/bourse</a>) montre les persos du duel du jour et leurs images venues d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, chargées depuis ses serveurs, comme pour le duel du jour. On y joue avec des berrys de jeu : aucun vrai argent, rien à acheter. Connecté avec Discord (et membre du serveur), ton portefeuille est gardé par le bot du Discord : ton identifiant Discord, ton pseudo, ton argent de jeu, tes actions, ta fortune du 1er du mois, tes dividendes et ta dernière relance (c'est le même portefeuille que la commande /bourse du Discord). Ton pseudo Discord apparaît dans le classement du mois, sur cette page et sur le Discord, dès que tu as joué ; le podium du mois est annoncé dans le salon de la Bourse. Le site, lui, ne garde rien : il passe tes ordres au bot. Pour être effacé du jeu, demande-le à un admin du serveur.</li>
+      <li>L'atelier des clips (la page <a href="/clips">/clips</a>) est réservé aux clippeurs que Liliano certifie. Le bot garde ton identifiant Discord, ton pseudo et la date de ta certification, et tes clips (le morceau de live, ses sous-titres, son titre) pendant 3 jours. Pour trouver les meilleurs moments d'un live, il mesure le volume du son et compte les messages du chat Twitch par minute, sans les lire ni garder aucun pseudo (14 jours). Les sous-titres d'un clip sont écrits par le serveur du bot lui-même. Si l'IA est branchée, le serveur du bot transcrit aussi les meilleurs moments du live et l'IA en reçoit le texte, avec quelques petites images de ces moments du live (jamais le son), pour les noter et choisir où couper chaque clip ; elle reçoit aussi le texte d'un clip pour proposer un titre, une image du live quand Liliano lui demande de trouver la cam, et le texte d'un clip avec les noms des sons de la bibliothèque pour choisir la musique et les bruitages. Le son du live n'est gardé que le temps de l'analyse. Quand Liliano est en live avec un autre streamer, le bot note le nom de sa chaîne et l'heure du début et de la fin (60 jours) ; si cette chaîne est dans l'atelier, avec l'accord du streamer, et si Liliano le demande, le bot prend aussi ce passage de son live pour montrer les deux écrans dans un clip. Pour être retiré, demande-le à Liliano.</li>
+      <li>Le coin manga (la page <a href="/manga">/manga</a>) montre les épisodes de la semaine, les séries et les anniversaires de persos avec les données et les images d'<a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, chargées depuis ses serveurs comme pour le duel du jour. Les chapitres sont ceux de <a href="https://mangaplus.shueisha.co.jp" target="_blank" rel="noopener">MANGA Plus</a> (Shueisha), repérés avec <a href="https://mangadex.org" target="_blank" rel="noopener">MangaDex</a> : le site n'en montre que le numéro, et un lien vers MANGA Plus, où ils se lisent. Les vidéos sont celles des chaînes YouTube officielles de Crunchyroll et d'ADN : seule leur vignette s'affiche (chargée depuis YouTube, qui reçoit ton adresse IP) ; le lecteur de YouTube ne se charge que si tu cliques sur une vidéo. Les œuvres, leurs images et leurs vidéos restent à leurs auteurs et à leurs éditeurs ; elles sont montrées ici par des fans, sans aucun lien officiel. Cette page ne garde rien sur toi.</li>
+      <li>Osiris RP est un autre projet de LilianoBarhaw, avec son propre site : <a href="https://osiriswl.vercel.app" target="_blank" rel="noopener">osiriswl.vercel.app</a>.</li>
+      <li>Les pirates en 3D (« Ton pirate » et L'Île sans retour) utilisent three.js. Leur corps part d'une base libre de <a href="http://www.makehumancommunity.org" target="_blank" rel="noopener">MakeHuman</a> (domaine public, CC0) ; leurs proportions, leurs tenues, leurs cheveux, leurs chapeaux et leurs armes sont faits pour ce site.</li>
+      <li>Le goûter de Chopper en 3D utilise three.js (licence MIT, © les auteurs de three.js), rangé sur ce site : il ne se charge qu'à l'approche de la partie Chopper, et seulement si ton appareil a une carte graphique.</li>
     </ul>
+  </div>
   </div>
 </main>
 
-<footer class="pied">
-  <a class="logo" href="/"><img src="/img/chopper-visage.jpg" alt="" width="36" height="36" loading="lazy"><span>BARHAW</span></a>
-  <p class="pied-liens"><a href="/">← Retour au site</a></p>
-</footer>
+<footer class="pied"><a href="/mentions">Mentions légales</a></footer>
 </body>
 </html>

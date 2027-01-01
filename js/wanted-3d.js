@@ -51,11 +51,11 @@ const TAMPONS = { survivant: { mot: "SURVIVANT", couleur: "#1d8a4a", clair: "#58
 const DORE = ["#fff3b0", "#eec04a", "#b98519", "#f6d76e", "#a97212", "#ecc650", "#8f5e0c"];
 const CUIVRE = ["#ffd9b8", "#e39a66", "#9a5628", "#eeaa78", "#7d4322", "#d98f5c"];
 export const RANGS = [
-  { nom: "mousse", min: 0, papier: ["#fbf1d8", "#f4e4be", "#dfc491"], encre: "#4a3018", encreFonce: "#2a1a0e", taches: 2, brule: 0.45 },
-  { nom: "pirate", min: 250_000, papier: ["#f6e3b4", "#ecd29a", "#c99a58"], encre: "#3b2410", encreFonce: "#1e120a", taches: 6, brule: 1 },
-  { nom: "redoute", min: 1_000_000, papier: ["#f3dca6", "#e5c588", "#b47d3c"], encre: "#3a2010", encreFonce: "#1e120a", taches: 10, brule: 1.6, metal: "coins", feuille: CUIVRE, eclat: 0xffb488 },
-  { nom: "supernova", min: 10_000_000, papier: ["#fbefcc", "#f3dea8", "#d2a660"], encre: "#3b2410", encreFonce: "#1e120a", taches: 4, brule: 1, metal: "cadre", feuille: DORE, eclat: 0xffd978, sceau: 0xc9a02c },
-  { nom: "corsaire", min: 100_000_000, papier: ["#3a3531", "#24201d", "#0e0c0b"], encre: "#e6bd52", encreFonce: "#f3d573", taches: 5, brule: 0.8, sombre: true, metal: "tout", feuille: DORE, eclat: 0xffd978, sceau: 0xb02a2a, poudre: "or" },
+  { nom: "mousse", min: 0, papier: ["#ffe6f0", "#f9c4d9", "#dd84ad"], encre: "#4a0f38", encreFonce: "#25061d", taches: 2, brule: 0.45 },
+  { nom: "pirate", min: 250_000, papier: ["#ffd6e6", "#f4a9c8", "#c76095"], encre: "#420c33", encreFonce: "#20051a", taches: 6, brule: 1 },
+  { nom: "redoute", min: 1_000_000, papier: ["#ffc9de", "#ee95ba", "#aa437d"], encre: "#3d0a30", encreFonce: "#1e0519", taches: 10, brule: 1.6, metal: "coins", feuille: CUIVRE, eclat: 0xffb488 },
+  { nom: "supernova", min: 10_000_000, papier: ["#ffdfec", "#f8b3d0", "#d3709f"], encre: "#420c33", encreFonce: "#20051a", taches: 4, brule: 1, metal: "cadre", feuille: DORE, eclat: 0xffd978, sceau: 0xc9a02c },
+  { nom: "corsaire", min: 100_000_000, papier: ["#33204f", "#1d1033", "#0a0414"], encre: "#e6bd52", encreFonce: "#f3d573", taches: 5, brule: 0.8, sombre: true, metal: "tout", feuille: DORE, eclat: 0xffd978, sceau: 0xb02a2a, poudre: "or" },
   { nom: "empereur", min: 1_000_000_000, papier: ["#56131a", "#30090e", "#110304"], encre: "#efc75c", encreFonce: "#ffe08a", taches: 4, brule: 0.8, sombre: true, metal: "tout", feuille: DORE, eclat: 0xffe08a, sceau: 0xd9b23c, poudre: "braises", couronne: true },
 ];
 export const rangDe = (prime, inconnu = false) => (inconnu ? RANGS[1] : RANGS.filter((r) => (Number(prime) || 0) >= r.min).at(-1));
@@ -74,15 +74,15 @@ let policesPretes = null;
 function polices() {
   policesPretes ||= Promise.race([
     Promise.all([
-      document.fonts?.load?.('400 80px "Dela Gothic One"', "WANTED 0123456789"),
-      document.fonts?.load?.('800 40px "M PLUS Rounded 1c"', "DEAD OR ALIVE ฿"),
+      document.fonts?.load?.('400 80px "Archivo Gros"', "WANTED 0123456789"),
+      document.fonts?.load?.('800 40px "Archivo"', "DEAD OR ALIVE ฿"),
     ]).catch(() => {}),
     new Promise((ok) => setTimeout(ok, 2500)),
   ]);
   return policesPretes;
 }
-const TITRE = (t) => `400 ${t}px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif`;
-const FORT = (t) => `800 ${t}px "M PLUS Rounded 1c", system-ui, sans-serif`;
+const TITRE = (t) => `400 ${t}px "Archivo Gros", "Dela Gothic One", "Archivo", "M PLUS Rounded 1c", sans-serif`;
+const FORT = (t) => `800 ${t}px "Archivo", "M PLUS Rounded 1c", system-ui, sans-serif`;
 
 function toile(l, h) {
   const c = document.createElement("canvas");

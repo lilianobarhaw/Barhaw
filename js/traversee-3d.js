@@ -279,7 +279,7 @@ export function creerTraversee3D(canvas, { navire = {}, modeles = "/modeles/gran
   const alerte = toile(128, 128, (x, l) => {
     x.fillStyle = "#ff2d55"; x.strokeStyle = "#12050d"; x.lineWidth = 9;
     x.beginPath(); x.arc(l / 2, l / 2, l / 2 - 8, 0, Math.PI * 2); x.fill(); x.stroke();
-    x.fillStyle = "#fff"; x.font = "900 86px 'Dela Gothic One', Arial Black, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("!", l / 2, l / 2 + 6);
+    x.fillStyle = "#fff"; x.font = "900 86px 'Archivo Gros', 'Dela Gothic One', Arial Black, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("!", l / 2, l / 2 + 6);
   });
   function fabriquer(modele) {
     const g = new THREE.Group();

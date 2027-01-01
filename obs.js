@@ -744,7 +744,7 @@
       el("div", "al-texte",
         el("div", "al-sur", `La mer en direct${nom ? ` · ${nom}` : ""}`),
         titre("MONTEZ À BORD !"),
-        el("div", "al-nom", `${location.host}/#mer`),
+        el("div", "al-nom", `${location.host}/grandline`),
         el("div", "al-info", "Course dans une minute · connectez-vous avec Discord"))),
   });
   const alMerGagnant = (j, temps, parcours) => ({
@@ -837,7 +837,7 @@
       return b.prochaine - a.prochaine || dist(a) - dist(b);
     }).map((b) => b.id) : [];
     m.classement = ordre.slice(0, 3);
-    const texte = { embarquement: `⛵ Montez à bord : ${location.host}/#mer`, depart: "🚩 3, 2, 1…", course: `🏁 Course ${m.numero} · ${m.p?.nom || ""}`, resultats: "🏆 Les résultats", libre: vue.coffre ? "🪙 Le coffre est sur la mer !" : "⛵ Entre deux courses" }[m.phase] || "";
+    const texte = { embarquement: `⛵ Montez à bord : ${location.host}/grandline`, depart: "🚩 3, 2, 1…", course: `🏁 Course ${m.numero} · ${m.p?.nom || ""}`, resultats: "🏆 Les résultats", libre: vue.coffre ? "🪙 Le coffre est sur la mer !" : "⛵ Entre deux courses" }[m.phase] || "";
     if (m.etat.textContent !== texte) m.etat.textContent = texte;
     const lignes = ordre.slice(0, 5).map((n, k) => `${k + 1}|${nomMer(m.joueurs.get(n))}`);
     const cle = lignes.join(",");

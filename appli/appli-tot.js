@@ -18,6 +18,6 @@
     var v = document.querySelector('meta[name="viewport"]');
     if (v && v.content.indexOf("viewport-fit") < 0) v.content += ", viewport-fit=cover";
     var t = document.querySelector('meta[name="theme-color"]');
-    if (t) t.content = "#12070f";
+    if (t) t.content = "#000000";
   } catch (e) {}
 })();

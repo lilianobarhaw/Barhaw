@@ -110,7 +110,7 @@ const MOTS = {
 };
 // un message qui n'est QU'UN rang (avec sa division si on veut : « plat 4 », « gold IV », « d2 » non) → son numéro, sinon -1
 export function lireRang(message) {
-  const t = normaliser(String(message || "").slice(0, 40)).replace(/\s+(i{1,3}|iv|[1-4])$/, "").replace(/(?<=[a-z])[1-4]$/, "");
+  const t = normaliser(String(message || "").slice(0, 40)).replace(/\s+(i{1,3}|iv|[1-4])$/, "").replace(/([a-z])[1-4]$/, "$1");
   if (!t) return -1;
   const v = MOTS[t.replace(/ /g, "")];
   return Number.isInteger(v) ? v : -1;

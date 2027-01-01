@@ -1,70 +1,62 @@
 <!doctype html>
-<html lang="fr" class="sans-js">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>L'atelier des clips · Barhaw</title>
-<meta name="description" content="L'atelier des clips de Barhaw : les meilleurs moments des lives trouvés tout seuls, et des clips verticaux prêts pour TikTok, gratuits, pour les clippeurs certifiés par Liliano.">
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#ff4f9a">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>L’atelier des clips, sur Barhaw</title>
+<meta name="description" content="Tu choisis un live, le bot trouve les meilleurs moments, tu règles le début et la fin, et il fabrique le clip vertical prêt pour TikTok, Reels et Shorts.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="L’atelier des clips">
+<meta property="og:description" content="Tu choisis un live, le bot trouve les meilleurs moments, tu règles le début et la fin, et il fabrique le clip vertical prêt pour TikTok, Reels et Shorts.">
+<meta property="og:image" content="https://barhaw.vercel.app/img/og/live.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
-<!-- l'appli Barhaw (PWA) : sa fiche, son icône et ses écrans de démarrage sur iPhone (voir le README, partie « L'appli ») -->
-<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Barhaw">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
-<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1320x2868.png">
-<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1290x2796.png">
-<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1260x2736.png">
-<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1206x2622.png">
-<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1179x2556.png">
-<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1284x2778.png">
-<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1170x2532.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1125x2436.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2688.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-828x1792.png">
-<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/appli/demarrage-1242x2208.png">
-<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/appli/demarrage-750x1334.png">
-<script src="/appli/appli-tot.js"></script>
-<link rel="stylesheet" href="/polices/polices.css">
-<link rel="stylesheet" href="/site.css">
-<link rel="stylesheet" href="/appli/appli.css">
-<script src="/site.js" defer></script>
-<script src="/appli/appli.js" defer></script>
-<script src="/clips.js" defer></script>
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/polices/v1/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/da.css">
+<link rel="stylesheet" href="/pont.css">
 <link rel="stylesheet" href="/clips.css">
+<script src="/js/barre.js" type="module"></script>
+<script src="/clips.js" defer></script>
 </head>
-<body class="mentions">
-<canvas id="ciel" aria-hidden="true"></canvas>
-<div class="grain" aria-hidden="true"></div>
-<header class="entete" id="entete">
-  <a class="logo" href="/" aria-label="Barhaw, retour au site">
-    <img src="/img/chopper-visage.jpg" alt="" width="36" height="36">
-    <span>BARHAW</span>
-  </a>
-  <div class="entete-droite">
-    <a class="btn btn-contour btn-petit" href="/">← Le site</a>
-  </div>
+<body>
+<a class="saut" href="#contenu">Aller au contenu</a>
+<!-- barre -->
+<header class="barre">
+  <a class="marque" href="/">Barhaw</a>
+  <nav class="lieux" id="lieux" aria-label="Le site">
+    <a href="/discord"><img src="/img/cases/discord-p.webp" alt="" width="640" height="200" loading="lazy">Discord</a>
+    <a href="/faille"><img src="/img/cases/faille-p.webp" alt="" width="640" height="200" loading="lazy">La Faille</a>
+    <a href="/spike"><img src="/img/cases/spike-p.webp" alt="" width="640" height="200" loading="lazy">Le Spike</a>
+    <a href="/ile"><img src="/img/cases/ile-p.webp" alt="" width="640" height="200" loading="lazy">L’Île</a>
+    <a href="/grandline"><img src="/img/cases/grandline-p.webp" alt="" width="640" height="200" loading="lazy">GRAND LINE</a>
+    <a href="/manga"><img src="/img/cases/manga-p.webp" alt="" width="640" height="200" loading="lazy">Manga</a>
+    <a href="/live" aria-current="true"><img src="/img/cases/live-p.webp" alt="" width="640" height="200" loading="lazy">Live</a>
+  </nav>
+  <a class="compte" id="moi" href="/api/auth/login?retour=clips">Se connecter</a>
+  <button class="menu-bouton" id="menu-bouton" type="button" aria-controls="lieux" aria-expanded="false">Menu</button>
 </header>
+<!-- /barre -->
 
 <main id="contenu">
-  <!-- /clips?editer=<id> : la page d'édition d'un clip (le reste de la page est caché) -->
+  <header class="tete basse">
+    <div class="tete-vue"><img src="/img/cases/clips.webp" alt="" width="1760" height="990" fetchpriority="high"></div>
+    <h1>L’atelier des clips</h1>
+    <p class="phrase">Tu choisis un live, le bot trouve les meilleurs moments tout seul, tu règles le début et la fin, et il fabrique le clip vertical prêt pour TikTok, Reels et Shorts. Gratuit, réservé aux clippeurs que Liliano certifie.</p>
+  </header>
+
+  <div class="contenu">
+<!-- /clips?editer=<id> : la page d'édition d'un clip (le reste de la page est caché) -->
   <section class="at-edition-page" id="at-edition" aria-labelledby="at-edition-titre" hidden>
     <p class="surtitre">Éditer le clip</p>
     <h1 class="at-edition-h1" id="at-edition-titre">Chargement…</h1>
     <p class="at-chapo" id="at-edition-sous"></p>
     <div id="at-edition-contenu"><p class="note">Chargement…</p></div>
   </section>
-
-  <div class="entete-section">
-    <p class="surtitre revele">Pour les clippeurs certifiés</p>
-    <h1 class="titre-section revele">L'atelier des <span class="degrade">clips.</span></h1>
-    <p class="sous revele">Tu choisis un live, le bot trouve les meilleurs moments tout seul, tu règles le début et la fin, et il fabrique le clip vertical prêt pour TikTok, Reels et Shorts : la cam en haut, le jeu en bas, les sous-titres mot par mot. Gratuit, réservé aux clippeurs que Liliano certifie.</p>
-  </div>
-
-  <!-- l'état du compte : se connecter, pas certifié, ou ses clips du jour -->
+<!-- l'état du compte : se connecter, pas certifié, ou ses clips du jour -->
   <div class="carte at-compte revele" id="at-compte" aria-live="polite"><p class="note">Chargement…</p></div>
 
   <div id="at-atelier" hidden>
@@ -98,7 +90,7 @@
     <!-- (bot 1.66.0) Liliano : les clips qu'il a partagés, et avec qui -->
     <section class="at-partie" id="at-p-mes-partages" aria-labelledby="at-t-mes-partages" hidden>
       <h2 id="at-t-mes-partages">Clips partagés</h2>
-      <p class="at-chapo">Les clips que tu as partagés, et avec qui. Ils restent 3 jours après le partage. Décoche tout le monde pour les remettre dans « Tes clips ».</p>
+      <p class="at-chapo">Les clips que tu as partagés, et avec qui. Ils restent 3 jours après le partage. Décoche tout le monde pour les remettre dans « Tes clips ».</p>
       <div class="at-mes" id="at-mes-partages" aria-live="polite"></div>
     </section>
   </div>
@@ -118,9 +110,9 @@
       <div class="carte revele">
         <h3>Les moments forts</h3>
         <ul>
-          <li>🔊 <strong>Le son</strong> : le bot repère les cris et les rires au volume du live. Le son n'est gardé que le temps de l'analyse.</li>
-          <li>🧠 <strong>L'IA</strong> : le bot écrit ce qui se dit dans les meilleurs moments, et l'IA lit ce texte pour les noter.</li>
-          <li>💬 <strong>Le chat</strong> : il compte les messages par minute pendant le live, sans jamais les lire.</li>
+          <li>🔊 <strong>Le son</strong> : le bot repère les cris et les rires au volume du live. Le son n'est gardé que le temps de l'analyse.</li>
+          <li>🧠 <strong>L'IA</strong> : le bot écrit ce qui se dit dans les meilleurs moments, et l'IA lit ce texte pour les noter.</li>
+          <li>💬 <strong>Le chat</strong> : il compte les messages par minute pendant le live, sans jamais les lire.</li>
           <li>✂️ <strong>Les clips des viewers</strong> sur Twitch.</li>
           <li>Chaque live est analysé une seule fois, pour tous les clippeurs.</li>
         </ul>
@@ -130,18 +122,15 @@
         <ul>
           <li>Seulement les lives de Liliano et des potes qui ont dit oui.</li>
           <li>Un clip dure de 5 secondes à 3 minutes, avec une limite de clips par jour.</li>
-          <li>Les clips restent 3 jours : télécharge-les vite.</li>
-          <li>Garde toujours la mention « twitch: … » de la chaîne clippée.</li>
+          <li>Les clips restent 3 jours : télécharge-les vite.</li>
+          <li>Garde toujours la mention « twitch: … » de la chaîne clippée.</li>
         </ul>
       </div>
     </div>
   </section>
+  </div>
 </main>
 
-<footer class="pied">
-  <a class="logo" href="/"><img src="/img/chopper-visage.jpg" alt="" width="36" height="36" loading="lazy"><span>BARHAW</span></a>
-  <p class="pied-liens"><a href="/">← Retour au site</a><a href="/mentions">Mentions</a></p>
-  <p class="pied-petit">Les clips sont fabriqués par le bot Barhaw, sur son propre serveur, à partir des lives Twitch publics des chaînes qui ont accepté. Twitch est une marque de Twitch Interactive, Inc., sans lien avec ce projet.</p>
-</footer>
+<footer class="pied"><a href="/mentions">Mentions légales</a></footer>
 </body>
 </html>

@@ -2124,7 +2124,7 @@ function eclairer(scene) {
 }
 // la mer de la créature sauvage : des bandes de couleur, des reflets en traits, et l'horizon qui se fond dans le ciel
 function creerEau() {
-  const u = { uTemps: { value: 0 }, uC1: { value: new THREE.Color("#c9fbff") }, uC2: { value: new THREE.Color("#3cc6ea") }, uC3: { value: new THREE.Color("#1d86d2") }, uC4: { value: new THREE.Color("#1a5fb0") } };
+  const u = { uTemps: { value: 0 }, uC1: { value: new THREE.Color("#d8c4ff") }, uC2: { value: new THREE.Color("#7a3dff") }, uC3: { value: new THREE.Color("#4519b0") }, uC4: { value: new THREE.Color("#1f0a4d") } };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false,
     vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",

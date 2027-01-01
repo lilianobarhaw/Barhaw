@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Le live de Liliano, sur Barhaw</title>
+<meta name="description" content="La chaîne Twitch de LilianoBarhaw, la rediff 24 h/24, ses vidéos YouTube et les fidèles du stream.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Le live de Liliano">
+<meta property="og:description" content="La chaîne Twitch de LilianoBarhaw, la rediff 24 h/24, ses vidéos YouTube et les fidèles du stream.">
+<meta property="og:image" content="https://barhaw.vercel.app/img/og/live.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/polices/v1/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/da.css">
+<link rel="stylesheet" href="/defi.css">
+<link rel="stylesheet" href="/lieux.css">
+<script src="/js/live.js" type="module"></script>
+</head>
+<body>
+<a class="saut" href="#contenu">Aller au contenu</a>
+<!-- barre -->
+<header class="barre">
+  <a class="marque" href="/">Barhaw</a>
+  <nav class="lieux" id="lieux" aria-label="Le site">
+    <a href="/discord"><img src="/img/cases/discord-p.webp" alt="" width="640" height="200" loading="lazy">Discord</a>
+    <a href="/faille"><img src="/img/cases/faille-p.webp" alt="" width="640" height="200" loading="lazy">La Faille</a>
+    <a href="/spike"><img src="/img/cases/spike-p.webp" alt="" width="640" height="200" loading="lazy">Le Spike</a>
+    <a href="/ile"><img src="/img/cases/ile-p.webp" alt="" width="640" height="200" loading="lazy">L’Île</a>
+    <a href="/grandline"><img src="/img/cases/grandline-p.webp" alt="" width="640" height="200" loading="lazy">GRAND LINE</a>
+    <a href="/manga"><img src="/img/cases/manga-p.webp" alt="" width="640" height="200" loading="lazy">Manga</a>
+    <a href="/live" aria-current="page"><img src="/img/cases/live-p.webp" alt="" width="640" height="200" loading="lazy">Live</a>
+  </nav>
+  <a class="compte" id="moi" href="/api/auth/login?retour=live">Se connecter</a>
+  <button class="menu-bouton" id="menu-bouton" type="button" aria-controls="lieux" aria-expanded="false">Menu</button>
+</header>
+<!-- /barre -->
+
+<main id="contenu">
+  <header class="tete">
+    <div class="tete-vue"><img src="/img/cases/live.webp" alt="" width="1920" height="1080" fetchpriority="high"></div>
+    <h1>Le live</h1>
+    <p class="phrase">La chaîne Twitch de Liliano. Quand le live est éteint, la rediff tourne, et les vidéos sont juste en dessous.</p>
+    <p class="faire"><a class="bouton" id="ouvrir" href="https://www.twitch.tv/lilianobarhaw" target="_blank" rel="noopener">Suivre sur Twitch</a> <span class="vif" id="vif"></span></p>
+    <!-- onglets:live --><nav class="sous-pages" aria-label="Le live"><a href="/live" aria-current="page">La chaîne</a><a href="/programme">Le programme</a><a href="/barhaw-show">Barhaw Show</a><a href="/bahriot">Semaine Bahriot</a><a href="/jeu-live">Jeux pour streameurs</a></nav><!-- /onglets -->
+  </header>
+
+  <section class="bloc chaine">
+    <div class="ecran" id="ecran"></div>
+    <div class="chaine-infos" id="infos"></div>
+  </section>
+
+  <section class="bloc" id="videos">
+    <div class="bloc-titre"><h2>Les vidéos</h2><a class="bouton petit doux" id="abonner" href="https://www.youtube.com/channel/UCJuIlseoBE7j4lCKkBoeFMg?sub_confirmation=1" target="_blank" rel="noopener">S’abonner sur YouTube</a></div>
+    <div id="videos-liste"></div>
+  </section>
+
+  <section class="bloc" id="fideles" hidden>
+    <div class="bloc-titre"><h2>Les fidèles du stream</h2><div class="choix" id="fideles-choix"></div></div>
+    <p class="fideles-texte" id="fideles-texte"></p>
+    <div class="deux"><div id="fideles-rang"></div><div class="moi" id="fideles-toi" aria-live="polite"></div></div>
+  </section>
+
+  <a class="suite" href="/programme"><img src="/img/cases/programme.webp" alt="" width="1760" height="990" loading="lazy"><span><strong>Le programme</strong><span>Les lives et les events qui arrivent.</span></span></a>
+</main>
+
+<footer class="pied"><p>Seuls ceux qui ont relié leur Twitch apparaissent dans les fidèles, avec leur pseudo Discord. Twitch ne compte que les viewers connectés à leur compte, chat ouvert.</p><a href="/mentions">Mentions légales</a></footer>
+</body>
+</html>

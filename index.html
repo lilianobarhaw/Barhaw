@@ -4,117 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="/js/aiguillage.js"></script>
-<title>Barhaw</title>
-<meta name="description" content="La commu de LilianoBarhaw : les lives, les events, GRAND LINE, les jeux et le Discord. Ici, une visite dure une nuit sur l’île.">
+<title>Barhaw, la commu de Liliano</title>
+<meta name="description" content="Le Discord de LilianoBarhaw, streameur sur Twitch : tes games notées sur LoL et VALORANT, un battle royale pirate à jouer dans le navigateur, GRAND LINE et le coin manga.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Barhaw, la commu de LilianoBarhaw">
-<meta property="og:description" content="Une visite dure une nuit sur l’île : le phare, le feu de camp, le récif, la tempête, et le combat à l’aube.">
-<meta property="og:image" content="/img/og-nuit.jpg">
+<meta property="og:title" content="Barhaw, la commu de Liliano">
+<meta property="og:description" content="On joue ensemble, on se note, on se vanne. Viens sur le Discord.">
+<meta property="og:image" content="https://barhaw.vercel.app/img/og/barhaw.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Le galion de Barhaw au coucher du soleil, devant l’île et les lettres BARHAW allumées">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0b1016">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <meta name="apple-mobile-web-app-title" content="Barhaw">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/img/appli/demarrage-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" href="/img/appli/demarrage-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3)" href="/img/appli/demarrage-1320x2868.png">
 <link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" as="image" href="/img/nuit/large.webp?r3" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
-<link rel="preload" as="image" href="/img/nuit/large-haut.webp?r3" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
-<link rel="stylesheet" href="/nuit.css">
+<link rel="preload" href="/polices/v1/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/img/cases/discord.webp" as="image" imagesrcset="/img/cases/discord-m.webp 1280w, /img/cases/discord.webp 1920w" imagesizes="(max-width: 899px) 420px, 60vw" fetchpriority="high">
+<link rel="stylesheet" href="/da.css">
+<link rel="stylesheet" href="/accueil.css">
+<script src="/js/planche.js" type="module"></script>
 </head>
-<body>
-<a class="saut" href="#phare">Aller au contenu</a>
-<canvas id="scene" aria-hidden="true"></canvas>
-<div id="vues" aria-hidden="true"></div>
-<div id="voile" aria-hidden="true"></div>
-<div id="noir" aria-hidden="true"></div>
+<body class="accueil">
+<a class="saut" href="#planche">Aller au contenu</a>
 
-<header id="haut">
-  <a class="nom" href="#large">Barhaw</a>
-  <nav id="ciel" aria-label="La nuit">
-    <svg viewBox="0 0 640 96" aria-hidden="true"><path id="arc" d="M 14 84 Q 320 -26 626 84"/><path id="arcfait" pathLength="1" d="M 14 84 Q 320 -26 626 84"/></svg>
-    <ol id="astres"></ol>
-    <span id="astre" aria-hidden="true"></span>
-    <output id="heure" aria-hidden="true">19 h 12</output>
-  </nav>
-  <div class="outils">
-    <button id="carte" aria-expanded="false">La carte</button>
-    <a href="/ile">Le jeu</a>
-    <button id="son" aria-pressed="false" hidden>Son</button>
-    <a id="moi" href="/api/auth/login?retour=accueil">Connexion<i> Discord</i></a>
-  </div>
+<header class="barre">
+  <a class="compte" id="moi" href="/api/auth/login?retour=accueil">Se connecter</a>
 </header>
 
-<main>
-  <section class="lieu" id="large" data-p="0">
-    <div class="texte">
-      <h1 class="cache">Barhaw</h1>
-      <p class="intro">La commu de LilianoBarhaw. Ici, une visite dure une nuit : le soleil se couche, descends à terre.</p>
-      <p class="suite"><a class="grand" href="#phare">Descendre à terre</a><a id="discord2" href="/site#discord">Rejoindre le Discord</a></p>
+<main id="planche">
+  <section class="case c-discord" aria-labelledby="barhaw">
+    <div class="vue"><img src="/img/cases/discord.webp" srcset="/img/cases/discord-m.webp 1280w, /img/cases/discord.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" fetchpriority="high"></div>
+    <div class="mots">
+      <p class="annonce" id="annonce" hidden></p>
+      <h1 id="barhaw">Barhaw</h1>
+      <p class="pitch">La commu de Liliano, streameur sur Twitch. On joue ensemble, on se note, on se vanne.</p>
+      <p class="actions"><a class="bouton" id="rejoindre" href="/discord">Rejoindre le Discord</a> <span class="vif" id="vif-discord"></span></p>
     </div>
   </section>
 
-  <section class="lieu" id="phare" data-p="1">
-    <div class="texte">
-      <h2>Le phare<br>s’allume</h2>
-      <p>Il veille sur la mer toute la nuit. Quand sa lumière passe au rose, c’est que Liliano est en live.</p>
-      <p class="etat" id="etatlive" hidden></p>
-      <p class="suite"><a class="grand" id="voirlive" href="https://www.twitch.tv/lilianobarhaw">Voir la chaîne</a><a href="/site#evenements">Le programme</a></p>
-    </div>
-  </section>
+  <a class="case c-faille" href="/faille">
+    <div class="vue"><img src="/img/cases/faille.webp" srcset="/img/cases/faille-m.webp 1280w, /img/cases/faille.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080"></div>
+    <div class="mots"><h2>La Faille des potes</h2><p>Tes games de LoL, notées de S+ à D.</p><span class="vif" id="vif-faille"></span></div>
+  </a>
 
-  <section class="lieu" id="feu" data-p="2">
-    <div class="texte">
-      <h2>Viens<br>t’asseoir</h2>
-      <p>Autour du feu, les pirates de la commu. Et dans le ciel, une lanterne pour chaque membre du Discord.</p>
-      <p class="etat" id="etatmonde" hidden></p>
-      <p class="suite"><a class="grand" id="discord" href="/site#discord">Rejoindre le Discord</a><a href="/site#pirate">Créer ton pirate</a></p>
-    </div>
-  </section>
+  <a class="case c-spike" href="/spike">
+    <div class="vue"><img src="/img/cases/spike.webp" srcset="/img/cases/spike-m.webp 1280w, /img/cases/spike.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080"></div>
+    <div class="mots"><h2>Le Spike des potes</h2><p>Tes games de VALORANT, notées de S+ à D.</p><span class="vif" id="vif-spike"></span></div>
+  </a>
 
-  <section class="lieu" id="fond" data-p="3">
-    <div class="texte">
-      <h2>Sous la<br>surface</h2>
-      <p>Des créatures à attraper au filet, et des fruits du démon qui n’existent qu’en un seul exemplaire. La nuit, tout ça brille.</p>
-      <p class="suite"><a class="grand" href="/site#creatures">Ouvrir ton bestiaire</a><a href="/site#fruits">Chercher un fruit</a></p>
-    </div>
-  </section>
+  <a class="case c-ile" href="/ile">
+    <div class="vue"><img src="/img/cases/ile.webp" srcset="/img/cases/ile-m.webp 1280w, /img/cases/ile.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" loading="lazy"></div>
+    <div class="mots"><h2>L’Île sans retour</h2><p>Notre battle royale pirate, à jouer ici, sans rien installer.</p></div>
+  </a>
 
-  <section class="lieu" id="tempete" data-p="4">
-    <div class="texte">
-      <h2>Quelque chose<br>remonte</h2>
-      <p>GRAND LINE, trois heures du matin. Pendant le live, le boss attrape le navire de la commu, et chaque message du chat le frappe.</p>
-      <p class="suite"><a class="grand" href="/site#grandline">Monter à bord</a><a href="/site#boss-live">Comment le frapper</a></p>
-    </div>
-  </section>
+  <a class="case c-grandline" href="/grandline">
+    <div class="vue"><img src="/img/cases/grandline.webp" srcset="/img/cases/grandline-m.webp 1280w, /img/cases/grandline.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" loading="lazy"></div>
+    <div class="mots"><h2>GRAND LINE</h2><p>L’aventure de la commu : chaque message fait avancer le navire.</p><span class="vif" id="vif-grandline"></span></div>
+  </a>
 
-  <section class="lieu" id="aube" data-p="5">
-    <div class="texte">
-      <h2>À terre&nbsp;!</h2>
-      <p>Douze pirates en barque, une île habitée, des pouvoirs plein les mains, un volcan, et la mer qui monte. À la fin, il n’en reste qu’un.</p>
-      <p class="suite"><a class="grand" href="/ile">Jouer à L’Île sans retour</a><a href="/site#jeux">Les autres jeux</a></p>
-    </div>
-  </section>
+  <a class="case c-manga" href="/manga">
+    <div class="vue"><img src="/img/cases/manga.webp" srcset="/img/cases/manga-m.webp 1280w, /img/cases/manga.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" loading="lazy"></div>
+    <div class="mots"><h2>Le coin manga</h2><p>Les sorties, le duel du jour, un perso à deviner.</p><span class="vif" id="vif-manga"></span></div>
+  </a>
 
-  <section class="lieu" id="jour" data-p="6">
-    <div class="texte">
-      <h2>Le jour<br>se lève</h2>
-      <p>Toute l’île est là. Choisis où tu vas, ou reviens ce soir.</p>
-      <ul id="lieux">
-        <li data-place="112,40,15"><strong>Le phare</strong><a href="/site#chaine">Ma chaîne</a><a href="/site#evenements">Le programme</a><a href="/site#barhaw-show">Barhaw Show</a></li>
-        <li data-place="-6,8,62"><strong>Le port</strong><a href="/site#discord">Discord</a><a href="/site#potes">Les potes</a><a href="/site#youtube">YouTube</a><a href="/clips">Les clips</a></li>
-        <li data-place="-120,6,122"><strong>Le navire</strong><a href="/site#grandline">GRAND LINE</a><a href="/site#guerre">Guerre des commus</a><a href="/site#boss-live">Boss live</a><a href="/site#creatures">Créatures</a><a href="/site#fruits">Fruits du démon</a></li>
-        <li data-place="16,43,-38"><strong>L’arène</strong><a href="/ile">L’Île sans retour</a><a href="/site#jeux">Mini-jeux</a><a href="/jeu-live">Jeu live</a><a href="/site#faille">Faille</a><a href="/valorant">Le Spike des potes</a></li>
-        <li data-place="-70,14,4"><strong>Les ruines</strong><a href="/manga">Manga</a><a href="/site#chopper">Chopper</a></li>
-        <li data-place="58,9,50"><strong>Le camp</strong><a href="/site#pirate">Ton pirate</a><a href="/site#chasse">Chasse aux primes</a><a href="/spotify">Musique</a></li>
-      </ul>
-      <p class="bas"><a href="/site">L’ancien accueil</a><a href="/mentions">Mentions légales</a></p>
-    </div>
-  </section>
+  <a class="case c-live" href="/live">
+    <div class="vue"><img src="/img/cases/live.webp" srcset="/img/cases/live-m.webp 1280w, /img/cases/live.webp 1920w" sizes="(max-width: 899px) 420px, 60vw" alt="" width="1920" height="1080" loading="lazy"></div>
+    <div class="mots"><h2>Le live</h2><p>La chaîne, le programme et les vidéos.</p><span class="vif" id="vif-live"></span></div>
+  </a>
 </main>
 
-<script type="module" src="/js/ile/nuit-page.js"></script>
+<footer class="pied-accueil"><a href="/mentions">Mentions légales</a></footer>
 </body>
 </html>

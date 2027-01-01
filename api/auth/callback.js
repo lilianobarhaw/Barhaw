@@ -1,11 +1,12 @@
-// Retour de Discord : récupère le compte (pseudo et image seulement), ouvre la session, revient sur l'onglet Chopper.
+// Retour de Discord : récupère le compte (pseudo et image seulement), ouvre la session, revient sur la page d'où l'on venait (lib/retours.js).
 // Pour Valorant des potes (cookie barhaw_flux = valorant, voir login.js) : lit en plus les comptes connectés du membre,
 // prend son compte Riot Games VÉRIFIÉ par Discord, l'envoie au bot (signé avec BOT_CLE), rend l'accès à Discord tout
-// de suite (rien n'est gardé), et revient sur /valorant avec le résultat (?liaison=ok, pas-riot, pris…).
+// de suite (rien n'est gardé), et revient sur /spike avec le résultat (?liaison=ok, pas-riot, pris…).
 import { API_DISCORD, env, lireCookies, cookie, creerSession, COOKIE_SESSION } from "../../lib/session.js";
 import { demanderBot } from "../../lib/bot.js";
+import { RETOURS, estRetour } from "../../lib/retours.js";
 
-function retour(suffixe = "site", ancre = "#chopper") {
+function retour(suffixe = "", ancre = "") {
   const h = new Headers({ Location: env("SITE_URL") + "/" + suffixe + ancre, "Cache-Control": "no-store" });
   h.append("Set-Cookie", cookie("barhaw_state", "", 0));
   h.append("Set-Cookie", cookie("barhaw_flux", "", 0));
@@ -18,7 +19,7 @@ function retourValorant(code, { compte = "", vus = null } = {}) {
   const q = new URLSearchParams({ liaison: /^[a-z-]{2,20}$/.test(code) ? code : "erreur" });
   if (compte) q.set("compte", compte.replace(/[\u0000-\u001f]/g, "").slice(0, 40));
   if (vus) q.set("vus", vus.filter((t) => /^[a-z0-9-]{2,24}$/.test(t)).slice(0, 30).join(",") || "aucune");
-  return retour(`valorant?${q}`, "#va-moi");
+  return retour(`spike?${q}`, "#moi-spike");
 }
 
 export async function GET(req) {
@@ -27,7 +28,7 @@ export async function GET(req) {
   const state = u.searchParams.get("state");
   const cookies = lireCookies(req);
   const valorant = cookies.barhaw_flux === "valorant";
-  const rate = () => new Response(null, { status: 302, headers: valorant ? retourValorant(code ? "erreur" : "annule") : retour("site?connexion=erreur") });
+  const rate = () => new Response(null, { status: 302, headers: valorant ? retourValorant(code ? "erreur" : "annule") : retour(`${estRetour(cookies.barhaw_retour) ? RETOURS[cookies.barhaw_retour].split("#")[0] : ""}?connexion=erreur`) });
   if (!code || !state || cookies.barhaw_state !== state) return rate();
 
   const jeton = await fetch(API_DISCORD + "/oauth2/token", {
@@ -54,7 +55,7 @@ export async function GET(req) {
     const r = await lierValorant(String(c.id), acces, String(scope), c.username || "");
     h = retourValorant(r.code, r.code === "pas-riot" ? { compte: c.global_name || c.username || "", vus: r.vus } : {});
   }
-  else h = cookies.barhaw_retour === "valorant" ? retour("valorant", "#va-moi") : cookies.barhaw_retour === "jeu-live" ? retour("jeu-live", "") : cookies.barhaw_retour === "devine" ? retour("devine", "") : cookies.barhaw_retour === "bourse" ? retour("bourse", "") : cookies.barhaw_retour === "clips" ? retour("clips", "") : cookies.barhaw_retour === "accueil" ? retour("", "") : retour();
+  else h = retour(estRetour(cookies.barhaw_retour) ? RETOURS[cookies.barhaw_retour] : "");
   h.append("Set-Cookie", cookie(COOKIE_SESSION, s.valeur, s.maxAge));
   return new Response(null, { status: 302, headers: h });
 }

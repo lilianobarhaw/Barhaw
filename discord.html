@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Le Discord de Barhaw</title>
+<meta name="description" content="Le serveur Discord de la commu de LilianoBarhaw : les lives, les jeux en vocal, GRAND LINE, le duel du jour, tes games notées et les chaînes des potes.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Le Discord de Barhaw">
+<meta property="og:description" content="Le serveur Discord de la commu de LilianoBarhaw : les lives, les jeux en vocal, GRAND LINE, le duel du jour, tes games notées et les chaînes des potes.">
+<meta property="og:image" content="https://barhaw.vercel.app/img/og/discord.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="/img/appli/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="preload" href="/polices/v1/sancreek-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/polices/v1/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/da.css">
+<link rel="stylesheet" href="/defi.css">
+<link rel="stylesheet" href="/lieux.css">
+<script src="/js/discord.js" type="module"></script>
+</head>
+<body>
+<a class="saut" href="#contenu">Aller au contenu</a>
+<!-- barre -->
+<header class="barre">
+  <a class="marque" href="/">Barhaw</a>
+  <nav class="lieux" id="lieux" aria-label="Le site">
+    <a href="/discord" aria-current="page"><img src="/img/cases/discord-p.webp" alt="" width="640" height="200" loading="lazy">Discord</a>
+    <a href="/faille"><img src="/img/cases/faille-p.webp" alt="" width="640" height="200" loading="lazy">La Faille</a>
+    <a href="/spike"><img src="/img/cases/spike-p.webp" alt="" width="640" height="200" loading="lazy">Le Spike</a>
+    <a href="/ile"><img src="/img/cases/ile-p.webp" alt="" width="640" height="200" loading="lazy">L’Île</a>
+    <a href="/grandline"><img src="/img/cases/grandline-p.webp" alt="" width="640" height="200" loading="lazy">GRAND LINE</a>
+    <a href="/manga"><img src="/img/cases/manga-p.webp" alt="" width="640" height="200" loading="lazy">Manga</a>
+    <a href="/live"><img src="/img/cases/live-p.webp" alt="" width="640" height="200" loading="lazy">Live</a>
+  </nav>
+  <a class="compte" id="moi" href="/api/auth/login?retour=discord">Se connecter</a>
+  <button class="menu-bouton" id="menu-bouton" type="button" aria-controls="lieux" aria-expanded="false">Menu</button>
+</header>
+<!-- /barre -->
+
+<main id="contenu">
+  <header class="tete">
+    <div class="tete-vue"><img src="/img/cases/discord.webp" alt="" width="1920" height="1080" fetchpriority="high"></div>
+    <h1>Le Discord</h1>
+    <p class="phrase">C’est là que tout se passe. On lance des vocaux, on joue, on se vanne, et tout ce qu’on y fait compte ici, sur le site.</p>
+    <p class="faire"><a class="bouton" href="https://discord.gg/QbQdNwhv8X" data-rejoindre target="_blank" rel="noopener">Rejoindre le Discord</a> <span class="vif" id="vif"></span></p>
+    <!-- onglets:discord --><nav class="sous-pages" aria-label="Le Discord"><a href="/discord" aria-current="page">Le serveur</a><a href="/chopper">Chopper</a></nav><!-- /onglets -->
+  </header>
+
+  <section class="quatre" aria-label="Ce qu’on fait sur le Discord">
+    <a href="/faille"><img src="/img/cases/faille.webp" alt="" width="1920" height="1080" loading="lazy"><span><strong>On se note</strong><span>Tes games de LoL et de VALORANT reçoivent une note de S+ à D. Le podium tombe le lundi.</span></span></a>
+    <a href="/grandline"><img src="/img/cases/grandline.webp" alt="" width="1920" height="1080" loading="lazy"><span><strong>On navigue</strong><span>Chaque message et chaque minute en vocal font avancer le navire de la commu, d’île en île.</span></span></a>
+    <a href="/duel"><img src="/img/cases/manga.webp" alt="" width="1920" height="1080" loading="lazy"><span><strong>On vote</strong><span>Tous les jours à midi, deux persos d’anime face à face. <span id="duel-etat"></span></span></span></a>
+    <a href="/ile"><img src="/img/cases/ile.webp" alt="" width="1920" height="1080" loading="lazy"><span><strong>On se bat</strong><span>Notre battle royale pirate, à jouer entre potes dans le navigateur.</span></span></a>
+  </section>
+
+  <section class="bloc">
+    <h2>Et aussi, tous les jours</h2>
+    <dl class="aussi">
+      <div><dt>Des jeux en vocal</dt><dd>Blind test, loup-garou, Questions pour un champion : le bot anime, vous jouez.</dd></div>
+      <div><dt>BarhawBot</dt><dd>L’IA du serveur. Il répond à tout, en te chambrant un peu.</dd></div>
+      <div><dt>Ton propre vocal</dt><dd>Un salon vocal à toi en un clic, que tu règles comme tu veux.</dd></div>
+      <div><dt>Les lives en direct</dt><dd>Une annonce dès que Liliano lance un live, et les lives des potes dans leur salon.</dd></div>
+      <div><dt>Le salon manga</dt><dd>Les épisodes de la semaine, les chapitres, les trailers, un perso à deviner à minuit.</dd></div>
+      <div><dt><a href="/chopper">Chopper</a></dt><dd>La mascotte : chaque message le nourrit, chaque vocal lui remonte le moral. <span id="chopper-etat"></span></dd></div>
+    </dl>
+  </section>
+
+  <section class="bloc" id="potes">
+    <div class="bloc-titre"><h2>Les chaînes des potes</h2><p class="a-cote" id="potes-note"></p></div>
+    <ul class="potes-live" id="potes-live" hidden></ul>
+    <ul class="potes-autres" id="potes-autres"></ul>
+  </section>
+
+  <section class="invite" id="invite" hidden>
+    <div><h2 class="case-titre">Déjà sur le Discord ?</h2><p>Connecte-toi ici avec ton compte Discord : ton pseudo entre dans les classements, et tu peux relier LoL et VALORANT. Le site ne reçoit que ton pseudo et ton image de profil.</p></div>
+    <a class="bouton" href="/api/auth/login?retour=discord">Se connecter avec Discord</a>
+  </section>
+
+  <a class="suite" href="/faille"><img src="/img/cases/faille.webp" alt="" width="1920" height="1080" loading="lazy"><span><strong>La Faille des potes</strong><span>Tes games de LoL, notées de S+ à D.</span></span></a>
+</main>
+
+<footer class="pied"><p>Chopper est un personnage de One Piece (© Eiichiro Oda, Shueisha, Toei Animation), utilisé ici par un fan, sans lien officiel.</p><a href="/mentions">Mentions légales</a></footer>
+</body>
+</html>

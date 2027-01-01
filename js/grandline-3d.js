@@ -532,7 +532,7 @@ function navireJouet() {
     x.beginPath(); x.arc(l / 2, h / 2, 58, 0, Math.PI * 2); x.fill();
     x.lineWidth = 8; x.strokeStyle = "#7a1f4d"; x.stroke();
     x.fillStyle = "#fff6fb";
-    x.font = "900 86px 'Dela Gothic One', Arial Black, sans-serif";
+    x.font = "900 86px 'Archivo Gros', 'Dela Gothic One', Arial Black, sans-serif";
     x.textAlign = "center"; x.textBaseline = "middle";
     x.fillText("B", l / 2, h / 2 + 4);
   });
@@ -812,7 +812,7 @@ function toileGLB(nom, theme = THEME_BARHAW) {
   const cle = `${nom}|${theme.cle}`;
   if (toiles[cle]) return toiles[cle];
   const { c1, c2, fonce, embleme } = theme;
-  const lettre = (x, taille, l, y) => { x.font = `900 ${embleme.length > 1 ? Math.round(taille * 0.7) : taille}px 'Dela Gothic One', Arial Black, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; return [l / 2, y]; };
+  const lettre = (x, taille, l, y) => { x.font = `900 ${embleme.length > 1 ? Math.round(taille * 0.7) : taille}px 'Archivo Gros', 'Dela Gothic One', Arial Black, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; return [l / 2, y]; };
   const voileDessin = (avecEmbleme) => (x, l, h) => {
     x.fillStyle = "#fbf1df";
     x.fillRect(0, 0, l, h);
@@ -909,7 +909,7 @@ function texturesTrainee() {
   const piece = toile(64, 64, (x) => {
     x.fillStyle = "#ffcf4a"; x.fillRect(0, 0, 64, 64);
     x.strokeStyle = "#a8741a"; x.lineWidth = 5; x.beginPath(); x.arc(32, 32, 25, 0, Math.PI * 2); x.stroke();
-    x.font = "900 34px 'Dela Gothic One', Arial Black, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+    x.font = "900 34px 'Archivo Gros', 'Dela Gothic One', Arial Black, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
     x.fillStyle = "#a8741a"; x.fillText("V", 32, 35);
   });
   textures = { petale, piece };
@@ -1475,7 +1475,7 @@ function toile5(nom, theme) {
       const cy = h / 2 - 20;
       x.globalAlpha = 0.9; x.fillStyle = c1; x.beginPath(); x.arc(l / 2, cy, 100, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1;
       x.lineWidth = 10; x.strokeStyle = fonce; x.beginPath(); x.arc(l / 2, cy, 100, 0, Math.PI * 2); x.stroke();
-      x.font = `900 ${embleme.length > 1 ? 100 : 144}px 'Dela Gothic One', Arial Black, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+      x.font = `900 ${embleme.length > 1 ? 100 : 144}px 'Archivo Gros', 'Dela Gothic One', Arial Black, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
       x.lineWidth = 9; x.strokeStyle = fonce; x.strokeText(embleme, l / 2, cy + 6); x.fillStyle = "#fff6ec"; x.fillText(embleme, l / 2, cy + 6);
       coutures(x, l, h);
     }],

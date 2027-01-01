@@ -34,7 +34,7 @@ export const TEINTES_TECH = {
   observation: "#bfe4ff", armement: "#ff4638", rokushiki: "#9aa8ff", sabres: "#dfe9f5", jambe: "#ff7a24", karate: "#3fd0ff",
   cyborg: "#ffa257", rumble: "#ffc94a", electro: "#5aa0ff", tir: "#8dff7a", clima: "#7fe9d0", okama: "#ff8fc6", rois: "#ff3d55",
 };
-const JADE = "#2fd39a";
+const JADE = "#a06bff";
 // la couleur d'une rareté, pour le style : --c (la couleur) et --cr (ses trois nombres, pour les transparences)
 const rvb = (hex) => { const n = Number.parseInt(hex.slice(1), 16); return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`; };
 const teinte = (Q) => `--c:${Q.couleur};--cr:${rvb(Q.couleur)}`;

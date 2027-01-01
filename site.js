@@ -26,16 +26,16 @@
 
   // ce que Chopper dit selon son humeur, et son onomatopée (comme dans un manga)
   const HUMEURS = {
-    "aux anges": { bulle: "Je suis trop content, vous êtes les meilleurs !", sfx: "キラキラ" },
-    content: { bulle: "Hihi, tout va super bien aujourd'hui !", sfx: "ワクワク" },
-    tranquille: { bulle: "Tranquille… Tu veux jouer avec moi ?", sfx: "ドキドキ" },
-    "un peu triste": { bulle: "C'est un peu calme ici, non ?", sfx: "シーン" },
-    triste: { bulle: "Personne ne vient me voir…", sfx: "シーン" },
-    "affamé": { bulle: "J'ai faaaim… Tu m'apportes un truc ?", sfx: "グゥ〜" },
-    "déprimé": { bulle: "…", sfx: "ズーン" },
+    "aux anges": { bulle: "Je suis trop content, vous êtes les meilleurs !", sfx: "" },
+    content: { bulle: "Hihi, tout va super bien aujourd'hui !", sfx: "" },
+    tranquille: { bulle: "Tranquille… Tu veux jouer avec moi ?", sfx: "" },
+    "un peu triste": { bulle: "C'est un peu calme ici, non ?", sfx: "" },
+    triste: { bulle: "Personne ne vient me voir…", sfx: "" },
+    "affamé": { bulle: "J'ai faaaim… Tu m'apportes un truc ?", sfx: "GRRR" },
+    "déprimé": { bulle: "…", sfx: "" },
   };
   // l'onomatopée en coin du prochain event, selon son type
-  const SFX_TYPES = { osiris: ["ゴゴゴ", "violet tremble"], tournoi: ["ドドド", "tremble"], show: ["ジャーン", "tremble"], bahriot: ["バーン", "tremble"], guerre: ["ドーン", "tremble"], live: ["ワクワク", ""], video: ["キラッ", ""], autre: ["キラッ", ""] };
+  const SFX_TYPES = { osiris: ["GRRR", "violet tremble"], tournoi: ["BRRR", "tremble"], show: ["TADAM", "tremble"], bahriot: ["VLAN", "tremble"], guerre: ["BOUM", "tremble"], live: ["", ""], video: ["BRILLANT", ""], autre: ["BRILLANT", ""] };
   // la musique du site : « The World's Number One Oden Store » (bande originale de One Piece), un fichier du site
   const MUSIQUE = "/musique/oden.mp3";
   // les vidéos des events (dossier videos/) : le teaser s'affiche avec l'event qui a cet identifiant (/evenement)
@@ -63,11 +63,8 @@
   let donnees = null;
   let moi = null; // { connecte, nom, avatar }
   let chopperMoi = null; // { nourri, joue, pause } ou { pasMembre: true }
-  let cleLecteur = "";
-  let cleYoutube = "";
   let occupe = false;
   let erreurConnexion = false;
-  let chaineProche = false; // le lecteur Twitch ne se charge qu'en arrivant près de « Ma chaîne »
   let chaineVue = false;
   let cleJauges = "";
   let messageActions = null; // { texte, erreur, jusqua } : reste affiché un moment, même après un rafraîchissement
@@ -141,6 +138,71 @@
     e.classList.add("eclat");
   }
 
+  // ---------- gardé des parties qui ont maintenant leur propre page (La Faille, le live, le Discord…) ----------
+  const pluriel = (n, mot) => `${nombre(n)} ${mot}${n > 1 ? "s" : ""}`;
+  function ilYa(t) {
+    const m = Math.max(1, Math.round((Date.now() - ms(t)) / 60_000));
+    if (m < 60) return `il y a ${m} min`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `il y a ${h} h`;
+    const j = Math.round(h / 24);
+    return j === 1 ? "hier" : `il y a ${j} jours`;
+  }
+  function melanger(liste) {
+    for (let k = liste.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [liste[k], liste[j]] = [liste[j], liste[k]]; }
+    return liste;
+  }
+  function visionneuse(contenu, etiquette, depuis, { surTouche } = {}) {
+    const fermer = () => {
+      contenu.pause?.();
+      v.remove();
+      if (!document.querySelector(".visionneuse")) document.body.classList.remove("vision-ouverte");
+      window.removeEventListener("keydown", touche);
+      depuis?.focus({ preventScroll: true });
+    };
+    const touche = (e) => { if (e.key === "Escape") fermer(); else surTouche?.(e); };
+    const v = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": etiquette },
+      contenu,
+      el("button", { class: "visionneuse-fermer", type: "button", "aria-label": "Fermer", text: "✕" }),
+    );
+    v.addEventListener("click", (e) => { if (contenu.tagName === "IMG" || !contenu.contains(e.target)) fermer(); });
+    window.addEventListener("keydown", touche);
+    document.body.append(v);
+    document.body.classList.add("vision-ouverte");
+    v.querySelector(".visionneuse-fermer").focus();
+  }
+  const visionner = (v, depuis) => visionneuse(lecteurVideo(v, { autoplay: true, preload: "auto" }), v.titre, depuis);
+  const videoAuClic = (v) => brancherFacade(el("button", { class: "video-facade", type: "button", "aria-label": `Lancer la vidéo : ${v.titre}` },
+    el("img", { src: v.affiche, alt: "", width: 1920, height: 1080, loading: "lazy", decoding: "async" }),
+    el("span", { class: "video-facade-bouton", "aria-hidden": "true" })), v);
+  function facadesFixes() {
+    for (const b of document.querySelectorAll(".video-facade[data-video]")) {
+      const v = VIDEOS[b.dataset.video];
+      if (v) brancherFacade(b, v, b.dataset.titre);
+    }
+  }
+  function facadesFixes() {
+    for (const b of document.querySelectorAll(".video-facade[data-video]")) {
+      const v = VIDEOS[b.dataset.video];
+      if (v) brancherFacade(b, v, b.dataset.titre);
+    }
+  }
+  function lecteurTwitch(chaine) {
+    // muet au départ : le lecteur se lance en défilant, sans son surprise
+    const q = new URLSearchParams({ channel: chaine, parent: HOTE, autoplay: "true", muted: "true" });
+    return el("iframe", { src: `https://player.twitch.tv/?${q}`, title: `Lecteur Twitch de ${chaine}`, allow: "autoplay; fullscreen; picture-in-picture" });
+  }
+  const lecteurVideo = (v, extra = {}) => el("video", { src: v.src, poster: v.affiche, controls: true, playsinline: true, preload: "none", width: 1920, height: 1080, "aria-label": v.titre, ...extra });
+  function brancherFacade(bouton, v, etiquette) {
+    bouton.addEventListener("click", () => {
+      const lecteur = lecteurVideo(v, { autoplay: true, preload: "auto", "aria-label": etiquette || v.titre });
+      bouton.replaceWith(lecteur);
+      lecteur.play?.().catch(() => {});
+      lecteur.focus({ preventScroll: true });
+    }, { once: true });
+    return bouton;
+  }
+
   // ---------- les apparitions au défilement ----------
   const enAttente = new Set();
   function montrer(cible) {
@@ -208,122 +270,6 @@
       groupes.get(g).push(e);
     }
     for (const liste of groupes.values()) apparaitre(liste);
-  }
-
-  // ---------- le fond : des étincelles de manga et des traits de vitesse ----------
-  function ciel() {
-    const c = $("ciel");
-    if (!c || !c.getContext) return;
-    const ctx = c.getContext("2d");
-    const teintes = ["255,143,203", "255,79,154", "209,166,255", "255,240,247"];
-    let eclats = [];
-    let traits = [];
-    let l = 0;
-    let h = 0;
-    let boucle = 0;
-    let dernier = 0;
-    let prochainTrait = 0;
-
-    function taille() {
-      const dpr = 1; // un décor doux : la résolution normale suffit, même sur les écrans de téléphone
-      const largeur = window.innerWidth;
-      const hauteur = window.innerHeight;
-      if (largeur === l && hauteur === h) return;
-      // sur téléphone, la barre d'adresse qui se cache ou revient change seulement la hauteur : les étincelles restent en place
-      const garder = largeur === l && eclats.length > 0;
-      l = largeur;
-      h = hauteur;
-      c.width = Math.round(l * dpr);
-      c.height = Math.round(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (garder) return;
-      const n = Math.max(10, Math.min(30, Math.round((l * h) / 45000)));
-      eclats = Array.from({ length: n }, () => ({
-        x: Math.random() * l,
-        y: Math.random() * h,
-        r: 3 + Math.random() * 6,
-        phase: Math.random() * Math.PI * 2,
-        vitesse: 0.4 + Math.random() * 1.1,
-        teinte: teintes[Math.floor(Math.random() * teintes.length)],
-      }));
-    }
-
-    // l'étincelle à quatre branches des mangas
-    function etincelle(x, y, r) {
-      ctx.beginPath();
-      ctx.moveTo(x, y - r);
-      ctx.quadraticCurveTo(x, y, x + r, y);
-      ctx.quadraticCurveTo(x, y, x, y + r);
-      ctx.quadraticCurveTo(x, y, x - r, y);
-      ctx.quadraticCurveTo(x, y, x, y - r);
-      ctx.fill();
-    }
-
-    function dessiner(t, dt) {
-      ctx.clearRect(0, 0, l, h);
-      for (const e of eclats) {
-        const lueur = reduit.matches ? 0.35 : 0.5 + 0.5 * Math.sin((t / 1000) * e.vitesse + e.phase);
-        if (lueur < 0.05) continue;
-        ctx.fillStyle = `rgba(${e.teinte},${(0.12 + 0.5 * lueur).toFixed(3)})`;
-        etincelle(e.x, e.y, e.r * (0.5 + 0.6 * lueur));
-      }
-      if (reduit.matches) return;
-      // de temps en temps, un trait de vitesse traverse l'écran
-      if (t > prochainTrait) {
-        const n = 1 + Math.floor(Math.random() * 3);
-        const y0 = Math.random() * h;
-        for (let k = 0; k < n; k++) {
-          traits.push({ x: -400 - Math.random() * 200, y: y0 + (k - 1) * (10 + Math.random() * 14), long: 180 + Math.random() * 320, v: 1.4 + Math.random() * 1.2, ep: 1 + Math.random() * 1.5, teinte: teintes[Math.floor(Math.random() * 3)] });
-        }
-        prochainTrait = t + 2200 + Math.random() * 3200;
-      }
-      for (const tr of traits) {
-        tr.x += tr.v * dt;
-        const g = ctx.createLinearGradient(tr.x, 0, tr.x + tr.long, 0);
-        g.addColorStop(0, `rgba(${tr.teinte},0)`);
-        g.addColorStop(0.7, `rgba(${tr.teinte},0.32)`);
-        g.addColorStop(1, `rgba(${tr.teinte},0)`);
-        ctx.fillStyle = g;
-        ctx.fillRect(tr.x, tr.y, tr.long, tr.ep);
-      }
-      traits = traits.filter((tr) => tr.x < l + 50);
-    }
-
-    let defile = 0;
-    let minuteur = 0;
-    function image(t) {
-      boucle = 0;
-      if (document.hidden || defile || document.documentElement.classList.contains("monde")) return; // (sur la mer de la VF 1.0, ce fond n'existe pas)
-      if (!document.body.classList.contains("vision-ouverte")) { const dt = dernier ? Math.min(90, t - dernier) : 16; dernier = t; dessiner(t, dt); }
-      if (!reduit.matches) planifier();
-    }
-    // les étincelles scintillent lentement : 12 images par seconde leur suffisent ; 30 quand un trait de vitesse passe.
-    // Entre deux images, une simple minuterie : le navigateur n'est pas réveillé à chaque rafraîchissement de l'écran.
-    function planifier() {
-      clearTimeout(minuteur);
-      minuteur = setTimeout(() => { minuteur = 0; boucle = requestAnimationFrame(image); }, traits.length ? 21 : 68);
-    }
-    const relancer = () => {
-      if (boucle) cancelAnimationFrame(boucle);
-      clearTimeout(minuteur);
-      minuteur = 0;
-      dernier = 0;
-      boucle = requestAnimationFrame(image);
-    };
-
-    taille();
-    relancer();
-    let attente = 0;
-    window.addEventListener("resize", () => { clearTimeout(attente); attente = setTimeout(() => { taille(); relancer(); }, 150); });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) relancer(); });
-    reduit.addEventListener?.("change", relancer);
-    // pendant le défilement, le navigateur a mieux à faire : le fond attend la fin du geste
-    window.addEventListener("scroll", () => {
-      if (boucle) { cancelAnimationFrame(boucle); boucle = 0; }
-      if (minuteur) { clearTimeout(minuteur); minuteur = 0; }
-      clearTimeout(defile);
-      defile = setTimeout(() => { defile = 0; if (!document.hidden) relancer(); }, 160);
-    }, { passive: true });
   }
 
   // ---------- les animations des parties qu'on ne voit pas sont mises en pause ----------
@@ -398,7 +344,7 @@
     const id = decodeURIComponent(location.hash.slice(1));
     const cible = id && (document.getElementById(id) || (/^grandline-[a-z0-9]{2,20}$/.test(id) ? document.getElementById("grandline") : null));
     if (!cible) return;
-    // dans le monde de la VF 1.0, js/lieux.js a déjà ouvert la bonne île : on ne descend que vers un détail de la partie
+    // js/places.js a déjà ouvert la bonne partie : on ne descend que vers un détail de la partie
     if (document.documentElement.classList.contains("monde") && cible.matches("main > section")) return;
     rendreToutesLesParties(2500);
     requestAnimationFrame(() => cible.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -429,173 +375,20 @@
     window.matchMedia("(min-width: 1321px)").addEventListener?.("change", (m) => { if (m.matches) menu(false); });
   }
 
-  // ---------- la VF 1.0 : le menu en 4 rubriques (le Live, l'Aventure, les Jeux, la Commu) ----------
-  // Avant la VF 1.0, le menu reste celui d'aujourd'hui (14 liens, le burger sur téléphone). Une fois la VF 1.0 ouverte,
-  // les mêmes liens (avec leurs pastilles « Live », compteurs…) sont rangés dans 4 rubriques : un menu déroulant en haut
-  // sur ordinateur, une barre en bas de l'écran sur téléphone. Si la VF 1.0 se referme (le bot la retient), tout revient.
-  const RUBRIQUES_VF = [
-    { id: "live", nom: "Le Live", court: "Live", icone: "camera", liens: ["chaine", "jeu-live", "boss-live", "barhaw-show", "evenements"] },
-    { id: "aventure", nom: "L'Aventure", court: "Aventure", icone: "bouteille", liens: ["grandline", "guerre", "creatures", "fruits", "chasse", "pirate", "ile", "chopper"] },
-    { id: "jeux", nom: "Les Jeux", court: "Jeux", icone: "borne", liens: ["jeux", "faille", "valorant"] },
-    { id: "commu", nom: "La Commu", court: "Commu", icone: "chopes", liens: ["bahriot", "potes", "manga", "youtube", "discord"] },
-  ];
-  const LIENS_VF = {
-    chaine: ["camera", "Le live, le tchat, le planning"], "jeu-live": ["borne", "Des jeux pour tous les streameurs"], "boss-live": ["casque", "Le boss du live, tous ensemble"], mer: ["bouteille", "La course de barques du live"], tournoi: ["trophee", "Le TOURNOI BARHAW"], "barhaw-show": ["micro", "4 équipes, 4 jeux, en avril"],
-    evenements: ["lanterne", "Ce qui arrive bientôt"], grandline: ["bouteille", "La course des navires, La Traversée"], guerre: ["casque", "Commu contre commu, une bataille chaque soir"], creatures: ["lanterne", "Les attraper, les collectionner, les faire évoluer"], fruits: ["coffre", "Un seul exemplaire de chaque : tends la main"], chasse: ["panneau", "Les primes WANTED, le boss de la semaine"], pirate: ["epees", "Ta figurine 3D pour l'île"], ile: ["epees", "Le jeu : douze pirates, une île, un seul debout"],
-    chopper: ["gamelle", "La mascotte à faire vivre"], jeux: ["borne", "Les mini-jeux et leurs records"], manga: ["panneau", "Les actus anime et le duel du jour"], cartes: ["coffre", "La collection de la commu"],
-    faille: ["epees", "Les games de LoL entre potes"], valorant: ["cible", "Vos games notées entre potes"], bahriot: ["trophee", "Toute la flotte sur les jeux Riot"], potes: ["chopes", "Les streamers potes"], youtube: ["clap", "Les vidéos"], discord: ["cloche", "Rejoindre le serveur"],
-  };
-  const TAILLES_OBJETS = { micro: 92, camera: 84, bouteille: 203, borne: 100, chopes: 106, casque: 177, trophee: 112, lanterne: 99, panneau: 126, gamelle: 244, coffre: 150, epees: 144, clap: 187, cloche: 159, cible: 116 };
-  const objetMenu = (nom, classe) => el("img", { class: classe, src: `/img/objets/${nom}.webp`, alt: "", width: Math.round((TAILLES_OBJETS[nom] || 120) / 4), height: 40, loading: "lazy", decoding: "async" });
-  const menuVF = { fait: false, places: new Map() };
-  function rendreMenuVF() {
-    const nav = $("nav");
-    if (!nav) return;
-    const vf = document.documentElement.classList.contains("v4");
-    if (vf && !menuVF.fait) {
-      menuVF.fait = true;
-      nav.classList.add("vf");
-      nav.setAttribute("aria-label", "Les rubriques du site");
-      for (const r of RUBRIQUES_VF) {
-        const bouton = el("button", { class: "rubrique-bouton", type: "button", "aria-expanded": "false", "aria-controls": `rubrique-${r.id}` },
-          objetMenu(r.icone, "rubrique-icone"), el("span", { class: "rubrique-nom", text: r.nom }), el("span", { class: "rubrique-court", text: r.court }), el("i", { class: "rubrique-point", hidden: true }));
-        const panneau = el("div", { class: "rubrique-panneau", id: `rubrique-${r.id}`, role: "group", "aria-label": r.nom });
-        for (const id of r.liens) {
-          const a = nav.querySelector(`a[data-lien="${id}"]`);
-          if (!a) continue;
-          // une place gardée dans le menu d'origine, pour l'y remettre si la VF 1.0 se referme
-          const place = el("span", { hidden: true });
-          a.before(place);
-          menuVF.places.set(a, place);
-          const [objet, desc] = LIENS_VF[id] || [];
-          if (!a.querySelector(".lien-icone") && objet) a.prepend(objetMenu(objet, "lien-icone"));
-          // (un lien oublié dans LIENS_VF n'a pas d'icône : son nom prend alors toute la ligne, au lieu de se tasser dans la colonne de l'icône)
-          a.classList.toggle("sans-icone", !a.querySelector(".lien-icone"));
-          if (!a.querySelector(".lien-desc") && desc) a.append(el("small", { class: "lien-desc", text: desc }));
-          panneau.append(a);
-        }
-        nav.append(el("div", { class: "rubrique", "data-rubrique": r.id }, bouton, panneau));
-        bouton.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const ouvre = bouton.getAttribute("aria-expanded") !== "true";
-          if (ouvre) jouerSon("souffle");
-          ouvrirRubrique(ouvre ? r.id : null);
-        });
-      }
-      const accueil = nav.querySelector(".nav-accueil");
-      if (accueil && !accueil.querySelector(".lien-icone")) accueil.prepend(el("img", { class: "lien-icone accueil-icone", src: "/img/chopper-visage.jpg", alt: "", width: 28, height: 28, loading: "lazy", decoding: "async" }));
-    } else if (!vf && menuVF.fait) {
-      menuVF.fait = false;
-      ouvrirRubrique(null);
-      for (const [a, place] of menuVF.places) { place.replaceWith(a); }
-      menuVF.places.clear();
-      nav.querySelectorAll(".rubrique").forEach((r) => r.remove());
-      nav.classList.remove("vf");
-      nav.setAttribute("aria-label", "Sections du site");
-    }
-    if (!menuVF.fait) return;
-    // un point rose sur la rubrique quand quelque chose y est en direct (le live, le boss, un pote, une game)
-    for (const r of nav.querySelectorAll(".rubrique")) {
-      const vivant = [...r.querySelectorAll(".pastille-live, .compteur")].some((b) => !b.hidden && !b.classList.contains("compteur-v3"));
-      r.querySelector(".rubrique-point").hidden = !vivant;
-    }
-  }
-  function ouvrirRubrique(id) {
-    for (const b of document.querySelectorAll("#nav .rubrique-bouton")) {
-      const oui = b.getAttribute("aria-controls") === `rubrique-${id}`;
-      b.setAttribute("aria-expanded", String(oui));
-      b.parentElement.classList.toggle("ouverte", oui);
-    }
-    document.documentElement.classList.toggle("rubrique-ouverte", Boolean(id));
-  }
-  document.addEventListener("click", (e) => {
-    if (!menuVF.fait) return;
-    const lien = e.target.closest?.("#nav .rubrique-panneau a, #nav > a.nav-accueil");
-    if (lien) { ouvrirRubrique(null); signalerArrivee(lien); return; }
-    if (!e.target.closest?.("#nav .rubrique")) ouvrirRubrique(null);
-  });
-  // en arrivant sur une partie depuis le menu, son titre fait un petit « pop » (une tache d'encre rose derrière)
-  function signalerArrivee(lien) {
-    if (reduit.matches) return;
-    const id = (lien.getAttribute("href") || "").split("#")[1];
-    const titre = id && document.getElementById(id)?.querySelector(".titre-section");
-    if (!titre) return;
-    let fait = false;
-    const pop = () => {
-      if (fait) return;
-      fait = true;
-      titre.classList.remove("arrivee");
-      void titre.offsetWidth;
-      titre.classList.add("arrivee");
-      setTimeout(() => titre.classList.remove("arrivee"), 1100);
-    };
-    addEventListener("scrollend", pop, { once: true });
-    setTimeout(pop, 1000);
-  }
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !menuVF.fait) return;
-    const ouverte = document.querySelector("#nav .rubrique.ouverte .rubrique-bouton");
-    if (ouverte) { ouvrirRubrique(null); ouverte.focus(); }
-  });
-
-  // ---------- la VF 1.0 : LE MONDE. L'accueil est une mer en 3D, chaque île est une rubrique (js/lieux.js, js/monde.js) ----------
-  // Si le monde ne peut pas s'ouvrir (fichier introuvable, vieux navigateur), la longue page de la VF reste là, entière.
-  // « ?page=longue » dans l'adresse la montre exprès (et « ?page=monde » revient).
+  // ---------- les lieux : une seule partie à la fois, chacune à son adresse (js/places.js) ----------
   const monde3 = { lieux: null, attente: false };
-  function mondeVoulu() {
-    let choix = "";
-    try {
-      const p = new URLSearchParams(location.search).get("page");
-      if (p === "longue" || p === "monde") localStorage.setItem("barhaw-page", p);
-      choix = localStorage.getItem("barhaw-page") || "";
-    } catch {}
-    return document.documentElement.classList.contains("v4") && choix !== "longue" && Boolean($("monde")) && Boolean($("accueil"));
-  }
   function rendreMonde() {
-    if (!mondeVoulu()) { monde3.lieux?.fermer(); document.documentElement.classList.remove("monde", "monde-dedans"); return; }
-    if (monde3.lieux) { if (monde3.lieux.ouvert) monde3.lieux.maj(); else monde3.lieux.ouvrir(); return; }
+    if (monde3.lieux) { monde3.lieux.maj(); return; }
     if (monde3.attente) return;
     monde3.attente = true;
-    rendreMenuVF();
-    import("/js/lieux.js").then((m) => {
-      monde3.lieux = m.creerLieux({ rubriques: RUBRIQUES_VF, reduit, jouerSon, merSon, prechargerSons, donnees: () => donnees, compte: () => moi, agir: agirMembre });
-      if (mondeVoulu()) monde3.lieux.ouvrir();
-    }).catch(() => document.documentElement.classList.remove("monde", "monde-dedans")).finally(() => { monde3.attente = false; });
+    import("/js/places.js").then((m) => { monde3.lieux = m.creerLieux({ reduit, compte: () => moi }); monde3.lieux.ouvrir(); if (donnees) monde3.lieux.maj(); }).catch((e) => console.warn("[lieux]", e));
   }
-
-  // ---------- la VF 1.0 : l'accueil, une carte postale vivante de Port Barhaw (rendue dans Blender, 6 s qui bouclent) ----------
-  // L'image fixe d'abord ; la vidéo (moins de 400 ko) ne se charge qu'après la page, et jamais avec « réduire les animations »
-  // ou en économie de données, ni sur une connexion lente (3G ou moins).
-  function rendreAccueilVF() {
-    const carte = $("carte-postale");
-    if (!carte || carte.dataset.video || !document.documentElement.classList.contains("v4") || document.documentElement.classList.contains("monde")) return;
-    if (reduit.matches || navigator.connection?.saveData || /2g$|^3g$/.test(navigator.connection?.effectiveType || "")) return;
-    carte.dataset.video = "1";
-    const lancer = () => {
-      // la même image que celle déjà affichée (le téléphone a pu prendre la petite) : rien à retélécharger
-      const image = carte.querySelector(".carte-postale-image");
-      const v = el("video", { class: "carte-postale-video", muted: true, loop: true, playsinline: true, autoplay: true, preload: "auto", poster: image?.currentSrc || "/img/accueil-vf.webp", "aria-hidden": "true", tabindex: "-1" },
-        el("source", { src: "/videos/accueil-vf.webm", type: "video/webm" }), el("source", { src: "/videos/accueil-vf.mp4", type: "video/mp4" }));
-      v.muted = true;
-      v.addEventListener("playing", () => carte.classList.add("joue"), { once: true });
-      image?.after(v);
-      v.play?.().catch(() => {});
-      // la carte postale ne tourne que quand on la voit : plus bas dans la page, la vidéo se met en pause
-      if ("IntersectionObserver" in window) {
-        new IntersectionObserver(([e]) => {
-          if (!e) return;
-          if (e.isIntersecting) { if (v.paused) v.play?.().catch(() => {}); }
-          else if (!v.paused) v.pause();
-        }).observe(carte);
-      }
-    };
-    if (document.readyState === "complete") setTimeout(lancer, 300);
-    else window.addEventListener("load", () => setTimeout(lancer, 300), { once: true });
-  }
+  // où revenir après la connexion avec Discord : la partie qu'on regarde
+  const connexion = () => `/api/auth/login?retour=${(location.pathname.match(/^\/([a-z-]{3,20})$/) || [])[1] || "grandline"}`;
 
   // ---------- l'aperçu de la VF 1.0 : pour Liliano seul, avant le 22 décembre à 21 h 30 ----------
   // Le bot dit « apercuVF » seulement au propriétaire du serveur Barhaw connecté avec Discord, et seulement avant l'ouverture.
-  // Un bouton 見 dans l'en-tête bascule entre le site d'aujourd'hui et la VF 1.0 ; le choix est retenu sur cet appareil.
+  // Un bouton VF dans l'en-tête bascule entre le site d'aujourd'hui et la VF 1.0 ; le choix est retenu sur cet appareil.
   // Rien ne change pour les autres visiteurs. La Traversée se joue, mais ses parties ne comptent qu'à l'ouverture.
   const CLE_APERCU_VF = "barhaw-apercu-vf";
   const apercuVF = { permis: false, actif: false };
@@ -614,8 +407,6 @@
     else {
       document.documentElement.classList.toggle("v4", v4Ouverte());
       rendreMonde();
-      rendreMenuVF();
-      rendreAccueilVF();
     }
   }
   function basculerApercuVF() {
@@ -636,7 +427,7 @@
       document.querySelector(".entete-droite")?.prepend(b);
     }
     vider(b,
-      el("span", { class: "apercu-vf-oeil", "aria-hidden": "true", text: "見" }),
+      el("span", { class: "apercu-vf-oeil", "aria-hidden": "true", text: "VF" }),
       el("span", { class: "apercu-vf-texte", text: apercuVF.actif ? "Quitter l'aperçu" : "Aperçu VF 1.0" }),
     );
     b.classList.toggle("actif", apercuVF.actif);
@@ -655,100 +446,6 @@
     p.hidden = false;
     clearTimeout(minuteurBulleVF);
     minuteurBulleVF = setTimeout(() => { p.hidden = true; }, 7000);
-  }
-
-  // ---------- V4 : l'événement caritatif du week-end (M_oo_de pour Les P'tits Doudous) ----------
-  // Du vendredi 6 novembre 18 h au lundi 9 novembre 3 h (Paris) : une animation à l'arrivée (une fois par jour et par
-  // appareil), puis un bandeau en haut de la page, qui dit si M_oo_de est en live. Le bot donne l'état du live
-  // (lib/caritatif.js) ; si le bot est en pause ou pas encore à jour, la date suffit pour montrer l'événement.
-  const CARITATIF = {
-    debut: Date.parse("2026-11-06T17:00:00Z"), fin: Date.parse("2026-11-09T02:00:00Z"),
-    chaine: "m_oo_de", nom: "M_oo_de", association: { nom: "Les P'tits Doudous", lien: "https://lesptitsdoudous.org/" },
-  };
-  const CLE_CARITATIF = "barhaw-caritatif-vu";
-  let introCaritatifFaite = false;
-  function infosCaritatif() {
-    const c = donnees?.caritatif;
-    if (c === null) return null; // le bot dit : ce n'est pas le week-end de l'événement
-    const t = Date.now();
-    if (!c && !(t >= CARITATIF.debut && t < CARITATIF.fin)) return null;
-    const pote = (donnees?.amis || []).find((a) => String(a.login || "").toLowerCase() === CARITATIF.chaine);
-    return { ...CARITATIF, ...(c || {}), enLive: c ? Boolean(c.enLive) : Boolean(pote?.enLive), viewers: c?.viewers || pote?.viewers || 0, connu: Boolean(c || pote) };
-  }
-  function rendreCaritatif() {
-    const c = infosCaritatif();
-    let b = $("caritatif-bandeau");
-    if (!c) { b?.remove(); return; }
-    const lien = `https://www.twitch.tv/${c.chaine}`;
-    const etatLive = c.enLive ? `🔴 En live maintenant${c.viewers ? ` · ${nombre(c.viewers)} viewers` : ""}` : c.connu ? "Pas en live pour l'instant" : "";
-    if (!b) {
-      b = el("aside", { class: "caritatif-bandeau", id: "caritatif-bandeau", "aria-label": "L'événement caritatif du week-end" });
-      document.querySelector("#accueil .hero-texte")?.prepend(b);
-    }
-    vider(b,
-      el("img", { class: "caritatif-doudou", src: "/img/jeux/remede-calin.webp", alt: "", width: 46, height: 46, decoding: "async" }),
-      el("p", { class: "caritatif-texte" }, el("b", { text: `Ce week-end, ${c.nom} joue pour ${c.association.nom}` }), el("span", { text: " : des dons pour rendre l'hôpital plus doux aux enfants opérés." })),
-      etatLive ? el("span", { class: `caritatif-live${c.enLive ? " on" : ""}`, text: etatLive }) : null,
-      el("a", { class: "btn btn-plein btn-petit", href: lien, target: "_blank", rel: "noopener", text: c.enLive ? "Regarder le live" : "Sa chaîne Twitch" }),
-    );
-    introCaritatif(c, etatLive, lien);
-  }
-  // l'animation d'arrivée : des cœurs qui montent, un doudou qui saute, et l'essentiel en une carte
-  function introCaritatif(c, etatLive, lien) {
-    if (introCaritatifFaite || $("caritatif-intro") || document.querySelector(".cine")) return;
-    const jour = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
-    try { if (localStorage.getItem(CLE_CARITATIF) === jour) return; localStorage.setItem(CLE_CARITATIF, jour); } catch {}
-    introCaritatifFaite = true;
-    const echap = (e) => { if (e.key === "Escape") fermer(); };
-    const fermer = () => {
-      document.removeEventListener("keydown", echap);
-      o.classList.add("part");
-      setTimeout(() => o.remove(), reduit.matches ? 0 : 450);
-    };
-    const o = el("div", { class: "caritatif-intro", id: "caritatif-intro", role: "dialog", "aria-modal": "true", "aria-labelledby": "caritatif-titre" },
-      el("div", { class: "caritatif-coeurs", "aria-hidden": "true" }, Array.from({ length: 18 }, (_, k) => el("i", { style: `--x: ${(k * 37) % 100}; --d: ${((k * 7) % 18) * 0.25}s; --t: ${0.7 + (k % 4) * 0.22}` }))),
-      el("div", { class: "caritatif-carte" },
-        el("img", { class: "caritatif-doudou grand", src: "/img/jeux/remede-calin.webp", alt: "", width: 128, height: 128, decoding: "async" }),
-        el("p", { class: "surtitre", text: "Ce week-end · événement caritatif" }),
-        el("h2", { class: "caritatif-titre", id: "caritatif-titre" }, `${c.nom} joue pour `, el("span", { class: "degrade", text: c.association.nom })),
-        el("p", { class: "caritatif-sous", text: "L'association rend l'hospitalisation plus douce pour les enfants opérés, leurs parents et les soignants. Les dons se font pendant son live, du vendredi 18 h au lundi 3 h." }),
-        etatLive ? el("p", { class: `caritatif-live${c.enLive ? " on" : ""}`, text: etatLive }) : null,
-        el("div", { class: "caritatif-actions" },
-          el("a", { class: "btn btn-plein", href: lien, target: "_blank", rel: "noopener", text: c.enLive ? "Regarder le live" : "Voir sa chaîne Twitch" }),
-          el("a", { class: "btn btn-contour", href: c.association.lien, target: "_blank", rel: "noopener", text: "Découvrir l'association" }),
-        ),
-        el("button", { class: "caritatif-entrer", type: "button", onclick: () => fermer(), text: "Entrer sur le site →" }),
-      ),
-    );
-    o.addEventListener("click", (e) => { if (e.target === o) fermer(); });
-    document.addEventListener("keydown", echap);
-    document.body.append(o);
-    o.querySelector(".caritatif-entrer")?.focus({ preventScroll: true });
-  }
-
-  // le grand kanji de chaque partie glisse un peu moins vite que la page
-  function kanjis() {
-    const liste = [...document.querySelectorAll(".kanji")];
-    if (!liste.length || reduit.matches) return;
-    // sur un petit écran, le kanji ne glisse pas (site.css, max-width 560px) : rien à calculer pendant le défilement
-    const petit = window.matchMedia("(max-width: 560px)");
-    let attente = false;
-    const maj = () => {
-      attente = false;
-      if (petit.matches) return;
-      // toutes les mesures d'abord, puis toutes les écritures : une seule mise en page par image
-      const bas = window.innerHeight;
-      const glisses = liste.map((k) => {
-        const r = k.parentElement.getBoundingClientRect();
-        return r.bottom < -200 || r.top > bas + 200 ? null : `${Math.round(Math.max(-120, Math.min(40, -r.top * 0.14)))}px`;
-      });
-      liste.forEach((k, i) => {
-        if (glisses[i] !== null && k.style.getPropertyValue("--glisse") !== glisses[i]) k.style.setProperty("--glisse", glisses[i]);
-      });
-    };
-    maj();
-    petit.addEventListener?.("change", maj);
-    window.addEventListener("scroll", () => { if (!attente) { attente = true; requestAnimationFrame(maj); } }, { passive: true });
   }
 
   // ---------- la musique : un clic lance le morceau, un autre le coupe, et un réglage du volume ----------
@@ -976,15 +673,13 @@
         if (monde3.lieux?.ouvert) prechargerSons(monde3.lieux.sons);
         const jeu = jeuEnCours();
         if (jeu) musiqueJeu(jeu);
-        brMusiqueReprendre();
       } else {
         for (const cle of Object.keys(SON.boucles)) arreterBoucle(cle, 0.3);
-        brMusiqueCouper(0.3);
         setTimeout(() => { if (!SON.actif) SON.ctx?.suspend().catch(() => {}); }, 400);
       }
     });
     // la musique du site prend le relais de celle d'un jeu (jamais les deux en même temps)
-    SON.musiqueSite?.addEventListener("play", () => { finMusiqueJeu(0.4); brMusiqueCouper(0.4); });
+    SON.musiqueSite?.addEventListener("play", () => { finMusiqueJeu(0.4); });
     // déjà allumés à la visite d'avant : le son se débloque au premier geste (les navigateurs l'exigent)
     const debloquer = () => { if (sonActif()) contexteSon(); };
     document.addEventListener("pointerdown", debloquer, { capture: true, passive: true });
@@ -1009,199 +704,6 @@
     }
   }
 
-  // ---------- les mèmes : des autocollants posés au hasard, différents à chaque visite ----------
-  function melanger(liste) {
-    for (let k = liste.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [liste[k], liste[j]] = [liste[j], liste[k]]; }
-    return liste;
-  }
-  // le bord droit du texte d'un élément (là où ses lignes s'arrêtent vraiment)
-  function bordTexte(e) {
-    const r = document.createRange();
-    r.selectNodeContents(e);
-    const rects = [...r.getClientRects()];
-    return rects.length ? Math.max(...rects.map((x) => x.right)) : e.getBoundingClientRect().left;
-  }
-
-  // l'écran sombre qui montre un mème, une vidéo ou une carte en grand ; un clic à côté, ✕ ou Échap le ferme
-  function visionneuse(contenu, etiquette, depuis, { surTouche } = {}) {
-    const fermer = () => {
-      contenu.pause?.();
-      v.remove();
-      if (!document.querySelector(".visionneuse")) document.body.classList.remove("vision-ouverte");
-      window.removeEventListener("keydown", touche);
-      depuis?.focus({ preventScroll: true });
-    };
-    const touche = (e) => { if (e.key === "Escape") fermer(); else surTouche?.(e); };
-    const v = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": etiquette },
-      contenu,
-      el("button", { class: "visionneuse-fermer", type: "button", "aria-label": "Fermer", text: "✕" }),
-    );
-    v.addEventListener("click", (e) => { if (contenu.tagName === "IMG" || !contenu.contains(e.target)) fermer(); });
-    window.addEventListener("keydown", touche);
-    document.body.append(v);
-    document.body.classList.add("vision-ouverte");
-    v.querySelector(".visionneuse-fermer").focus();
-  }
-  const agrandir = (m, depuis) => visionneuse(el("img", { src: m.src, alt: "Un mème de Liliano", width: m.l, height: m.h }), "Le mème en grand", depuis);
-  const lecteurVideo = (v, extra = {}) => el("video", { src: v.src, poster: v.affiche, controls: true, playsinline: true, preload: "none", width: 1920, height: 1080, "aria-label": v.titre, ...extra });
-  // une vidéo posée dans la page : son image et un gros bouton ▶ ; le vrai lecteur (avec ses commandes) n'arrive qu'au clic.
-  // Un lecteur avec ses commandes fait travailler le navigateur à chaque image, même tout en bas de la page ;
-  // et l'image ne se charge qu'à l'approche (loading="lazy").
-  function brancherFacade(bouton, v, etiquette) {
-    bouton.addEventListener("click", () => {
-      const lecteur = lecteurVideo(v, { autoplay: true, preload: "auto", "aria-label": etiquette || v.titre });
-      bouton.replaceWith(lecteur);
-      lecteur.play?.().catch(() => {});
-      lecteur.focus({ preventScroll: true });
-    }, { once: true });
-    return bouton;
-  }
-  const videoAuClic = (v) => brancherFacade(el("button", { class: "video-facade", type: "button", "aria-label": `Lancer la vidéo : ${v.titre}` },
-    el("img", { src: v.affiche, alt: "", width: 1920, height: 1080, loading: "lazy", decoding: "async" }),
-    el("span", { class: "video-facade-bouton", "aria-hidden": "true" })), v);
-  function facadesFixes() {
-    for (const b of document.querySelectorAll(".video-facade[data-video]")) {
-      const v = VIDEOS[b.dataset.video];
-      if (v) brancherFacade(b, v, b.dataset.titre);
-    }
-  }
-  const visionner = (v, depuis) => visionneuse(lecteurVideo(v, { autoplay: true, preload: "auto" }), v.titre, depuis);
-
-  function autocollants() {
-    const places = [];
-    const hero = document.querySelector(".hero-chopper");
-    if (hero) places.push({ type: "hero", parent: hero });
-    for (const t of document.querySelectorAll("section[data-section]:not(.hero) > .entete-section")) places.push({ type: "entete", parent: t });
-    const pied = document.querySelector(".pied");
-    if (pied) places.push({ type: "pied", parent: pied });
-    if (!places.length) return;
-    const tirage = melanger([...MEMES]);
-    const collants = places.map((place, k) => {
-      const m = tirage[k % tirage.length];
-      const b = el("button", { class: "autocollant", type: "button", "aria-label": "Voir ce mème en grand" },
-        el("img", { src: m.src, alt: "Un mème de Liliano", width: m.l, height: m.h, loading: "lazy", decoding: "async" }));
-      b.addEventListener("click", () => agrandir(m, b));
-      place.parent.prepend(b);
-      // le hasard est tiré une fois : l'autocollant ne saute pas quand la fenêtre change de taille
-      return { place, m, b, r: (Math.random() * 22 - 11).toFixed(1), rx: Math.random(), ry: Math.random() };
-    });
-
-    const flottant = (s) => {
-      const ratio = s.m.h / s.m.l;
-      s.b.classList.add("flottant");
-      s.b.style.width = `${ratio > 1.15 ? 86 : ratio > 0.8 ? 104 : 150}px`;
-    };
-    // ce qui se pose sans rien mesurer ; renvoie faux pour un autocollant d'en-tête sur ordinateur (il faut mesurer le titre)
-    function poserSansMesure(s, etroit) {
-      const { b, m, place } = s;
-      const ratio = m.h / m.l;
-      b.className = `autocollant${b.classList.contains("revele") ? " revele" : ""}${b.classList.contains("vu") ? " vu" : ""}`;
-      b.removeAttribute("style");
-      b.style.setProperty("--r", `${s.r}deg`);
-      if (place.type === "pied") { b.classList.add("au-pied"); b.style.width = `${ratio > 1.15 ? 130 : ratio > 0.8 ? 160 : 220}px`; return true; }
-      if (place.type === "hero") {
-        b.classList.add("au-hero");
-        b.style.width = `${etroit ? (ratio > 1.15 ? 78 : ratio > 0.8 ? 96 : 130) : (ratio > 1.15 ? 120 : ratio > 0.8 ? 150 : 200)}px`;
-        return true;
-      }
-      if (etroit) { flottant(s); return true; }
-      return false;
-    }
-    // dans l'en-tête d'une partie : à droite du titre, là où il y a de la place (toutes les mesures, puis toutes les écritures)
-    function poserAvecMesure(liste) {
-      const mesures = liste.map(({ place }) => {
-        const boite = place.parent.getBoundingClientRect();
-        const textes = [...place.parent.querySelectorAll(".titre-section, .sous, .surtitre")];
-        return { boite, droite: Math.max(0, ...textes.map((e) => bordTexte(e) - boite.left)) };
-      });
-      liste.forEach((s, i) => {
-        const { boite, droite } = mesures[i];
-        const ratio = s.m.h / s.m.l;
-        let w = ratio > 1.15 ? 150 : ratio > 0.8 ? 180 : 250;
-        const libre = boite.width - droite - 40;
-        if (libre < 120) { flottant(s); return; }
-        w = Math.min(w, libre);
-        const haut = w * ratio + 12;
-        s.b.style.width = `${Math.round(w)}px`;
-        s.b.style.left = `${Math.round(droite + 28 + s.rx * Math.max(0, libre - w))}px`;
-        s.b.style.top = `${Math.round(-12 + s.ry * Math.max(0, boite.height - haut * 0.75))}px`;
-      });
-    }
-    // une partie loin de l'écran est en veille (content-visibility) : la mesurer forcerait sa mise en page.
-    // L'autocollant de son en-tête attend donc qu'elle approche (il est encore invisible d'ici là).
-    const proches = new Set();
-    const aMesurer = new Set();
-    function poserProches() {
-      const liste = [...aMesurer].filter((s) => proches.has(s.place.parent));
-      if (!liste.length) return;
-      for (const s of liste) aMesurer.delete(s);
-      poserAvecMesure(liste);
-    }
-    let largeurPosee = 0;
-    function placer() {
-      const etroit = window.innerWidth <= 900;
-      largeurPosee = window.innerWidth;
-      aMesurer.clear();
-      for (const s of collants) if (!poserSansMesure(s, etroit)) aMesurer.add(s);
-      poserProches();
-    }
-    const veille = "IntersectionObserver" in window
-      ? new IntersectionObserver((entrees) => {
-        for (const e of entrees) {
-          if (e.isIntersecting) proches.add(e.target);
-          else proches.delete(e.target);
-        }
-        poserProches();
-      }, { rootMargin: "40% 0px" })
-      : null;
-    for (const s of collants) {
-      if (s.place.type !== "entete") continue;
-      if (veille) veille.observe(s.place.parent);
-      else proches.add(s.place.parent);
-    }
-    placer();
-    apparaitre(collants.map((s) => s.b));
-    let attente = 0;
-    // sur téléphone, la barre d'adresse qui se cache change la hauteur de la fenêtre : rien à replacer pour si peu
-    window.addEventListener("resize", () => { clearTimeout(attente); attente = setTimeout(() => { if (window.innerWidth !== largeurPosee) placer(); }, 200); });
-    // les polices arrivent après : les titres changent de largeur, on replace (sur téléphone, rien ne dépend des titres)
-    document.fonts?.ready?.then(() => { if (window.innerWidth > 900) placer(); });
-  }
-
-  // la section en cours est soulignée dans le menu
-  function suiviSections() {
-    const liens = new Map([...document.querySelectorAll(".nav a[data-lien]")].map((a) => [a.dataset.lien, a]));
-    const sections = [...document.querySelectorAll("[data-section]")];
-    if (!sections.length || !("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver((entrees) => {
-      for (const e of entrees) {
-        if (!e.isIntersecting) continue;
-        for (const [id, a] of liens) {
-          if (id === e.target.id) a.setAttribute("aria-current", "true");
-          else a.removeAttribute("aria-current");
-        }
-      }
-    }, { rootMargin: "-45% 0px -50% 0px" });
-    sections.forEach((s) => io.observe(s));
-
-    // le lecteur du match en direct, pareil, près de la partie Tournoi
-    const partieTournoi = $("tournoi");
-    if (partieTournoi) new IntersectionObserver((entrees) => {
-      if (entrees.some((e) => e.isIntersecting) && !tournoiProche) { tournoiProche = true; chargerLecteurTournoi(); }
-    }, { rootMargin: "400px 0px" }).observe(partieTournoi);
-    // le lecteur Twitch se prépare un peu avant d'arriver sur « Ma chaîne »
-    const chaine = $("chaine");
-    if (!chaine) return;
-    new IntersectionObserver((entrees) => {
-      if (entrees.some((e) => e.isIntersecting) && !chaineProche) { chaineProche = true; rendreChaine(); }
-    }, { rootMargin: "400px 0px" }).observe(chaine);
-    // la pastille « En live » en bas de l'écran se cache quand on regarde déjà le live
-    new IntersectionObserver((entrees) => {
-      for (const e of entrees) chaineVue = e.isIntersecting;
-      rendreFlottant();
-    }, { threshold: 0.25 }).observe(chaine);
-  }
-
   // ---------- l'en-tête : live, potes, compte ----------
   function rendreFlottant() {
     const c = donnees?.chaine;
@@ -1219,8 +721,6 @@
     const n = (donnees?.amis || []).filter((a) => a.enLive).length;
     $("compteur-potes").hidden = !n;
     $("compteur-potes").textContent = n;
-    $("hero-live").textContent = live ? "Regarder le live" : "Voir la chaîne";
-    rendreMenuVF();
     rendreFlottant();
     rendreModeLive();
   }
@@ -1302,7 +802,7 @@
           el("a", { class: "btn btn-contour btn-petit", href: `https://www.twitch.tv/${MA_CHAINE}`, ...externe, text: "Ouvrir sur Twitch" }),
         ),
       ),
-      el("span", { class: "sfx sfx-case-live tremble", "aria-hidden": "true", text: "ドドド" }),
+      el("span", { class: "sfx sfx-case-live tremble", "aria-hidden": "true", text: "BRRR" }),
       el("button", { class: "case-live-fermer", type: "button", "aria-label": "Fermer", onclick: fermer, text: "✕" }),
     );
     // le gros choc (tout l'écran) : dès qu'on arrive sur le site pendant ton live (depuis 2 min ou 3 h), ou quand le live
@@ -1314,13 +814,13 @@
     if (choc) { ecrireSession(cleChoc, "vu"); if (!document.documentElement.classList.contains("monde")) chocLive(); } // en mer, c'est le phare qui s'allume
   }
 
-  // tout l'écran en case de manga pendant 2 s : lignes de vitesse, flash, « ドドドドド », et le tampon « EN LIVE ! » qui claque puis file vers la case
+  // tout l'écran en case de manga pendant 2 s : lignes de vitesse, flash, « EN LIVE », et le tampon « EN LIVE ! » qui claque puis file vers la case
   function chocLive() {
     if (reduit.matches || document.querySelector(".choc-live")) return;
     if (document.hidden) { document.addEventListener("visibilitychange", () => chocLive(), { once: true }); return; } // l'onglet est caché : au retour
     const o = el("div", { class: "choc-live", "aria-hidden": "true" },
       el("span", { class: "choc-lignes" }),
-      el("span", { class: "sfx tremble choc-sfx", text: "ドドドドド" }),
+      el("span", { class: "sfx tremble choc-sfx", text: "EN LIVE" }),
       el("span", { class: "choc-tampon", text: "EN LIVE !" }),
     );
     document.body.append(o);
@@ -1391,7 +891,7 @@
             el("a", { class: "btn btn-contour btn-petit", href: "#potes", onclick: fermer, text: "Tous les potes" }),
           ),
         ),
-        el("span", { class: "pl-don", "aria-hidden": "true", text: "ドン!" }),
+        el("span", { class: "pl-don", "aria-hidden": "true", text: "BAM !" }),
         el("button", { class: "pl-fermer", type: "button", "aria-label": `Fermer l'annonce du live de ${nom}`, onclick: fermer, text: "✕" }),
         temps,
       ),
@@ -1441,55 +941,10 @@
           el("a", { class: "sortir", href: "/api/auth/logout", text: "Sortir" }),
         );
       } else {
-        vider(z, el("a", { class: "btn btn-contour btn-petit", href: "/api/auth/login", text: "Connexion" }));
+        vider(z, el("a", { class: "btn btn-contour btn-petit", href: connexion(), text: "Connexion" }));
       }
     }
     if (monde3.lieux?.ouvert) monde3.lieux.maj(); // (le cadeau de Noël attend de savoir qui est là)
-  }
-
-  // ---------- en ce moment ----------
-  function raccourci({ href, symbole, image, titre, texte, live = false }) {
-    return el("a", { class: `carte raccourci${live ? " live" : ""}`, href },
-      el("span", { class: "symbole", "aria-hidden": "true" }, image ? el("img", { src: image, alt: "" }) : symbole),
-      el("span", { class: "corps" }, el("strong", { text: titre }), el("span", { class: "texte", text: texte })),
-      el("span", { class: "fleche", "aria-hidden": "true", text: "Voir →" }),
-    );
-  }
-
-  function rendreMaintenant() {
-    const z = $("maintenant");
-    const d = donnees || {};
-    const c = d.chaine || {};
-    const cartes = [];
-    if (c.enLive) cartes.push(raccourci({ href: "#chaine", symbole: "●", titre: "Liliano est en live", texte: [c.jeu, `${nombre(c.viewers)} viewers`].filter(Boolean).join(" · "), live: true }));
-    else if (d.rediff?.enCours) cartes.push(raccourci({ href: "#chaine", symbole: "▶", titre: "La rediff tourne", texte: d.rediff.titre || "Les anciens lives, 24 h/24" }));
-    else cartes.push(raccourci({ href: "#chaine", symbole: "▶", titre: "Ma chaîne", texte: d.horsLigne ? "Les lives de Liliano sur Twitch" : "Pas de live en ce moment" }));
-
-    const amis = d.amis || [];
-    const enLive = amis.filter((a) => a.enLive);
-    cartes.push(enLive.length
-      ? raccourci({ href: "#potes", image: lienSur(enLive[0].avatar), symbole: "✦", titre: `${enLive.length} pote${enLive.length > 1 ? "s" : ""} en live`, texte: enLive.slice(0, 3).map((p) => p.nom).join(", "), live: true })
-      : raccourci({ href: "#potes", symbole: "✦", titre: "Les potes", texte: amis.length ? `${amis.length} chaînes à suivre` : "Leurs chaînes Twitch" }));
-
-    const ch = d.chopper;
-    cartes.push(raccourci({
-      href: "#chopper",
-      image: "/img/chopper-visage.jpg",
-      titre: ch?.actif ? `Chopper · niveau ${ch.niveau}` : "Chopper",
-      texte: ch?.actif ? `${majuscule(ch.humeur)} · faim ${ch.faim} %` : "La mascotte qu'on fait vivre ensemble",
-    }));
-
-    const dis = d.discord;
-    cartes.push(raccourci({
-      href: "#discord",
-      image: lienSur(dis?.icone),
-      symbole: "◆",
-      titre: dis?.nom || "Le Discord",
-      texte: dis ? `${nombre(dis.membres)} membres${dis.enLigne ? ` · ${nombre(dis.enLigne)} en ligne` : ""}` : "Rejoins la commu",
-    }));
-    const vu = dejaVu(z);
-    vider(z, cartes);
-    apparaitre(cartes, vu);
   }
 
   // ---------- les événements ----------
@@ -1590,215 +1045,6 @@
 
   // la bulle de Chopper sur l'accueil : quelques phrases qui tournent
   let tour = 0;
-  function bulleAccueil() {
-    const phrases = [];
-    const b = $("bulle-hero");
-    const live = Boolean(donnees?.chaine?.enLive);
-    b.classList.toggle("crie", live);
-    if (live) phrases.push("IL EST EN LIIIVE !! Fonce !", "Liliano est en live, viens vite !!", "C'EST MAINTENANT ! Le live a commencé !");
-    const prochain = agendaVF(donnees?.evenements || evenementsSecours()).aVenir?.[0];
-    if (prochain) phrases.push(prochain.enCours ? `${prochain.titre} : c'est maintenant !` : `Prochain event : ${prochain.titre}, ${dansCombien(prochain.debut)} !`);
-    const ch = donnees?.chopper;
-    if (ch?.actif && ch.faim < 40) phrases.push("J'ai faim… Viens me nourrir, plus bas !");
-    if (ch?.actif && ch.deprime) phrases.push("Le serveur est tout calme… Venez me voir…");
-    if (!live) phrases.push("Yo ! Moi c'est Chopper, la mascotte de Barhaw.", "Connecte-toi avec Discord pour jouer avec moi !");
-    const texte = phrases[tour++ % phrases.length];
-    if (b.textContent === texte) return;
-    b.textContent = texte;
-    b.classList.remove("change");
-    void b.offsetWidth;
-    b.classList.add("change");
-  }
-
-  // ---------- ma chaîne ----------
-  function lecteurTwitch(chaine) {
-    // muet au départ : le lecteur se lance en défilant, sans son surprise
-    const q = new URLSearchParams({ channel: chaine, parent: HOTE, autoplay: "true", muted: "true" });
-    return el("iframe", { src: `https://player.twitch.tv/?${q}`, title: `Lecteur Twitch de ${chaine}`, allow: "autoplay; fullscreen; picture-in-picture" });
-  }
-
-  function rendreChaine() {
-    const c = donnees?.chaine || { login: MA_CHAINE, nom: "LilianoBarhaw" };
-    const r = donnees?.rediff;
-    const etat = $("etat-chaine");
-    etat.textContent = c.enLive ? "● En live" : r?.enCours ? "Rediff 24 h/24" : donnees && !donnees.horsLigne ? "Hors ligne" : "";
-    etat.className = `etiquette${c.enLive ? " live" : ""}`;
-
-    if (chaineProche) {
-      const mode = c.enLive ? "live" : r?.enCours && r.login ? `rediff:${r.login}` : "off";
-      const grand = window.matchMedia("(min-width: 901px)").matches;
-      if (mode + grand !== cleLecteur) {
-        cleLecteur = mode + grand;
-        const zone = $("lecteur-zone");
-        if (mode === "live") {
-          vider($("lecteur"), lecteurTwitch(MA_CHAINE));
-          $("tchat").hidden = !grand;
-          zone.classList.toggle("avec-tchat", grand);
-          if (grand) vider($("tchat"), el("iframe", { src: `https://www.twitch.tv/embed/${MA_CHAINE}/chat?parent=${encodeURIComponent(HOTE)}&darkpopout`, title: "Le chat du live" }));
-        } else {
-          $("tchat").hidden = true;
-          vider($("tchat"));
-          zone.classList.remove("avec-tchat");
-          if (mode.startsWith("rediff:")) vider($("lecteur"), lecteurTwitch(r.login));
-          else {
-            vider($("lecteur"), el("div", { class: "hors-ligne" },
-              el("div", {},
-                el("span", { class: "sfx sfx-silence", "aria-hidden": "true", text: "シーン" }),
-                el("div", { class: "portrait" }, ppLiliano(640, "")),
-                el("p", { text: "Liliano n'est pas en live pour l'instant." }),
-                el("a", { class: "btn btn-contour btn-petit", href: `https://www.twitch.tv/${MA_CHAINE}`, ...externe, text: "Suivre sur Twitch" }),
-              ),
-            ));
-          }
-        }
-      }
-    }
-
-    const suivre = el("a", { class: "btn btn-plein btn-petit", href: `https://www.twitch.tv/${MA_CHAINE}`, ...externe, text: c.enLive ? "Ouvrir sur Twitch" : "Suivre sur Twitch" });
-    if (c.enLive) {
-      vider($("infos-live"),
-        quiChaine(
-          el("h3", { text: c.titre || "En live" }),
-          el("div", { class: "details" },
-            c.jeu ? el("span", { class: "chip", text: c.jeu }) : null,
-            el("span", { class: "chip", text: `${nombre(c.viewers)} viewers` }),
-            c.depuis ? el("span", { class: "chip", text: `en live depuis ${depuis(c.depuis)}` }) : null,
-          ),
-        ),
-        suivre,
-      );
-    } else if (r?.enCours) {
-      vider($("infos-live"),
-        quiChaine(
-          el("h3", { text: "Pas de live : la rediff tourne" }),
-          el("p", { text: `Sur la chaîne ${r.login}, les anciens lives de Liliano passent en boucle, 24 h/24.` }),
-          r.titre ? el("div", { class: "details" }, el("span", { class: "chip", text: r.titre }), r.jeu ? el("span", { class: "chip", text: r.jeu }) : null) : null,
-        ),
-        suivre,
-      );
-    } else {
-      vider($("infos-live"),
-        quiChaine(
-          el("h3", { text: "Pas de live pour l'instant" }),
-          el("p", { text: "Suis la chaîne pour être prévenu, ou rejoins le Discord : une annonce part dès que Liliano lance un live." }),
-        ),
-        suivre,
-      );
-    }
-  }
-
-  // la pp de Liliano (celle de sa chaîne Twitch et YouTube), dessinée par Maelle Henry
-  const ppLiliano = (taille, classe = "pp") => el("img", { class: classe, src: taille > 200 ? "/img/pp-liliano-640.webp" : "/img/pp-liliano-200.webp", alt: "", width: taille, height: taille, loading: "lazy", decoding: "async" });
-  const quiChaine = (...contenu) => el("div", { class: "chaine-qui" }, ppLiliano(64), el("div", {}, ...contenu));
-
-  // ---------- potes ----------
-  function rendrePotes() {
-    const z = $("potes-liste");
-    const amis = donnees?.amis;
-    if (!amis) { vider(z, el("p", { class: "vide carte", text: "Les chaînes des potes reviennent dans un instant." })); return; }
-    if (!amis.length) { vider(z, el("p", { class: "vide carte", text: "Aucune chaîne pour l'instant." })); return; }
-    const tries = [...amis].sort((a, b) => Number(Boolean(b.enLive)) - Number(Boolean(a.enLive)));
-    const cartes = tries.map((a) => {
-      const avatar = lienSur(a.avatar) || "/img/chopper-visage.jpg";
-      return el("a", { class: `carte pote${a.enLive ? " live" : ""}`, href: `https://www.twitch.tv/${encodeURIComponent(a.login)}`, ...externe },
-        el("div", { class: "vignette" },
-          a.enLive && lienSur(a.vignette)
-            ? el("img", { class: "apercu", src: lienSur(a.vignette), alt: "", loading: "lazy" })
-            : el("img", { class: "grand-avatar", src: avatar, alt: "", loading: "lazy" }),
-          a.enLive ? el("span", { class: "badge-live", text: "Live" }) : el("span", { class: "badge-off", text: "Hors ligne" }),
-          a.enLive ? el("span", { class: "badge-vues", text: `${nombre(a.viewers)} viewers` }) : null,
-        ),
-        el("div", { class: "ligne" },
-          el("img", { class: "avatar", src: avatar, alt: "", loading: "lazy", width: 42, height: 42 }),
-          el("span", {},
-            el("strong", { text: a.nom }),
-            el("span", { class: "sous-pote", text: a.enLive ? [a.jeu, a.titre].filter(Boolean).join(" · ") : `twitch.tv/${a.login}` }),
-          ),
-        ),
-      );
-    });
-    const vu = dejaVu(z);
-    vider(z, cartes);
-    apparaitre(cartes, vu);
-  }
-
-  // ---------- YouTube ----------
-  function rendreYoutube() {
-    const y = donnees?.youtube;
-    const z = $("youtube-contenu");
-    const lien = lienSur(y?.lien);
-    $("lien-youtube").hidden = !lien;
-    if (lien) $("lien-youtube").href = `${lien}?sub_confirmation=1`;
-    const cle = JSON.stringify([donnees?.horsLigne, y?.videos?.map((v) => v.id), y?.shorts?.map((v) => v.id)]);
-    if (cle === cleYoutube) return;
-    cleYoutube = cle;
-    const carteVideo = (v, court = false) => el("a", { class: `carte video${court ? " short" : ""}`, href: lienSur(v.lien) || "#", ...externe },
-      el("div", { class: "image" }, el("img", { src: lienSur(v.vignette), alt: "", loading: "lazy" })),
-      el("span", { text: v.titre }),
-      v.publie ? el("small", { text: fmtCourt.format(new Date(v.publie)) }) : null,
-    );
-    if (!y?.videos?.length) {
-      // pas de vidéo longue (par exemple une chaîne qui ne poste que des Shorts) : on montre au moins les Shorts
-      const seulsShorts = (y?.shorts || []).map((v) => carteVideo(v, true));
-      if (!seulsShorts.length) {
-        vider(z, el("p", { class: "vide carte", text: donnees?.horsLigne ? "Les vidéos reviennent dans un instant." : "Les vidéos arrivent bientôt." }));
-        return;
-      }
-      const vuShorts = dejaVu(z);
-      vider(z, el("h3", { class: "sous-titre", text: "Les Shorts" }), el("div", { class: "shorts" }, seulsShorts));
-      apparaitre(seulsShorts, vuShorts);
-      return;
-    }
-    const [derniere, ...autres] = y.videos;
-    const lecteur = el("div", { class: "yt-lecteur" });
-    const facade = el("button", { class: "facade", type: "button", "aria-label": `Lancer la vidéo : ${derniere.titre}` },
-      el("img", { src: lienSur(derniere.vignette), alt: "" }),
-      el("span", { class: "jouer", "aria-hidden": "true" }),
-    );
-    facade.addEventListener("click", () => {
-      vider(lecteur, el("iframe", { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(derniere.id)}?autoplay=1&rel=0`, title: derniere.titre, allow: "autoplay; encrypted-media; picture-in-picture; fullscreen" }));
-    });
-    lecteur.append(facade);
-    const grand = el("div", { class: "yt-grand" },
-      lecteur,
-      el("div", { class: "carte yt-infos" },
-        el("div", { class: "chaine-qui petite" }, ppLiliano(44), el("span", {}, el("strong", { text: "LilianoBarhaw" }), el("small", { text: "sur YouTube" }))),
-        el("span", { class: "etiquette", text: "La dernière" }),
-        el("h3", { text: derniere.titre }),
-        derniere.publie ? el("p", { text: `Sortie le ${fmtCourt.format(new Date(derniere.publie))}` }) : null,
-        el("a", { class: "btn btn-plein btn-petit", href: lienSur(derniere.lien) || "#", ...externe, text: "Voir sur YouTube" }),
-      ),
-    );
-    const videos = autres.map((v) => carteVideo(v));
-    const shorts = (y.shorts || []).map((v) => carteVideo(v, true));
-    const vu = dejaVu(z);
-    vider(z,
-      grand,
-      videos.length ? el("div", { class: "videos" }, videos) : null,
-      shorts.length ? el("h3", { class: "sous-titre", text: "Les Shorts" }) : null,
-      shorts.length ? el("div", { class: "shorts" }, shorts) : null,
-    );
-    apparaitre([grand, ...videos, ...shorts], vu);
-  }
-
-  // ---------- Discord ----------
-  function rendreDiscord() {
-    const d = donnees?.discord;
-    const lien = lienSur(d?.lien);
-    vider($("discord-carte"),
-      el("img", { class: "discord-icone", src: lienSur(d?.icone) || "/img/chopper-visage.jpg", alt: "", width: 96, height: 96 }),
-      el("div", {},
-        el("h3", { text: d?.nom || "Barhaw" }),
-        d ? el("div", { class: "chiffres" },
-          el("div", {}, el("b", { text: nombre(d.membres) }), el("span", { text: "membres" })),
-          d.enLigne ? el("div", { class: "en-ligne" }, el("b", { text: nombre(d.enLigne) }), el("span", { text: "en ligne" })) : null,
-        ) : el("p", { class: "sous", text: "Le serveur de la commu : lives, jeux, Chopper et GRAND LINE." }),
-      ),
-      lien
-        ? el("a", { class: "btn btn-plein", href: lien, ...externe, text: "Rejoindre le serveur" })
-        : el("span", { class: "btn btn-contour", "aria-disabled": "true", text: "Lien bientôt là" }),
-    );
-  }
 
   // ---------- Chopper ----------
   function jauge(cls, nom, valeur, max, texte) {
@@ -1819,7 +1065,7 @@
       scene.classList.add("deprime");
       scene.classList.remove("legendaire");
       $("bulle-chopper").textContent = donnees?.horsLigne ? "Zzz… Je reviens dans un instant." : "Zzz… Je dors pour l'instant.";
-      onomatopee($("sfx-chopper"), "シーン");
+      onomatopee($("sfx-chopper"), "");
       cleJauges = "";
       vider($("jauges"), el("p", { class: "note", text: "Ses jauges s'afficheront dès qu'il sera réveillé." }));
       rendreActions();
@@ -1882,7 +1128,7 @@
         el("h3", { text: "Joue avec lui" }),
         el("p", { text: "Connecte-toi avec ton compte Discord pour le nourrir, jouer avec lui et lui parler. Ça compte pour le classement, comme sur le serveur." }),
         erreurConnexion ? el("p", { class: "erreur", text: "La connexion n'a pas marché. Réessaie !" }) : null,
-        el("div", { class: "rangee" }, el("a", { class: "btn btn-plein", href: "/api/auth/login", text: "Se connecter avec Discord" })),
+        el("div", { class: "rangee" }, el("a", { class: "btn btn-plein", href: connexion(), text: "Se connecter avec Discord" })),
         el("p", { class: "note", text: "Le site ne reçoit que ton pseudo et ton image de profil." }),
       );
       return;
@@ -1976,7 +1222,7 @@
       void scene.offsetWidth;
       scene.classList.add("joie", "impact");
       scene.dataset.geste = "1";
-      onomatopee($("sfx-chopper"), action === "nourrir" ? "モグモグ" : "ピョン", true);
+      onomatopee($("sfx-chopper"), action === "nourrir" ? "MIAM MIAM" : "HOP !", true);
       setTimeout(() => scene.classList.remove("joie", "impact"), 1800);
       setTimeout(() => { delete scene.dataset.geste; rendreChopper(); }, 8000);
       if (d.butin) recevoirButin(d.butin);
@@ -2045,7 +1291,7 @@
       clearInterval(minuteurs.finale);
       const f = finale;
       vider(z,
-        el("span", { class: "sfx sfx-champion eclat", "aria-hidden": "true", text: "優勝" }),
+        el("span", { class: "sfx sfx-champion eclat", "aria-hidden": "true", text: "CHAMPION" }),
         el("p", { class: "surtitre", text: `Champions du ${t.nom}` }),
         el("p", { class: "champion-nom degrade", text: t.champion.nom }),
         el("p", { class: "champion-joueurs", text: t.champion.joueurs.join(" · ") }),
@@ -2071,7 +1317,7 @@
           el("a", { class: "btn btn-plein btn-petit", href: `https://www.twitch.tv/${MA_CHAINE}`, ...externe, text: "Ouvrir sur Twitch" }),
         ),
         lecteur,
-        el("span", { class: "sfx sfx-coin violet tremble eclat", "aria-hidden": "true", text: "ゴゴゴ" }),
+        el("span", { class: "sfx sfx-coin violet tremble eclat", "aria-hidden": "true", text: "GRRR" }),
       );
       chargerLecteurTournoi();
       return;
@@ -2086,7 +1332,7 @@
         prochain ? el("p", { class: "une-prochain" }, el("span", { text: "Prochain match" }), `${nomEquipe(prochain.a)} contre ${nomEquipe(prochain.b)} · ${quandMatch(prochain)}`) : null,
       ),
       finale?.date ? rebours(finale.date, finale.heure) : null,
-      el("span", { class: "sfx sfx-coin tremble eclat", "aria-hidden": "true", text: "ドドド" }),
+      el("span", { class: "sfx sfx-coin tremble eclat", "aria-hidden": "true", text: "BRRR" }),
     );
   }
 
@@ -2235,7 +1481,7 @@
           class: n % 2 ? "devant" : "", style: `--n:${n};--z:${10 - Math.abs(n - 3)}`,
         })),
       ),
-      el("span", { class: `sfx sfx-revelation${etat === "revelees" ? " eclat" : " tremble"}`, "aria-hidden": "true", text: etat === "revelees" ? "ドン！" : "？？？" }),
+      el("span", { class: `sfx sfx-revelation${etat === "revelees" ? " eclat" : " tremble"}`, "aria-hidden": "true", text: etat === "revelees" ? "BAM !" : "???" }),
     );
     if (etat !== "compte") clearInterval(minuteurs.revelation);
   }
@@ -2252,7 +1498,7 @@
           el("p", { class: "scelle-texte", text: t.revelation ? `Scellée · révélée le ${dateCourte(t.revelation)}` : "Scellée · révélée bientôt" }),
         ),
         buste(e.id),
-        el("span", { class: "sceau", "aria-hidden": "true", text: "封" }),
+        el("span", { class: "sceau", "aria-hidden": "true", text: "" }),
         e.poule ? el("span", { class: "poule-badge", text: `Poule ${e.poule}` }) : null,
       )
       : el("article", { class: `carte equipe-carte${t.champion?.id === e.id ? " championne" : ""}` },
@@ -2532,16 +1778,16 @@
             s.combo = 0;
             s.secousse = reduit.matches ? 0 : 1;
             s.flash = 1;
-            effet("ドカーン", o.x, yChopper - R * 1.6, { sfx: true, couleur: "#ff9a6b", taille: 34 });
+            effet("BOUM", o.x, yChopper - R * 1.6, { sfx: true, couleur: "#ff9a6b", taille: 34 });
             effet("−5", o.x + 30, yChopper - R, { couleur: "#ff8fb4" });
           } else {
             s.combo++;
             s.score += g.points;
             s.mord = 1;
             effet(`+${g.points}`, o.x, yChopper - R, { couleur: o.type === "barbe" ? "#ffb3d9" : "#fff" });
-            if (o.type === "barbe") effet("キラッ", s.x, yChopper - R * 2, { sfx: true, couleur: "#ffb3d9", taille: 28 });
-            else if (s.combo % 10 === 0) { s.score += 5; effet("スゴイ！", s.x, yChopper - R * 2.1, { sfx: true, couleur: "#ffd166", taille: 32 }); effet("+5", s.x + 40, yChopper - R * 1.4, { couleur: "#ffd166" }); }
-            else if (Math.random() < 0.18) effet("パクッ", s.x, yChopper - R * 1.8, { sfx: true, couleur: "#ff7ab0", taille: 24 });
+            if (o.type === "barbe") effet("BRILLANT", s.x, yChopper - R * 2, { sfx: true, couleur: "#ffb3d9", taille: 28 });
+            else if (s.combo % 10 === 0) { s.score += 5; effet("ÉNORME !", s.x, yChopper - R * 2.1, { sfx: true, couleur: "#ffd166", taille: 32 }); effet("+5", s.x + 40, yChopper - R * 1.4, { couleur: "#ffd166" }); }
+            else if (Math.random() < 0.18) effet("MIAM", s.x, yChopper - R * 1.8, { sfx: true, couleur: "#ff7ab0", taille: 24 });
           }
           majHud();
         }
@@ -2700,7 +1946,7 @@
         if (e.sfx) {
           ctx.translate(e.x, e.y);
           ctx.rotate(-0.12);
-          ctx.font = `${e.taille}px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif`;
+          ctx.font = `${e.taille}px "Archivo Gros", "Dela Gothic One", "Archivo", "M PLUS Rounded 1c", sans-serif`;
           ctx.lineWidth = 5;
           ctx.strokeStyle = "#0b0712";
           ctx.strokeText(e.texte, 3, 3);
@@ -2710,7 +1956,7 @@
           ctx.fillStyle = e.couleur;
           ctx.fillText(e.texte, 0, 0);
         } else {
-          ctx.font = `800 ${e.taille}px "M PLUS Rounded 1c", sans-serif`;
+          ctx.font = `800 ${e.taille}px "Archivo", "M PLUS Rounded 1c", sans-serif`;
           ctx.fillStyle = e.couleur;
           ctx.fillText(e.texte, e.x, e.y);
         }
@@ -2849,12 +2095,12 @@
         el("strong", { class: "cc-nom", text: t.nom }),
         el("span", { class: "cc-rarete", text: "Trophée" }),
       ),
-      el("span", { class: "cc-sceau", "aria-hidden": "true", text: "討伐" }),
+      el("span", { class: "cc-sceau", "aria-hidden": "true", text: "VAINCU" }),
     );
   }
   // le dos d'une carte
   const dosCarte = (numero = null) => el("div", { class: "cc-dos", "aria-hidden": "true" },
-    el("span", { class: "cc-dos-kanji", text: "札" }),
+    el("span", { class: "cc-dos-kanji", text: "B" }),
     el("span", { class: "cc-dos-nom", text: numero ? `n° ${String(numero).padStart(2, "0")}` : "BARHAW" }),
   );
   // les deux tranches d'une carte qui tourne (elle n'en montre qu'une, et seulement de profil)
@@ -3025,14 +2271,14 @@
         c ? el("div", { class: "tirage-face" }, faceCarte(c, { exemplaires })) : null,
         tranche("d"),
       ),
-      revele && c ? el("span", { class: `sfx sfx-tirage eclat${c.rarete === "legendaire" ? " violet" : ""}`, "aria-hidden": "true", text: c.rarete === "legendaire" ? "キラッ！" : c.rarete === "epique" ? "ドン！" : derniereTiree.nouvelle ? "ジャーン" : "ポン" }) : null,
+      revele && c ? el("span", { class: `sfx sfx-tirage eclat${c.rarete === "legendaire" ? " violet" : ""}`, "aria-hidden": "true", text: c.rarete === "legendaire" ? "BRILLANT !" : c.rarete === "epique" ? "BAM !" : derniereTiree.nouvelle ? "TADAM" : "POP" }) : null,
     );
     let infos;
     if (!moi?.connecte) {
       infos = [
         el("h3", { text: "Ta carte du jour" }),
         el("p", { text: "Connecte-toi avec ton compte Discord pour tirer une carte par jour et remplir ton album." }),
-        el("a", { class: "btn btn-plein", href: "/api/auth/login", text: "Se connecter avec Discord" }),
+        el("a", { class: "btn btn-plein", href: connexion(), text: "Se connecter avec Discord" }),
       ];
     } else if (cartesPasMembre) {
       infos = [el("h3", { text: "Ta carte du jour" }), el("p", { text: "Rejoins le Discord Barhaw pour collectionner les cartes." }), el("a", { class: "btn btn-plein", href: "#discord", text: "Rejoindre le Discord" })];
@@ -3157,7 +2403,7 @@
   // Le bot ouvre chaque partie, vérifie la Rumble Ball et corrige le quiz lui-même (la page ne reçoit jamais les réponses).
   let mesJeux = null; // { rumble, docteur, memory: { meilleur, detail, eclatRecu }, quiz: { facile, moyen, difficile }, eclatsDuJour, eclatsParJour }
   const POINTS_RUMBLE = ["Heavy Point", "Brain Point", "Walk Point", "Jumping Point", "Arm Point", "Guard Point", "Horn Point"];
-  const SFX_RUMBLE = ["ドン！", "ボン！", "ゴゴゴ", "バーン！", "ドドド", "ズン！", "ガッ！"];
+  const SFX_RUMBLE = ["BAM !", "BOUM !", "GRRR", "VLAN !", "BRRR", "VLAN !", "TOC !"];
   const infosJeux = () => donnees?.jeux || null;
 
   async function demanderJeux(action, extra = {}) {
@@ -3235,7 +2481,7 @@
           f.eclatPlafond && !CARTES_RETIREES ? el("p", { class: "note", text: `Tes ${infosJeux()?.eclatsParJour || 2} éclats du jour sont déjà gagnés.` }) : null,
           rang ? el("p", { class: "jeu-rang", text: `Tu es ${rang === 1 ? "1er" : `${rang}e`} du classement de la semaine` }) : null,
         )
-        : el("a", { class: "btn btn-contour btn-petit", href: "/api/auth/login", text: "Se connecter avec Discord" }),
+        : el("a", { class: "btn btn-contour btn-petit", href: connexion(), text: "Se connecter avec Discord" }),
       el("button", { class: "btn btn-plein", type: "button", onclick: rejouer, text: texteRejouer }),
     );
   }
@@ -3362,7 +2608,7 @@
     const ch = $("rb-chopper");
     ch.className = `rb-chopper forme-${rb.manche}`;
     const sfx = $("rb-sfx");
-    sfx.textContent = precision > 0.8 ? "パーフェクト！" : SFX_RUMBLE[rb.manche % SFX_RUMBLE.length];
+    sfx.textContent = precision > 0.8 ? "PARFAIT !" : SFX_RUMBLE[rb.manche % SFX_RUMBLE.length];
     sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat");
     const scene = $("rumble").querySelector(".rb-scene");
     scene.classList.remove("choc"); void scene.offsetWidth; scene.classList.add("choc");
@@ -3388,7 +2634,7 @@
     if (message) jouerSon("quiz-faux");
     jouerSon("cloche", { retard: message ? 0.5 : 0.9 });
     finMusiqueJeu(1.2);
-    if (message) { const sfx = $("rb-sfx"); sfx.textContent = "ガーン"; sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat"); }
+    if (message) { const sfx = $("rb-sfx"); sfx.textContent = "AÏE !"; sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat"); }
     let fin = { transformations, score, message };
     const attente = new Promise((ok) => setTimeout(ok, delai));
     if (rb.partie) {
@@ -3444,7 +2690,7 @@
     if (!moi?.connecte) {
       ecran = el("div", { class: "jeu-ecran" },
         el("p", { class: "jeu-regle", text: "Choisis ton niveau : 10 questions en 3 paliers qui montent en difficulté, 15 secondes chacune. Les questions viennent du bot : connecte-toi avec Discord pour jouer." }),
-        el("a", { class: "btn btn-plein", href: "/api/auth/login", text: "Se connecter avec Discord" }),
+        el("a", { class: "btn btn-plein", href: connexion(), text: "Se connecter avec Discord" }),
       );
     } else if (qz.etat === "fin" && qz.fin && jeuxVF()) {
       const f = qz.fin;
@@ -3503,7 +2749,7 @@
         el("span", { class: "concentration", "aria-hidden": "true" }),
         el("span", { class: "qz-banniere-num", text: `Palier ${q.palier}` }),
         el("b", { text: PALIERS[q.palier - 1] || "" }),
-        el("span", { class: "sfx eclat qz-banniere-sfx", "aria-hidden": "true", text: q.palier === 3 ? "ゴゴゴ" : q.palier === 2 ? "ドン！" : "スタート！" }),
+        el("span", { class: "sfx eclat qz-banniere-sfx", "aria-hidden": "true", text: q.palier === 3 ? "GRRR" : q.palier === 2 ? "BAM !" : "C’EST PARTI !" }),
       ));
       setTimeout(() => { if (qz.etat === "palier") poserQuestion(q); }, reduit.matches ? 300 : 1100);
       return;
@@ -3561,7 +2807,7 @@
     if (plateau) {
       plateau.classList.add(d.juste ? "juste" : "faux");
       const sfx = plateau.querySelector(".qz-sfx");
-      if (sfx) { sfx.textContent = d.juste ? "正解！" : "ブブー"; sfx.classList.add("eclat"); }
+      if (sfx) { sfx.textContent = d.juste ? "OUI !" : "NON !"; sfx.classList.add("eclat"); }
     }
     setTimeout(() => {
       if (qz.etat === "accueil") return; // le jeu a été refermé entre-temps
@@ -3688,14 +2934,14 @@
       dc.score += 10 + Math.min(dc.combo, 10);
       dc.soignes++;
       dc.combo++;
-      sfx.textContent = dc.combo >= 10 ? "神ドクター！" : ["治った！", "ピカーン", "スッキリ"][dc.soignes % 3];
+      sfx.textContent = dc.combo >= 10 ? "DOCTEUR EN OR !" : ["GUÉRI !", "NICKEL !", "TOUT PROPRE !"][dc.soignes % 3];
       jouerSon(dc.combo === 10 ? "victoire" : "soin", { duree: dc.combo === 10 ? 0 : 0.8 });
       scene.classList.remove("rate");
       nouveauPatient();
     } else {
       dc.combo = 0;
       dc.bloque = performance.now() + 1200;
-      sfx.textContent = "ガーン";
+      sfx.textContent = "AÏE !";
       jouerSon("quiz-faux");
       scene.classList.remove("rate"); void scene.offsetWidth; scene.classList.add("rate");
       $("docteur").querySelector(`[data-remede="${id}"]`)?.classList.add("faux");
@@ -4197,7 +3443,7 @@
   // un boulet arrive : un « ! » au bord pour prévenir
   function alerteBoulet(ctx, cy) {
     ctx.fillStyle = "#ff2d55"; ctx.beginPath(); ctx.arc(CO.L - 18, cy, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font = "800 15px 'M PLUS Rounded 1c', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", CO.L - 18, cy + 1);
+    ctx.fillStyle = "#fff"; ctx.font = "800 15px 'Archivo', 'M PLUS Rounded 1c', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", CO.L - 18, cy + 1);
   }
   // les compteurs : la distance, le meilleur, la vitesse
   function compteursCourse(ctx, m) {
@@ -4205,11 +3451,11 @@
       ctx.textAlign = "right"; ctx.textBaseline = "top";
       const gros = Math.max(26, 18 / echelleEcran);
       const petit = Math.max(12, 11 / echelleEcran);
-      ctx.font = `400 ${gros}px 'Dela Gothic One', sans-serif`;
+      ctx.font = `400 ${gros}px 'Archivo Gros', 'Dela Gothic One', sans-serif`;
       ctx.lineWidth = 5; ctx.strokeStyle = "#12050d"; ctx.fillStyle = "#fff0f7";
       const txt = `${nombre(Math.floor(m.dist / CO.M))} m`;
       ctx.strokeText(txt, CO.L - 16, 12); ctx.fillText(txt, CO.L - 16, 12);
-      ctx.font = `800 ${petit}px 'M PLUS Rounded 1c', sans-serif`;
+      ctx.font = `800 ${petit}px 'Archivo', 'M PLUS Rounded 1c', sans-serif`;
       ctx.fillStyle = "rgba(255, 240, 247, 0.85)";
       const meilleur = Math.max(mesJeux?.course?.meilleur || 0, co.record);
       if (meilleur) ctx.fillText(`Meilleur : ${nombre(meilleur)} m`, CO.L - 16, 18 + gros);
@@ -4350,7 +3596,7 @@
       jouerSon("pop");
       const sfx = $("co-sfx");
       const metres = m.palier * 100;
-      sfx.textContent = metres % 500 === 0 ? "ゴゴゴ" : `${metres} m!`;
+      sfx.textContent = metres % 500 === 0 ? "GRRR" : `${metres} m!`;
       sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat");
     }
     dessinerCourse(m);
@@ -4362,7 +3608,7 @@
     const m = co.moteur.m;
     const distance = Math.floor(m.dist / CO.M);
     const sfx = $("co-sfx");
-    sfx.textContent = m.choc.type === "boulet" ? "ドカーン！" : m.choc.type === "mouette" ? "グワッ！" : "ゴン！";
+    sfx.textContent = m.choc.type === "boulet" ? "BOUM !" : m.choc.type === "mouette" ? "COUAC !" : "BONG !";
     jouerSon(m.choc.type === "boulet" ? "impact" : "tonneau");
     finMusiqueJeu(1.2);
     sfx.classList.remove("eclat"); void sfx.offsetWidth; sfx.classList.add("eclat");
@@ -4510,7 +3756,7 @@
         el("p", { class: "note", text: "Le prochain boss arrive lundi à 0 h." }),
       ];
     }
-    if (!moi?.connecte) return [el("a", { class: "btn btn-plein boss-attaque", href: "/api/auth/login", text: "Se connecter pour attaquer" })];
+    if (!moi?.connecte) return [el("a", { class: "btn btn-plein boss-attaque", href: connexion(), text: "Se connecter pour attaquer" })];
     if (chassePasMembre) return [el("a", { class: "btn btn-plein", href: "#discord", text: "Rejoins le Discord pour entrer dans la chasse" })];
     if (!m) return [el("button", { class: "btn btn-plein boss-attaque", type: "button", disabled: true, text: "…" })];
     const coup = dernierCoup ? el("p", { class: `boss-coup${dernierCoup.critique ? " critique" : ""}`, role: "status" },
@@ -4635,7 +3881,7 @@
         n.textContent = `−${nombre(d.degats)}`;
         p.classList.add("touche");
         if (d.critique) p.classList.add("critique");
-        onomatopee($("boss-sfx"), d.critique ? "ズガーン！" : ["ドン！", "バキッ！", "ドカッ！", "ボコッ！"][Math.floor(Math.random() * 4)], true);
+        onomatopee($("boss-sfx"), d.critique ? "CRITIQUE !" : ["BAM !", "CRAC !", "PAF !", "TAC !"][Math.floor(Math.random() * 4)], true);
         setTimeout(() => p.classList.remove("touche", "critique"), 1500);
       }
       if (d.vaincu) setTimeout(charger, 1200);
@@ -4771,7 +4017,7 @@
   }
   async function partagerAffiche(p) {
     const texte = `Ma prime sur Barhaw : ${berrys(p.prime)} (${p.titre}) 🏴‍☠️`;
-    const lien = `${location.origin}/site#chasse`;
+    const lien = `${location.origin}/chasse`;
     try {
       const img = await fetch(`/api/chopper?image=wanted&cle=${p.cle}`);
       const fichier = new File([await img.blob()], "wanted-barhaw.png", { type: "image/png" });
@@ -4811,7 +4057,7 @@
         el("div", { class: "wanted-infos" },
           el("h3", { text: "Ton avis de recherche" }),
           el("p", { text: "Ta photo de profil sur une affiche WANTED, avec une prime en berrys qui monte avec tout ce que tu fais sur le Discord et sur le site." }),
-          el("a", { class: "btn btn-plein", href: "/api/auth/login", text: "Se connecter avec Discord" }),
+          el("a", { class: "btn btn-plein", href: connexion(), text: "Se connecter avec Discord" }),
         ),
       ];
     } else if (chassePasMembre) {
@@ -4975,7 +4221,7 @@
       PIR.connecte = Boolean(moi?.connecte);
       PIR.ed = ouvrirEditeur(z, {
         connecte: () => Boolean(moi?.connecte),
-        connexion: "/api/auth/login",
+        connexion: connexion(),
         reduit: reduit.matches,
         agir: agirMembre,
       });
@@ -4983,725 +4229,6 @@
       PIR.charge = false;
       vider(z, el("p", { class: "pir-attente", text: "L'éditeur ne se charge pas sur cet appareil pour l'instant. Recharge la page pour réessayer." }));
     }
-  }
-
-  // ---------- L'Île sans retour, en direct : le jeu live des pirates du chat (lib/bataille.js du bot) ----------
-  // Elle remplace la Battle Royale du mois. Pendant un live (celui de Liliano, d'un capitaine de la flotte, ou de n'importe
-  // quel streameur qui la lance depuis l'onglet Jeu live), le chat débarque sur l'île en 3D avec « !jouer » : chacun avec
-  // un pirate et un fruit du démon tiré au hasard, et les membres qui ont relié leur Twitch avec leur pirate en 3D et leur
-  // vrai fruit. Ici, la page montre une bataille d'exemple sur l'île (jouée par le navigateur avec js/bataille-moteur.js,
-  // des pirates aux noms inventés, sans le son), comment jouer, ce que rapporte une bataille officielle, et ce que dit le
-  // bot (donnees.bataille) : les batailles officielles en cours, les dernières, les survivants.
-  const ILE = { vu: false, charge: false, echec: false, rendu: null, M: null, demo: null, sig: "", tic: 0 };
-  const ilePetit = () => Math.min(window.innerWidth, window.innerHeight) < 700;
-  const ileDate = (t) => { const j = new Date(t).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }); return `${j.charAt(0).toUpperCase()}${j.slice(1)}`; };
-  // (plus de musique de Battle Royale : ces deux-là restent pour le bouton du son et la musique du site)
-  function brMusiqueCouper() {}
-  function brMusiqueReprendre() {}
-  const ILE_COULEURS = ["#ff4f9a", "#3fd0ff", "#ffcf5c", "#8dff7a", "#b06bff", "#ff7a24", "#5aa0ff", "#ff8fc6", "#2fd39a", "#ffffff", "#ff3d55", "#9aa8ff"];
-  const ILE_GAINS = { participation: 500, ko: 600, podium: [6000, 3500, 2000], pari: 400 }; // (si le bot ne les donne pas)
-
-  async function ileCharger3D() {
-    if (ILE.charge || ILE.echec) return;
-    ILE.charge = true;
-    try {
-      const [{ creerBattle3D, chargerIle }, M] = await Promise.all([import("/js/battle-3d.js"), import("/js/bataille-moteur.js")]);
-      // l'île faite dans Blender (la version légère sur un petit écran) ; si elle ne vient pas, le site la dessine lui-même
-      const ile = await chargerIle({ petit: ilePetit() }).catch(() => null);
-      ILE.M = M;
-      ILE.rendu = creerBattle3D($("btl-toile"), { couche: $("btl-couche"), petit: ilePetit(), reduit: reduit.matches, son: () => {}, ile });
-      ILE.rendu.direct.activer(true);
-      ILE.rendu.direct.echelle(ilePetit() ? 0.5 : 0.62);
-      $("btl-toile").addEventListener("battle-perdu", () => { ILE.echec = true; ILE.rendu = null; $("btl-scene")?.classList.remove("btl-3d"); ileHud(); }, { once: true });
-      $("btl-scene").classList.add("btl-3d");
-      ILE.rendu.pause(!ILE.vu || document.hidden);
-      ileDemo();
-    } catch {
-      ILE.echec = true; // pas de WebGL : la scène reste une belle image fixe
-      ILE.rendu = null;
-    }
-    ileHud();
-  }
-
-  // la bataille d'exemple : des pirates inventés débarquent, se battent, la marée monte ; puis une autre, en boucle
-  function ileDemo() {
-    const M = ILE.M;
-    const n = ilePetit() ? 12 : 18;
-    const D = { e: null, T: 0, arrives: 0, joueurs: [], fin: -1, phase: "", avant: performance.now() };
-    ILE.demo = D;
-    const nouvelle = () => {
-      D.e = M.nouvelleBataille({ graine: Math.floor(Math.random() * 4e9) + 1 });
-      D.joueurs = M.NOMS_PNJ.slice().sort(() => Math.random() - 0.5).slice(0, n).map((nom, k) => ({ nom, pnj: k % 2 === 0, nivF: k % 5 === 1 ? 5 : k % 3 === 0 ? 4 : 2 }));
-      D.T = 0; D.arrives = 0; D.fin = -1; D.phase = "embarquement";
-      ILE.rendu.direct.vider();
-    };
-    const avancer = (dt) => {
-      D.T += dt;
-      const e = D.e;
-      // ils débarquent un par un (6 s), le départ à 8 s, le combat à 11 s
-      while (D.phase === "embarquement" && D.arrives < D.joueurs.length && D.T >= ((D.arrives + 1) * 6) / D.joueurs.length) {
-        const p = M.ajouter(e, D.joueurs[D.arrives++]);
-        if (p) p.couleur = ILE_COULEURS[p.i % ILE_COULEURS.length];
-        ILE.rendu.direct.roster(M.rosterDe(e).map((r) => ({ ...r, couleur: e.pirates[r.i].couleur || "" })));
-      }
-      if (D.phase === "embarquement" && D.T >= 8) D.phase = "compte";
-      if (D.phase === "compte" && D.T >= 11) { D.phase = "combat"; M.demarrer(e); }
-      const voulu = Math.floor(D.T / M.BAT.pas);
-      let ordres = [];
-      while (e.tick < voulu && e.phase !== "fin") {
-        // les « !attaque » d'un chat imaginaire
-        for (const p of e.pirates) if (!p.pnj && p.etat === "debout" && p.jauge >= 1 && Math.random() < 0.03) ordres.push({ i: p.i, k: "attaque" });
-        const ev = M.avancer(e, ordres);
-        ordres = [];
-        if (ev.length) ILE.rendu.direct.evenements(e.tick, ev);
-        if (e.tick % M.BAT.envoi === 0 || e.phase === "fin") ILE.rendu.direct.instantane(M.etatDe(e));
-        if (e.phase === "fin" && D.fin < 0) { D.fin = D.T; D.phase = "fin"; }
-      }
-      // une autre bataille 12 s après la fin
-      if (D.fin >= 0 && D.T - D.fin > 12) nouvelle();
-    };
-    nouvelle();
-    clearInterval(ILE.tic);
-    ILE.tic = setInterval(() => {
-      const t = performance.now();
-      const dt = Math.min(0.25, (t - D.avant) / 1000);
-      D.avant = t;
-      if (!ILE.vu || document.hidden || !ILE.rendu) return;
-      avancer(dt);
-      ileHud();
-    }, 50);
-  }
-
-  // le petit écran par-dessus l'île : une bataille d'exemple, combien restent debout, la prochaine marée
-  function ileHud() {
-    const z = $("btl-hud");
-    if (!z) return;
-    const D = ILE.demo, e = D?.e, M = ILE.M;
-    const cle = !e ? (ILE.echec ? "image" : "attente") : `${D.phase}|${e.pirates.filter((p) => p.etat === "debout").length}|${D.phase === "combat" ? Math.ceil((M.BAT.maree.temps.find((x) => x > e.t) ?? -1) - e.t) : Math.ceil(11 - D.T)}`;
-    if (z.dataset.cle === cle) return;
-    z.dataset.cle = cle;
-    let chiffres = null;
-    if (e) {
-      const debout = e.pirates.filter((p) => p.etat === "debout").length;
-      const prochaine = M.BAT.maree.temps.find((x) => x > e.t);
-      chiffres = el("div", { class: "btl-chiffres" },
-        D.phase === "embarquement" || D.phase === "compte"
-          ? el("p", {}, "⚓ ", el("b", { text: String(e.pirates.length) }), ` pirate${e.pirates.length > 1 ? "s" : ""} sur l'île · départ dans ${Math.max(0, Math.ceil(11 - D.T))} s`)
-          : el("p", {}, "⚔️ ", el("b", { text: String(debout) }), ` debout sur ${e.pirates.length}`),
-        D.phase === "combat" ? el("p", { text: prochaine != null ? `🌊 Marée dans ${Math.max(0, Math.ceil(prochaine - e.t))} s` : e.t > M.BAT.tempete.debut ? "⛈️ La tempête" : "🌊 La mer ne redescend plus" }) : null);
-    }
-    vider(z,
-      el("div", { class: "btl-hud-haut" },
-        el("p", { class: "btl-direct rediff" }, el("span", { class: "btl-point", "aria-hidden": "true" }), "Une bataille d'exemple"),
-        el("a", { class: "btl-bouton", href: "/jeu-live#jl-bataille", text: "La lancer sur ton live →" })),
-      chiffres || el("span"));
-  }
-
-  // à gauche : comment ça se joue, et ce que rapporte une bataille officielle ; à droite : ce que dit le bot
-  function rendreIle() {
-    const fil = $("btl-fil"), cote = $("btl-cote");
-    if (!fil || !cote) return;
-    const b = donnees?.bataille && !donnees.bataille.absent ? donnees.bataille : null;
-    const g = { ...ILE_GAINS, ...(b?.regles?.gains || {}) };
-    const R = { minimum: 4, parJour: 10, tamponJours: 30, places: 50, ...(b?.regles || {}) };
-    const sig = JSON.stringify([b?.enDirect, b?.historique, b?.survivants, g, R, donnees?.horsLigne]);
-    if (ILE.sig === sig) return;
-    ILE.sig = sig;
-    vider(fil,
-      el("h3", { text: "Comment ça se joue" }),
-      el("ul", { class: "btl-regles" },
-        el("li", {}, "⚓ ", el("b", { text: "!jouer" }), ` pendant l'embarquement : tu débarques sur l'île (${R.places} pirates au plus) avec un pirate et un fruit du démon tirés au hasard. Ton Twitch est relié à Barhaw ? Tu viens avec ton pirate en 3D et ton vrai fruit.`),
-        el("li", { text: "⚔️ Chaque pirate fonce sur le plus proche et se bat tout seul." }),
-        el("li", {}, "⚡ ", el("b", { text: "!attaque" }), " quand ta jauge brille : le pouvoir de ton fruit. Plus ta maîtrise est haute, plus il frappe fort (au niveau Maître : l'ultime)."),
-        el("li", { text: "🌊 La marée monte quatre fois et l'île rétrécit, puis la tempête frappe tout le monde : le dernier pirate debout gagne." }),
-        el("li", {}, "🎲 Pas sur l'île ? ", el("b", { text: "!parie pseudo" }), " sur le pirate que tu vois gagner.")),
-      el("h3", { text: "Une bataille officielle" }),
-      el("p", { class: "note", text: `Lancée par Liliano ou par le capitaine d'une commu de la flotte, sur sa chaîne et pendant son live, à partir de ${R.minimum} joueurs du chat. Ce qu'elle rapporte aux membres reliés :` }),
-      el("ul", { class: "btl-gains" },
-        el("li", {}, el("b", { text: berrys(g.participation) }), " pour avoir débarqué"),
-        el("li", {}, el("b", { text: berrys(g.ko) }), " par pirate mis K.O."),
-        el("li", {}, el("b", { text: g.podium.map((x) => berrys(x)).join(" · ") }), " pour le podium"),
-        el("li", {}, el("b", { text: berrys(g.pari) }), " pour un bon pari"),
-        el("li", { text: "De la maîtrise pour ton fruit et ta technique (une bataille par jour)" }),
-        el("li", { text: `Le tampon SURVIVANT sur ton avis de recherche pendant ${R.tamponJours} jours, pour le vainqueur` })),
-      el("p", { class: "note" }, `Jusqu'à ${R.parJour} batailles récompensées par jour. Ton Twitch n'est pas relié ? Fais-le dans `, el("a", { href: "#chaine", text: "Ma chaîne" }), " (Les fidèles du stream : un code, puis « !lier » dans le chat de Liliano)."));
-    // à droite
-    const enDirect = Array.isArray(b?.enDirect) ? b.enDirect : [];
-    const histo = Array.isArray(b?.historique) ? b.historique : [];
-    const survivants = Array.isArray(b?.survivants) ? b.survivants : [];
-    const nomCommu = (id) => (Array.isArray(donnees?.flotte?.commus) ? donnees.flotte.commus.find((c) => c?.id === id)?.nom : "") || (id === "barhaw" ? "Barhaw" : "");
-    const PHASES = { embarquement: "embarquement : tape !jouer", compte: "le départ", combat: "en plein combat" };
-    vider(cote,
-      enDirect.length ? el("h3", { text: "🔴 En ce moment" }) : null,
-      enDirect.length ? el("ul", { class: "btl-regles" }, enDirect.map((x) => el("li", {},
-        el("a", { href: `https://twitch.tv/${encodeURIComponent(x.chaine)}`, target: "_blank", rel: "noopener", text: `twitch.tv/${x.chaine}` }),
-        ` · ${x.joueurs} pirate${x.joueurs > 1 ? "s" : ""} · ${PHASES[x.phase] || ""}`))) : null,
-      el("h3", { text: "Les survivants" }),
-      survivants.length
-        ? el("ol", { class: "btl-podium" }, survivants.map((s) => el("li", { class: "rang-1" }, el("span", { "aria-hidden": "true", text: "🏆" }), el("span", { class: "btl-podium-nom", text: s.nom }), el("b", { text: `jusqu'au ${new Date(s.jusqua).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" })}` }))))
-        : el("p", { class: "note", text: donnees?.horsLigne ? "Le bot fait une pause : les survivants reviennent dès qu'il repart." : "Personne n'a encore le tampon SURVIVANT : il attend le vainqueur de la prochaine bataille officielle." }),
-      el("h3", { text: "Les dernières batailles officielles" }),
-      histo.length
-        ? el("ul", { class: "btl-regles" }, histo.slice(0, 6).map((h) => el("li", {},
-          el("b", { text: ileDate(h.le) }), ` · ${nomCommu(h.commu) ? `${nomCommu(h.commu)} · ` : ""}${h.joueurs} pirates · `,
-          "🏆 ", (h.podium || []).slice(0, 3).map((p, k) => `${k ? (k === 1 ? " · 2ᵉ " : " · 3ᵉ ") : ""}${p?.nom || "un viewer"}`).join(""))))
-        : el("p", { class: "note", text: "Aucune pour l'instant : la première se jouera pendant un live." }));
-  }
-
-  // La bataille en direct du chat a été retirée du site le 29/12/2026 : le vrai jeu (/ile) la remplace. Sa partie reste dans la page, cachée.
-  // Pour la remettre : BATTLE_RETIREE = false, et enlever « hidden » sur sa partie (site.html).
-  const BATTLE_RETIREE = true;
-  function ileDemarrer() {
-    const s = $("battle"), versLeJeu = () => { if (location.hash === "#battle") location.replace("/ile"); };
-    if (BATTLE_RETIREE) { versLeJeu(); window.addEventListener("hashchange", versLeJeu); return; }
-    if (!s) return;
-    new IntersectionObserver(([e]) => {
-      ILE.vu = e.isIntersecting;
-      ILE.rendu?.pause(!ILE.vu || document.hidden);
-      if (ILE.vu && !ILE.charge) ileCharger3D();
-    }, { threshold: 0.08 }).observe(s);
-    document.addEventListener("visibilitychange", () => { ILE.rendu?.pause(!ILE.vu || document.hidden); });
-    ileHud();
-    rendreIle();
-  }
-
-  // ---------- La Faille des potes : le défi LoL de la semaine ----------
-  // Le bot suit les games des membres qui ont relié leur compte (leur Riot ID, puis une icône de profil à mettre)
-  // et les note de S+ à D selon leur rôle. La page montre la game de la semaine, le podium et les dernières games ;
-  // au membre connecté : relier son compte, ses games de la semaine, le retirer. Son Riot ID n'est montré qu'à lui.
-  let maFaille = null; // { actif, lie, riot, attente: { riot, icone, image, expire }, semaine: { points, rang, sur, games } }
-  let faillePasMembre = false;
-  let failleOccupee = false;
-  let failleMessage = null; // { texte, erreur }
-  let confirmerRetraitFaille = false;
-  let failleCelebrer = false; // « リンク! » juste après la liaison
-  let minuteurFaille = 0;
-  const cleFaille = {}; // ce qui est déjà affiché, partie par partie (pour ne pas tout redessiner chaque minute)
-  const infosFaille = () => donnees?.faille || null;
-  const NOTES_FAILLE = { "S+": "splus", S: "s", A: "a", B: "b", C: "c", D: "d" };
-  const ROLES_FAILLE = { TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "ADC", UTILITY: "Support" };
-  const kda = (g) => `${g.k} / ${g.d} / ${g.a}`;
-  const enMinutes = (s) => `${Math.max(1, Math.round((Number(s) || 0) / 60))} min`;
-  const pluriel = (n, mot) => `${nombre(n)} ${mot}${n > 1 ? "s" : ""}`;
-  function ilYa(t) {
-    const m = Math.max(1, Math.round((Date.now() - ms(t)) / 60_000));
-    if (m < 60) return `il y a ${m} min`;
-    const h = Math.round(m / 60);
-    if (h < 24) return `il y a ${h} h`;
-    const j = Math.round(h / 24);
-    return j === 1 ? "hier" : `il y a ${j} jours`;
-  }
-  // la remise à zéro : lundi à 0 h, heure de Paris
-  function avantLundi() {
-    const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" })
-      .formatToParts(new Date()).map((x) => [x.type, x.value]));
-    const jour = Math.max(0, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.weekday));
-    const reste = Math.max(1, (7 - jour) * 1440 - (Number(p.hour) * 60 + Number(p.minute)));
-    const j = Math.floor(reste / 1440);
-    const h = Math.floor((reste % 1440) / 60);
-    return j ? `Fin dans ${j} j ${h} h` : `Fin dans ${h} h ${String(reste % 60).padStart(2, "0")}`;
-  }
-
-  // l'icône d'un champion (Data Dragon) ; sans elle (pas encore chargée, pas de réseau), ses initiales
-  function visageChampion(g, classe = "") {
-    const nom = String(g?.champion || "");
-    const src = lienSur(g?.image);
-    return el("span", { class: `fl-champ ${classe}`.trim(), title: nom || null },
-      el("b", { "aria-hidden": "true", text: nom.replace(/[^A-Za-z]/g, "").slice(0, 2) || "?" }),
-      src ? el("img", { src, alt: nom, width: 120, height: 120, loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.remove() }) : null,
-    );
-  }
-  const tamponNote = (note, classe = "") => el("span", { class: `fl-note n-${NOTES_FAILLE[note] || "d"} ${classe}`.trim(), text: note || "?" });
-
-  // une game en carte : le champion, la note en tampon, le KDA, les raisons de la note
-  function carteGame(g) {
-    return el("article", { class: `fl-game n-${NOTES_FAILLE[g.note] || "d"}${g.win ? " gagnee" : " perdue"}` },
-      el("div", { class: "fl-game-haut" },
-        visageChampion(g),
-        el("div", { class: "fl-game-titre" },
-          el("strong", { text: g.nom }),
-          el("span", { text: `${g.champion} · ${ROLES_FAILLE[g.role] || g.role}` }),
-        ),
-        tamponNote(g.note),
-      ),
-      el("p", { class: "fl-kda" },
-        el("b", { text: kda(g) }),
-        el("span", { class: g.win ? "fl-v" : "fl-d", text: g.win ? "Victoire" : "Défaite" }),
-        el("small", { text: enMinutes(g.duree) }),
-      ),
-      el("ul", { class: "fl-raisons" }, (g.raisons || []).slice(0, 3).map((r) => el("li", { text: r }))),
-      el("p", { class: "fl-game-pied" },
-        el("b", { text: `+${pluriel(g.points, "pt")}` }),
-        g.duo?.length ? el("span", { class: "fl-duo", text: `duo avec ${g.duo.join(", ")}` }) : null,
-        el("time", { datetime: new Date(ms(g.fin)).toISOString(), text: ilYa(g.fin) }),
-      ),
-    );
-  }
-
-  // --- la game de la semaine : la meilleure note, en grand, comme une case d'action ---
-  function rendreFailleUne() {
-    const z = $("faille-une");
-    if (!z) return;
-    const f = infosFaille();
-    const g = f?.gameDeLaSemaine;
-    const cle = g ? `${g.nom}|${g.fin}|${g.champion}|${g.image}` : `vide|${f?.actif}`;
-    if (cleFaille.une === cle) return;
-    cleFaille.une = cle;
-    z.classList.toggle("une-vide", !g);
-    if (!g) {
-      vider(z,
-        el("div", { class: "fu-portrait" },
-          el("span", { class: "concentration", "aria-hidden": "true" }),
-          el("div", { class: "fu-cadre fu-cadre-vide" }, el("span", { class: "fu-point", text: "?" })),
-        ),
-        el("div", { class: "fu-infos" },
-          el("p", { class: "fu-surtitre", text: "La game de la semaine" }),
-          el("h3", { class: "fu-nom", text: f?.actif ? "La Faille attend ses héros." : "La Faille ouvre très bientôt." }),
-          el("p", { class: "fu-meta", text: "Relie ton compte et lance une game : la meilleure de la semaine s'affiche ici, en grand, avec sa note." }),
-          f?.actif ? el("a", { class: "btn btn-plein", href: "#faille-moi", text: "Relier mon compte LoL" }) : null,
-        ),
-      );
-      return;
-    }
-    vider(z,
-      el("div", { class: "fu-portrait" },
-        el("span", { class: "concentration", "aria-hidden": "true" }),
-        el("div", { class: "fu-cadre" }, visageChampion(g, "fl-champ-grand")),
-        tamponNote(g.note, "fu-tampon"),
-        el("span", { class: "sfx fu-sfx", "aria-hidden": "true", text: g.note === "S+" ? "ドン!" : "バン!" }),
-      ),
-      el("div", { class: "fu-infos" },
-        el("p", { class: "fu-surtitre", text: "La game de la semaine" }),
-        el("h3", { class: "fu-nom" }, g.nom, el("span", { class: "fu-champion", text: ` sur ${g.champion}` })),
-        el("p", { class: "fu-kda", "aria-label": `${g.k} kills, ${g.d} morts, ${g.a} assists`, text: kda(g) }),
-        el("p", { class: "fu-meta", text: [ROLES_FAILLE[g.role] || g.role, g.win ? "Victoire" : "Défaite", `en ${enMinutes(g.duree)}`, g.file, ilYa(g.fin)].filter(Boolean).join(" · ") }),
-        el("ul", { class: "fu-bulles" }, (g.raisons || []).map((r) => el("li", { text: r }))),
-        el("p", { class: "fu-score" },
-          el("span", { text: "Note" }), el("b", { text: `${g.score}/100` }),
-          el("span", { text: "Points" }), el("b", { text: `+${g.points}` }),
-          g.duo?.length ? el("span", { class: "fu-duo", text: `en duo avec ${g.duo.join(", ")}` }) : null,
-        ),
-      ),
-    );
-  }
-
-  // --- le podium de la semaine, la suite du classement et les titres ---
-  function rendreFaillePodium() {
-    const z = $("faille-podium");
-    if (!z) return;
-    const f = infosFaille();
-    const c = f?.classement || [];
-    const titres = f?.titres || [];
-    const cle = JSON.stringify([c, titres, f?.precedente, avantLundi()]);
-    if (cleFaille.podium === cle) return;
-    cleFaille.podium = cle;
-    const marche = (x, place) => el("li", { class: `fp-marche place-${place}${x ? "" : " libre"}` },
-      x
-        ? el("div", { class: "fp-joueur" },
-          place === 1 ? el("span", { class: "fp-couronne", "aria-hidden": "true", text: "👑" }) : null,
-          visageChampion({ champion: x.meilleure?.champion, image: x.meilleure?.image }, "fp-champ"),
-          el("strong", { class: "fp-nom", text: x.nom }),
-          el("span", { class: "fp-points" }, el("b", { text: nombre(x.points) }), " pts"),
-          el("small", {}, pluriel(x.games, "game"), " · meilleure ", tamponNote(x.meilleure?.note, "fl-note-mini")),
-        )
-        : el("div", { class: "fp-joueur" }, el("span", { class: "fp-vide", text: "?" }), el("small", { text: "Place libre" })),
-      el("div", { class: "fp-socle" }, el("span", { class: "fp-rang", text: String(place) })),
-    );
-    vider(z,
-      el("div", { class: "fp-tete" }, el("h3", { text: "Le podium de la semaine" }), el("span", { class: "etiquette", text: avantLundi() })),
-      el("ol", { class: "fp-podium", "aria-label": "Les trois premiers de la semaine" }, marche(c[1], 2), marche(c[0], 1), marche(c[2], 3)),
-      c.length > 3
-        ? el("ol", { class: "fp-suite", start: "4" }, c.slice(3).map((x) => el("li", {},
-          el("span", { class: "fp-suite-nom", text: x.nom }),
-          el("small", { text: pluriel(x.games, "game") }),
-          el("b", { text: `${nombre(x.points)} pts` }),
-        )))
-        : null,
-      titres.length
-        ? el("ul", { class: "fp-titres", "aria-label": "Les titres de la semaine" }, titres.map((t) => el("li", { class: `fp-titre titre-${t.cle}` },
-          el("span", { class: "fp-titre-nom", text: t.titre }),
-          el("strong", { text: t.nom }),
-          el("small", { text: t.valeur }),
-        )))
-        : el("p", { class: "note", text: "Le podium et les titres (Carry de la semaine, Œil de lynx, Roi du farm, Le mur…) se remplissent avec les games de la semaine." }),
-      f?.precedente ? el("p", { class: "note fp-avant", text: `La semaine dernière : ${f.precedente.carry}, carry avec ${nombre(f.precedente.points)} pts.` }) : null,
-    );
-  }
-
-  // --- ton compte : le relier (Riot ID, puis l'icône), tes games de la semaine, le retirer ---
-  async function demanderFaille(action, extra = {}) {
-    try {
-      const r = await fetch("/api/chopper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
-      const d = await r.json().catch(() => ({ erreur: "Réponse illisible, réessaie." }));
-      if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
-      faillePasMembre = d.erreur === "pas-membre";
-      if (d.faille) maFaille = d.faille;
-      return { status: r.status, d };
-    } catch {
-      return { status: 0, d: { erreur: "Impossible de joindre le bot. Vérifie ta connexion." } };
-    }
-  }
-  async function chargerMaFaille() {
-    if (!moi?.connecte) { maFaille = null; rendreFailleMoi(); return; }
-    await demanderFaille("faille");
-    rendreFailleMoi();
-  }
-  async function agirFaille(action, extra = {}) {
-    if (failleOccupee) return;
-    const etaitLie = Boolean(maFaille?.lie);
-    failleOccupee = true;
-    failleMessage = null;
-    rendreFailleMoi();
-    const { d } = await demanderFaille(action, extra);
-    failleOccupee = false;
-    if (d.erreur && d.erreur !== "pas-membre") failleMessage = { texte: d.texte || d.erreur, erreur: true };
-    else if (action === "faille-verifier" && d.ok) {
-      failleCelebrer = true;
-      setTimeout(() => { failleCelebrer = false; rendreFailleMoi(); }, 8000);
-      charger();
-    } else if (action === "faille-retirer" && d.ok) {
-      confirmerRetraitFaille = false;
-      if (etaitLie) { failleMessage = { texte: "C'est fait : ton compte LoL est retiré et tes games sont effacées." }; charger(); }
-    }
-    rendreFailleMoi();
-    const suite = action === "faille-lier" && d.ok ? ".fm-verifier" : action === "faille-retirer" ? "#faille-riot-id" : "";
-    if (suite) $("faille-moi")?.querySelector(suite)?.focus({ preventScroll: true });
-  }
-  const teteMoi = (titre, ...plus) => el("div", { class: "fp-tete" }, el("h3", { text: titre }), ...plus);
-  function formulaireFaille(message) {
-    const champ = el("input", {
-      type: "text", name: "riot-id", id: "faille-riot-id", placeholder: "Pseudo#EUW", maxlength: "30", autocomplete: "off",
-      autocapitalize: "off", spellcheck: "false", required: true, "aria-describedby": "faille-aide",
-    });
-    const envoyer = (e) => {
-      e.preventDefault();
-      const v = champ.value.trim().replace(/\s*#\s*/, "#");
-      if (!/^[^#]{3,16}#[^#\s]{2,5}$/u.test(v)) {
-        failleMessage = { texte: "Écris ton Riot ID avec le # : par exemple Liliano#EUW.", erreur: true };
-        rendreFailleMoi();
-        $("faille-riot-id")?.focus();
-        return;
-      }
-      agirFaille("faille-lier", { riotId: v });
-    };
-    return [
-      teteMoi("Relie ton compte LoL"),
-      el("ol", { class: "fm-etapes" },
-        el("li", { class: "actuelle" }, el("b", { text: "1" }), el("span", { text: "Ton Riot ID" })),
-        el("li", {}, el("b", { text: "2" }), el("span", { text: "Une icône à mettre 2 min" })),
-        el("li", {}, el("b", { text: "3" }), el("span", { text: "Tes games sont notées" })),
-      ),
-      el("form", { class: "fm-form", onsubmit: envoyer },
-        el("label", { for: "faille-riot-id", text: "Ton Riot ID (serveur EUW)" }),
-        el("div", { class: "fm-ligne" }, champ, el("button", { class: "btn btn-plein", type: "submit", disabled: failleOccupee, text: failleOccupee ? "…" : "Relier" })),
-        el("p", { class: "note", id: "faille-aide", text: "Dans le client LoL, en haut à droite : ton nom, un #, et ton tag." }),
-      ),
-      message,
-      el("p", { class: "fm-promesse", text: "Aucun mot de passe, aucune connexion à Riot : pour prouver que c'est bien ton compte, tu changes juste d'icône de profil quelques minutes. Sur le site, tout le monde voit ton pseudo Discord, jamais ton Riot ID." }),
-    ];
-  }
-  function etapeIcone(a, message) {
-    return [
-      teteMoi("Dernière étape", el("span", { class: "etiquette fm-riot", text: a.riot })),
-      el("ol", { class: "fm-etapes" },
-        el("li", { class: "fait" }, el("b", { text: "✓" }), el("span", { text: "Ton Riot ID" })),
-        el("li", { class: "actuelle" }, el("b", { text: "2" }), el("span", { text: "Une icône à mettre 2 min" })),
-        el("li", {}, el("b", { text: "3" }), el("span", { text: "Tes games sont notées" })),
-      ),
-      el("div", { class: "fm-icone" },
-        el("div", { class: "fm-icone-image" },
-          el("b", { text: `n° ${a.icone}` }),
-          lienSur(a.image) ? el("img", { src: a.image, alt: `L'icône de profil n° ${a.icone}`, width: 128, height: 128, onerror: (e) => e.currentTarget.remove() }) : null,
-        ),
-        el("ol", { class: "fm-consignes" },
-          el("li", {}, "Dans le client LoL, clique sur ton icône de profil, en haut à droite."),
-          el("li", {}, "Mets ", el("strong", { text: "celle-ci" }), ` (l'icône n° ${a.icone}, dans les icônes de base) et valide.`),
-          el("li", {}, "Attends quelques secondes, puis clique sur Vérifier. Tu pourras remettre ton icône juste après."),
-        ),
-      ),
-      el("div", { class: "fm-actions" },
-        el("button", { class: "btn btn-plein fm-verifier", type: "button", disabled: failleOccupee, onclick: () => agirFaille("faille-verifier"), text: failleOccupee ? "Vérification…" : "Vérifier" }),
-        el("button", { class: "btn btn-contour btn-petit", type: "button", disabled: failleOccupee, onclick: () => agirFaille("faille-retirer"), text: "Changer de compte" }),
-      ),
-      el("p", { class: "note", id: "faille-delai", text: `Il te reste ${dureeCourte(a.expire)}.` }),
-      message,
-    ];
-  }
-  const miniGame = (g) => el("li", { class: `fm-game ${g.win ? "gagnee" : "perdue"}` },
-    visageChampion(g, "fl-champ-petit"),
-    el("span", { class: "fm-game-txt" }, el("strong", { text: `${g.champion} · ${kda(g)}` }), el("small", { text: `${ROLES_FAILLE[g.role] || g.role} · ${g.win ? "victoire" : "défaite"} · ${ilYa(g.fin)}` })),
-    tamponNote(g.note, "fl-note-petite"),
-    el("b", { class: "fm-game-pts", text: `+${g.points}` }),
-  );
-  function maSemaine(m, message) {
-    const s = m.semaine || {};
-    const games = s.games || [];
-    const meilleures = [...games].sort((a, b) => b.points - a.points || b.score - a.score).slice(0, infosFaille()?.meilleures || 10);
-    const compte = new Set(meilleures.map((g) => `${g.fin}|${g.champion}`));
-    return [
-      failleCelebrer ? el("span", { class: "sfx fm-sfx eclat", "aria-hidden": "true", text: "リンク!" }) : null,
-      teteMoi("Ta semaine sur la Faille", el("span", { class: "etiquette fm-riot", title: "Ton Riot ID (toi seul le vois)", text: m.riot })),
-      failleCelebrer ? el("p", { class: "jeu-bravo", role: "status", text: "C'est relié ! Tu peux remettre ton icône. Tes prochaines games compteront." }) : null,
-      el("div", { class: "fm-stats" },
-        el("div", {}, el("b", { text: s.rang ? `${s.rang}ᵉ` : "–" }), el("span", { text: s.rang ? `sur ${s.sur}` : "pas encore classé" })),
-        el("div", {}, el("b", { text: nombre(s.points || 0) }), el("span", { text: "points" })),
-        el("div", {}, el("b", { text: nombre(games.length) }), el("span", { text: `game${games.length > 1 ? "s" : ""} notée${games.length > 1 ? "s" : ""}` })),
-      ),
-      games.length
-        ? el("ul", { class: "fm-games" }, games.slice(0, 8).map((g) => {
-          const li = miniGame(g);
-          if (!compte.has(`${g.fin}|${g.champion}`)) li.classList.add("hors-compte");
-          return li;
-        }))
-        : el("p", { class: "note fm-attente", text: "Lance une game de la Faille (classée ou normale) : elle apparaît ici une dizaine de minutes après la fin, avec sa note." }),
-      message,
-      confirmerRetraitFaille
-        ? el("div", { class: "fm-confirmer", role: "group", "aria-label": "Retirer ton compte LoL" },
-          el("p", { text: "Retirer ton compte efface tes games et tes points de la semaine. Sûr ?" }),
-          el("div", { class: "fm-actions" },
-            el("button", { class: "btn btn-plein btn-petit", type: "button", disabled: failleOccupee, onclick: () => agirFaille("faille-retirer"), text: "Oui, retirer" }),
-            el("button", { class: "btn btn-contour btn-petit", type: "button", onclick: () => { confirmerRetraitFaille = false; rendreFailleMoi(); }, text: "Annuler" }),
-          ))
-        : el("button", { class: "fm-retirer", type: "button", onclick: () => { confirmerRetraitFaille = true; rendreFailleMoi(); }, text: "Retirer mon compte LoL" }),
-    ];
-  }
-  function rendreFailleMoi() {
-    const z = $("faille-moi");
-    if (!z) return;
-    const m = maFaille;
-    const cle = JSON.stringify([moi?.connecte, faillePasMembre, m, failleMessage, failleOccupee, confirmerRetraitFaille, failleCelebrer, Boolean(infosFaille()?.actif)]);
-    if (cleFaille.moi === cle) return;
-    cleFaille.moi = cle;
-    // ce qui est en train d'être tapé reste là
-    const tape = $("faille-riot-id")?.value || "";
-    const focus = document.activeElement?.id === "faille-riot-id";
-    const message = failleMessage ? el("p", { class: `fm-message${failleMessage.erreur ? " erreur" : ""}`, role: failleMessage.erreur ? "alert" : "status", text: failleMessage.texte }) : null;
-    const ouverte = Boolean(infosFaille()?.actif);
-    let contenu;
-    if (!ouverte && !m?.lie && !m?.actif) {
-      contenu = [teteMoi("Ton compte LoL"), el("p", { text: "La Faille ouvre très bientôt : tu pourras relier ton compte League of Legends ici, et tes games seront notées toutes seules." }), message];
-    } else if (!moi?.connecte) {
-      contenu = [teteMoi("Ton compte LoL"), el("p", { text: "Connecte-toi avec Discord, puis relie ton compte League of Legends : tes games sont notées toutes seules, et tu entres dans le classement de la semaine." }), el("a", { class: "btn btn-plein", href: "/api/auth/login", text: "Se connecter avec Discord" })];
-    } else if (faillePasMembre) {
-      contenu = [teteMoi("Ton compte LoL"), el("p", { text: "Rejoins le Discord Barhaw pour entrer dans La Faille des potes." }), el("a", { class: "btn btn-plein", href: "#discord", text: "Rejoindre le Discord" })];
-    } else if (!m) {
-      contenu = [teteMoi("Ton compte LoL"), message || el("p", { class: "note", text: "Chargement…" })];
-    } else if (m.lie) {
-      contenu = maSemaine(m, message);
-    } else if (!m.actif) {
-      contenu = [teteMoi("Ton compte LoL"), el("p", { text: "La Faille ouvre très bientôt : le bot attend sa clé Riot. Reviens dans un moment !" }), message];
-    } else if (m.attente) {
-      contenu = etapeIcone(m.attente, message);
-    } else {
-      contenu = formulaireFaille(message);
-    }
-    vider(z, ...contenu);
-    const champ = $("faille-riot-id");
-    if (champ && tape) champ.value = tape;
-    if (champ && focus) champ.focus({ preventScroll: true });
-    clearInterval(minuteurFaille);
-    if (m?.attente && !m.lie) {
-      minuteurFaille = setInterval(() => {
-        const t = $("faille-delai");
-        if (!t) return clearInterval(minuteurFaille);
-        t.textContent = m.attente.expire > Date.now() ? `Il te reste ${dureeCourte(m.attente.expire)}.` : "Le temps est écoulé : clique sur « Changer de compte » pour recommencer.";
-      }, 20_000);
-    }
-  }
-
-  // --- les dernières games de tout le monde ---
-  function rendreFailleFil() {
-    const z = $("faille-fil");
-    if (!z) return;
-    const f = infosFaille();
-    const l = f?.dernieres || [];
-    const cle = JSON.stringify([l.map((g) => [g.fin, g.nom, g.image]), f?.membres, Math.floor(Date.now() / 600_000)]);
-    if (cleFaille.fil === cle) return;
-    cleFaille.fil = cle;
-    vider(z,
-      el("div", { class: "fp-tete" },
-        el("h3", { text: "Les dernières games" }),
-        f?.membres ? el("span", { class: "etiquette", text: `${pluriel(f.membres, "compte")} relié${f.membres > 1 ? "s" : ""}` }) : null,
-      ),
-      l.length
-        ? el("div", { class: "fl-fil" }, l.map((g) => carteGame(g)))
-        : el("p", { class: "note", text: "Les games notées arrivent ici une dizaine de minutes après leur fin, avec leur note et ce qui l'explique." }),
-    );
-  }
-
-  // --- comment c'est noté ---
-  function rendreFailleRegles() {
-    const z = $("faille-regles");
-    if (!z) return;
-    const f = infosFaille();
-    const notes = f?.notes || [["S+", 10], ["S", 7], ["A", 5], ["B", 3], ["C", 1], ["D", 0]].map(([note, points]) => ({ note, points }));
-    const R = f?.recompenses || { "S+": { degats: 15, berrys: 40000 }, S: { degats: 10, berrys: 20000 }, A: { degats: 5, berrys: 8000 } };
-    const cle = JSON.stringify([notes, R, f?.meilleures, f?.bonusDuo]);
-    if (cleFaille.regles === cle) return;
-    cleFaille.regles = cle;
-    const recompense = (n) => (R[n] ? `${n} : −${R[n].degats} PV au boss, ${berrys(R[n].berrys)}` : "");
-    vider(z,
-      el("h3", { text: "Comment c'est noté" }),
-      el("ul", { class: "fr-echelle", "aria-label": "Les notes et leurs points" }, notes.map((n) => el("li", {}, tamponNote(n.note, "fl-note-petite"), el("b", { text: pluriel(n.points, "pt") })))),
-      el("ul", { class: "fr-regles" },
-        el("li", {}, el("strong", { text: "Selon ton rôle. " }), "Ta game est comparée à une bonne game de ton rôle : KDA, part des kills et des dégâts de ta team, CS et vision par minute, coups encaissés. Un support est jugé sur sa vision et ses assists, pas sur ses CS. La victoire donne un bonus."),
-        el("li", {}, el("strong", { text: "La qualité avant tout. " }), `Tes ${f?.meilleures || 10} meilleures games de la semaine comptent. +${f?.bonusDuo ?? 1} point quand tu joues avec un autre membre relié dans ta team.`),
-        el("li", {}, el("strong", { text: "Les games qui comptent. " }), "Classées solo/duo et flex, normales, parties rapides, jouées après avoir relié ton compte. Pas l'ARAM, pas l'Arena, pas les parties perso, pas les remakes."),
-        el("li", {}, el("strong", { text: "Dans la chasse. " }), `${["S+", "S", "A"].map(recompense).filter(Boolean).join(" ; ")} (les berrys, avec ton avis de recherche ; 6 games par jour).`),
-      ),
-      el("p", { class: "fr-mention", text: "Un défi entre potes, pas un classement officiel : pas de MMR, pas de rang. La Faille des potes n'est ni soutenue ni parrainée par Riot Games." }),
-    );
-  }
-
-
-  // --- en direct : qui est en game en ce moment, et la note qui tombe dès la fin ---
-  let failleVue = false;
-  let minuteurChrono = 0;
-  let premierDirect = true;
-  const notesVues = new Set(); // les games « juste finies » déjà montrées : la note ne claque qu'une fois
-  let cartesDirect = new Set(); // les cartes déjà affichées : seules les nouvelles arrivent en sautant
-  function chrono(debut) {
-    const s = Math.max(0, Math.floor((Date.now() - ms(debut)) / 1000));
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    return h ? `${h}:${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : `${m}:${String(s % 60).padStart(2, "0")}`;
-  }
-  const carteEnGame = (x) => el("li", { class: "fd-carte en-game" },
-    el("span", { class: "fd-radar", "aria-hidden": "true" }, visageChampion(x)),
-    el("span", { class: "fd-qui" },
-      el("strong", { text: x.nom }),
-      el("small", { text: [x.champion, x.file].filter(Boolean).join(" · ") }),
-    ),
-    x.debut
-      ? el("span", { class: "fd-chrono", "data-debut": String(x.debut), title: "Depuis le début de la game", text: chrono(x.debut) })
-      : el("span", { class: "fd-chargement", text: "chargement" }),
-    (x.avec?.length || x.contre?.length || !x.compte || x.live)
-      ? el("span", { class: "fd-tags" },
-        x.avec?.length ? el("span", { class: "fd-tag avec", text: `avec ${x.avec.join(", ")}` }) : null,
-        x.contre?.length ? el("span", { class: "fd-tag contre", text: `contre ${x.contre.join(", ")}` }) : null,
-        !x.compte ? el("span", { class: "fd-tag", text: "ne compte pas" }) : null,
-        x.live && /^[a-z0-9_]{3,25}$/.test(x.twitch || "") ? el("a", { class: "fd-live", href: `https://www.twitch.tv/${x.twitch}`, ...externe, text: "Regarder son live" }) : null,
-      )
-      : null,
-  );
-  const carteAttente = (x) => el("li", { class: "fd-carte attente" },
-    visageChampion(x),
-    el("span", { class: "fd-qui" }, el("strong", { text: x.nom }), el("small", { text: [x.champion, "fin de game"].filter(Boolean).join(" · ") })),
-    el("span", { class: "fl-note fd-mystere", "aria-label": "La note arrive", text: "?" }),
-    el("span", { class: "fd-tags" }, el("span", { class: "fd-arrive", text: "la note arrive" })),
-  );
-  function carteFinie(g) {
-    const cle = `${g.nom}|${g.fin}`;
-    const tombe = !premierDirect && !notesVues.has(cle);
-    notesVues.add(cle);
-    return el("li", { class: `fd-carte finie${tombe ? " tombe" : ""}` },
-      visageChampion(g),
-      el("span", { class: "fd-qui" }, el("strong", { text: g.nom }), el("small", { text: `${g.champion} · ${kda(g)} · ${g.win ? "victoire" : "défaite"}` })),
-      tamponNote(g.note, "fd-note"),
-      el("span", { class: "fd-tags" }, el("span", { class: "fd-tag", text: `+${pluriel(g.points, "pt")} · ${ilYa(g.fin)}` })),
-    );
-  }
-  function rendreFailleDirect() {
-    const z = $("faille-direct");
-    if (!z) return;
-    const f = infosFaille();
-    const l = f?.enGame || [];
-    const att = f?.enAttente || [];
-    const finies = (f?.dernieres || []).filter((g) => Date.now() - ms(g.fin) < 30 * 60_000).slice(0, 4);
-    const compteur = $("compteur-faille");
-    if (compteur) { compteur.hidden = !l.length; compteur.textContent = l.length; }
-    z.hidden = !f?.actif;
-    if (!f?.actif) return;
-    const cle = JSON.stringify([l, att, finies.map((g) => [g.nom, g.fin, g.note]), Math.floor(Date.now() / 60_000)]);
-    if (cleFaille.direct === cle) return;
-    cleFaille.direct = cle;
-    z.classList.toggle("actif", l.length > 0);
-    const titre = l.length ? `${l.length === 1 ? "Un pote est" : `${l.length} potes sont`} en game` : att.length ? "Une game vient de finir" : "Personne en game pour l'instant";
-    vider(z,
-      el("div", { class: "fd-tete" },
-        el("span", { class: "fd-direct", text: "En direct" }),
-        el("h3", { class: "fd-titre", text: titre }),
-        el("p", { class: "fd-aide", text: l.length || att.length || finies.length ? "Mis à jour toutes les 2 min · la note tombe dès la fin" : "Ça s'allume dès qu'un pote lance une game." }),
-      ),
-      l.length || att.length || finies.length
-        ? el("ul", { class: "fd-liste" }, l.map(carteEnGame), att.map(carteAttente), finies.map(carteFinie))
-        : null,
-    );
-    const cles = [...l.map((x) => `g|${x.nom}|${x.debut}`), ...att.map((x) => `a|${x.nom}|${x.fin}`), ...finies.map((g) => `f|${g.nom}|${g.fin}`)];
-    z.querySelectorAll(".fd-carte").forEach((c, k) => { if (!premierDirect && !cartesDirect.has(cles[k])) c.classList.add("nouvelle"); });
-    cartesDirect = new Set(cles);
-    premierDirect = false;
-    clearInterval(minuteurChrono);
-    if (l.some((x) => x.debut)) {
-      minuteurChrono = setInterval(() => {
-        if (!failleVue || document.hidden) return;
-        const c = document.querySelectorAll("#faille-direct [data-debut]");
-        if (!c.length) return clearInterval(minuteurChrono);
-        for (const e of c) e.textContent = chrono(Number(e.dataset.debut));
-      }, 1000);
-    }
-  }
-  // pendant qu'on regarde La Faille et que quelqu'un joue : les nouvelles toutes les 20 s
-  async function rafraichirFaille() {
-    const avant = (infosFaille()?.dernieres || []).length + "|" + (infosFaille()?.dernieres?.[0]?.fin || 0);
-    try {
-      const r = await fetch("/api/public", { headers: { Accept: "application/json" } });
-      const d = await r.json();
-      if (d && typeof d === "object" && !d.horsLigne) donnees = recevoirPublic({ ...d, evenements: d.evenements || donnees?.evenements || evenementsSecours() });
-    } catch {}
-    rendreFaille();
-    const apres = (infosFaille()?.dernieres || []).length + "|" + (infosFaille()?.dernieres?.[0]?.fin || 0);
-    if (apres !== avant && maFaille?.lie) chargerMaFaille(); // une nouvelle note : peut-être la tienne
-  }
-  function suivreFaille() {
-    const s = $("faille");
-    if (!s || !("IntersectionObserver" in window)) return;
-    new IntersectionObserver((e) => { failleVue = e.some((x) => x.isIntersecting); }, { rootMargin: "200px 0px" }).observe(s);
-    setInterval(() => {
-      const f = infosFaille();
-      if (failleVue && !document.hidden && (f?.enGame?.length || f?.enAttente?.length)) rafraichirFaille();
-    }, 20_000);
-  }
-
-  function rendreFaille() {
-    rendreFailleDirect();
-    rendreFailleUne();
-    rendreFaillePodium();
-    rendreFailleMoi();
-    rendreFailleFil();
-    rendreFailleRegles();
-  }
-
-  // ---------- Le Spike des potes : le défi VALORANT de la semaine ----------
-  // Sa partie est remplie par js/valorant.js, chargé dès qu'on est sur l'île des jeux (ou qu'on s'approche de la partie, sur la
-  // longue page). Tant que personne ne la regarde, elle ne demande rien au bot.
-  const SPIKE = { mod: null, charge: false, vue: false };
-  const rendreValorant = () => SPIKE.mod?.rendre();
-  async function chargerValorant() {
-    if (SPIKE.charge) return;
-    SPIKE.charge = true;
-    try {
-      const { creerValorant } = await import("/js/valorant.js");
-      SPIKE.mod = creerValorant({ el, vider, nombre, pluriel, kda, ilYa, avantLundi, lienSur, donnees: () => donnees, compte: () => moi, agir: agirMembre, rafraichir: () => charger() });
-      SPIKE.mod.voir(SPIKE.vue);
-    } catch (e) {
-      console.warn("[valorant]", e);
-      const z = $("va-moi");
-      if (z) vider(z, el("p", { class: "note", role: "alert", text: "Cette partie n'a pas pu se charger. Vérifie ta connexion, puis recharge la page." }));
-    }
-  }
-  function suivreValorant() {
-    const s = $("valorant");
-    if (!s) return;
-    if (!("IntersectionObserver" in window)) { SPIKE.vue = true; chargerValorant(); return; }
-    new IntersectionObserver((e) => {
-      SPIKE.vue = e[e.length - 1].isIntersecting;
-      if (SPIKE.vue) chargerValorant();
-      SPIKE.mod?.voir(SPIKE.vue);
-    }, { rootMargin: "200px 0px" }).observe(s);
-    // on joue, ou on regarde la Faille : le programme arrive déjà, pour que la partie s'ouvre d'un coup
-    const voisines = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { voisines.disconnect(); chargerValorant(); } });
-    for (const id of ["jeux", "faille"]) if ($(id)) voisines.observe($(id));
   }
 
   // ---------- GRAND LINE : le navire de la commu, d'île en île ----------
@@ -5995,7 +4522,7 @@
     if (!moi?.connecte) {
       return vider(z, titre("Monte à bord"),
         el("p", { class: "gl-texte", text: "Connecte-toi avec Discord : le site regarde sur quels Discord de la course tu es, et te met dans le bon équipage." }),
-        el("a", { class: "btn btn-plein btn-petit", href: "/api/auth/login", text: "Connexion avec Discord" }));
+        el("a", { class: "btn btn-plein btn-petit", href: connexion(), text: "Connexion avec Discord" }));
     }
     const m = maFlotte;
     if (!m) return vider(z, titre("À tes rames !"), el("p", { class: "gl-texte", text: "Le bot regarde sur quels Discord de la course tu es…" }));
@@ -6069,7 +4596,7 @@
     );
   }
   async function copierLienFlotte(c, bouton) {
-    const lien = `${location.origin}/site#grandline-${c.id}`;
+    const lien = `${location.origin}/grandline#grandline-${c.id}`;
     let ok = false;
     try { await navigator.clipboard.writeText(lien); ok = true; } catch {}
     bouton.textContent = ok ? "✅ Lien copié !" : `🔗 ${lien.replace(/^https?:\/\//, "")}`;
@@ -6483,7 +5010,7 @@
     if (sous) {
       sousGL ||= sous.textContent;
       const noms = classementFlotte().map((c) => c.nom);
-      const texte = noms.length ? `Chaque commu a son navire sur la même mer : ${noms.length > 1 ? `${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}` : noms[0]}. Tout ce que vous faites sur votre Discord, sur le live de votre streamer et sur le site fait avancer votre navire, d'île en île. Le premier au trésor gagne la place d'honneur.` : sousGL;
+      const texte = noms.length ? `Chaque commu a son navire sur la même mer\u00a0: ${noms.length > 1 ? `${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}` : noms[0]}. Tout ce que vous faites sur votre Discord, sur le live de votre streamer et sur le site fait avancer votre navire, d'île en île. Le premier au trésor gagne la place d'honneur.` : sousGL;
       if (sous.textContent !== texte) sous.textContent = texte;
     }
     const ouvert = glOuvert();
@@ -6593,7 +5120,7 @@
             ? el("button", { type: "button", class: `btn ${mien === c.id ? "btn-plein" : "btn-contour"} btn-petit`, disabled: glOccupe, onclick: () => agirGL("grandline-voter", { choix: c.id }), text: mien === c.id ? "Ton choix ✓" : "Voter" })
             : null,
         ))),
-        !moi?.connecte ? el("p", { class: "note" }, el("a", { href: "/api/auth/login", text: "Connecte-toi avec Discord" }), " pour voter (ou vote avec les boutons sur le Discord).")
+        !moi?.connecte ? el("p", { class: "note" }, el("a", { href: connexion(), text: "Connecte-toi avec Discord" }), " pour voter (ou vote avec les boutons sur le Discord).")
           : !monNavireGL() ? el("p", { class: "note", text: `Seul l'équipage de ${commuRegardee().nom} vote pour ce navire.` }) : null,
       );
     }
@@ -6617,7 +5144,7 @@
           el("p", { class: "gl-texte", text: `Elle flotte à côté du navire. Le premier qui l'ouvre gagne ce qu'il y a dedans (et le navire avance) ! ${fin}.` }),
           moi?.connecte && monNavireGL() ? el("button", { type: "button", class: "btn btn-plein gl-ouvrir", disabled: glOccupe, onclick: () => agirGL("grandline-bouteille"), text: "🍾 Ouvrir la bouteille" })
             : moi?.connecte ? el("p", { class: "note", text: `Seul l'équipage de ${commuRegardee().nom} peut l'ouvrir.` })
-            : el("p", { class: "note" }, el("a", { href: "/api/auth/login", text: "Connecte-toi avec Discord" }), " pour l'ouvrir (ou avec le bouton sur le Discord)."),
+            : el("p", { class: "note" }, el("a", { href: connexion(), text: "Connecte-toi avec Discord" }), " pour l'ouvrir (ou avec le bouton sur le Discord)."),
         ] : null,
       ));
     }
@@ -6676,7 +5203,7 @@
     if (!moi?.connecte) {
       vider(z, el("p", { class: "gl-sur", text: "Toi" }), el("h3", { class: "gl-titre", text: "Monte à bord" }),
         el("p", { class: "gl-texte", text: "Pas besoin de s'inscrire : tout ce que tu fais sur le Discord et ici fait déjà ramer le navire. Connecte-toi pour voir combien tu as ramé et voter aux carrefours." }),
-        el("a", { class: "btn btn-plein btn-petit", href: "/api/auth/login", text: "Connexion avec Discord" }));
+        el("a", { class: "btn btn-plein btn-petit", href: connexion(), text: "Connexion avec Discord" }));
       return;
     }
     if (flotteActive() && !monNavireGL()) {
@@ -6756,7 +5283,7 @@
     const video = videosPermises() && ILES_V4.includes(e.id) ? videoVF(`/videos/iles/${e.id}${niveau5() ? "-v5" : ""}`, "choc-video") : null;
     const o = el("div", { class: `choc-live choc-terre${video ? " avec-video" : ""}`, "aria-hidden": "true" },
       el("span", { class: "choc-lignes" }),
-      el("span", { class: "sfx tremble choc-sfx", text: "ドドン" }),
+      el("span", { class: "sfx tremble choc-sfx", text: "BAM !" }),
       imageIle(e.id) ? el("img", { class: "choc-ile-image", src: imageIle(e.id), alt: "", width: 360, height: 300, decoding: "async" }) : null,
       video ? el("div", { class: "choc-ile-video" }, video) : null,
       el("span", { class: "choc-tampon", text: e.tresor ? "TRÉSOR !!" : "TERRE EN VUE !" }),
@@ -6867,7 +5394,7 @@
     const g = infosGL();
     const o = el("div", { class: "gl-salle", role: "dialog", "aria-modal": "true", "aria-label": "GRAND LINE en 3D" },
       el("div", { class: "gl-salle-haut" },
-        el("p", { class: "gl-salle-titre" }, el("span", { class: "gl-salle-kanji", "aria-hidden": "true", text: "大航海" }), "GRAND LINE",
+        el("p", { class: "gl-salle-titre" }, el("span", { class: "gl-salle-kanji", "aria-hidden": "true", text: "" }), "GRAND LINE",
           el("small", { id: "gl-salle-sous", text: flotteActive() ? commuRegardee()?.nom || "" : g?.cible ? `Cap sur ${g.cible.nom}` : "" })),
         fermer));
     if (barre && !barre.hidden) o.firstChild.insertBefore(barre, fermer);
@@ -7146,7 +5673,7 @@
     };
     vider(z,
       el("div", { class: "tv-affiche", "aria-hidden": "true" },
-        el("span", { class: "tv-kanji", text: "航路" }),
+        el("span", { class: "tv-kanji", text: "" }),
         el("span", { class: "tv-soleil" }),
         el("span", { class: "tv-houle" }),
         el("span", { class: "tv-bateau", style: c ? styleCommu(c) : "" }, el("i", { class: "tv-voile" }), el("i", { class: "tv-coque" })),
@@ -7180,7 +5707,7 @@
     const toile = el("canvas", { class: "tv-toile", id: "tv-toile", role: "img", "aria-label": "La Traversée : le navire file sur la mer, évite les obstacles et ramasse les tonneaux" });
     const o = el("div", { class: "tv-salle", role: "dialog", "aria-modal": "true", "aria-label": "La Traversée", style: c ? styleCommu(c) : "" },
       el("div", { class: "gl-salle-haut tv-haut" },
-        el("p", { class: "gl-salle-titre" }, el("span", { class: "gl-salle-kanji", "aria-hidden": "true", text: "航路" }), "LA TRAVERSÉE",
+        el("p", { class: "gl-salle-titre" }, el("span", { class: "gl-salle-kanji", "aria-hidden": "true", text: "" }), "LA TRAVERSÉE",
           el("small", { text: c ? `Le navire de ${c.nom}` : "" })),
         pause, fermer),
       el("div", { class: "tv-scene", id: "tv-scene" },
@@ -7407,7 +5934,7 @@
     if (tv.moteur.m.fini) { finTraversee(); return; }
     tv.boucle = requestAnimationFrame(imageTV);
   }
-  const SFX_TV = { choc: ["ドカン！", "ガン！", "バキッ！"], tonneau: ["ゲット！"], vent: ["ビュー！"], brise: ["バリン！"], coeur: ["キラッ！"], naufrage: ["ザブーン！"] };
+  const SFX_TV = { choc: ["BOUM !", "CLAC !", "CRAC !"], tonneau: ["HOP !"], vent: ["FSSH !"], brise: ["CRAC !"], coeur: ["BRILLANT !"], naufrage: ["SPLASH !"] };
   function evenementTV(ev) {
     tv.rendu?.evenement?.(ev);
     tv.effets2D?.push({ ...ev, age: 0 });
@@ -7424,7 +5951,7 @@
       s?.classList.remove("tv-touche-coque"); void s?.offsetWidth; s?.classList.add("tv-touche-coque");
       navigator.vibrate?.(reduit.matches ? 0 : 60);
     }
-    if (ev.type === "tonneau" && m.tonneaux % 10 === 0) sfxTV("ゲット！");
+    if (ev.type === "tonneau" && m.tonneaux % 10 === 0) sfxTV("HOP !");
   }
   function sfxTV(texte) {
     const s = $("tv-sfx");
@@ -7678,7 +6205,7 @@
       if (mo < 0.98) {
         ctx.fillStyle = "#ffffff";
         for (let k = 0; k < 7; k++) { const u = t * 3 + k; ctx.beginPath(); ctx.arc(a + Math.cos(u) * s * 1.3, b - Math.abs(Math.sin(u * 2)) * s * 0.4, s * 0.25, 0, Math.PI * 2); ctx.fill(); }
-        if (o.etat === "attente" && Math.floor(t * 6) % 2 === 0) { ctx.fillStyle = "#ff2d55"; ctx.beginPath(); ctx.arc(a, b - s * 3.2, s * 0.8, 0, Math.PI * 2); ctx.fill(); trait(ctx, s); ctx.fillStyle = "#fff"; ctx.font = `900 ${Math.round(s * 1.2)}px 'Dela Gothic One', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", a, b - s * 3.1); }
+        if (o.etat === "attente" && Math.floor(t * 6) % 2 === 0) { ctx.fillStyle = "#ff2d55"; ctx.beginPath(); ctx.arc(a, b - s * 3.2, s * 0.8, 0, Math.PI * 2); ctx.fill(); trait(ctx, s); ctx.fillStyle = "#fff"; ctx.font = `900 ${Math.round(s * 1.2)}px 'Archivo Gros', 'Dela Gothic One', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", a, b - s * 3.1); }
       }
       if (mo > 0.02) {
         const hp = 5 * e * s * mo;
@@ -7827,9 +6354,9 @@
     function vie2D(svg, g) {
       const defs = s("defs", {},
         s("pattern", { id: "gl2-vagues", width: 12, height: 7, patternUnits: "userSpaceOnUse" }, s("path", { d: "M0 4 q1.5 -2 3 0 t3 0", class: "gl2-vague" }), s("path", { d: "M6 1.2 q1.5 -2 3 0 t3 0", class: "gl2-vague" })),
-        s("radialGradient", { id: "gl2-fond", cx: "50%", cy: "50%", r: "62%" }, s("stop", { offset: "0%", "stop-color": "#8ec3dd" }), s("stop", { offset: "100%", "stop-color": "#b9dceb" })),
-        s("radialGradient", { id: "gl2-lueur" }, s("stop", { offset: "0%", "stop-color": "#ffe9a8", "stop-opacity": 0.95 }), s("stop", { offset: "55%", "stop-color": "#ffb85c", "stop-opacity": 0.35 }), s("stop", { offset: "100%", "stop-color": "#ffb85c", "stop-opacity": 0 })),
-        s("clipPath", { id: "gl2-mer" }, s("rect", { x: 14, y: 15, width: 208, height: 116, rx: 10 })));
+        s("radialGradient", { id: "gl2-fond", cx: "50%", cy: "50%", r: "62%" }, s("stop", { offset: "0%", "stop-color": "#3a1390" }), s("stop", { offset: "62%", "stop-color": "#220b58" }), s("stop", { offset: "100%", "stop-color": "#12052f" })),
+        s("radialGradient", { id: "gl2-lueur" }, s("stop", { offset: "0%", "stop-color": "#ff93c1", "stop-opacity": 0.55 }), s("stop", { offset: "55%", "stop-color": "#8b4dff", "stop-opacity": 0.28 }), s("stop", { offset: "100%", "stop-color": "#8b4dff", "stop-opacity": 0 })),
+        s("clipPath", { id: "gl2-mer" }, s("rect", { x: 14, y: 15, width: 208, height: 116 })));
       svg.append(defs);
       const mer = s("g", { "clip-path": "url(#gl2-mer)", class: "gl2-vie", "aria-hidden": "true" });
       mer.append(s("rect", { x: 14, y: 15, width: 208, height: 116, fill: "url(#gl2-fond)" }));
@@ -7881,7 +6408,7 @@
       }
       serpent.append(s("path", { d: "M7.6 0 c0 -2.4 1.6 -3.4 2.8 -2.6 c0.8 0.6 0.4 1.4 -0.4 1.4", class: "gl2-bosse" }, anime("animate", { attributeName: "opacity", values: "0;1;1;0;0", keyTimes: "0;0.1;0.4;0.5;1", dur: "11s", begin: "1.6s" })));
       mer.append(serpent);
-      svg.append(mer, s("rect", { x: 14, y: 15, width: 208, height: 116, rx: 10, class: "gl2-bord" }));
+      svg.append(mer, s("rect", { x: 14, y: 15, width: 208, height: 116, class: "gl2-bord" }));
       // au-dessus de la mer : la rose des vents, les mouettes, les nuages et leur ombre, le sceau
       const haut = s("g", { class: "gl2-vie", "aria-hidden": "true" });
       const r = s("g", { transform: `translate(${rose[0]} ${rose[1]})` }, anime("animateTransform", { attributeName: "transform", type: "rotate", values: "-4;4;-4", doux: true, dur: "24s", additive: "sum" }),
@@ -7903,7 +6430,6 @@
           anime("animateTransform", { attributeName: "transform", type: "translate", values: `-30 ${y};260 ${y}`, dur: `${70 + k * 30}s`, begin: `${-k * 40}s` }));
         haut.append(nuage);
       }
-      haut.append(s("g", { class: "gl2-sceau", transform: "translate(208 27) rotate(-8)" }, s("rect", { x: -5, y: -5, width: 10, height: 10, rx: 1.4 }), s("text", { y: 2.8 }, "海")));
       svg.append(haut);
     }
     let signature = "";
@@ -7939,8 +6465,8 @@
         // (et la couronne de la commu qui règne : la Guerre des commus)
         const marque = (id, y) => (!id ? null : g.defi?.phase === "combat" && g.defi.commus?.includes(id) ? s("text", { y, class: "gl-svg-marque" }, "⚔️") : g.defi?.gagnant === id || g.regne === id ? s("text", { y, class: "gl-svg-marque" }, "👑") : null);
         vivants.length = 0;
-        const svg = s("svg", { viewBox: "0 0 236 146", class: "gl-svg", role: "img", "aria-label": `La carte de GRAND LINE : ${g.vote ? "le navire attend au carrefour" : g.cible ? `cap sur ${g.cible.nom}` : "en mer"}, ${pourcentGL(g)} % de l'étape` });
-        svg.append(s("rect", { x: 14, y: 15, width: 208, height: 116, rx: 10, class: "gl-svg-mer" }));
+        const svg = s("svg", { viewBox: "14 15 208 116", class: "gl-svg", role: "img", "aria-label": `La carte de GRAND LINE : ${g.vote ? "le navire attend au carrefour" : g.cible ? `cap sur ${g.cible.nom}` : "en mer"}, ${pourcentGL(g)} % de l'étape` });
+        svg.append(s("rect", { x: 14, y: 15, width: 208, height: 116, class: "gl-svg-mer" }));
         if (v4Ouverte()) { vie2D(svg, g); svg.classList.add("gl2-battue"); }
         const traits = s("g", { class: "gl-svg-route" });
         let navire = null;
@@ -7969,7 +6495,7 @@
           svg.append(s("g", { class: `gl-svg-ile ${e.etat}${vue ? " en-image" : ""}`, transform: `translate(${X(x)} ${Y(z)})` },
             !inconnue && v4Ouverte() ? s("circle", { r: 15, class: "gl2-lueur" }, anime("animate", { attributeName: "fill-opacity", values: "0.78;1;0.78", dur: "6.8s" })) : null,
             vue ? s("ellipse", { rx: 10.5, ry: 6.2, cy: 1.4, class: "gl-svg-halo" }, v4Ouverte() && e.etat === "cible" ? [anime("animateTransform", { attributeName: "transform", type: "scale", values: "1;1.18;1", dur: "1.6s" }), anime("animate", { attributeName: "opacity", values: "1;0.6;1", dur: "1.6s" })] : null) : s("circle", { r: 6.5 }),
-            vue ? s("image", { href: imageIle(e.id), x: -10, y: -9, width: 20, height: 16.7 }) : s("text", { y: 2.2, class: "gl-svg-emoji" }, inconnue ? "☁️" : e.emoji),
+            vue ? s("image", { href: imageIle(e.id), x: -10, y: -9, width: 20, height: 16.7 }) : s("text", { y: 2.2, class: "gl-svg-emoji" }, inconnue ? "?" : e.emoji),
             inconnue ? null : s("text", { y: 11.5, class: "gl-svg-nom" }, e.nom.replace(/^(L'|Le |La |Les )/, "")),
           ));
         }
@@ -8029,7 +6555,7 @@
     BL.victoire.play().catch(() => {});
   }
   function blSon(jouer, { debut = false, fondu = false, victoire = false } = {}) {
-    if (!BL.son) { BL.son = new Audio("/musique/boss-live.mp3"); BL.son.loop = true; BL.son.volume = BL_VOLUME; BL.son.preload = "none"; BL.son.addEventListener("play", () => { finMusiqueJeu(0.4); brMusiqueCouper(0.4); }); }
+    if (!BL.son) { BL.son = new Audio("/musique/boss-live.mp3"); BL.son.loop = true; BL.son.volume = BL_VOLUME; BL.son.preload = "none"; BL.son.addEventListener("play", () => { finMusiqueJeu(0.4); }); }
     const b = $("bl-son");
     clearInterval(BL.fondu);
     if (jouer) blVictoire(false);
@@ -8236,7 +6762,7 @@
         el("span", { class: "bl-vs-equipe", style: styleCommu(a) }, drapeauCommu(a, "bl-vs-drapeau"), el("b", { text: a.nom })),
         el("span", { class: "bl-vs-x", "aria-hidden": "true", text: "VS" }),
         el("span", { class: "bl-vs-equipe", style: styleCommu(z) }, drapeauCommu(z, "bl-vs-drapeau"), el("b", { text: z.nom })),
-        el("span", { class: "kanji bl-vs-kanji", "aria-hidden": "true", text: "対決" }));
+        el("span", { class: "kanji bl-vs-kanji", "aria-hidden": "true", text: "VS" }));
       scene.append(bandeau);
     }
     if (!c.fini) { $("bl-vs-fin")?.remove(); return; }
@@ -8258,7 +6784,7 @@
         const egalite = res.length > 1 && Math.round(res[0].part * 100) === Math.round(res[1].part * 100);
         vider(fin,
           el("p", { class: "bl-vs-question", text: egalite ? "ÉGALITÉ PARFAITE !" : "QUI A FRAPPÉ LE PLUS FORT ?" }),
-          el("span", { class: "sfx bl-vs-sfx", "aria-hidden": "true", text: "ドン！" }),
+          el("span", { class: "sfx bl-vs-sfx", "aria-hidden": "true", text: "BAM !" }),
           ...res.map((e, k) => el("div", { class: `bl-jauge${!egalite && e.part === max ? " bl-jauge-gagne" : ""}`, style: `${styleCommu(e)};--p:${Math.round(e.part * 1000) / 10}%;--retard:${k * 0.45}s` },
             el("p", { class: "bl-jauge-nom" }, drapeauCommu(e, "bl-vs-drapeau"), el("b", { text: e.nom }), !egalite && e.part === max ? el("span", { class: "bl-jauge-couronne", "aria-hidden": "true", text: "👑" }) : null),
             el("div", { class: "bl-jauge-barre" }, el("i")),
@@ -8724,7 +7250,7 @@
       vider(ui.puces, crPuce(crNum(e.n), "#e3c1d9", "num"), crPuce(t.nom, t.couleur), crPuceRarete(rr), w.nacree ? crPuce("✨ Nacrée", "#ffe58a") : null);
       ui.texte.textContent = cr.message?.texte || `Un filet par créature et par membre : ${rr.filet} l'attrape${w.nacree ? ". Et elle est nacrée : rarissime !" : "."}`;
       ui.texte.classList.toggle("erreur", Boolean(cr.message?.erreur));
-      if (!moi?.connecte) vider(ui.action, el("a", { class: "btn btn-plein", href: "/api/auth/login", text: "Se connecter pour lancer un filet" }));
+      if (!moi?.connecte) vider(ui.action, el("a", { class: "btn btn-plein", href: connexion(), text: "Se connecter pour lancer un filet" }));
       else {
         const f = cr.moi?.filets;
         const libelle = cr.occupe ? "🪢 Le filet est lancé…" : tente ? "✓ Filet lancé sur celle-ci" : "🪢 Lancer le filet";
@@ -8821,7 +7347,7 @@
     const s = crInfos();
     const w = crSauvage(s);
     if (!w || cr.occupe || !cr.vueSauvage) return;
-    if (!moi?.connecte) { location.href = "/api/auth/login"; return; }
+    if (!moi?.connecte) { location.href = connexion(); return; }
     cr.occupe = true;
     cr.message = null;
     cr.tampon = "";
@@ -8899,7 +7425,7 @@
     const pris = cr.moi?.attrapees || {};
     const nb = Object.keys(pris).filter((id) => cr.mod?.ESPECES?.[id]).length;
     ui.compte.textContent = moi?.connecte && cr.moi ? `${nb}/${total}` : "";
-    vider(ui.connexion, moi?.connecte ? null : el("a", { class: "btn btn-contour btn-petit", href: "/api/auth/login", text: "Se connecter avec Discord pour voir le tien" }));
+    vider(ui.connexion, moi?.connecte ? null : el("a", { class: "btn btn-contour btn-petit", href: connexion(), text: "Se connecter avec Discord pour voir le tien" }));
     if (cr.mod && !ui.raretes.childElementCount) {
       vider(ui.raretes, ...Object.values(cr.mod.RARETES).sort((a, b) => a.rang - b.rang).map((R) =>
         el("span", { class: `cr-rarete r${R.rang}`, style: `--c:${R.couleur}`, title: `${R.filet} l'attrape` }, el("i", { "aria-hidden": "true" }), R.nom)));
@@ -9079,7 +7605,7 @@
         try {
           const m = await import("/js/fruits.js");
           frt.vue = m.creerFruits(z, {
-            el, agir: agirFruits, son: jouerSon, sonActif, connexion: "/api/auth/login", rafraichir: () => charger(), revoir: () => agirFruits("fruits"),
+            el, agir: agirFruits, son: jouerSon, sonActif, connexion: connexion(), rafraichir: () => charger(), revoir: () => agirFruits("fruits"),
             // (pour la roulette : ses bruitages chargés d'avance, et le bouton des sons du site qu'on peut allumer de là)
             precharger: prechargerSons, allumerSon: $("sons") ? () => { if (!sonActif()) $("sons")?.click(); } : null,
           });
@@ -9589,38 +8115,24 @@
     vfRendue = vf;
     document.documentElement.classList.toggle("v4", vf);
     rendreMonde();
-    rendreMenuVF();
-    rendreAccueilVF();
-    rendreCaritatif();
     if (!ancreFaite && location.hash.length > 1) setTimeout(retourAncre, 60);
     rendreEscale();
     rendreEntete();
-    rendreFideles();
     rendreBahriot();
     rendreGuerre();
     rendreCreatures();
     rendrePirate();
     rendreFruits();
     rendreRature();
-    rendreMer();
     rendreShow();
-    rendreMaintenant();
     rendreEvenements();
-    bulleAccueil();
-    rendreChaine();
-    rendrePotes();
     surveillerPotes();
-    rendreYoutube();
-    rendreDiscord();
     rendreChopper();
-    rendreTournoi();
+    rendreTournoi(); if (monde3.lieux?.ouvert) monde3.lieux.maj(); // (le tournoi fini, sa page mène au programme)
     rendreClassementJeu();
     if (!tirageEnCours && !CARTES_RETIREES) { rendreAlbum(); rendreCollectionneurs(); if (!$("tirage")?.querySelector(".retourne")) rendreTirage(); }
     rendreJeux();
     rendreChasse();
-    rendreIle();
-    rendreFaille();
-    rendreValorant();
     rendreGrandLine();
   }
 
@@ -9695,76 +8207,6 @@
     minuteurEscale = escale ? setInterval(() => { if (!document.hidden) charger(); }, 20_000) : null;
   }
 
-  // ---------- les fidèles du stream : le temps passé sur le live, même sans écrire (lib/fideles.js du bot) ----------
-  let mesFideles = null;
-  let fidelesOccupe = false;
-  let fidelesOnglet = "mois";
-  let fidelesMessage = null;
-  let guetteFideles = null;
-  let fidRetrait = false;
-  const dureeFid = (m) => { m = Math.max(0, Math.round(Number(m) || 0)); if (m < 60) return `${m} min`; const h = Math.floor(m / 60); return m % 60 ? `${h} h ${String(m % 60).padStart(2, "0")}` : `${h} h`; };
-  function rendreFideles() {
-    const z = $("fideles");
-    if (!z) return;
-    const f = donnees?.fideles;
-    if (!f) { z.hidden = true; return; }
-    z.hidden = false;
-    const liste = f[fidelesOnglet] || [];
-    const max = Math.max(1, ...liste.map((x) => x.minutes));
-    const rec = f.recompense || { minutes: 10, berrys: 2000, milles: 2 };
-    const m = mesFideles;
-    let toi;
-    if (!moi?.connecte) {
-      toi = [el("p", { class: "gl-texte", text: "Connecte-toi avec Discord, puis relie ton Twitch une fois : ton temps sur le live compte, même si tu n'écris rien." }),
-        el("a", { class: "btn btn-plein btn-petit", href: "/api/auth/login", text: "Connexion avec Discord" })];
-    } else if (!m) {
-      toi = [el("p", { class: "gl-texte", text: "Chargement…" })];
-    } else if (m.lie) {
-      toi = [
-        el("p", { class: "fid-relie" }, "Relié à ", el("a", { href: `https://twitch.tv/${m.login}`, target: "_blank", rel: "noopener", text: `twitch.tv/${m.login}` })),
-        el("div", { class: "gl-moi-chiffres" },
-          el("p", {}, el("b", { text: dureeFid(m.minutes.mois) }), el("span", { text: `ce mois-ci${m.rang ? ` (${m.rang}e)` : ""}` })),
-          el("p", {}, el("b", { text: dureeFid(m.minutes.total) }), el("span", { text: "en tout" })),
-          f.enLive ? el("p", {}, el("b", { text: dureeFid(m.minutes.live) }), el("span", { text: "ce live" })) : null),
-        el("button", { type: "button", class: `lien-discret${fidRetrait ? " danger" : ""}`, disabled: fidelesOccupe, onclick: () => { if (!fidRetrait) { fidRetrait = true; rendreFideles(); setTimeout(() => { fidRetrait = false; rendreFideles(); }, 6000); return; } fidRetrait = false; agirFideles("fideles-retirer"); }, text: fidRetrait ? "Sûr ? Ton temps compté sera effacé. Clique encore pour retirer." : "Retirer mon Twitch (efface tout)" }),
-      ];
-    } else if (m.code) {
-      const commande = `!lier ${m.code}`;
-      toi = [
-        el("p", { class: "gl-texte", text: "Tape ça dans le chat de mon live (même hors live, le bot lit le chat) :" }),
-        el("div", { class: "fid-code" },
-          el("code", { text: commande }),
-          el("button", { type: "button", class: "btn btn-contour btn-petit", onclick: (ev) => { navigator.clipboard?.writeText(commande).then(() => { ev.target.textContent = "Copié ✓"; }).catch(() => {}); }, text: "Copier" }),
-          el("a", { class: "btn btn-plein btn-petit", href: "https://www.twitch.tv/popout/lilianobarhaw/chat", target: "_blank", rel: "noopener", text: "Ouvrir le chat" })),
-        el("p", { class: "note", text: `Le code marche ${Math.max(1, Math.round((m.expire - Date.now()) / 60_000))} min. Cette carte se met à jour toute seule dès que c'est relié.` }),
-      ];
-    } else {
-      toi = [el("p", { class: "gl-texte", text: "Relie ton Twitch une fois (un code à taper dans le chat), et chaque minute passée sur le live compte, même sans écrire." }),
-        el("button", { type: "button", class: "btn btn-plein btn-petit", disabled: fidelesOccupe, onclick: () => agirFideles("fideles-code"), text: "📺 Relier mon Twitch" })];
-    }
-    vider(z,
-      el("div", { class: "fid-tete" },
-        el("div", {},
-          el("p", { class: "gl-sur", text: "Les fidèles du stream" }),
-          el("h3", { class: "gl-titre", text: "Ceux qui restent le plus longtemps" }),
-          el("p", { class: "gl-texte", text: `Même sans écrire : toutes les ${rec.minutes} min sur le live, +${nombre(rec.berrys)} ฿ sur ton avis de recherche et +${rec.milles} milles pour le navire de GRAND LINE (jusqu'à 6 h par live).` })),
-        f.enLive ? el("span", { class: "fid-direct" }, el("i"), "Live en cours : ça compte !") : null),
-      el("div", { class: "fid-corps" },
-        el("div", { class: "fid-classement" },
-          el("div", { class: "fid-onglets", role: "tablist" },
-            [["mois", "Ce mois-ci"], ["tout", "Depuis toujours"]].map(([k, t]) => el("button", { type: "button", role: "tab", "aria-selected": String(fidelesOnglet === k), class: "fid-onglet", onclick: () => { fidelesOnglet = k; rendreFideles(); }, text: t }))),
-          liste.length
-            ? el("ol", { class: "fid-liste" }, liste.map((x, k) => el("li", { class: `fid-ligne${k < 3 ? ` podium-${k + 1}` : ""}`, style: `--part:${Math.max(6, Math.round((x.minutes / max) * 100))}%` },
-                el("span", { class: "gl-rang", text: k < 3 ? ["🥇", "🥈", "🥉"][k] : `${k + 1}` }),
-                el("img", { class: "gl-avatar", src: lienSur(x.avatar) || "/img/chopper-visage.jpg", alt: "", width: 34, height: 34, loading: "lazy" }),
-                el("span", { class: "gl-nom", text: x.nom }),
-                el("b", { text: dureeFid(x.minutes) }))))
-            : el("p", { class: "vide", text: fidelesOnglet === "mois" ? "Personne encore ce mois-ci : relie ton Twitch et viens sur le live pour ouvrir le classement !" : "Le classement s'ouvre au premier live après avoir relié son Twitch." })),
-        el("div", { class: "fid-toi" }, el("p", { class: "gl-petit-titre", text: "Toi" }), toi,
-          fidelesMessage ? el("p", { class: `gl-message${fidelesMessage.erreur ? " erreur" : ""}`, role: "status", text: fidelesMessage.texte }) : null)),
-      el("p", { class: "note", text: `${nombre(f.relies || 0)} ${(f.relies || 0) > 1 ? "fidèles reliés" : "fidèle relié"} · seuls ceux qui ont relié leur Twitch apparaissent, avec leur pseudo Discord. Twitch ne compte que les viewers connectés au chat (connectés à leur compte, chat ouvert).` }),
-    );
-  }
   // ---------- la VF 1.0 : LE BARHAW SHOW (du 29 mars au 25 avril 2027 ; d'abord prévu en février, décalé d'un mois le
   // 3/12/2026, puis encore d'un mois le 9/12/2026) ----------
   // 4 équipes de 5, chacune menée par un streameur qui joue aussi. 4 semaines : chaque semaine, un petit tournoi sur le jeu
@@ -10457,7 +8899,7 @@
   // son inscription, ses comptes reliés et ses points
   function moiBahriot(s) {
     if (s.phase === "bientot") return el("p", { class: "note", text: "Les inscriptions ouvrent le 22 décembre à 21 h 30." });
-    if (!moi?.connecte) return el("a", { class: "btn btn-plein", href: "/api/auth/login", text: "Se connecter pour s'inscrire" });
+    if (!moi?.connecte) return el("a", { class: "btn btn-plein", href: connexion(), text: "Se connecter pour s'inscrire" });
     const m = s.moi;
     if (!m) return el("p", { class: "note", role: "status", text: "On regarde ton inscription…" });
     const c = m.comptes || {};
@@ -10881,7 +9323,7 @@
     let action = null;
     if (i.port) action = el("p", { class: "note", text: `Le port de ${c?.nom || "sa commu"} : imprenable. Les troupes partent d'ici.` });
     else if (!ouvert) action = null;
-    else if (!moi?.connecte) action = el("a", { class: "btn btn-plein btn-petit", href: "/api/auth/login", text: "Se connecter pour voter" });
+    else if (!moi?.connecte) action = el("a", { class: "btn btn-plein btn-petit", href: connexion(), text: "Se connecter pour voter" });
     else if (!m.engage) action = el("p", { class: "note", text: "Engage-toi pour ton équipage (juste en dessous) pour voter." });
     else if (m.vote === i.id) action = el("div", { class: "gu-vote-fait" }, el("p", { class: "gu-ok", text: `✓ Ton vote : ce soir, ${mienne ? "on la renforce" : "on l'attaque"}.` }), el("button", { class: "lien-discret", type: "button", disabled: guerreOccupe, onclick: () => agirGuerre("guerre-voter", { ile: "" }), text: "Retirer mon vote" }));
     else action = el("button", { class: "btn btn-plein btn-petit", type: "button", disabled: guerreOccupe, onclick: () => agirGuerre("guerre-voter", { ile: i.id }), text: mienne ? "Voter pour la renforcer" : "Voter pour l'attaquer" });
@@ -10899,7 +9341,7 @@
   // ---------- son camp : s'engager, ses troupes du jour, son vote ----------
   function moiGuerre(g) {
     if (g.phase === "bientot") return null; // (le bandeau dit déjà quand la carte se dévoile)
-    if (!moi?.connecte) return el("div", { class: "gu-moi-bloc" }, el("p", { text: "Connecte-toi avec Discord pour t'engager pour ton équipage." }), el("a", { class: "btn btn-plein", href: "/api/auth/login", text: "Se connecter" }));
+    if (!moi?.connecte) return el("div", { class: "gu-moi-bloc" }, el("p", { text: "Connecte-toi avec Discord pour t'engager pour ton équipage." }), el("a", { class: "btn btn-plein", href: connexion(), text: "Se connecter" }));
     const m = g.moi;
     if (!m) return el("p", { class: "note", role: "status", text: "On regarde ton camp…" });
     const titres = (m.titres || []).length ? el("p", { class: "gu-titres" }, (m.titres || []).map((t) => el("span", { class: "gu-titre", text: `👑 ${t}` }))) : null;
@@ -11364,641 +9806,6 @@
     else if (action === "guerre-voter" && d.ok) guerreMessage = { texte: extra.ile ? `Vote enregistré : ${ileGuerre(g, extra.ile)?.nom || "l'île"}, ${g?.essai ? `à la prochaine bataille (${heure(g.prochaine || g.debut)})` : `ce soir à ${g?.heure || "21 h"}`}.` : "Vote retiré." };
     rendreGuerre();
   }
-  // ---------- la VF 1.0 : la mer en direct (la course se joue dans le bot : lib/mer.js) ----------
-  // Un soir de live, Liliano (ou le capitaine d'une commu) lance une course : tout le monde sur la même mer, chacun sa
-  // barque, 4 bouées à toucher dans l'ordre puis la ligne. js/mer-jeu.js fait la connexion et le suivi (les autres un
-  // peu en retard pour être fluides, la sienne tout de suite) ; js/mer-3d.js ou js/mer-2d.js dessinent. On monte à
-  // bord connecté avec Discord ; tout le monde peut regarder. Sans course : l'entraînement contre des barques d'essai,
-  // joué dans la page (rien n'est envoyé). Les pseudos sont ceux de Discord, comme dans les classements du site.
-  let maMer = null, merOccupe = false, merMessage = null, merDemande = 0, merVue = false;
-  let sallesMer = null; // la liste à jour, reçue du bot (le salon d'attente), plus fraîche que /api/public
-  let salonMer = null; // la connexion qui attend qu'une mer ouvre
-  let partieMer = null; // la course à l'écran
-  let modulesMer = null;
-  let merHote = ""; // la mer choisie dans le panneau du capitaine
-  let merVeut2D = null; // null : le choix de l'appareil ; true / false : celui du visiteur
-  let minuteurMer = null;
-  const sigMer = {};
-  const zoneMer = (id, cle, fabrique) => { const z = $(id); if (!z || sigMer[id] === cle) return; sigMer[id] = cle; vider(z, fabrique()); };
-  const PHASES_MER = { embarquement: "Embarquement", depart: "Au départ", course: "Course en cours", resultats: "Résultats", libre: "Entre deux courses" };
-  const SONS_MER = ["br-tic", "br-cymbale", "pop", "impact", "victoire", "br-paillettes", "br-fanfare"];
-  const tempsMer = (s) => { if (s === null || s === undefined) return "—"; const m = Math.floor(s / 60); const x = (s - m * 60).toFixed(2).replace(".", ","); return m ? `${m}:${x.padStart(5, "0")}` : `${x} s`; };
-  const rangMer = (n) => (n === 1 ? "1er" : `${n}e`);
-  // LA MER EN DIRECT est retirée du site (9/12/2026) : sa partie reste dans la page, cachée, et rien n'est demandé au bot.
-  // Pour la remettre : MER_RETIREE = false, enlever « hidden » sur son lien du menu (site.html), remettre « mer » dans la
-  // rubrique Live (RUBRIQUES_VF), et la rallumer dans le bot (MER_RETIREE dans son bot.js).
-  const MER_RETIREE = true;
-  function infosMer() {
-    const pub = donnees?.mer || null;
-    if (!pub && !maMer) return null;
-    const parId = new Map();
-    for (const s of [...(maMer?.salles || []), ...(pub?.salles || []), ...(sallesMer || [])]) if (s?.id) parId.set(s.id, s);
-    // la liste du salon fait foi pour les vraies mers : une mer qui n'y est plus est fermée
-    if (sallesMer) for (const [id, s] of parId) if (!s.essai && !sallesMer.some((x) => x.id === id)) parId.delete(id);
-    return { ...(pub || {}), ...(maMer || {}), salles: [...parId.values()] };
-  }
-  // les couleurs des commus de la flotte (Barhaw d'abord)
-  function paletteMer(ids = []) {
-    const tous = new Set(["barhaw", ...ids, ...((donnees?.flotte?.commus || []).map((c) => c?.id).filter(Boolean))]);
-    return Object.fromEntries([...tous].map((id) => { const c = commuGuerre(id); return [id, { nom: c.nom, c1: c.c1, c2: c.c2, embleme: c.embleme }]; }));
-  }
-
-  // ---------- la partie du site ----------
-  function squeletteMer(z) {
-    if ($("mer-salles")) return;
-    vider(z,
-      el("div", { class: "mer-salles", id: "mer-salles", "aria-live": "polite" }),
-      el("div", { class: "mer-hote", id: "mer-hote" }),
-      el("div", { id: "mer-message" }),
-      el("div", { class: "mer-scene", id: "mer-scene", hidden: true }),
-      el("div", { class: "mer-sous" },
-        el("div", { class: "mer-regles", id: "mer-regles" }),
-        el("div", { class: "mer-palmares", id: "mer-palmares" })));
-  }
-  function sallesMerHtml(m, ouvertes) {
-    if (!ouvertes.length) {
-      return el("div", { class: "mer-calme" },
-        el("p", { class: "mer-calme-titre", text: "🌊 Pas de course en ce moment" }),
-        el("p", { text: "Les courses se lancent pendant les lives de Liliano et des capitaines de la flotte : le chat et le Discord préviennent, et la mer s'ouvre ici." }),
-        el("div", { class: "rangee" },
-          el("button", { class: "btn btn-plein", type: "button", onclick: () => ouvrirPartieMer({ type: "entrainement" }), text: "🏝️ S'entraîner" }),
-          el("span", { class: "note", text: "Contre 7 barques d'essai : rien n'est envoyé, rien ne compte." })));
-    }
-    return el("div", { class: "mer-liste" }, ouvertes.map((s) => {
-      const c = commuGuerre(s.id);
-      const reste = s.fin ? Math.max(0, Math.round((s.fin - Date.now()) / 1000)) : 0;
-      const etat = s.phase === "embarquement" ? `Départ dans ${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, "0")}` : PHASES_MER[s.phase] || "";
-      const ici = partieMer?.salle === s.id;
-      const boutons = !m.adresse && !s.essai
-        ? [el("span", { class: "note", text: "La mer n'est pas encore installée sur le serveur." })]
-        : [
-            moi?.connecte
-              ? el("button", { class: "btn btn-plein", type: "button", disabled: merOccupe || (ici && partieMer?.o.role === "joueur"), onclick: () => embarquerMer(s.id), text: ici && partieMer?.o.role === "joueur" ? "⛵ À bord" : "⛵ Monter à bord" })
-              : el("a", { class: "btn btn-plein", href: "/api/auth/login", text: "Se connecter avec Discord pour courir" }),
-            el("button", { class: "btn btn-contour", type: "button", disabled: merOccupe || ici, onclick: () => regarderMer(s.id), text: "👀 Regarder" }),
-          ];
-      return el("div", { class: `mer-salle${s.essai ? " essai" : ""}` },
-        el("span", { class: "mer-drapeau", style: `--c1:${c.c1};--c2:${c.c2}`, "aria-hidden": "true", text: c.embleme }),
-        el("div", { class: "mer-salle-texte" },
-          el("p", { class: "mer-salle-nom" }, el("b", { text: `La mer ${deCommu(c.nom)}` }), s.essai ? el("span", { class: "etiquette", text: "🧪 essai" }) : s.live ? el("span", { class: "pastille-live", text: "Live" }) : null),
-          el("p", { class: "mer-salle-infos", text: `Course ${s.numero || 1} · ${s.parcours || ""}` }),
-          el("p", { class: "mer-salle-etat" }, el("b", { text: etat }), ` · ${nombre(s.barques)} barque${s.barques > 1 ? "s" : ""} sur ${s.places || 50}`)),
-        el("div", { class: "mer-boutons" }, boutons));
-    }));
-  }
-  // le panneau de celui qui lance : toi (toutes les mers), un capitaine (celle de sa commu)
-  function hoteMerHtml(m) {
-    const hotes = m?.hotes || [];
-    if (!hotes.length) return null;
-    if (!hotes.includes(merHote)) merHote = hotes[0];
-    const s = (m.salles || []).find((x) => x.id === merHote);
-    const c = commuGuerre(merHote);
-    const agir = (action, extra = {}) => () => agirMer(action, { salle: merHote, ...extra });
-    return el("div", { class: "carte mer-hote-carte" },
-      el("p", { class: "mer-hote-titre" }, el("b", { text: "🎙️ Ton panneau" }), hotes.length > 1 ? " · " : null,
-        hotes.length > 1 ? el("select", { class: "mer-choix", "aria-label": "La mer de quelle commu", onchange: (e) => { merHote = e.target.value; sigMer["mer-hote"] = ""; rendreMer(); } },
-          hotes.map((id) => el("option", { value: id, selected: id === merHote, text: commuGuerre(id).nom }))) : ` La mer ${deCommu(c.nom)}`),
-      el("div", { class: "rangee" },
-        !s ? el("button", { class: "btn btn-plein btn-petit", type: "button", disabled: merOccupe || m.apercu, onclick: agir("mer-lancer"), text: "⛵ Ouvrir la mer" }) : null,
-        !s ? el("button", { class: "btn btn-contour btn-petit", type: "button", disabled: merOccupe, onclick: agir("mer-lancer", { essai: true }), text: "🧪 Mer d'essai" }) : null,
-        s && (s.phase === "libre" || s.phase === "resultats") ? el("button", { class: "btn btn-plein btn-petit", type: "button", disabled: merOccupe, onclick: agir("mer-lancer", { essai: s.essai }), text: "⛵ Course suivante" }) : null,
-        s?.phase === "embarquement" ? el("button", { class: "btn btn-plein btn-petit", type: "button", disabled: merOccupe || !s.barques, onclick: agir("mer-depart"), text: "🚩 Départ !" }) : null,
-        s ? el("button", { class: "btn btn-contour btn-petit", type: "button", disabled: merOccupe, onclick: agir("mer-arreter"), text: "⚓ Fermer la mer" }) : null),
-      el("p", { class: "note", text: m.apercu ? "Avant la VF 1.0, seulement des mers d'essai (12 fausses barques) : toi seul les vois." : "La mer s'ouvre pendant ton live (sinon : une mer d'essai, avec 12 fausses barques, qui ne compte pas). Dans ton chat : !mer, !mer go, !mer stop." }));
-  }
-  function reglesMerHtml(m) {
-    return el("div", { class: "carte" },
-      el("h3", { text: "Comment ça marche" }),
-      el("ul", { class: "mer-liste-regles" },
-        el("li", {}, el("b", { text: "⌨️ Au clavier" }), " : flèches ou Q / D pour tourner, espace (ou Z, ↑) pour ramer fort."),
-        el("li", {}, el("b", { text: "👆 Au doigt" }), " : les deux grosses flèches pour tourner, le bouton RAME ! pour ramer fort."),
-        el("li", {}, el("b", { text: "🚣 La rame" }), " se vide en 2 secondes et se recharge toute seule : garde-la pour les lignes droites."),
-        el("li", {}, el("b", { text: "🎯 Les 4 bouées" }), " se touchent dans l'ordre (la flèche d'or montre la suivante), puis on repasse la ligne. Les rochers ralentissent, les autres barques se poussent."),
-        el("li", {}, el("b", { text: "🏆 Le podium" }), " gagne 4 000, 2 500 et 1 500 berrys, chaque barque arrivée 400, et des milles pour le navire de chacun (pendant le live, à partir de 3 barques)."),
-        el("li", {}, el("b", { text: "🪙 Le coffre" }), " apparaît entre deux courses : le premier qui l'atteint gagne 2 000 berrys.")),
-      m?.aujourdhui !== undefined ? el("p", { class: "note", text: `Aujourd'hui : ${m.aujourdhui} course${m.aujourdhui > 1 ? "s" : ""} sur ${m.parJour || 10} qui rapportent.` }) : null);
-  }
-  function palmaresMerHtml(m) {
-    const noms = Object.fromEntries((m?.parcours || []).map((p) => [p.id, p.nom]));
-    const records = Object.entries(m?.records || {});
-    const h = m?.historique || [];
-    return el("div", { class: "carte" },
-      el("h3", { text: "Records et dernières courses" }),
-      records.length ? el("ul", { class: "mer-records" }, records.map(([id, r]) => el("li", {}, el("span", { text: noms[id] || id }), el("b", { text: tempsMer(r.temps) }), el("small", { text: r.nom })))) : el("p", { class: "note", text: "Pas encore de record : le premier sera le tien ?" }),
-      h.length ? el("ol", { class: "mer-historique" }, h.slice(0, 5).map((c) => el("li", {},
-        el("span", { class: "mer-h-quand", text: `${fmtCourt.format(new Date(c.le))} à ${heure(c.le)}` }),
-        el("span", { text: `${c.nomParcours} · ${c.barques} barques` }),
-        el("span", { class: "mer-h-podium", text: (c.podium || []).map((x, k) => `${["🥇", "🥈", "🥉"][k]} ${x.nom}`).join("  ") })))) : null);
-  }
-
-  function rendreMer() {
-    const section = $("mer"), z = $("mer-carte");
-    if (!section || !z) return;
-    if (MER_RETIREE) { section.hidden = true; const p = $("pastille-mer"); if (p) p.hidden = true; return; }
-    const m = infosMer();
-    const vf = document.documentElement.classList.contains("v4");
-    // avant la VF, le site public ne dit rien de la mer : Liliano (son aperçu) la demande au bot
-    if (!m && vf && moi?.connecte && !merOccupe && !merDemande) { merDemande = Date.now(); agirMer("mer"); }
-    section.hidden = !m || !vf;
-    const ouvertes = (m?.salles || []).filter((s) => s.phase && s.phase !== "fermee");
-    const pastille = $("pastille-mer");
-    if (pastille) pastille.hidden = !ouvertes.some((s) => !s.essai);
-    if (section.hidden) { if (partieMer) fermerPartieMer(); return; }
-    // connecté : ce que le bot dit pour lui (ses mers d'essai, son panneau de capitaine, son compte du jour)
-    if (moi?.connecte && !merOccupe && (!merDemande || Date.now() - merDemande > (merVue ? 60_000 : 900_000))) { merDemande = Date.now(); agirMer("mer"); }
-    squeletteMer(z);
-    const seconde = ouvertes.some((s) => s.phase === "embarquement") ? Math.floor(Date.now() / 1000) : 0;
-    zoneMer("mer-salles", JSON.stringify([ouvertes, Boolean(moi?.connecte), merOccupe, partieMer?.salle || "", partieMer?.o?.role || "", m.adresse ? 1 : 0, seconde]), () => sallesMerHtml(m, ouvertes));
-    zoneMer("mer-hote", JSON.stringify([m.hotes, merHote, (m.salles || []).map((s) => [s.id, s.phase, s.barques, s.essai]), merOccupe, m.apercu]), () => hoteMerHtml(m));
-    zoneMer("mer-message", JSON.stringify(merMessage), () => (merMessage ? el("p", { class: merMessage.erreur ? "note erreur" : "jeu-bravo", role: "status", text: merMessage.texte }) : null));
-    zoneMer("mer-regles", JSON.stringify([m.aujourdhui, m.parJour]), () => reglesMerHtml(m));
-    zoneMer("mer-palmares", JSON.stringify([m.records, (m.historique || []).map((x) => x.le)]), () => palmaresMerHtml(m));
-    // le compte à rebours de l'embarquement, à la seconde
-    clearTimeout(minuteurMer);
-    if (seconde && merVue) minuteurMer = setTimeout(rendreMer, 1000 - (Date.now() % 1000) + 20);
-    suivreSallesMer();
-  }
-  async function agirMer(action, extra = {}) {
-    if (merOccupe) return null;
-    merOccupe = true;
-    if (action !== "mer") { merMessage = null; rendreMer(); }
-    let d = {};
-    try {
-      const r = await fetch("/api/chopper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
-      d = await r.json().catch(() => ({}));
-      if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
-    } catch { d = { erreur: "reseau", texte: "Impossible de joindre le bot. Vérifie ta connexion." }; }
-    merOccupe = false;
-    if (d.mer !== undefined) maMer = d.mer;
-    if (d.erreur && action !== "mer") merMessage = { texte: d.texte || "Ça n'a pas marché, réessaie.", erreur: true };
-    else if (["mer-lancer", "mer-depart", "mer-arreter"].includes(action) && d.texte) merMessage = { texte: d.texte };
-    rendreMer();
-    return d;
-  }
-  // la liste des mers à jour : une connexion qui attend, seulement quand la partie est à l'écran (et avec la VF)
-  function suivreSallesMer() {
-    const m = infosMer();
-    const veut = merVue && !document.hidden && Boolean(m?.adresse) && v4Officielle() && !partieMer;
-    if (!veut) {
-      if (salonMer) { const s = salonMer; salonMer = null; try { s.close(1000); } catch {} }
-      return;
-    }
-    if (salonMer) return;
-    let ws;
-    try { ws = new WebSocket(m.adresse); } catch { return; }
-    salonMer = ws;
-    ws.addEventListener("open", () => ws.send(JSON.stringify({ k: "bonjour", v: 1, salle: "*" })));
-    ws.addEventListener("message", (e) => {
-      if (typeof e.data !== "string") return;
-      try { const x = JSON.parse(e.data); if (x.k === "salles" && Array.isArray(x.salles)) { sallesMer = x.salles; rendreMer(); } } catch {}
-    });
-    ws.addEventListener("close", () => { if (salonMer === ws) { salonMer = null; setTimeout(suivreSallesMer, 15_000); } });
-  }
-  async function embarquerMer(salle) {
-    if (!moi?.connecte) { location.href = "/api/auth/login"; return; }
-    const d = await agirMer("mer-embarquer", { salle });
-    if (d?.ticket) ouvrirPartieMer({ type: "reseau", salle: d.salle, adresse: d.adresse, ticket: d.ticket, role: "joueur" });
-  }
-  async function regarderMer(salle) {
-    const m = infosMer();
-    const s = (m?.salles || []).find((x) => x.id === salle);
-    // une mer d'essai : seulement avec un billet (toi, ou le capitaine)
-    if (s?.essai || !v4Officielle()) {
-      const d = await agirMer("mer-regarder", { salle });
-      if (d?.ticket) ouvrirPartieMer({ type: "reseau", salle: d.salle, adresse: d.adresse, ticket: d.ticket, role: "spectateur" });
-      return;
-    }
-    if (m?.adresse) ouvrirPartieMer({ type: "reseau", salle, adresse: m.adresse, role: "spectateur" });
-  }
-
-  // ---------- la course à l'écran ----------
-  async function chargerModulesMer() {
-    if (modulesMer) return modulesMer;
-    const [jeu, d2] = await Promise.all([import("/js/mer-jeu.js"), import("/js/mer-2d.js")]);
-    modulesMer = { jeu, d2, d3: null };
-    return modulesMer;
-  }
-  function fermerPartieMer(rendre = true) {
-    const P = partieMer;
-    partieMer = null;
-    if (P) {
-      P.ferme = true;
-      cancelAnimationFrame(P.raf);
-      clearInterval(P.battement);
-      clearTimeout(P.reprise);
-      P.clavier?.();
-      P.observateur?.disconnect();
-      try { P.source?.fermer(); } catch {}
-      try { P.rendu?.detruire(); } catch {}
-      window.removeEventListener("resize", P.surTaille);
-      document.removeEventListener("fullscreenchange", P.surTaille);
-      document.documentElement.classList.remove("mer-plein");
-    }
-    const scene = $("mer-scene");
-    if (scene) { scene.hidden = true; vider(scene); scene.classList.remove("plein", "jouer"); }
-    if (rendre) rendreMer();
-  }
-  async function ouvrirPartieMer(o) {
-    fermerPartieMer(false);
-    const jeton = {};
-    partieMer = { jeton, o, salle: o.type === "entrainement" ? "entrainement" : o.salle, ferme: false };
-    rendreMer();
-    let mods;
-    try { mods = await chargerModulesMer(); } catch { partieMer = null; merMessage = { texte: "La mer n'a pas pu se charger. Recharge la page.", erreur: true }; rendreMer(); return; }
-    if (partieMer?.jeton !== jeton) return;
-    prechargerSons(SONS_MER);
-    const scene = $("mer-scene");
-    const toile = el("div", { class: "mer-toile" });
-    const etiquettes = el("div", { class: "mer-etiquettes", "aria-hidden": "true" });
-    const hud = {
-      place: el("p", { class: "mer-place" }), bouee: el("p", { class: "mer-bouee" }), chrono: el("p", { class: "mer-chrono" }),
-      classement: el("ol", { class: "mer-classement", "aria-label": "Le classement" }), fil: el("ul", { class: "mer-fil", "aria-live": "polite" }),
-      compte: el("p", { class: "mer-compte", "aria-live": "assertive" }), jauge: el("div", { class: "mer-jauge" }, el("i")), attente: el("p", { class: "mer-attente" }),
-      fin: el("div", { class: "mer-fin", hidden: true }),
-    };
-    const touche = (cle, texte, classe) => el("button", {
-      class: `mer-touche ${classe}`, type: "button", "aria-label": texte, text: { g: "◀", d: "▶", r: "RAME !" }[cle],
-      onpointerdown: (e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); P.touches[cle] = true; envoyerEntreeMer(P); },
-      onpointerup: () => { P.touches[cle] = false; envoyerEntreeMer(P); },
-      onpointercancel: () => { P.touches[cle] = false; envoyerEntreeMer(P); },
-      onlostpointercapture: () => { P.touches[cle] = false; envoyerEntreeMer(P); },
-      oncontextmenu: (e) => e.preventDefault(),
-    });
-    const bouton = (texte, titre, f, classe = "") => el("button", { class: `mer-bouton ${classe}`, type: "button", title: titre, "aria-label": titre, onclick: f, text: texte });
-    const P = Object.assign(partieMer, {
-      mods, suivi: mods.jeu.creerSuivi(), joueurs: new Map(), commus: paletteMer(), p: null, phase: "", fin: 0, numero: 0, decalage: 0, moi: 0,
-      source: null, rendu: null, rendu3D: false, toile, etiquettes, hud, touches: { g: false, d: false, r: false }, clavierEntree: { t: 0, b: 0 }, envoyee: "",
-      arrivees: [], classement: [], fil: [], resultats: null, essais: 0, compteVu: -1, prochaineVue: 0, chocVu: 0, finie: false,
-    });
-    vider(scene,
-      toile, etiquettes,
-      el("div", { class: "mer-hud" },
-        el("div", { class: "mer-hud-gauche" }, hud.place, hud.bouee),
-        hud.chrono,
-        el("div", { class: "mer-hud-boutons" },
-          bouton("⛶", "Plein écran", () => basculerPleinEcranMer(P)),
-          bouton("🎥", "Changer de vue : ta barque, le premier, toute la mer", () => changerVueMer(P)),
-          bouton("2D", "Passer en 2D ou en 3D", () => { merVeut2D = !P.rendu3D ? false : true; choisirRenduMer(P, true); }, "mer-bouton-texte"),
-          bouton("✕", "Quitter la mer", () => fermerPartieMer()))),
-      hud.classement, hud.fil, hud.compte, hud.attente, hud.fin,
-      el("div", { class: "mer-bas" }, hud.jauge),
-      el("div", { class: "mer-commandes" }, touche("g", "Tourner à gauche", "gauche"), touche("r", "Ramer fort", "rame"), touche("d", "Tourner à droite", "droite")));
-    scene.hidden = false;
-    scene.classList.add("jouer");
-    scene.classList.toggle("spectateur", o.role === "spectateur");
-    await choisirRenduMer(P);
-    if (partieMer !== P) return;
-    const surMessage = (m) => { if (partieMer === P) messageMer(P, m); };
-    P.source = o.type === "entrainement"
-      ? mods.jeu.entrainement({ nom: moi?.nom || "Toi", commu: maFlotte?.equipage || "barhaw", commus: P.commus, surMessage })
-      : mods.jeu.connecter({ adresse: o.adresse, salle: o.salle, ticket: o.ticket, surMessage, surEtat: (e, code) => { if (partieMer === P) etatMer(P, e, code); } });
-    // le clavier ne pilote que quand la mer est à l'écran (ailleurs, les flèches et l'espace font défiler la page)
-    P.vue = true;
-    if ("IntersectionObserver" in window) { P.observateur = new IntersectionObserver((e) => { P.vue = e.some((x) => x.isIntersecting && x.intersectionRatio > 0.35); }, { threshold: [0, 0.35, 1] }); P.observateur.observe(scene); }
-    P.clavier = mods.jeu.lireClavier(window, (e) => { P.clavierEntree = e; envoyerEntreeMer(P); }, () => P.vue && !P.hud.fin.contains(document.activeElement));
-    P.battement = setInterval(() => P.source?.renvoyer?.(), 1000);
-    P.surTaille = () => P.rendu?.taille();
-    window.addEventListener("resize", P.surTaille);
-    document.addEventListener("fullscreenchange", P.surTaille);
-    boucleMer(P);
-    scene.scrollIntoView({ block: "center", behavior: reduit.matches ? "auto" : "smooth" });
-    rendreMer();
-  }
-  // la 3D si l'appareil suit (ou si on l'a demandée), sinon la 2D ; une nouvelle toile à chaque changement
-  async function choisirRenduMer(P, change = false) {
-    const voulu3D = merVeut2D === null ? (navigator.deviceMemory || 8) > 2 && troisDPossible() : !merVeut2D;
-    if (change && P.rendu && P.rendu3D === voulu3D) return;
-    try { P.rendu?.detruire(); } catch {}
-    P.rendu = null;
-    vider(P.etiquettes);
-    const canvas = el("canvas", { class: "mer-canvas", role: "img", "aria-label": "La mer en direct : les barques, les bouées et la ligne" });
-    vider(P.toile, canvas);
-    if (voulu3D) {
-      try {
-        if (!P.mods.d3) P.mods.d3 = await import("/js/mer-3d.js");
-        if (partieMer !== P) return;
-        P.rendu = P.mods.d3.creerMer3D(canvas, { etiquettes: P.etiquettes, commus: P.commus, leger: appareilLeger(), reduit: reduit.matches });
-        P.rendu3D = true;
-      } catch { P.rendu = null; }
-    }
-    if (!P.rendu) {
-      const c2 = el("canvas", { class: "mer-canvas", role: "img", "aria-label": "La mer en direct vue de haut : les barques, les bouées et la ligne" });
-      vider(P.toile, c2);
-      P.rendu = P.mods.d2.creerMer2D(c2, { commus: P.commus, suivre: P.o.role !== "spectateur" });
-      P.rendu3D = false;
-    }
-    if (P.p) P.rendu.parcours(P.p);
-    if (P.rendu3D) P.rendu.camera = P.moi ? "suivre" : "tout";
-    P.verifie = false;
-    P.depuis = performance.now();
-    requestAnimationFrame(() => P.rendu?.taille());
-    const b = P.hud && $("mer-scene")?.querySelector(".mer-bouton-texte");
-    if (b) b.textContent = P.rendu3D ? "2D" : "3D";
-  }
-  function changerVueMer(P) {
-    if (P.rendu3D) {
-      const ordre = P.moi ? ["suivre", "premier", "tout"] : ["tout", "premier"];
-      P.rendu.camera = ordre[(ordre.indexOf(P.rendu.camera) + 1) % ordre.length];
-      ajouterFilMer(P, P.rendu.camera === "suivre" ? "🎥 Vue : ta barque" : P.rendu.camera === "premier" ? "🎥 Vue : le premier" : "🎥 Vue : toute la mer");
-    } else {
-      P.rendu.suivre = !P.rendu.suivre;
-      ajouterFilMer(P, P.rendu.suivre ? "🎥 Vue : ta barque" : "🎥 Vue : toute la mer");
-    }
-  }
-  function basculerPleinEcranMer(P) {
-    const scene = $("mer-scene");
-    if (document.fullscreenElement) { document.exitFullscreen?.(); return; }
-    if (scene.classList.contains("plein")) { scene.classList.remove("plein"); document.documentElement.classList.remove("mer-plein"); P.rendu?.taille(); return; }
-    // le vrai plein écran si le navigateur le permet ; sinon (iPhone) la mer prend toute la fenêtre
-    const r = scene.requestFullscreen?.();
-    if (r?.catch) r.catch(() => { scene.classList.add("plein"); document.documentElement.classList.add("mer-plein"); P.rendu?.taille(); });
-    else if (!r) { scene.classList.add("plein"); document.documentElement.classList.add("mer-plein"); P.rendu?.taille(); }
-  }
-  function envoyerEntreeMer(P) {
-    const k = P.clavierEntree;
-    const t = Math.max(-1, Math.min(1, (P.touches.d ? 1 : 0) - (P.touches.g ? 1 : 0) + k.t));
-    const e = { t, b: P.touches.r || k.b ? 1 : 0 };
-    const cle = `${e.t}|${e.b}`;
-    P.suivi.entree(e);
-    if (cle === P.envoyee) return;
-    P.envoyee = cle;
-    if (P.moi) P.source?.envoyer(e);
-  }
-  function ajouterFilMer(P, texte) {
-    P.fil.unshift({ texte, t: Date.now() });
-    P.fil.length = Math.min(P.fil.length, 4);
-    vider(P.hud.fil, P.fil.map((x) => el("li", { text: x.texte })));
-  }
-  function etatMer(P, e, code) {
-    if (e === "ouvert") { P.essais = 0; P.hud.attente.textContent = ""; return; }
-    if (e !== "ferme" || P.finie) return;
-    // la version a changé, une autre page a pris la barque, la mer est fermée ou privée : on ne réessaie pas
-    if ([4001, 4002, 4003].includes(code)) return;
-    P.essais += 1;
-    if (P.essais > 5) { P.hud.attente.textContent = "⚠️ La connexion est perdue. Ferme la mer et remonte à bord."; return; }
-    P.hud.attente.textContent = "📡 Connexion perdue… je reviens.";
-    P.reprise = setTimeout(async () => {
-      if (partieMer !== P) return;
-      let ticket = "";
-      if (P.o.role === "joueur" || P.o.ticket) {
-        const d = await agirMer(P.o.role === "joueur" ? "mer-embarquer" : "mer-regarder", { salle: P.o.salle });
-        if (partieMer !== P) return;
-        if (!d?.ticket) { P.hud.attente.textContent = d?.texte || "⚠️ La mer est fermée."; return; }
-        ticket = d.ticket;
-      }
-      P.suivi.vider();
-      P.source = P.mods.jeu.connecter({ adresse: P.o.adresse, salle: P.o.salle, ticket, surMessage: (m) => { if (partieMer === P) messageMer(P, m); }, surEtat: (x, c) => { if (partieMer === P) etatMer(P, x, c); } });
-    }, Math.min(8000, 1200 * P.essais));
-  }
-  function nouveauParcoursMer(P, x) {
-    if (!x?.id) return;
-    if (P.p && P.p.id === x.id && P.p.miroir === x.miroir) return;
-    P.p = P.mods.jeu.parcours(x.id, x.miroir);
-    P.suivi.parcours = P.p;
-    P.rendu?.parcours(P.p);
-  }
-  function messageMer(P, m) {
-    const nom = (n) => P.joueurs.get(n)?.nom || "Une barque";
-    switch (m.k) {
-      case "s":
-        P.suivi.rtt = P.source?.rtt || 120;
-        P.suivi.recevoir(m);
-        return;
-      case "salut":
-        P.moi = m.moi || 0;
-        P.suivi.moi = P.moi;
-        P.joueurs = new Map((m.joueurs || []).map(([n, nm, commu, faux]) => [n, { nom: nm, commu, faux: Boolean(faux) }]));
-        P.commus = { ...paletteMer(Object.keys(m.commus || {})), ...Object.fromEntries(Object.entries(m.commus || {}).map(([id, c]) => [id, { nom: c.nom, c1: c.c1, c2: c.c2, embleme: c.embleme }])) };
-        if (P.rendu) P.rendu.commus = P.commus;
-        P.decalage = (m.s || Date.now()) - Date.now();
-        Object.assign(P, { phase: m.phase, fin: m.fin, numero: m.numero, arrivees: [], resultats: m.resultats || null });
-        P.p = null;
-        nouveauParcoursMer(P, m.parcours);
-        if (P.rendu3D) P.rendu.camera = P.moi ? "suivre" : "tout";
-        else if (P.rendu) P.rendu.suivre = Boolean(P.moi);
-        $("mer-scene")?.classList.toggle("spectateur", !P.moi);
-        ajouterFilMer(P, P.o.type === "entrainement" ? "🏝️ Entraînement : 7 barques d'essai, rien ne compte" : `⛵ Bienvenue sur la mer ${deCommu(m.salle?.nom || "")}${m.salle?.essai ? " (essai)" : ""}`);
-        if (m.resultats) finMer(P, m.resultats);
-        return;
-      case "arrive":
-        P.joueurs.set(m.j[0], { nom: m.j[1], commu: m.j[2], faux: Boolean(m.j[3]) });
-        if (m.j[0] !== P.moi && !m.j[3]) ajouterFilMer(P, `⛵ ${m.j[1]} monte à bord`);
-        return;
-      case "parti":
-        P.joueurs.delete(m.n);
-        return;
-      case "phase": {
-        const avant = P.phase;
-        Object.assign(P, { phase: m.phase, fin: m.fin, numero: m.numero });
-        if (m.s) P.decalage = m.s - Date.now();
-        nouveauParcoursMer(P, m.parcours);
-        if (m.phase === "embarquement") { P.hud.fin.hidden = true; P.resultats = null; ajouterFilMer(P, `⛵ Course ${m.numero} : ${m.parcours?.nom || ""}`); }
-        if (m.phase === "depart") { P.arrivees = []; P.hud.fin.hidden = true; P.resultats = null; P.compteVu = -1; P.prochaineVue = 0; }
-        if (m.phase === "course" && avant !== "course") jouerSon("br-cymbale", { volume: 0.7 });
-        if (m.phase === "libre") { setTimeout(() => { if (partieMer === P && P.phase === "libre") P.hud.fin.hidden = true; }, 6000); }
-        if (P.o.type !== "entrainement") rendreMer();
-        return;
-      }
-      case "arrivee":
-        if (!P.arrivees.includes(m.n)) P.arrivees.push(m.n);
-        if (m.n === P.moi) { jouerSon("victoire", { volume: 0.8 }); ajouterFilMer(P, `🏁 Tu passes la ligne : ${rangMer(m.place)} en ${tempsMer(m.temps)} !`); }
-        else if (m.place <= 3) ajouterFilMer(P, `🏁 ${nom(m.n)} passe la ligne : ${rangMer(m.place)} en ${tempsMer(m.temps)}`);
-        return;
-      case "resultats":
-        P.resultats = m;
-        finMer(P, m);
-        return;
-      case "coffre":
-        jouerSon("br-paillettes", { volume: 0.6 });
-        ajouterFilMer(P, "🪙 Un coffre est apparu sur la mer ! Le premier qui l'atteint l'ouvre.");
-        return;
-      case "coffre-pris":
-        ajouterFilMer(P, m.n === P.moi ? `🪙 Tu ouvres le coffre !${m.berrys ? ` +${nombre(m.berrys)} berrys` : ""}${m.milles ? `, +${nombre(m.milles)} milles` : ""}` : `🪙 ${m.nom} ouvre le coffre !`);
-        if (m.n === P.moi) jouerSon("br-fanfare", { volume: 0.6 });
-        return;
-      case "coffre-perdu":
-        ajouterFilMer(P, "🌊 Le coffre a coulé…");
-        return;
-      case "ferme":
-        P.finie = true;
-        ajouterFilMer(P, `⚓ ${m.texte || "La mer ferme."}`);
-        P.hud.attente.textContent = m.texte || "La mer ferme.";
-        setTimeout(() => { if (partieMer === P) fermerPartieMer(); }, 4500);
-        return;
-      case "erreur":
-        if (m.code === "pleine") P.hud.attente.textContent = m.texte;
-        else { P.hud.attente.textContent = `⚠️ ${m.texte || "La mer a refusé."}`; if (["version", "fermee", "privee", "billet", "ailleurs"].includes(m.code)) P.finie = true; }
-        return;
-      default:
-    }
-  }
-  // l'écran de fin : le podium, sa place, ce qu'il a gagné, le record
-  function finMer(P, r) {
-    const ligne = (n, place, temps) => el("li", { class: n === P.moi ? "moi" : "" }, el("b", { text: rangMer(place) }), el("span", { text: P.joueurs.get(n)?.nom || "Une barque" }), el("small", { text: temps === null ? "pas arrivé" : tempsMer(temps) }));
-    const moiL = r.classement.find(([n]) => n === P.moi);
-    const gains = (r.gains || []).find(([n]) => n === P.moi);
-    if (moiL && moiL[1] <= 3 && moiL[2] !== null) jouerSon("br-fanfare", { volume: 0.7 });
-    vider(P.hud.fin,
-      el("p", { class: "mer-fin-titre", text: `🏁 ${r.parcours || "La course"}` }),
-      el("ol", { class: "mer-podium" }, r.classement.slice(0, 3).map(([n, place, temps]) => ligne(n, place, temps))),
-      moiL && moiL[1] > 3 ? el("p", { class: "mer-fin-moi", text: `Toi : ${rangMer(moiL[1])}${moiL[2] === null ? " (pas arrivé)" : ` en ${tempsMer(moiL[2])}`}` }) : null,
-      gains ? el("p", { class: "mer-fin-gains", text: gains[3] ? "Tu as fait tes 10 courses qui rapportent aujourd'hui." : `+${nombre(gains[1])} berrys${gains[2] ? ` · +${nombre(gains[2])} milles pour ton navire` : ""}` }) : null,
-      !r.rapporte && P.o.type !== "entrainement" ? el("p", { class: "note", text: "Cette course ne rapportait rien (une mer d'essai, hors live, ou moins de 3 barques)." }) : null,
-      r.record ? el("p", { class: "mer-fin-record", text: `🏆 Nouveau record du parcours : ${tempsMer(r.record.temps)} par ${r.record.nom} !` }) : null,
-      P.o.type === "entrainement"
-        ? el("div", { class: "rangee" }, el("button", { class: "btn btn-plein btn-petit", type: "button", onclick: () => { P.hud.fin.hidden = true; P.source?.relancer?.(); }, text: "🔁 Une autre course" }), el("button", { class: "btn btn-contour btn-petit", type: "button", onclick: () => fermerPartieMer(), text: "Quitter" }))
-        : el("p", { class: "note", text: "Un coffre va apparaître sur la mer…" }));
-    P.hud.fin.hidden = false;
-  }
-  // le haut de l'écran : sa place, la bouée suivante, le chrono, le classement, le compte à rebours, la rame
-  function hudMer(P, vue, mien) {
-    const h = P.hud;
-    const maintenant = Date.now() + P.decalage;
-    const reste = P.fin ? Math.max(0, (P.fin - maintenant) / 1000) : 0;
-    // le classement pendant la course
-    if (P.phase === "course" || P.phase === "resultats") {
-      const pos = new Map(P.arrivees.map((n, k) => [n, k]));
-      const cible = (b) => (b.prochaine < P.p.bouees.length ? P.p.bouees[b.prochaine] : P.p.centre);
-      const dist = (b) => { const c = cible(b); return Math.hypot(c.x - b.x, c.z - b.z); };
-      P.classement = [...vue.barques].sort((a, b) => {
-        const fa = pos.has(a.id), fb = pos.has(b.id);
-        if (fa !== fb) return fa ? -1 : 1;
-        if (fa) return pos.get(a.id) - pos.get(b.id);
-        if (a.absent !== b.absent) return a.absent ? 1 : -1;
-        return b.prochaine - a.prochaine || dist(a) - dist(b);
-      }).map((b) => b.id);
-    } else P.classement = [];
-    const place = P.classement.indexOf(P.moi) + 1;
-    h.place.textContent = P.moi && place && P.phase === "course" ? `${rangMer(place)} / ${P.classement.length}` : P.moi ? "" : "👀 Tu regardes";
-    if (P.moi && mien && P.phase === "course") h.bouee.textContent = mien.fini ? "🏁 Arrivé !" : mien.prochaine < 4 ? `🎯 Bouée ${mien.prochaine + 1} / 4` : "🏁 La ligne !";
-    else h.bouee.textContent = P.moi && !mien && (P.phase === "depart" || P.phase === "course") ? "⏳ À bord pour la course suivante" : "";
-    // le chrono, ou le temps qui reste
-    if (P.phase === "embarquement") h.chrono.textContent = `Départ dans ${Math.floor(reste / 60)}:${String(Math.floor(reste % 60)).padStart(2, "0")}`;
-    else if (P.phase === "course") h.chrono.textContent = tempsMer(Math.max(0, (vue.tick - (P.debutTick ??= vue.tick)) * 0.05)).replace(" s", "");
-    else if (P.phase === "libre") h.chrono.textContent = vue.coffre ? "🪙 Le coffre !" : "Entre deux courses";
-    else if (P.phase === "resultats") h.chrono.textContent = "Résultats";
-    else h.chrono.textContent = "";
-    if (P.phase !== "course") P.debutTick = undefined;
-    // le compte à rebours, en grand
-    let compte = "";
-    if (P.phase === "depart") compte = reste > 3 ? "Prêts ?" : String(Math.max(1, Math.ceil(reste)));
-    else if (P.phase === "course" && vue.tick - (P.debutTick ?? vue.tick) < 16) compte = "PARTEZ !";
-    if (compte !== h.compte.textContent) {
-      h.compte.textContent = compte;
-      h.compte.classList.remove("bat");
-      void h.compte.offsetWidth;
-      if (compte) h.compte.classList.add("bat");
-      if (/^\d$/.test(compte)) jouerSon("br-tic", { volume: 0.6 });
-    }
-    // le top 5 (et soi, s'il n'y est pas)
-    const top = P.classement.slice(0, 5);
-    if (P.moi && place > 5) top.push(P.moi);
-    const cle = top.join(",") + P.phase;
-    if (h.classement.dataset.cle !== cle) {
-      h.classement.dataset.cle = cle;
-      vider(h.classement, top.map((n) => el("li", { class: n === P.moi ? "moi" : "" }, el("b", { text: String(P.classement.indexOf(n) + 1) }), el("span", { text: P.joueurs.get(n)?.nom || "?" }))));
-    }
-    h.classement.hidden = !top.length;
-    // la rame
-    if (mien) {
-      h.jauge.firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, mien.e || 0)).toFixed(3)})`;
-      h.jauge.classList.toggle("vide", (mien.e || 0) < 0.15);
-      h.jauge.classList.toggle("rame", Boolean(mien.rame));
-    }
-    h.jauge.hidden = !mien;
-    // les petits sons : sa bouée, son choc
-    if (mien && P.phase === "course") {
-      if (mien.prochaine > P.prochaineVue) { jouerSon("pop", { volume: 0.7 }); if (mien.prochaine <= 4) ajouterFilMer(P, mien.prochaine < 4 ? `🎯 Bouée ${mien.prochaine} ! Cap sur la ${mien.prochaine + 1}` : "🎯 Bouée 4 ! Cap sur la ligne"); }
-      P.prochaineVue = mien.prochaine;
-      if (mien.choc && performance.now() - P.chocVu > 700) { P.chocVu = performance.now(); jouerSon("impact", { volume: 0.5 }); }
-    }
-    // une 3D trop lente passe en 2D (une fois)
-    if (P.rendu3D && !P.verifie && performance.now() - P.depuis > 5000 && P.rendu.tropLent?.()) {
-      P.verifie = true;
-      merVeut2D = merVeut2D ?? true;
-      ajouterFilMer(P, "🗺️ Ton appareil peine en 3D : je passe la mer en 2D.");
-      choisirRenduMer(P, true);
-    }
-  }
-  function boucleMer(P) {
-    let avant = performance.now();
-    let dernierHud = 0;
-    const image = (t) => {
-      if (partieMer !== P || P.ferme) return;
-      P.raf = requestAnimationFrame(image);
-      const dt = t - avant;
-      avant = t;
-      if (document.hidden || !P.rendu) return;
-      P.suivi.pas(dt);
-      const vue = P.suivi.vue(t);
-      if (!vue || !P.p) return;
-      const mien = vue.barques.find((b) => b.moi) || null;
-      P.rendu.maj(vue, { moi: P.moi, joueurs: P.joueurs, prochaine: mien?.prochaine ?? 0, tete: new Set(P.classement.slice(0, 3)), premier: P.classement[0] || 0 });
-      P.rendu.rendre();
-      if (t - dernierHud > 150) { dernierHud = t; hudMer(P, vue, mien); }
-    };
-    P.raf = requestAnimationFrame(image);
-  }
-  function suivreMer() {
-    const section = $("mer");
-    if (!section) return;
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver((e) => {
-        merVue = e.some((x) => x.isIntersecting);
-        if (merVue) rendreMer();
-        suivreSallesMer();
-      }, { rootMargin: "200px 0px" }).observe(section);
-    } else merVue = true;
-    document.addEventListener("visibilitychange", suivreSallesMer);
-    // un lien direct : #mer ou #mer-barhaw (la mer d'une commu)
-    window.addEventListener("hashchange", () => { if (/^#mer(-|$)/.test(location.hash)) rendreMer(); });
-  }
-
-  async function demanderFideles(action) {
-    try {
-      const r = await fetch("/api/chopper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 401) { moi = { connecte: false }; rendreCompte(); }
-      return { status: r.status, d };
-    } catch {
-      return { status: 0, d: { erreur: "Impossible de joindre le bot. Vérifie ta connexion." } };
-    }
-  }
-  async function agirFideles(action) {
-    if (fidelesOccupe) return;
-    fidelesOccupe = true;
-    fidelesMessage = null;
-    const attendait = Boolean(mesFideles && !mesFideles.lie && mesFideles.code); // un code était en attente
-    const { d } = await demanderFideles(action);
-    fidelesOccupe = false;
-    if (d.fideles) mesFideles = d.fideles;
-    if (d.erreur && d.erreur !== "deja") fidelesMessage = { texte: d.erreur === "pas-membre" ? "Rejoins le Discord Barhaw pour être compté." : d.texte || d.erreur, erreur: true };
-    if (action === "fideles-retirer" && d.ok) fidelesMessage = { texte: "C'est retiré : ton Twitch n'est plus relié et ton temps est effacé." };
-    if (attendait && mesFideles?.lie) { fidelesMessage = { texte: "✅ Ton Twitch est relié : ton temps sur le live compte !" }; confettisFid(); }
-    rendreFideles();
-    // un code en attente : on regarde toutes les 8 s si c'est relié (15 min au plus)
-    clearInterval(guetteFideles);
-    if (mesFideles && !mesFideles.lie && mesFideles.code) {
-      const fin = mesFideles.expire || Date.now() + 15 * 60_000;
-      guetteFideles = setInterval(() => {
-        if (Date.now() > fin || document.hidden) { if (Date.now() > fin) { clearInterval(guetteFideles); chargerMesFideles(); } return; }
-        agirFideles("fideles");
-      }, 8_000);
-    }
-  }
-  function confettisFid() {
-    if (reduit.matches) return;
-    const z = $("fideles");
-    if (!z) return;
-    const pluie = el("span", { class: "gl-confettis", "aria-hidden": "true" }, Array.from({ length: 22 }, (_, k) => el("i", { style: `--x:${Math.round((Math.random() - 0.5) * 300)}px;--y:${Math.round(-60 - Math.random() * 140)}px;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${["#9146ff", "#ff4f9a", "#ffd36b", "#5fd0d8", "#fff"][k % 5]};animation-delay:${(Math.random() * 0.12).toFixed(2)}s` })));
-    z.append(pluie);
-    setTimeout(() => pluie.remove(), 1600);
-  }
-  async function chargerMesFideles() {
-    if (!moi?.connecte) { mesFideles = null; rendreFideles(); return; }
-    await agirFideles("fideles");
-  }
-
   async function chargerMoi() {
     try {
       moi = await (await fetch("/api/moi")).json();
@@ -12010,33 +9817,15 @@
     rendreClassementJeu();
     rendreBahriot();
     rendreGuerre();
-    merDemande = 0;
-    rendreMer();
     rendrePirate();
     if (moi?.connecte) agir("etat");
     chargerMesCartes();
     chargerMesJeux();
     chargerMaChasse();
-    chargerMaFaille();
-    rendreValorant();
     chargerMonNavire();
     chargerMaFlotte();
-    chargerMesFideles();
-    lienAtelier();
   }
 
-  // l'atelier des clips (/clips) : le lien n'apparaît que pour les clippeurs certifiés par Liliano (et lui)
-  async function lienAtelier() {
-    const lien = document.getElementById("nav-clips");
-    if (!lien) return;
-    lien.hidden = true;
-    if (!moi?.connecte) return;
-    try {
-      const r = await fetch("/api/clips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quoi: "statut" }) });
-      const d = await r.json();
-      lien.hidden = !d?.certifie;
-    } catch {}
-  }
 
   // Nala et Simba : l'arbre à chats sur les côtés quand il y a la place, sinon dans le coin de l'écran
   // (pas en mode « économie de données »)
@@ -12048,17 +9837,14 @@
   }
 
   function demarrer() {
-    ciel();
     anciennesTailles();
     animationsHorsVue();
     animationsLoin();
     entete();
     apparitionsFixes();
-    kanjis();
     musique();
     boutonSons();
-    autocollants();
-    if (!$("accueil")) return; // la page des mentions : juste le décor
+    if (!$("grandline")) return;
 
     const u = new URL(location.href);
     if (u.searchParams.get("connexion") === "erreur") {
@@ -12066,12 +9852,9 @@
       u.searchParams.delete("connexion");
       history.replaceState(null, "", u.pathname + u.search + u.hash);
     }
-    if (!("IntersectionObserver" in window)) { chaineProche = true; tournoiProche = true; }
-    suiviSections();
+    if (!("IntersectionObserver" in window)) { tournoiProche = true; }
     facadesFixes();
-    window.matchMedia("(min-width: 901px)").addEventListener?.("change", () => rendreChaine());
-    rendreMaintenant();
-    rendreEvenements();
+        rendreEvenements();
     rendreTournoi();
     rendreCompte();
     gouter();
@@ -12080,11 +9863,7 @@
     chargerMoi();
     setInterval(charger, 60_000);
     suivreChasse();
-    ileDemarrer();
-    suivreFaille();
-    suivreValorant();
     suivreGrandLine();
-    if (!MER_RETIREE) suivreMer();
     suivreTrailerShow();
     arbreChats();
     // la V4 : la classe v4 dès le départ (selon la date), puis à l'heure pile ; les liens directs vers un navire
@@ -12095,8 +9874,7 @@
       // une page déjà ouverte : dans la dernière minute, elle prépare la mer (son programme et son image) ; à l'heure pile,
       // elle bascule d'un coup, sans attendre le réseau ; puis elle redemande les données
       setTimeout(() => {
-        import("/js/lieux.js").catch(() => {});
-        new Image().src = `/img/monde/arrivee-${innerWidth / innerHeight < 0.85 ? "p" : "l"}.webp`;
+                new Image().src = `/img/monde/arrivee-${innerWidth / innerHeight < 0.85 ? "p" : "l"}.webp`;
       }, Math.max(0, avantV4 - 20_000 - Math.random() * 40_000));
       setTimeout(() => { rendreTout(); setTimeout(charger, 500 + Math.random() * 3000); }, avantV4 + 20);
     }
@@ -12108,7 +9886,6 @@
       dernierRetour = Date.now();
       charger();
     });
-    setInterval(bulleAccueil, 6500);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", demarrer);
